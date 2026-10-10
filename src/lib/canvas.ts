@@ -388,7 +388,8 @@ export function loadImage(src: string) {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = src;
+      // مسارات public المطلقة تُسبق بمسار النشر (مثل /portfolio/ على GitHub Pages)
+      img.src = src.startsWith('/') ? import.meta.env.BASE_URL + src.slice(1) : src;
     });
     imageCache.set(src, pending);
   }
