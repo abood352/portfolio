@@ -1,0 +1,298 @@
+<!doctype html>
+<!-- Project cover artwork. Open through the dev server as /tools/mockups/index.html?p=<id>
+     and capture at 1600x900 (see tools/mockups/capture.mjs). -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<style>
+@font-face { font-family: Almarai; font-weight: 400; src: url(/node_modules/@fontsource/almarai/files/almarai-arabic-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Almarai; font-weight: 700; src: url(/node_modules/@fontsource/almarai/files/almarai-arabic-700-normal.woff2) format('woff2'); }
+@font-face { font-family: Almarai; font-weight: 800; src: url(/node_modules/@fontsource/almarai/files/almarai-arabic-800-normal.woff2) format('woff2'); }
+:root {
+  --forest: #428177; --forest-b: #054239; --forest-d: #002623;
+  --wheat: #edebe0; --wheat-b: #b9a779; --wheat-d: #988561;
+  --umber: #6b1f2a; --umber-b: #4a151e; --umber-d: #260f14;
+  --white: #ffffff; --char: #3d3a3b; --ink: #161616;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1600px; height: 900px; overflow: hidden; font-family: Almarai, "Segoe UI", sans-serif; color: var(--ink); }
+.stage { display: none; position: relative; width: 1600px; height: 900px; overflow: hidden; }
+.stage.on { display: block; }
+.stage::before { content: ''; position: absolute; inset: 0; opacity: .12;
+  background-image: repeating-linear-gradient(45deg, var(--wheat) 0 1px, transparent 1px 46px), repeating-linear-gradient(-45deg, var(--wheat) 0 1px, transparent 1px 46px); }
+.win { position: absolute; border-radius: 18px; overflow: hidden; background: var(--wheat); box-shadow: 0 50px 110px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); }
+.bar { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #e2dfd1; direction: ltr; }
+.bar i { width: 12px; height: 12px; border-radius: 50%; background: var(--umber); }
+.bar i:nth-child(2) { background: var(--wheat-b); } .bar i:nth-child(3) { background: var(--forest); }
+.bar b { margin-inline: auto; width: 46%; height: 24px; border-radius: 12px; background: var(--white); font: 400 12px Almarai, 'Segoe UI', sans-serif; color: var(--wheat-d); display: grid; place-items: center; letter-spacing: .3px; }
+.app { display: flex; height: calc(100% - 44px); }
+.side { width: 230px; flex: none; padding: 26px 18px; color: var(--wheat); }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; margin-bottom: 30px; }
+.logo span { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; }
+.nav li { list-style: none; padding: 11px 14px; border-radius: 10px; font-size: 15px; opacity: .72; margin-bottom: 4px; display: flex; gap: 10px; align-items: center; }
+.nav li::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: currentColor; opacity: .6; }
+.nav li.on { opacity: 1; background: rgba(255,255,255,.12); font-weight: 700; }
+.main { flex: 1; padding: 26px 30px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top h1 { font-size: 26px; font-weight: 800; }
+.top p { font-size: 14px; color: var(--char); opacity: .75; margin-top: 4px; }
+.pill { padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--white); }
+.row { display: flex; gap: 18px; }
+.card { flex: 1; background: var(--white); border-radius: 16px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+.card small { font-size: 13px; color: var(--char); opacity: .7; }
+.card strong { display: block; font-size: 30px; font-weight: 800; margin-top: 6px; direction: ltr; text-align: right; }
+.card em { font-style: normal; font-size: 12px; font-weight: 700; }
+.card h3 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.grow { flex: 1; min-height: 0; }
+svg { display: block; width: 100%; height: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { padding: 10px 6px; text-align: right; border-bottom: 1px solid #efede3; }
+th { font-size: 12px; color: var(--wheat-d); font-weight: 700; }
+.tag { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.av { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--white); font-size: 13px; font-weight: 700; vertical-align: middle; margin-inline-end: 8px; }
+.cap { position: absolute; color: var(--wheat); }
+.cap h2 { font-size: 54px; font-weight: 800; line-height: 1.25; }
+.cap p { font-size: 20px; opacity: .8; margin-top: 12px; line-height: 1.7; }
+.cap .k { font-size: 15px; letter-spacing: 2px; color: var(--wheat-b); margin-bottom: 14px; direction: ltr; text-align: right; }
+.phone { position: absolute; width: 330px; height: 680px; border-radius: 46px; background: var(--ink); padding: 12px; box-shadow: 0 50px 100px rgba(0,0,0,.55); }
+.phone > div { height: 100%; border-radius: 36px; overflow: hidden; background: var(--wheat); padding: 26px 20px; display: flex; flex-direction: column; gap: 16px; }
+.phone .notch { position: absolute; top: 22px; left: 50%; width: 96px; height: 24px; margin-left: -48px; border-radius: 14px; background: var(--ink); padding: 0; }
+.tx { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.tx b { flex: 1; font-weight: 700; } .tx b small { display: block; font-weight: 400; font-size: 12px; opacity: .6; margin-top: 3px; }
+.tx span { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: var(--white); font-weight: 800; }
+.tx i { font-style: normal; font-weight: 800; direction: ltr; }
+</style>
+</head>
+<body>
+
+<!-- 1 · جامعتي: نظام إدارة جامعي -->
+<div class="stage" id="jamiaty" style="background: linear-gradient(135deg, var(--forest-b), var(--forest-d))">
+  <div class="win" style="inset: 70px 90px -40px 90px">
+    <div class="bar"><i></i><i></i><i></i><b>portal.jamiaty.edu/registrar</b></div>
+    <div class="app">
+      <aside class="side" style="background: var(--forest-d)">
+        <div class="logo"><span style="background: var(--wheat-b); color: var(--forest-d)">ج</span>جامعتي</div>
+        <ul class="nav"><li class="on">لوحة المسجّل</li><li>الطلاب</li><li>المقررات والشعب</li><li>الجدول الدراسي</li><li>الامتحانات والعلامات</li><li>الرسوم</li><li>التقارير</li></ul>
+      </aside>
+      <div class="main">
+        <div class="top"><div><h1>الفصل الأول 2025 – 2026</h1><p>كلية الهندسة المعلوماتية · التسجيل مفتوح حتى 18 أيلول</p></div><span class="pill" style="background: var(--forest-b)">+ تسجيل طالب</span></div>
+        <div class="row">
+          <div class="card"><small>الطلاب المسجّلون</small><strong>4,812</strong><em style="color: var(--forest)">▲ 6.4% عن الفصل السابق</em></div>
+          <div class="card"><small>الشعب المفتوحة</small><strong>236</strong><em style="color: var(--wheat-d)">14 شعبة ممتلئة</em></div>
+          <div class="card"><small>طلبات بانتظار الموافقة</small><strong>57</strong><em style="color: var(--umber)">9 تعارضات في الجدول</em></div>
+          <div class="card"><small>نسبة تحصيل الرسوم</small><strong>82%</strong><em style="color: var(--forest)">▲ 3 نقاط</em></div>
+        </div>
+        <div class="row grow">
+          <div class="card" style="flex: 1.5; display: flex; flex-direction: column"><h3>التسجيل اليومي خلال فترة القبول</h3><div class="grow" data-chart="area" data-color="#428177" data-seed="3"></div></div>
+          <div class="card"><h3>أحدث طلبات التسجيل</h3>
+            <table><tr><th>الطالب</th><th>المقرر</th><th>الحالة</th></tr>
+              <tr><td><span class="av" style="background: var(--forest)">ل</span>لين الحموي</td><td>قواعد البيانات 2</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">مقبول</span></td></tr>
+              <tr><td><span class="av" style="background: var(--wheat-d)">ك</span>كرم العلي</td><td>شبكات الحاسوب</td><td><span class="tag" style="background: #f0e9d6; color: var(--wheat-d)">قيد المراجعة</span></td></tr>
+              <tr><td><span class="av" style="background: var(--umber)">س</span>سارة درويش</td><td>هندسة البرمجيات</td><td><span class="tag" style="background: #ecd9dc; color: var(--umber)">تعارض</span></td></tr>
+              <tr><td><span class="av" style="background: var(--forest-b)">ي</span>يزن خليل</td><td>الذكاء الصنعي</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">مقبول</span></td></tr>
+              <tr><td><span class="av" style="background: var(--char)">ر</span>رنا شاهين</td><td>نظم التشغيل</td><td><span class="tag" style="background: #f0e9d6; color: var(--wheat-d)">قيد المراجعة</span></td></tr>
+              <tr><td><span class="av" style="background: var(--forest)">أ</span>أنس الرفاعي</td><td>أمن المعلومات</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">مقبول</span></td></tr>
+              <tr><td><span class="av" style="background: var(--wheat-d)">ج</span>جود منصور</td><td>التحليل العددي</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">مقبول</span></td></tr>
+            </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2 · كوادر: موارد بشرية -->
+<div class="stage" id="kawader" style="background: linear-gradient(135deg, var(--umber), var(--umber-d))">
+  <div class="win" style="inset: 70px 90px -40px 90px">
+    <div class="bar"><i></i><i></i><i></i><b>app.kawader.io/people</b></div>
+    <div class="app">
+      <aside class="side" style="background: var(--umber-d)">
+        <div class="logo"><span style="background: var(--wheat); color: var(--umber)">ك</span>كوادر</div>
+        <ul class="nav"><li>الرئيسية</li><li class="on">الموظفون</li><li>الحضور والإجازات</li><li>الرواتب</li><li>التوظيف</li><li>تقييم الأداء</li><li>الإعدادات</li></ul>
+      </aside>
+      <div class="main">
+        <div class="top"><div><h1>فريق العمل</h1><p>148 موظفاً · 6 أقسام · 4 طلبات إجازة جديدة</p></div><span class="pill" style="background: var(--umber)">+ إضافة موظف</span></div>
+        <div class="row">
+          <div class="card"><small>نسبة الحضور اليوم</small><strong>94%</strong><em style="color: var(--forest)">139 من 148</em></div>
+          <div class="card"><small>في إجازة</small><strong>7</strong><em style="color: var(--wheat-d)">3 يعودون غداً</em></div>
+          <div class="card"><small>شواغر مفتوحة</small><strong>12</strong><em style="color: var(--umber)">38 متقدماً هذا الأسبوع</em></div>
+          <div class="card"><small>كتلة الرواتب · أيلول</small><strong>$86.4K</strong><em style="color: var(--forest)">جاهزة للاعتماد</em></div>
+        </div>
+        <div class="row grow">
+          <div class="card" style="flex: 1.35"><h3>الموظفون</h3>
+            <table><tr><th>الاسم</th><th>القسم</th><th>المسمى</th><th>الحالة</th></tr>
+              <tr><td><span class="av" style="background: var(--umber)">ه</span>هبة السيد</td><td>الهندسة</td><td>مهندسة واجهات</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">على رأس العمل</span></td></tr>
+              <tr><td><span class="av" style="background: var(--forest)">م</span>مازن قباني</td><td>المنتج</td><td>مدير منتج</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">على رأس العمل</span></td></tr>
+              <tr><td><span class="av" style="background: var(--wheat-d)">د</span>دانة الخطيب</td><td>التصميم</td><td>مصممة تجربة</td><td><span class="tag" style="background: #f0e9d6; color: var(--wheat-d)">إجازة سنوية</span></td></tr>
+              <tr><td><span class="av" style="background: var(--char)">ع</span>عمر نصّار</td><td>المبيعات</td><td>مسؤول حسابات</td><td><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">عن بُعد</span></td></tr>
+              <tr><td><span class="av" style="background: var(--umber-b)">ن</span>نور حداد</td><td>المالية</td><td>محاسبة</td><td><span class="tag" style="background: #ecd9dc; color: var(--umber)">فترة تجربة</span></td></tr>
+            </table></div>
+          <div class="card" style="display: flex; flex-direction: column"><h3>الحضور خلال الأسبوع</h3><div class="grow" data-chart="bars" data-color="#6b1f2a" data-alt="#b9a779" data-seed="8" data-n="7"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 3 · صرّاف: محفظة رقمية -->
+<div class="stage" id="sarraf" style="background: radial-gradient(circle at 25% 30%, var(--forest), var(--forest-d) 70%)">
+  <div class="cap" style="right: 110px; top: 250px; width: 620px">
+    <div class="k">SARRAF · DIGITAL WALLET</div>
+    <h2>أموالك في مكان واحد،<br />وتحويل خلال ثوانٍ</h2>
+    <p>محفظة رقمية متعددة العملات: تحويل فوري، دفع فواتير، وميزانية شهرية تتابع إنفاقك.</p>
+  </div>
+  <div class="phone" style="left: 470px; top: 150px; transform: rotate(-5deg)"><div class="notch"></div><div>
+    <div style="margin-top: 26px; font-size: 14px; opacity: .7">تحليل الإنفاق · أيلول</div>
+    <div style="height: 220px" data-chart="donut"></div>
+    <div class="tx"><span style="background: var(--forest)">ط</span><b>طعام ومطاعم<small>38% من الميزانية</small></b><i>$312</i></div>
+    <div class="tx"><span style="background: var(--wheat-d)">ف</span><b>فواتير<small>24%</small></b><i>$196</i></div>
+    <div class="tx"><span style="background: var(--umber)">ت</span><b>تسوّق<small>21%</small></b><i>$172</i></div>
+    <div class="tx"><span style="background: var(--char)">ن</span><b>نقل<small>17%</small></b><i>$140</i></div>
+  </div></div>
+  <div class="phone" style="left: 150px; top: 110px; transform: rotate(4deg)"><div class="notch"></div><div>
+    <div style="margin-top: 26px; display: flex; justify-content: space-between; font-size: 14px"><b>مساء الخير، ريم</b><span style="opacity: .6">●●</span></div>
+    <div style="border-radius: 22px; padding: 20px; color: var(--wheat); background: linear-gradient(135deg, var(--forest-b), var(--forest-d))">
+      <div style="font-size: 13px; opacity: .75">الرصيد المتاح</div>
+      <div style="font-size: 36px; font-weight: 800; direction: ltr; text-align: right; margin: 6px 0 16px">$4,286.50</div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px; direction: ltr"><span>•••• 7314</span><span style="color: var(--wheat-b)">SARRAF</span></div>
+    </div>
+    <div style="display: flex; gap: 10px; text-align: center; font-size: 13px; font-weight: 700">
+      <span style="flex: 1; padding: 12px 0; border-radius: 14px; background: var(--forest-b); color: var(--wheat)">تحويل</span>
+      <span style="flex: 1; padding: 12px 0; border-radius: 14px; background: var(--white)">استلام</span>
+      <span style="flex: 1; padding: 12px 0; border-radius: 14px; background: var(--white)">فواتير</span>
+    </div>
+    <b style="font-size: 15px">آخر الحركات</b>
+    <div class="tx"><span style="background: var(--forest)">↓</span><b>راتب أيلول<small>اليوم · 09:12</small></b><i style="color: var(--forest)">+$1,450</i></div>
+    <div class="tx"><span style="background: var(--umber)">↑</span><b>فاتورة الإنترنت<small>أمس</small></b><i>-$24</i></div>
+    <div class="tx"><span style="background: var(--wheat-d)">↑</span><b>تحويل إلى أحمد<small>12 أيلول</small></b><i>-$80</i></div>
+    <div class="tx"><span style="background: var(--char)">↑</span><b>سوبر ماركت<small>11 أيلول</small></b><i>-$37.20</i></div>
+  </div></div>
+</div>
+
+<!-- 4 · منهل: تعليم إلكتروني -->
+<div class="stage" id="manhal" style="background: linear-gradient(135deg, var(--wheat-b), var(--wheat-d))">
+  <div class="win" style="inset: 70px 90px -40px 90px">
+    <div class="bar"><i></i><i></i><i></i><b>manhal.academy/learn/react-fundamentals</b></div>
+    <div class="app" style="background: var(--white)">
+      <div class="main" style="flex: 1.9">
+        <div class="top"><div><h1>أساسيات React: من المكوّن إلى التطبيق</h1><p>الوحدة 3 · الدرس 4 — إدارة الحالة باستخدام useState</p></div><span class="pill" style="background: var(--wheat-d)">62% مكتمل</span></div>
+        <div class="grow" style="border-radius: 18px; background: linear-gradient(135deg, var(--forest-b), var(--forest-d)); position: relative; overflow: hidden">
+          <pre style="position: absolute; inset: 40px 50px auto auto; direction: ltr; text-align: left; left: 50px; font: 400 21px/1.9 Consolas, monospace; color: var(--wheat)"><span style="color: var(--wheat-b)">function</span> Counter() {
+  <span style="color: var(--wheat-b)">const</span> [count, setCount] = useState(<span style="color: #9fd3c7">0</span>);
+  <span style="color: var(--wheat-b)">return</span> (
+    &lt;button onClick={() =&gt; setCount(count + <span style="color: #9fd3c7">1</span>)}&gt;
+      Clicked {count} times
+    &lt;/button&gt;
+  );
+}</pre>
+          <div style="position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: rgba(237,235,224,.92); display: grid; place-items: center; font-size: 34px; color: var(--forest-d)">▶</div>
+          <div style="position: absolute; inset: auto 30px 24px 30px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2)"><div style="width: 46%; height: 100%; border-radius: 3px; background: var(--wheat-b); margin-right: auto; margin-left: 0; float: left"></div></div>
+        </div>
+        <div class="row" style="font-size: 14px"><span class="tag" style="background: var(--wheat); padding: 8px 18px">نظرة عامة</span><span class="tag" style="background: var(--forest-b); color: var(--wheat); padding: 8px 18px">التمارين</span><span class="tag" style="background: var(--wheat); padding: 8px 18px">النقاش · 18</span><span class="tag" style="background: var(--wheat); padding: 8px 18px">الملفات</span></div>
+      </div>
+      <aside style="flex: 1; background: var(--wheat); padding: 26px 22px; display: flex; flex-direction: column; gap: 12px">
+        <h3 style="font-size: 18px; font-weight: 800">محتوى الدورة</h3>
+        <p style="font-size: 13px; opacity: .7; margin-bottom: 6px">6 وحدات · 42 درساً · 9 ساعات</p>
+        <div class="card" style="flex: none; opacity: .65"><b>✓ 1. مدخل إلى المكوّنات</b><br /><small>7 دروس · مكتملة</small></div>
+        <div class="card" style="flex: none; opacity: .65"><b>✓ 2. الخصائص و JSX</b><br /><small>6 دروس · مكتملة</small></div>
+        <div class="card" style="flex: none; border: 2px solid var(--forest)"><b>3. الحالة والأحداث</b><br /><small>الدرس 4 من 8 · جارٍ الآن</small>
+          <div style="height: 6px; border-radius: 3px; background: var(--wheat); margin-top: 12px"><div style="width: 50%; height: 100%; border-radius: 3px; background: var(--forest)"></div></div></div>
+        <div class="card" style="flex: none"><b>4. التأثيرات وجلب البيانات</b><br /><small>8 دروس</small></div>
+        <div class="card" style="flex: none"><b>5. التوجيه والنماذج</b><br /><small>7 دروس</small></div>
+        <div class="card" style="flex: none"><b>6. مشروع التخرّج</b><br /><small>6 دروس · شهادة إتمام</small></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- 5 · مسار: تتبع أسطول -->
+<div class="stage" id="masar" style="background: linear-gradient(135deg, var(--char), var(--ink))">
+  <div class="win" style="inset: 70px 90px -40px 90px; background: var(--ink)">
+    <div class="bar" style="background: #2a2829"><i></i><i></i><i></i><b style="background: var(--char); color: var(--wheat-b)">live.masar.app/fleet</b></div>
+    <div class="app" style="color: var(--wheat)">
+      <aside style="width: 380px; flex: none; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; background: #1d1c1c">
+        <div class="logo" style="margin-bottom: 6px"><span style="background: var(--forest); color: var(--white)">م</span>مسار <small style="font-weight: 400; font-size: 13px; opacity: .6; margin-inline-start: auto">مباشر ●</small></div>
+        <div class="row" style="gap: 10px; text-align: center; font-size: 13px">
+          <div style="flex: 1; padding: 12px 0; border-radius: 12px; background: var(--char)"><b style="font-size: 24px; display: block">42</b>مركبة</div>
+          <div style="flex: 1; padding: 12px 0; border-radius: 12px; background: var(--forest-b)"><b style="font-size: 24px; display: block">31</b>في الطريق</div>
+          <div style="flex: 1; padding: 12px 0; border-radius: 12px; background: var(--umber-b)"><b style="font-size: 24px; display: block">3</b>تنبيهات</div>
+        </div>
+        <div class="tx" style="padding: 12px; border-radius: 14px; background: var(--char); border: 1px solid var(--forest)"><span style="background: var(--forest)">17</span><b>شاحنة تبريد · دمشق ← حمص<small>سامر العبدالله · 64 كم/س · وصول 14:20</small></b></div>
+        <div class="tx" style="padding: 12px; border-radius: 14px; background: #262425"><span style="background: var(--wheat-d)">08</span><b>فان توزيع · جولة المزة<small>9 من 14 توصيلة · متأخر 6 د</small></b></div>
+        <div class="tx" style="padding: 12px; border-radius: 14px; background: #262425"><span style="background: var(--umber)">23</span><b>شاحنة نقل · طريق المطار<small>توقف غير مجدول منذ 12 د</small></b></div>
+        <div class="tx" style="padding: 12px; border-radius: 14px; background: #262425"><span style="background: var(--forest)">05</span><b>فان توزيع · جرمانا<small>12 من 12 توصيلة · عائد للمستودع</small></b></div>
+        <div class="tx" style="padding: 12px; border-radius: 14px; background: #262425"><span style="background: var(--forest)">31</span><b>شاحنة تبريد · حلب ← اللاذقية<small>نزار ديب · 71 كم/س · وصول 16:05</small></b></div>
+      </aside>
+      <div style="flex: 1; position: relative" data-chart="map"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6 · نبض: موقع منتج SaaS -->
+<div class="stage" id="nabd" style="background: linear-gradient(160deg, var(--forest-d), var(--umber-d))">
+  <div class="win" style="inset: 70px 90px -40px 90px; background: var(--forest-d)">
+    <div class="bar"><i></i><i></i><i></i><b>nabd.cloud</b></div>
+    <div style="height: calc(100% - 44px); color: var(--wheat); padding: 26px 60px; position: relative; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 34px; font-size: 15px">
+        <div class="logo" style="margin: 0"><span style="background: var(--wheat-b); color: var(--forest-d)">ن</span>نبض</div>
+        <span style="opacity: .75">المنتج</span><span style="opacity: .75">التكاملات</span><span style="opacity: .75">الأسعار</span><span style="opacity: .75">الوثائق</span>
+        <span class="pill" style="margin-inline-start: auto; background: var(--wheat-b); color: var(--forest-d)">ابدأ مجاناً</span>
+      </div>
+      <div style="display: flex; gap: 50px; margin-top: 70px; align-items: flex-start">
+        <div style="flex: 1">
+          <span class="tag" style="background: rgba(185,167,121,.18); color: var(--wheat-b); font-size: 14px; padding: 7px 16px">جديد · تنبيهات عبر تيليغرام</span>
+          <h2 style="font-size: 62px; font-weight: 800; line-height: 1.3; margin: 22px 0">اعرف أن خدمتك تعطّلت<br />قبل أن يخبرك عملاؤك</h2>
+          <p style="font-size: 20px; line-height: 1.8; opacity: .8; max-width: 560px">نبض يراقب مواقعك وواجهاتك البرمجية كل 30 ثانية من خمس مناطق، وينبّه فريقك فور أي انقطاع أو بطء.</p>
+          <div style="display: flex; gap: 14px; margin-top: 30px"><span class="pill" style="background: var(--wheat); color: var(--forest-d); padding: 14px 30px; font-size: 16px">جرّب 14 يوماً مجاناً</span><span class="pill" style="border: 1px solid rgba(237,235,224,.4); padding: 14px 30px; font-size: 16px">شاهد صفحة الحالة</span></div>
+          <div style="display: flex; gap: 46px; margin-top: 46px; font-size: 14px; opacity: .85"><div><b style="font-size: 30px; display: block; direction: ltr; text-align: right">30s</b>دورة الفحص</div><div><b style="font-size: 30px; display: block; direction: ltr; text-align: right">5</b>مناطق مراقبة</div><div><b style="font-size: 30px; display: block; direction: ltr; text-align: right">99.98%</b>زمن التشغيل المرصود</div></div>
+        </div>
+        <div style="width: 520px; flex: none; border-radius: 20px; background: var(--wheat); color: var(--ink); padding: 22px; box-shadow: 0 30px 70px rgba(0,0,0,.45)">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px"><b style="font-size: 17px">حالة الخدمات</b><span class="tag" style="background: #d9e8e4; color: var(--forest-b)">● كل الأنظمة تعمل</span></div>
+          <div data-uptime="واجهة الدفع API|99.99%|0"></div>
+          <div data-uptime="لوحة التحكم|99.97%|1"></div>
+          <div data-uptime="خدمة الإشعارات|99.82%|2"></div>
+          <div style="height: 150px; margin-top: 10px" data-chart="area" data-color="#6b1f2a" data-seed="11"></div>
+          <small style="opacity: .65">زمن الاستجابة (مللي ثانية) · آخر 24 ساعة</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const rnd = (seed) => () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+document.querySelectorAll('[data-chart]').forEach((el) => {
+  const { chart, color, alt, seed = 1, n = 16 } = el.dataset;
+  const r = rnd(Number(seed));
+  if (chart === 'area') {
+    let y = 60;
+    const pts = Array.from({ length: 28 }, (_, i) => [(i / 27) * 600, (y = Math.max(18, Math.min(150, y + (r() - 0.42) * 46)))]);
+    const line = pts.map(([x, v]) => `${x},${180 - v}`).join(' ');
+    el.innerHTML = `<svg viewBox="0 0 600 180" preserveAspectRatio="none"><polygon points="0,180 ${line} 600,180" fill="${color}" opacity=".16"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  } else if (chart === 'bars') {
+    const w = 600 / n;
+    el.innerHTML = `<svg viewBox="0 0 600 180" preserveAspectRatio="none">${Array.from({ length: Number(n) }, (_, i) => { const h = 70 + r() * 100; return `<rect x="${i * w + w * 0.22}" y="${180 - h}" width="${w * 0.56}" height="${h}" rx="6" fill="${i % 3 === 1 ? alt : color}"/>`; }).join('')}</svg>`;
+  } else if (chart === 'donut') {
+    const parts = [[38, '#428177'], [24, '#988561'], [21, '#6b1f2a'], [17, '#3d3a3b']];
+    let off = 0;
+    el.innerHTML = `<svg viewBox="0 0 200 200">${parts.map(([p, c]) => { const s = `<circle cx="100" cy="100" r="70" fill="none" stroke="${c}" stroke-width="26" stroke-dasharray="${p * 4.398} 440" stroke-dashoffset="${-off * 4.398}" transform="rotate(-90 100 100)"/>`; off += p; return s; }).join('')}<text x="100" y="96" text-anchor="middle" font-size="26" font-weight="800" font-family="Almarai, Segoe UI, sans-serif">$820</text><text x="100" y="120" text-anchor="middle" font-size="12" opacity=".6" font-family="Almarai, Segoe UI, sans-serif">من $1,200</text></svg>`;
+  } else if (chart === 'map') {
+    const roads = Array.from({ length: 9 }, (_, i) => `<path d="M${-20 + r() * 80},${i * 95 + r() * 40} C${250 + r() * 100},${i * 95 - 120 + r() * 240} ${600 + r() * 100},${i * 95 - 120 + r() * 240} 1000,${i * 95 + r() * 80}" />`).join('') +
+      Array.from({ length: 8 }, (_, i) => `<path d="M${i * 130 + r() * 50},-20 C${i * 130 - 120 + r() * 240},250 ${i * 130 - 120 + r() * 240},500 ${i * 130 + r() * 90},820" />`).join('');
+    const pins = [[640, 300, '#428177', 17], [300, 470, '#988561', '08'], [760, 560, '#6b1f2a', 23], [210, 210, '#428177', '05'], [480, 650, '#428177', 31], [820, 170, '#428177', 12]];
+    el.innerHTML = `<svg viewBox="0 0 960 800" preserveAspectRatio="xMidYMid slice"><rect width="960" height="800" fill="#1a2422"/><g fill="none" stroke="#2c3b38" stroke-width="16" stroke-linecap="round">${roads}</g><g fill="none" stroke="#3a4c48" stroke-width="2" stroke-dasharray="10 12">${roads}</g>
+      <path d="M210,210 C330,250 420,230 520,280 S610,290 640,300" fill="none" stroke="#b9a779" stroke-width="6" stroke-linecap="round"/>
+      <path d="M640,300 C720,320 780,260 820,170" fill="none" stroke="#b9a779" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>
+      ${pins.map(([x, y, c, t]) => `<circle cx="${x}" cy="${y}" r="30" fill="${c}" opacity=".25"/><circle cx="${x}" cy="${y}" r="19" fill="${c}" stroke="#edebe0" stroke-width="3"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Almarai, Segoe UI, sans-serif">${t}</text>`).join('')}
+      <g transform="translate(500,24)"><rect width="330" height="96" rx="16" fill="#edebe0"/><text x="306" y="38" text-anchor="start" font-size="18" font-weight="800" fill="#161616" font-family="Almarai, Segoe UI, sans-serif" direction="rtl">المركبة 17 · شاحنة تبريد</text><text x="306" y="68" text-anchor="start" font-size="14" fill="#3d3a3b" font-family="Almarai, Segoe UI, sans-serif" direction="rtl">الحرارة 3.8°م · الوقود 62% · 118 كم متبقية</text></g></svg>`;
+  }
+});
+document.querySelectorAll('[data-uptime]').forEach((el) => {
+  const [name, pct, seed] = el.dataset.uptime.split('|');
+  const r = rnd(Number(seed) + 5);
+  el.style.cssText = 'padding: 12px 0; border-bottom: 1px solid #dcd9ca';
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px"><b>${name}</b><span dir="ltr" style="font-weight:700;color:#054239">${pct}</span></div><div style="display:flex;gap:3px;direction:ltr">${Array.from({ length: 44 }, () => `<i style="flex:1;height:22px;border-radius:3px;background:${r() > 0.955 ? '#b9a779' : '#428177'}"></i>`).join('')}</div>`;
+});
+document.getElementById(new URLSearchParams(location.search).get('p') || 'jamiaty').classList.add('on');
+</script>
+</body>
+</html>

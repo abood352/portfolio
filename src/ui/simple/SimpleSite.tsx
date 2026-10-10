@@ -298,6 +298,9 @@ export function SimpleSite({ canUse3D }: Props) {
                       </button>
                     </h3>
                     <p className={styles.cardSummary}>{project.summary}</p>
+                    <span className={styles.cardMore} aria-hidden="true">
+                      عرض التفاصيل
+                    </span>
                     <ul className={styles.tags}>
                       {project.tech.map((t) => (
                         <li key={t} dir="ltr">

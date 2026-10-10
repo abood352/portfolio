@@ -543,11 +543,22 @@
   background: rgb(66 129 119 / 0.18);
   font-size: var(--text-xs);
 }
-.panelLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.panelSection h3 {
   margin-top: var(--space-5);
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.panelSection p {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+}
+.panelSection ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: 1.2em;
+  color: var(--text-muted);
+}
+.panelSection li::marker {
+  color: var(--accent);
 }
 /* دخول متتابع لمحتوى اللوحة */
 .panelContent > * {

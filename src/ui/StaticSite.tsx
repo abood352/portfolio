@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { contactLinks, profile } from '../data/profile';
-import { projects, visibleLinks } from '../data/projects';
+import { projects } from '../data/projects';
 import { categoryLabels, skills } from '../data/skills';
 import { useStore } from '../store/useStore';
 import styles from './StaticSite.module.css';
@@ -67,13 +67,11 @@ export function StaticSite({ visible = false, reason }: Props) {
                   {p.tech.join(' · ')}
                 </p>
                 {visible ? (
-                  <p className={styles.links}>
-                    {visibleLinks(p).map((l) => (
-                      <a key={l.label} href={l.href} target="_blank" rel="noreferrer">
-                        {l.label}
-                      </a>
+                  <ul>
+                    {p.features.map((f) => (
+                      <li key={f}>{f}</li>
                     ))}
-                  </p>
+                  </ul>
                 ) : (
                   <button onClick={() => set({ activeProject: p.id })}>عرض تفاصيل {p.name}</button>
                 )}

@@ -821,6 +821,13 @@
   margin-top: var(--space-2);
   color: var(--text-muted);
 }
+.cardMore {
+  display: inline-block;
+  margin-top: var(--space-3);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;

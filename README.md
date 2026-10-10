@@ -80,6 +80,8 @@ src/
 
 المعاينات وملف Blender القابل للتعديل في `artifacts/studio`.
 
+أغلفة المشاريع في `public/projects` تُلتقط من `tools/mockups/index.html` عبر `tools/mockups/capture.mjs`.
+
 ## النشر والحماية
 
 الموقع يُنشر على Cloudflare Pages (`npx wrangler pages deploy dist --project-name abdulhadi-portfolio`).

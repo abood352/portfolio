@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { scenes } from '../config/camera';
-import { projects, visibleLinks } from '../data/projects';
+import { projects, projectStatus } from '../data/projects';
 import { motion, scrollApi, useStore } from '../store/useStore';
 import { ProjectCover } from './ProjectCover';
 import styles from './ui.module.css';
@@ -77,7 +77,6 @@ export function ProjectDetails({ variant = 'side' }: Props) {
 
   if (!project) return null;
   const step = (delta: number) => set({ activeProject: projects[(index + delta + projects.length) % projects.length].id });
-  const links = visibleLinks(project);
 
   return (
     <div className={`${styles.modalRoot} ${variant === 'modal' ? styles.modalCentered : ''} ${open ? '' : styles.modalOut}`}>
@@ -93,13 +92,25 @@ export function ProjectDetails({ variant = 'side' }: Props) {
         </div>
         {/* المفتاح يعيد تشغيل حركة الدخول المتتابعة عند التنقل بين المشاريع */}
         <div className={styles.panelContent} key={project.id}>
-          <ProjectCover project={project} index={index} className={styles.preview} />
+          <ProjectCover project={project} index={index} className={styles.preview} bare />
           <p className={styles.panelMeta}>
-            {project.category} · <span dir="ltr">{project.year}</span>
+            {project.category} · <span dir="ltr">{project.year}</span> · {projectStatus[project.status]}
           </p>
           <h2 id="project-title">{project.name}</h2>
           <p className={styles.panelSummary}>{project.summary}</p>
           <p className={styles.panelBody}>{project.description}</p>
+          <section className={styles.panelSection}>
+            <h3>المشكلة</h3>
+            <p>{project.problem}</p>
+            <h3>الحل</h3>
+            <p>{project.solution}</p>
+            <h3>أهم الميزات</h3>
+            <ul>
+              {project.features.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </section>
           <ul className={styles.chips} aria-label="التقنيات المستخدمة">
             {project.tech.map((t) => (
               <li key={t} dir="ltr">
@@ -107,15 +118,6 @@ export function ProjectDetails({ variant = 'side' }: Props) {
               </li>
             ))}
           </ul>
-          {links.length > 0 && (
-            <div className={styles.panelLinks}>
-              {links.map((link) => (
-                <a key={link.label} className={styles.primary} href={link.href} target="_blank" rel="noreferrer">
-                  {link.label} ↗
-                </a>
-              ))}
-            </div>
-          )}
         </div>
         <div className={styles.panelNav}>
           <button className={styles.ghost} onClick={() => step(-1)}>
