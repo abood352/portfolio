@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#002623" />
+    <title>عبدالهادي المحمد — مهندس ومصمم برمجيات</title>
+    <meta
+      name="description"
+      content="معرض أعمال عبدالهادي المحمد، مهندس ومصمم برمجيات سوري: مشاريع، مهارات، وطرق التواصل — بتجربة ثلاثية الأبعاد أو تصفح مبسط."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--
+      يُحدَّد الثيم قبل أول رسم للصفحة لمنع وميض الثيم الخاطئ:
+      تفضيل الزائر المحفوظ أولاً، وإلا إعداد نظام التشغيل.
+    -->
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('pf-theme');
+          theme = saved === 'light' || saved === 'dark' ? saved : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        } catch (e) {}
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#edebe0' : '#002623');
+      })();
+    </script>
+    <style>
+      html { background: #002623; }
+      html[data-theme='light'] { background: #edebe0; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="padding: 2rem; font-family: sans-serif">
+        هذا الموقع معرض أعمال تفاعلي يحتاج إلى تفعيل JavaScript لعرضه.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

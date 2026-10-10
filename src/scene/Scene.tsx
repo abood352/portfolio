@@ -1,0 +1,111 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { PerformanceMonitor } from '@react-three/drei';
+import { Canvas, useThree } from '@react-three/fiber';
+import gsap from 'gsap';
+import { ACESFilmicToneMapping } from 'three';
+import { cameraNodes, cameraSettings } from '../config/camera';
+import { arcade, half, iwan } from '../config/room';
+import { palette } from '../config/tokens';
+import { trackLoad, useStore } from '../store/useStore';
+import { AboutScreen } from './AboutScreen';
+import { CameraController } from './CameraController';
+import { ContactArea } from './ContactArea';
+import { Entrance } from './Entrance';
+import { Environment } from './Environment';
+import { Lighting } from './Lighting';
+import { ProjectGallery } from './ProjectGallery';
+import { SkillsBoard } from './SkillsBoard';
+import { ThemeSwitch } from './ThemeSwitch';
+import { applyLook } from './theme';
+import { Workspace } from './Workspace';
+
+/** يجمّع المظلِّلات ويرفع الخامات قبل إخفاء شاشة التحميل حتى لا يتقطع أول إطار. */
+function Precompile() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    trackLoad(gl.compileAsync(scene, camera)).then(() => {
+      requestAnimationFrame(() => useStore.getState().set({ sceneReady: true }));
+    });
+    if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera });
+  }, [gl, scene, camera]);
+  return null;
+}
+
+/**
+ * يحوّل القاعة بين مظهري الثيم بانتقال تدريجي: ألوان الخامات، الإضاءة، الخلفية والضباب.
+ * عند أول تركيب يُطبَّق المظهر فوراً حتى لا يظهر الثيم الخاطئ للحظة.
+ */
+function ThemeDriver() {
+  const theme = useStore((s) => s.theme);
+  const scene = useThree((s) => s.scene);
+  const blend = useRef({ k: theme === 'light' ? 1 : 0, mounted: false });
+  useLayoutEffect(() => {
+    const state = blend.current;
+    const goal = theme === 'light' ? 1 : 0;
+    if (!state.mounted) {
+      state.mounted = true;
+      state.k = goal;
+      applyLook(scene, goal);
+      return;
+    }
+    const tween = gsap.to(state, {
+      k: goal,
+      duration: useStore.getState().reducedMotion ? 0.01 : 0.9,
+      ease: 'power2.inOut',
+      onUpdate: () => applyLook(scene, state.k),
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [theme, scene]);
+  return null;
+}
+
+export function Scene() {
+  const quality = useStore((s) => s.quality);
+  const high = quality === 'high';
+  const start = cameraNodes[0].position;
+
+  return (
+    <Canvas
+      shadows={high ? 'soft' : false}
+      dpr={high ? [1, 1.75] : 1}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
+      camera={{
+        fov: cameraSettings.fov,
+        near: 0.1,
+        far: 160,
+        position: [start[0], start[1] + cameraSettings.introOffset[1], start[2] + cameraSettings.introOffset[2]],
+      }}
+      style={{ touchAction: 'pan-y' }}
+      onCreated={({ gl }) => {
+        gl.toneMappingExposure = 0.04;
+        gl.domElement.addEventListener('webglcontextlost', () => {
+          // عند مغادرة وضع 3D يُتلف السياق عمداً؛ نعدّه عطلاً فقط إن حدث والمشهد ما زال معروضاً
+          if (!useStore.getState().simpleMode && gl.domElement.isConnected) useStore.getState().set({ webglFailed: true });
+        });
+      }}
+      aria-hidden="true"
+    >
+      <color attach="background" args={[palette.charcoal.deep]} />
+      <fog attach="fog" args={[palette.forest.deep, 26, 90]} />
+      {/* تخفيض الجودة تلقائياً إذا هبط معدل الإطارات */}
+      <PerformanceMonitor onDecline={() => useStore.getState().set({ quality: 'low' })} flipflops={2} />
+      <Lighting />
+      <Environment />
+      <Entrance />
+      <AboutScreen />
+      <ProjectGallery />
+      <Workspace />
+      <SkillsBoard />
+      <ContactArea />
+      {/* مفاتيح الإضاءة: بجانب محراب «من أنا»، على كتف الإيوان، وبجانب لوحة التواصل */}
+      <ThemeSwitch position={[-half.x + arcade.depth, 1.45, 5.57]} rotationY={Math.PI / 2} />
+      <ThemeSwitch position={[-6.55, 1.45, -half.z + iwan.depth]} />
+      <ThemeSwitch position={[2.86, 1.45, half.z]} rotationY={Math.PI} />
+      <CameraController />
+      <ThemeDriver />
+      <Precompile />
+    </Canvas>
+  );
+}

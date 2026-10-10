@@ -1,0 +1,96 @@
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { fontFamily } from './config/tokens';
+import { scrollApi, trackLoad, useStore } from './store/useStore';
+import { LoadingScreen } from './ui/LoadingScreen';
+import { ProjectDetails } from './ui/ProjectDetails';
+import { ScrollController } from './ui/ScrollController';
+import { SimpleSite } from './ui/simple/SimpleSite';
+import { StaticSite } from './ui/StaticSite';
+import { UIOverlay } from './ui/UIOverlay';
+
+// حزمة Three.js تُحمَّل بشكل منفصل، فلا تدفع ثمنها النسخة المبسطة
+const Scene = lazy(() => trackLoad(import('./scene/Scene')).then((m) => ({ default: m.Scene })));
+
+function detectWebGL() {
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+class SceneBoundary extends Component<{ children: ReactNode }> {
+  componentDidCatch(error: unknown) {
+    console.error('[scene]', error);
+    useStore.getState().set({ webglFailed: true });
+  }
+  render() {
+    return this.props.children;
+  }
+}
+
+/** الخطوط تُحمَّل قبل بناء المشهد لأن نصوص الشاشات تُرسم بها على Canvas. */
+function useFonts() {
+  useEffect(() => {
+    const sample = 'أبجد Abc 123';
+    const loads = ([400, 500, 700] as const).map((weight) =>
+      trackLoad(document.fonts.load(`${weight} 32px ${fontFamily}`, sample).catch(() => [])),
+    );
+    Promise.all(loads).then(() => useStore.getState().set({ fontsReady: true }));
+  }, []);
+}
+
+export default function App() {
+  const [webgl] = useState(detectWebGL);
+  const fontsReady = useStore((s) => s.fontsReady);
+  const webglFailed = useStore((s) => s.webglFailed);
+  const simpleMode = useStore((s) => s.simpleMode);
+  const entered = useStore((s) => s.entered);
+  useFonts();
+
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => useStore.getState().set({ reducedMotion: query.matches });
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  const immersive = webgl && !webglFailed && !simpleMode;
+
+  // لا تمرير قبل اكتمال التحميل
+  useEffect(() => {
+    if (!immersive || entered) return;
+    scrollApi.lock(true);
+    return () => scrollApi.lock(false);
+  }, [immersive, entered]);
+
+  if (!immersive) {
+    return (
+      <>
+        <SimpleSite canUse3D={webgl && !webglFailed} />
+        <ProjectDetails variant="modal" />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
+        {fontsReady && (
+          <SceneBoundary>
+            <Suspense fallback={null}>
+              <Scene />
+            </Suspense>
+          </SceneBoundary>
+        )}
+      </div>
+      <ScrollController />
+      <UIOverlay />
+      <ProjectDetails />
+      {/* المحتوى النصي كاملاً لقارئات الشاشة ومحركات البحث */}
+      <StaticSite />
+      <LoadingScreen />
+    </>
+  );
+}

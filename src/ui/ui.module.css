@@ -1,0 +1,686 @@
+/* ───────── أزرار مشتركة ───────── */
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background var(--duration) var(--ease),
+    border-color var(--duration) var(--ease),
+    color var(--duration) var(--ease),
+    opacity var(--duration) var(--ease);
+}
+.primary {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.ghost {
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+}
+.ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+/* زر أيقونة دائري (تبديل الثيم) */
+.icon {
+  composes: ghost;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  justify-content: center;
+}
+.icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ghost:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ───────── الطبقة العلوية ───────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 700ms var(--ease);
+}
+.overlayOn {
+  opacity: 1;
+}
+/* تعتيم سفلي يضمن وضوح النصوص فوق أي جزء من المشهد */
+.overlay::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  background: linear-gradient(to top, var(--scrim), transparent);
+  z-index: -1;
+}
+.overlayOn button,
+.overlayOn a {
+  pointer-events: auto;
+}
+
+.header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  padding-top: max(var(--space-4), env(safe-area-inset-top));
+  background: linear-gradient(to bottom, var(--scrim-soft), transparent);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: start;
+}
+.brand svg {
+  width: 38px;
+  height: 38px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.brand span {
+  display: grid;
+  line-height: 1.35;
+}
+.brand strong {
+  font-size: var(--text-md);
+}
+.brand small {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* شارة تذكّر بأن البيانات المعروضة ليست نهائية */
+.draft {
+  padding: 0.2rem 0.7rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* مؤشر المرحلة */
+.stages {
+  position: absolute;
+  inset-inline-end: var(--space-5);
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+}
+.stages button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.35rem 0;
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.stageLabel {
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
+  text-shadow: var(--halo);
+}
+.stageDot {
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  border: 1.5px solid var(--accent);
+  transition:
+    background var(--duration) var(--ease),
+    scale var(--duration) var(--ease);
+}
+.stages button:hover .stageLabel,
+.stages button:focus-visible .stageLabel,
+.stageOn .stageLabel {
+  opacity: 1;
+  transform: none;
+}
+.stageOn {
+  color: var(--text-strong) !important;
+}
+.stageOn .stageDot {
+  background: var(--accent);
+  scale: 1.35;
+}
+
+/* تعريف المدخل */
+.hero {
+  position: absolute;
+  inset-inline-start: var(--space-6);
+  bottom: 9.5rem;
+  max-width: min(34rem, 80vw);
+  animation: rise 1200ms var(--ease) 900ms both;
+  text-shadow: var(--halo);
+}
+.heroKicker {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+}
+.heroName {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-strong);
+}
+.heroRole {
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+.heroTagline {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+}
+
+/* عنوان المشهد الحالي */
+.caption {
+  position: absolute;
+  inset-inline-start: var(--space-6);
+  bottom: var(--space-6);
+  display: grid;
+  gap: 2px;
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--accent);
+  animation: rise 700ms var(--ease) both;
+  text-shadow: var(--halo);
+}
+.caption strong {
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+.caption > span:nth-of-type(2) {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.switchHint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--accent);
+  font-size: var(--text-xs);
+}
+.switchHint i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+    scale: 0.7;
+  }
+}
+.captionIndex {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: end;
+}
+.captionIndex i {
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.contactLinks {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 6.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  animation: rise 900ms var(--ease) 500ms both;
+}
+.footer {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
+}
+.stepper {
+  display: flex;
+  gap: var(--space-2);
+}
+.scrollHint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-5);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  animation: rise 900ms var(--ease) 1800ms both;
+}
+.mouse {
+  width: 22px;
+  height: 34px;
+  border: 1.5px solid var(--accent);
+  border-radius: 12px;
+  position: relative;
+}
+.mouse::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 3px;
+  height: 7px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: wheel 1.8s var(--ease) infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes wheel {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ───────── شاشة التحميل ───────── */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-loading);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  background: var(--bg);
+  transition:
+    opacity 1000ms var(--ease),
+    visibility 0s 1000ms;
+}
+.loadingOut {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.loadingStar {
+  width: 92px;
+  height: 92px;
+  margin-bottom: var(--space-4);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  animation: spin 14s linear infinite;
+}
+.loadingName {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+.loadingRole {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.loadingBar {
+  width: min(280px, 60vw);
+  height: 2px;
+  margin-top: var(--space-5);
+  background: var(--border);
+  overflow: hidden;
+}
+.loadingBar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: right center;
+  transition: transform 500ms var(--ease);
+}
+.loadingPercent {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ───────── تفاصيل المشروع ───────── */
+.modalRoot {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--scrim), transparent 60%);
+  animation: fade 500ms var(--ease) both;
+}
+.panel {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(46vw, 560px);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-solid);
+  border-inline-start: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  animation: slideIn 760ms var(--ease) 120ms both;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+.preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+.panelMeta {
+  margin-top: var(--space-5);
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.panel h2 {
+  font-size: var(--text-xl);
+  line-height: 1.35;
+  color: var(--text-strong);
+}
+.panelSummary {
+  margin-top: var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+.panelBody {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips li {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--forest-light);
+  border-radius: var(--radius-pill);
+  background: rgb(66 129 119 / 0.18);
+  font-size: var(--text-xs);
+}
+.panelLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+/* دخول متتابع لمحتوى اللوحة */
+.panelContent > * {
+  animation: rise 620ms var(--ease) both;
+}
+.panelContent > :nth-child(1) {
+  animation-delay: 220ms;
+}
+.panelContent > :nth-child(2) {
+  animation-delay: 300ms;
+}
+.panelContent > :nth-child(3) {
+  animation-delay: 350ms;
+}
+.panelContent > :nth-child(4) {
+  animation-delay: 410ms;
+}
+.panelContent > :nth-child(5) {
+  animation-delay: 470ms;
+}
+.panelContent > :nth-child(n + 6) {
+  animation-delay: 530ms;
+}
+
+/* خروج اللوحة قبل إزالتها */
+.modalOut {
+  pointer-events: none;
+}
+.modalOut .panel {
+  animation: slideOut 420ms cubic-bezier(0.55, 0, 0.8, 0.3) both;
+}
+.modalOut .backdrop {
+  animation: fadeOut 420ms ease both;
+}
+@keyframes slideOut {
+  to {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+.panelNav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+/* ───────── الشاشات الصغيرة ───────── */
+@media (max-width: 760px) {
+  .header {
+    padding: var(--space-3) var(--space-4);
+  }
+  .brand small,
+  .hideSm {
+    display: none;
+  }
+  .actions {
+    gap: var(--space-1);
+  }
+  .primary,
+  .ghost {
+    padding: 0.4rem 0.8rem;
+    font-size: var(--text-xs);
+  }
+  .stages {
+    inset-inline-end: var(--space-3);
+  }
+  .stageLabel {
+    display: none;
+  }
+  .hero {
+    inset-inline-start: var(--space-4);
+    bottom: 11rem;
+  }
+  .caption {
+    inset-inline-start: var(--space-4);
+    bottom: 5rem;
+  }
+  .caption strong {
+    font-size: var(--text-lg);
+  }
+  .footer {
+    justify-content: space-between;
+    padding: var(--space-4);
+  }
+  .scrollHint {
+    display: none;
+  }
+  .contactLinks {
+    bottom: 10.5rem;
+  }
+  .backdrop {
+    background: linear-gradient(to top, var(--scrim), transparent 70%);
+  }
+  .panel {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    height: 58dvh;
+    padding: var(--space-4);
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(40px);
+    }
+  }
+  @keyframes slideOut {
+    to {
+      opacity: 0;
+      transform: translateY(56px);
+    }
+  }
+  .draft {
+    display: none;
+  }
+}
+
+/* ───────── تفاصيل المشروع كنافذة وسطية (الوضع المبسط) ───────── */
+.modalCentered {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.modalCentered .backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(10px);
+}
+.modalCentered .panel {
+  position: relative;
+  inset: auto;
+  width: min(100%, 980px);
+  height: auto;
+  max-height: min(92dvh, 820px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  animation: popIn 560ms var(--ease) both;
+}
+.modalCentered.modalOut .panel {
+  animation: popOut 380ms ease both;
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.97);
+  }
+}
+@keyframes popOut {
+  to {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+@media (min-width: 861px) {
+  .modalCentered .panelContent {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+  .modalCentered .panelContent > * {
+    grid-column: 2;
+  }
+  .modalCentered .panelContent > :first-child {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+  }
+  .modalCentered .panelMeta {
+    margin-top: 0;
+  }
+}

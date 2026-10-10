@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from 'react';
+import { scenes } from '../config/camera';
+import { projects, visibleLinks } from '../data/projects';
+import { motion, scrollApi, useStore } from '../store/useStore';
+import { ProjectCover } from './ProjectCover';
+import styles from './ui.module.css';
+
+const projectsScene = scenes.findIndex((s) => s.id === 'projects');
+const EXIT_MS = 420;
+
+interface Props {
+  /**
+   * side: لوحة جانبية فوق مشهد 3D (الكاميرا تقترب من الشاشة المختارة).
+   * modal: نافذة وسطية للوضع المبسط.
+   */
+  variant?: 'side' | 'modal';
+}
+
+/**
+ * تفاصيل المشروع — مكوّن واحد للوضعين. أثناء فتحه يتوقف التمرير،
+ * وعند الإغلاق ينسحب بحركة خروج قبل إزالته.
+ */
+export function ProjectDetails({ variant = 'side' }: Props) {
+  const activeId = useStore((s) => s.activeProject);
+  const set = useStore((s) => s.set);
+  // المشروع المعروض يبقى مرسوماً أثناء حركة الخروج بعد أن يصبح activeId فارغاً
+  const [shownId, setShownId] = useState<string | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const open = activeId !== null;
+
+  useEffect(() => {
+    if (activeId) {
+      setShownId(activeId);
+      return;
+    }
+    const timer = setTimeout(() => setShownId(null), EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [activeId]);
+
+  const index = projects.findIndex((p) => p.id === shownId);
+  const project = projects[index];
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    if (variant === 'side') {
+      // فتح مشروع من خارج مشهد المشاريع (مثلاً من القائمة النصية) ينقل الجولة إليه أولاً
+      if (useStore.getState().scene !== projectsScene) {
+        motion.skipIntro = true;
+        scrollApi.goToScene(projectsScene);
+      }
+      scrollApi.lock(true);
+    } else {
+      document.documentElement.style.overflow = 'hidden';
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const { activeProject } = useStore.getState();
+      if (!activeProject) return;
+      const at = projects.findIndex((p) => p.id === activeProject);
+      if (e.key === 'Escape') set({ activeProject: null });
+      // في واجهة RTL السهم الأيسر يعني «التالي»
+      else if (e.key === 'ArrowLeft') set({ activeProject: projects[(at + 1) % projects.length].id });
+      else if (e.key === 'ArrowRight') set({ activeProject: projects[(at - 1 + projects.length) % projects.length].id });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (variant === 'side') scrollApi.lock(false);
+      else document.documentElement.style.overflow = '';
+      previousFocus?.focus?.();
+    };
+  }, [open, set, variant]);
+
+  useEffect(() => {
+    if (project && open) closeButton.current?.focus();
+  }, [project, open]);
+
+  if (!project) return null;
+  const step = (delta: number) => set({ activeProject: projects[(index + delta + projects.length) % projects.length].id });
+  const links = visibleLinks(project);
+
+  return (
+    <div className={`${styles.modalRoot} ${variant === 'modal' ? styles.modalCentered : ''} ${open ? '' : styles.modalOut}`}>
+      <div className={styles.backdrop} onClick={() => set({ activeProject: null })} />
+      <aside className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="project-title" data-lenis-prevent inert={!open}>
+        <div className={styles.panelHead}>
+          <span className={styles.captionIndex} dir="ltr">
+            {String(index + 1).padStart(2, '0')} <i>/ {String(projects.length).padStart(2, '0')}</i>
+          </span>
+          <button ref={closeButton} className={styles.ghost} onClick={() => set({ activeProject: null })}>
+            إغلاق ✕
+          </button>
+        </div>
+        {/* المفتاح يعيد تشغيل حركة الدخول المتتابعة عند التنقل بين المشاريع */}
+        <div className={styles.panelContent} key={project.id}>
+          <ProjectCover project={project} index={index} className={styles.preview} />
+          <p className={styles.panelMeta}>
+            {project.category} · <span dir="ltr">{project.year}</span>
+          </p>
+          <h2 id="project-title">{project.name}</h2>
+          <p className={styles.panelSummary}>{project.summary}</p>
+          <p className={styles.panelBody}>{project.description}</p>
+          <ul className={styles.chips} aria-label="التقنيات المستخدمة">
+            {project.tech.map((t) => (
+              <li key={t} dir="ltr">
+                {t}
+              </li>
+            ))}
+          </ul>
+          {links.length > 0 && (
+            <div className={styles.panelLinks}>
+              {links.map((link) => (
+                <a key={link.label} className={styles.primary} href={link.href} target="_blank" rel="noreferrer">
+                  {link.label} ↗
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className={styles.panelNav}>
+          <button className={styles.ghost} onClick={() => step(-1)}>
+            → السابق
+          </button>
+          <button className={styles.ghost} onClick={() => step(1)}>
+            التالي ←
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
