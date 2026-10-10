@@ -53,8 +53,8 @@ src/
   store/    حالة التطبيق + تتبّع التحميل الفعلي
   lib/      canvas.ts — رسم نصوص وأغلفة الشاشات (عربية/RTL) كخامات
   scene/    Scene · Environment · Entrance · Lighting · CameraController
-            ProjectGallery · ProjectScreen · AboutScreen · Workspace
-            SkillsBoard · ContactArea · Decor · materials
+            ProjectGallery · ProjectScreen · AboutScreen · Hall · studio/
+            SkillsBoard · ContactArea · Decor · Details · FreeNavigation · materials · theme
   ui/       ScrollController · UIOverlay · LoadingScreen · ProjectDetails · StaticSite
 ```
 
@@ -80,6 +80,12 @@ src/
 ```
 
 المعاينات وملف Blender القابل للتعديل في `artifacts/studio`.
+
+## النشر والحماية
+
+الموقع يُنشر على Cloudflare Pages (`npx wrangler pages deploy dist --project-name abdulhadi-portfolio`).
+ملف `public/_headers` يضبط ترويسات الأمان (CSP، منع التضمين داخل إطارات، HSTS)، والبناء بلا source maps.
+الحقوق محفوظة — انظر `LICENSE`.
 
 ## الأداء والوصول
 

@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#002623" />
+    <meta name="author" content="عبدالهادي المحمد" />
     <title>عبدالهادي المحمد — مهندس ومصمم برمجيات</title>
     <meta
       name="description"
@@ -16,22 +17,8 @@
     <meta property="og:url" content="https://abdulhadi.review/" />
     <meta property="og:title" content="عبدالهادي المحمد — مهندس ومصمم برمجيات" />
     <meta property="og:description" content="معرض أعمال عبدالهادي المحمد: مشاريع، مهارات وطرق التواصل بتجربة ثلاثية الأبعاد." />
-    <!--
-      يُحدَّد الثيم قبل أول رسم للصفحة لمنع وميض الثيم الخاطئ:
-      تفضيل الزائر المحفوظ أولاً، وإلا إعداد نظام التشغيل.
-    -->
-    <script>
-      (function () {
-        var theme = 'dark';
-        try {
-          var saved = localStorage.getItem('pf-theme');
-          theme = saved === 'light' || saved === 'dark' ? saved : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        } catch (e) {}
-        document.documentElement.dataset.theme = theme;
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'light' ? '#edebe0' : '#002623');
-      })();
-    </script>
+    <!-- يحدد الثيم قبل أول رسم للصفحة لمنع وميض الثيم الخاطئ -->
+    <script src="/theme.js"></script>
     <style>
       html { background: #002623; }
       html[data-theme='light'] { background: #edebe0; }

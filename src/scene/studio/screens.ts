@@ -102,3 +102,44 @@ export function drawSkillScreen(ctx: CanvasRenderingContext2D, w: number, h: num
     cx -= cw + 14;
   });
 }
+
+/** صفوف لوحة المفاتيح كما في build_studio.py: [العرض بوحدة المفتاح، الرمز اللاتيني، الحرف العربي]. */
+type Key = [number, string, string?];
+const keyRows: Key[][] = [
+  [[1, 'Esc'], [1, '1', '١'], [1, '2', '٢'], [1, '3', '٣'], [1, '4', '٤'], [1, '5', '٥'], [1, '6', '٦'], [1, '7', '٧'], [1, '8', '٨'], [1, '9', '٩'], [1, '0', '٠'], [1, '-'], [1, '='], [1, '⌫'], [1, 'Del']],
+  [[1.5, 'Tab'], [1, 'Q', 'ض'], [1, 'W', 'ص'], [1, 'E', 'ث'], [1, 'R', 'ق'], [1, 'T', 'ف'], [1, 'Y', 'غ'], [1, 'U', 'ع'], [1, 'I', 'ه'], [1, 'O', 'خ'], [1, 'P', 'ح'], [1, '[', 'ج'], [1, ']', 'د'], [1.5, '|']],
+  [[1.75, 'Caps'], [1, 'A', 'ش'], [1, 'S', 'س'], [1, 'D', 'ي'], [1, 'F', 'ب'], [1, 'G', 'ل'], [1, 'H', 'ا'], [1, 'J', 'ت'], [1, 'K', 'ن'], [1, 'L', 'م'], [1, ';', 'ك'], [1, "'", 'ط'], [2.25, 'Enter']],
+  [[2.25, 'Shift'], [1, 'Z', 'ئ'], [1, 'X', 'ء'], [1, 'C', 'ؤ'], [1, 'V', 'ر'], [1, 'B', 'لا'], [1, 'N', 'ى'], [1, 'M', 'ة'], [1, ',', 'و'], [1, '.', 'ز'], [1, '/', 'ظ'], [2.75, 'Shift']],
+  [[1.25, 'Ctrl'], [1.25, 'Win'], [1.25, 'Alt'], [6.25, ''], [1.25, 'Alt'], [1.25, 'Fn'], [1.25, '☰'], [1.25, 'Ctrl']],
+];
+
+/** نقوش المفاتيح على خلفية شفافة: لوحة واحدة تغطي أغطية المفاتيح كلها (15 × 5 وحدات). */
+export function drawKeyLegends(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const u = w / 15;
+  ctx.clearRect(0, 0, w, h);
+  ctx.textBaseline = 'middle';
+  keyRows.forEach((row, r) => {
+    let x = 0;
+    row.forEach(([width, latin, arabic], c) => {
+      const accent = (r === 0 && c === 0) || (r === 2 && c === row.length - 1);
+      const dark = !accent && width !== 1 && width < 6;
+      ctx.fillStyle = dark ? wheat.light : charcoal.deep;
+      const cx = x + (width * u) / 2;
+      const cy = (r + 0.5) * (h / 5);
+      ltr(ctx);
+      if (arabic) {
+        ctx.textAlign = 'left';
+        ctx.font = canvasFont(700, u * 0.33);
+        ctx.fillText(latin, cx - u * 0.32, cy - u * 0.14);
+        ctx.textAlign = 'right';
+        ctx.font = canvasFont(700, u * 0.32);
+        ctx.fillText(arabic, cx + u * 0.32, cy + u * 0.15);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.font = canvasFont(700, u * (latin.length > 1 ? 0.23 : 0.34));
+        ctx.fillText(latin, cx, cy);
+      }
+      x += width * u;
+    });
+  });
+}

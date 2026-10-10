@@ -2,8 +2,8 @@ node_modules
 dist
 *.local
 *.tsbuildinfo
-.claude/
 tools/blender/*.log
 tools/blender/previews/
 artifacts/
 tools/blender/__pycache__/
+.wrangler/

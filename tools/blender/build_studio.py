@@ -694,6 +694,8 @@ def build_keyboard():
                 key = new_object("key", bm, (x + w * u / 2, y, 0.0295))
                 link(finish(key, 0.0012, 2), mat)
                 x += w * u
+        # one quad over the keycaps; the app draws the legends onto it
+        screen("Key_Legends", width, 5 * u, (0, 0, 0.0349), rot=(-math.pi / 2, 0, 0))
         for sx in (-1, 1):
             cyl(f"kb_foot_{sx}", 0.008, 0.006, (sx * (width / 2 - 0.02), 0.035, 0.0), "Rubber", verts=12)
 

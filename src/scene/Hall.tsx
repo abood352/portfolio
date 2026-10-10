@@ -14,7 +14,7 @@ import { mats } from './materials';
  *   خامة "Bulb"  ← تُستبدل بخامة المصابيح فتضيء وتنطفئ مع مفتاح الإضاءة
  *   عقد "Spin_*" ← حلقات المنحوتة الحركية، تدور حول المحور الرأسي
  */
-const MODEL = `${import.meta.env.BASE_URL}models/hall.glb`;
+const MODEL = `${import.meta.env.BASE_URL}models/hall.glb?v=2`;
 const UP = new Vector3(0, 1, 0);
 
 export function Hall() {

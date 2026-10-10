@@ -151,11 +151,11 @@ VASE = [(0, 0), (0.05, 0), (0.085, 0.07), (0.1, 0.15), (0.075, 0.24), (0.045, 0.
 URN = [(0, 0), (0.06, 0), (0.06, 0.02), (0.035, 0.05), (0.09, 0.2), (0.075, 0.36), (0.05, 0.42), (0.07, 0.46), (0.06, 0.465), (0.04, 0.42), (0, 0.4)]
 
 
-def plant(loc, height, seed):
+def plant(loc, height, seed, spread=1.0):
     x, y, z = loc
     for i in range(9):
         a = seed + i * 2.39996
-        lean = 0.1 + 0.07 * (i % 3)
+        lean = (0.1 + 0.07 * (i % 3)) * spread
         tip = Vector((x + math.cos(a) * lean, y + math.sin(a) * lean, z + height * (0.55 + 0.05 * (i % 4))))
         model.tube("stem", [(x, y, z), (x + math.cos(a) * lean * 0.3, y + math.sin(a) * lean * 0.3, z + height * 0.3), tuple(tip)], 0.004, "Leaf", smooth=False)
         # low-poly ellipsoid leaf, smooth shaded: dozens of these stay cheap
@@ -169,9 +169,11 @@ def build_niches():
         for z, width, screen in niches:
             end = width / 2 - 0.34
             if screen:
+                # urns sit at the jambs and stay low, clear of the screen frame above the sill
                 for e in (-1, 1):
-                    model.lathe("urn", URN, at(x, z + e * end, SILL_TOP), "Gold", steps=32)
-                    plant(at(x, z + e * end, SILL_TOP + 0.4), 0.42, e + 2)
+                    corner = z + e * (width / 2 - 0.17)
+                    model.lathe("urn", URN, at(x, corner, SILL_TOP), "Gold", steps=32)
+                    plant(at(x, corner, SILL_TOP + 0.36), 0.24, e + 2, spread=0.5)
                 continue
             # a low majlis seat: mattress, back bolster and a round cushion
             model.rbox("niche_mattress", (0.42, width * 0.56, 0.1), at(x - side * 0.02, z + 0.12, SILL_TOP + 0.05), "Velvet", bevel=0.04, segments=4)
