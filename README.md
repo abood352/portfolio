@@ -76,7 +76,7 @@ src/
 ```powershell
 .\tools\blender\build.ps1 -PreviewDir "$PWD\artifacts\studio"
 .\tools\blender\build.ps1 -Script build_planter.py -Out entrance-planter.glb
-.	oolsblenderbuild.ps1 -Script build_hall.py -Out hall.glb
+.\tools\blender\build.ps1 -Script build_hall.py -Out hall.glb
 ```
 
 المعاينات وملف Blender القابل للتعديل في `artifacts/studio`.
