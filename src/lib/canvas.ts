@@ -168,6 +168,10 @@ export function floorTexture(theme: 'dark' | 'light' = 'dark') {
     ctx.strokeRect(pxPerM * 0.75, pxPerM * 0.75, w - pxPerM * 1.5, h - pxPerM * 1.5);
     ctx.lineWidth = 1.5;
     ctx.strokeRect(pxPerM * 0.9, pxPerM * 0.9, w - pxPerM * 1.8, h - pxPerM * 1.8);
+    // شريط أحمر (Deep Umber) يؤطّر أرضية القاعة من الداخل
+    ctx.strokeStyle = umber.base;
+    ctx.lineWidth = 16;
+    ctx.strokeRect(pxPerM * 1.2, pxPerM * 1.2, w - pxPerM * 2.4, h - pxPerM * 2.4);
 
     const cx = w / 2;
     // الحلية المركزية تحيط بالبحرة

@@ -144,7 +144,7 @@ export function Entrance() {
       {/* قاعدة حجرية وأكتاف زاوية تمنح الواجهة ثقلاً */}
       {[-1, 1].map((s) => (
         <group key={s}>
-          <mesh position={[s * (2.2 + courseWidth / 2), GY + 0.28, faceZ + 0.05]} material={mats.stoneDark} receiveShadow>
+          <mesh position={[s * (2.2 + courseWidth / 2), GY + 0.28, faceZ + 0.05]} material={mats.umberDeep} receiveShadow>
             <boxGeometry args={[courseWidth, 0.56, 0.1]} />
           </mesh>
           <mesh position={[s * (half.x + T - 0.25), (FH + GY) / 2, faceZ + 0.09]} material={mats.wallDark} castShadow>
@@ -176,7 +176,7 @@ export function Entrance() {
       {/* ───── الدهليز: ممر مقوّس ثانٍ داخل القاعة يمنح الدخول عمقاً ───── */}
       <mesh geometry={innerArch} position-z={innerZ} material={mats.wallExtruded} castShadow receiveShadow />
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (vestibule.halfWidth - vestibule.wall / 2), vestibule.height / 2, half.z - sideLength / 2]} material={mats.wall} castShadow receiveShadow>
+        <mesh key={s} position={[s * (vestibule.halfWidth - vestibule.wall / 2), vestibule.height / 2, half.z - sideLength / 2]} material={mats.umberDeep} castShadow receiveShadow>
           <boxGeometry args={[vestibule.wall, vestibule.height, sideLength]} />
         </mesh>
       ))}

@@ -76,7 +76,7 @@ export function Sculpture({ position }: { position: [number, number, number] }) 
   return (
     <group position={position}>
       <Blob position={[0, 0.012, 0]} size={[1.5, 1.5]} />
-      <mesh position-y={0.06} material={mats.stoneDark} receiveShadow>
+      <mesh position-y={0.06} material={mats.umberDeep} receiveShadow>
         <boxGeometry args={[0.78, 0.12, 0.78]} />
       </mesh>
       <mesh position-y={0.56} material={mats.stoneLight} castShadow receiveShadow>
@@ -188,7 +188,7 @@ export function Fountain() {
     <group position={[fountain.x, 0, fountain.z]}>
       <Blob position={[0, 0.012, 0]} size={[r * 3.2, r * 3.2]} />
       {/* درجة سفلية وحوض */}
-      <mesh position-y={0.05} rotation-y={Math.PI / 8} material={mats.stoneDark} receiveShadow>
+      <mesh position-y={0.05} rotation-y={Math.PI / 8} material={mats.umberDeep} receiveShadow>
         <cylinderGeometry args={[r + 0.16, r + 0.16, 0.1, 8]} />
       </mesh>
       <mesh position-y={0.27} rotation-y={Math.PI / 8} material={mats.stoneLight} castShadow receiveShadow>

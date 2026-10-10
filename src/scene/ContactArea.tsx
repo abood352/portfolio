@@ -144,7 +144,7 @@ export function ContactArea() {
         </group>
         <Sparkles count={36} scale={[3.4, 3.4, 0.8]} position-z={0.5} size={2.2} speed={0.25} opacity={0.7} color={wheat.base} />
       </group>
-      <mesh position={[0, anchors.contact.y, 0.01]} material={mats.wallDark}>
+      <mesh position={[0, anchors.contact.y, 0.01]} material={mats.umberDeep}>
         <boxGeometry args={[2.66, 3.0, 0.04]} />
       </mesh>
       <mesh position={[0, anchors.contact.y + 1.2, 0.06]} material={header}>

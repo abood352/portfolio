@@ -211,7 +211,7 @@ export function Environment() {
       <mesh position={[0, iwan.lintel - 0.012, -half.z + iwan.depth - 0.03]} material={mats.glowGold}>
         <boxGeometry args={[iwan.halfWidth * 2, 0.024, 0.024]} />
       </mesh>
-      <mesh position={[0, iwan.sill / 2, -half.z + 0.26]} material={mats.stoneDark} receiveShadow>
+      <mesh position={[0, iwan.sill / 2, -half.z + 0.26]} material={mats.umberDeep} receiveShadow>
         <boxGeometry args={[iwan.halfWidth * 2, iwan.sill, 0.52]} />
       </mesh>
       <mesh position={[0, iwan.sill + 0.01, -half.z + 0.5]} material={mats.glowGold}>

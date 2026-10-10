@@ -421,8 +421,8 @@
 /* ───────── شريط التقنيات المتحرك ───────── */
 .marquee {
   overflow: hidden;
-  border-block: 1px solid var(--border);
-  background: var(--bg-alt);
+  /* شريط أحمر من لوحة الهوية (Deep Umber) يفصل الافتتاح عن المحتوى في الثيمين */
+  background: var(--umber);
   mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
 .marquee > div {
@@ -440,13 +440,13 @@
   padding: 1.05rem 1.1rem;
   font-size: clamp(1.1rem, 2vw, 1.5rem);
   font-weight: 700;
-  color: var(--text-muted);
+  color: rgb(237 235 224 / 0.86);
   white-space: nowrap;
 }
 .marquee svg {
   width: 1rem;
   height: 1rem;
-  color: var(--ornament);
+  color: var(--wheat);
 }
 
 /* ───────── هيكل الأقسام ───────── */
@@ -531,7 +531,7 @@
 }
 .archOuter {
   inset: -1.1rem -1.1rem 1.4rem;
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--umber-light);
   translate: 1.1rem 0.6rem;
 }
 .arch {
@@ -696,6 +696,20 @@
     translate 600ms var(--ease),
     border-color var(--duration) var(--ease),
     box-shadow 600ms var(--ease);
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--umber-light);
+  transform-origin: right;
+  scale: 0 1;
+  transition: scale 600ms var(--ease);
+}
+.card:hover::after,
+.card:focus-within::after {
+  scale: 1 1;
 }
 .card:hover,
 .card:focus-within {
