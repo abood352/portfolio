@@ -78,18 +78,21 @@ function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number, eagle?
   // الإحصاءات
   const statW = textW / profile.stats.length;
   profile.stats.forEach((stat, i) => {
-    const sx = right - i * statW;
+    // كل إحصاء موسَّط داخل عموده: الخط والرقم والتسمية على محور واحد
+    const colW = statW - 30;
+    const cx = right - i * statW - colW / 2;
     ctx.fillStyle = 'rgba(185,167,121,0.35)';
-    ctx.fillRect(sx - statW + 30, 772, statW - 30, 2);
+    ctx.fillRect(cx - colW / 2, 772, colW, 2);
     ltr(ctx);
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'center';
     ctx.fillStyle = wheat.light;
     ctx.font = canvasFont(700, 88);
-    ctx.fillText(stat.value, sx, 880);
+    ctx.fillText(stat.value, cx, 880);
     rtl(ctx);
+    ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(237,235,224,0.7)';
-    ctx.font = canvasFont(400, 38);
-    ctx.fillText(stat.label, sx, 934);
+    ctx.font = canvasFont(400, 36);
+    ctx.fillText(stat.label, cx, 934, colW - 20);
   });
 }
 
