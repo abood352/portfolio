@@ -22,6 +22,8 @@ interface State {
   webglFailed: boolean;
   /** الوضع المبسط (HTML) باختيار الزائر؛ يُحفظ بين الزيارات */
   simpleMode: boolean;
+  /** تجوّل حر: إخفاء نصوص الواجهة فوق مشهد 3D والإبقاء على التصفح فقط */
+  cleanView: boolean;
   /** الثيم الحالي؛ يحدده سكربت index.html قبل أول رسم ثم يُحفظ عند تغييره */
   theme: Theme;
   set: (partial: Partial<State>) => void;
@@ -60,6 +62,7 @@ export const useStore = create<State>((set) => ({
   reducedMotion: hasDom && matchMedia('(prefers-reduced-motion: reduce)').matches,
   webglFailed: false,
   simpleMode: read(MODE_KEY) === 'simple',
+  cleanView: false,
   theme: hasDom && document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   set,
 }));

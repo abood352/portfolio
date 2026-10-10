@@ -289,7 +289,7 @@
   margin-top: var(--space-3);
   font-size: var(--text-display);
   font-weight: 700;
-  /* يتسع لصواعد ونوازل الخط البديل (IBM Plex Arabic) حتى لا يتراكب السطران */
+  /* يتسع لصواعد ونوازل الحروف العربية حتى لا يتراكب السطران */
   line-height: 1.34;
   letter-spacing: -0.01em;
   color: var(--text-strong);

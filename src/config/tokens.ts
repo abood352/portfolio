@@ -12,12 +12,11 @@ export const palette = {
 } as const;
 
 /**
- * الخط: "قمرة" (itf Qomra Arabic) هو خط الهوية لكنه مدفوع، فلا يُضمَّن في المشروع
- * إلا بعد توفير ملفات WOFF2 مرخّصة (انظر README). يُستخدم محلياً إن وُجد على الجهاز،
- * وإلا فالبديل المفتوح المصدر IBM Plex Sans Arabic المضمَّن محلياً.
+ * خط الموقع «المراعي» (Almarai، ترخيص OFL) مضمَّن محلياً فيراه كل الزوار.
+ * يُستخدم للواجهة ولنصوص الشاشات المرسومة داخل المشهد. يطابق --font في styles/tokens.css.
  */
-export const fontFamily =
-  '"Qomra", "Qomra Local", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
+export const fontFamily = '"Almarai", "Segoe UI", Tahoma, sans-serif';
 
+/** أوزان المراعي المتاحة: 400 و700 و800 (الوزن 500 يُعرض بـ400). */
 export const canvasFont = (weight: 400 | 500 | 700, sizePx: number) =>
   `${weight} ${sizePx}px ${fontFamily}`;

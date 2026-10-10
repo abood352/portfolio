@@ -34,7 +34,7 @@ class SceneBoundary extends Component<{ children: ReactNode }> {
 function useFonts() {
   useEffect(() => {
     const sample = 'أبجد Abc 123';
-    const loads = ([400, 500, 700] as const).map((weight) =>
+    const loads = ([400, 700, 800] as const).map((weight) =>
       trackLoad(document.fonts.load(`${weight} 32px ${fontFamily}`, sample).catch(() => [])),
     );
     Promise.all(loads).then(() => useStore.getState().set({ fontsReady: true }));

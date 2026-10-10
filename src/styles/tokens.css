@@ -5,22 +5,13 @@
  * المكونات تستخدم الأدوار الدلالية فقط، فيكفي هذا الملف لتغيير الثيم كاملاً.
  */
 
-/* خط قمرة المثبّت على جهاز الزائر (إن وُجد). لا تُضمَّن ملفاته دون ترخيص ويب. */
-@font-face {
-  font-family: 'Qomra Local';
-  font-weight: 400;
-  font-display: swap;
-  src: local('itf Qomra Arabic'), local('itf Qomra Arabic Regular'), local('itfQomraArabic-Regular');
-}
-@font-face {
-  font-family: 'Qomra Local';
-  font-weight: 700;
-  font-display: swap;
-  src: local('itf Qomra Arabic Bold'), local('itfQomraArabic-Bold');
-}
-
 /*
- * بعد توفير ملفات WOFF2 مرخّصة ضعها في public/fonts ثم فعّل التعريف التالي:
+ * خط الموقع: «المراعي» (Almarai) — مفتوح المصدر بترخيص SIL OFL 1.1، مضمَّن محلياً
+ * (WOFF2 عبر @fontsource/almarai، انظر src/main.tsx) فيراه كل الزوار كما هو.
+ * أوزانه: 300 · 400 · 700 · 800.
+ *
+ * خط الهوية الرسمي «قمرة» مدفوع ولا يُضمَّن دون رخصة ويب. عند توفرها ضع ملفات WOFF2
+ * في public/fonts، فعّل التعريف التالي، ثم أضف 'Qomra' في أول --font وفي config/tokens.ts:
  *
  * @font-face { font-family: 'Qomra'; font-weight: 400; font-display: swap; src: url('/fonts/qomra-regular.woff2') format('woff2'); }
  * @font-face { font-family: 'Qomra'; font-weight: 700; font-display: swap; src: url('/fonts/qomra-bold.woff2') format('woff2'); }
@@ -45,7 +36,7 @@
   --charcoal: #3d3a3b;
   --charcoal-deep: #161616;
 
-  --font: 'Qomra', 'Qomra Local', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font: 'Almarai', 'Segoe UI', Tahoma, sans-serif;
 
   --text-xs: 0.78rem;
   --text-sm: 0.9rem;

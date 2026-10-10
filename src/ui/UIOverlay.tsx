@@ -14,6 +14,7 @@ export function UIOverlay() {
   const introDone = useStore((s) => s.introDone);
   const quality = useStore((s) => s.quality);
   const modalOpen = useStore((s) => s.activeProject !== null);
+  const clean = useStore((s) => s.cleanView);
   const set = useStore((s) => s.set);
 
   const go = (index: number) => {
@@ -22,7 +23,21 @@ export function UIOverlay() {
   };
 
   return (
-    <div className={`${styles.overlay} ${entered && !modalOpen ? styles.overlayOn : ''}`} inert={modalOpen || !entered}>
+    <div className={`${styles.overlay} ${entered && !modalOpen ? styles.overlayOn : ''} ${clean ? styles.clean : ''}`} inert={modalOpen || !entered}>
+      {/* تجوّل حر: يخفي كل نصوص الواجهة ويبقى هذا الزر وحده لإعادتها */}
+      <button
+        className={styles.cleanToggle}
+        onClick={() => set({ cleanView: !clean })}
+        aria-pressed={clean}
+        aria-label={clean ? 'إظهار نصوص الواجهة' : 'تجوّل حر: إخفاء نصوص الواجهة'}
+        title={clean ? 'إظهار النصوص' : 'تجوّل حر'}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+          <circle cx="12" cy="12" r="2.8" />
+          {clean && <path d="M4 4l16 16" />}
+        </svg>
+      </button>
       <header className={styles.header}>
         <button className={styles.brand} onClick={() => go(0)} aria-label="العودة إلى المدخل">
           <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -55,7 +70,7 @@ export function UIOverlay() {
             {quality === 'high' ? 'جودة عالية' : 'وضع خفيف'}
           </button>
           <button className={styles.ghost} onClick={() => setSimpleMode(true)} title="تصفح تقليدي خفيف بدون مشهد ثلاثي الأبعاد">
-            <span className={styles.hideSm}>الوضع&nbsp;</span>المبسط
+            <span className={styles.hideSm}>الوضع </span>المبسط
           </button>
         </div>
       </header>
