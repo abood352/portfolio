@@ -88,11 +88,17 @@ export function Entrance() {
           // على الجص الفاتح يُكتب الاسم بالأخضر الداكن، وعلى الجدار الأخضر بالقمحي الفاتح
           ctx.fillStyle = light ? palette.forest.deep : palette.wheat.light;
           ctx.font = canvasFont(700, 104);
-          ctx.fillText(profile.name, w - 30, h / 2 + 36, w / 2 - 190);
+          // الاسم والمسمى يلاصقان النسر من الجانبين على محور أفقي واحد
+          const gap = 170;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(profile.name, w / 2 + gap, h / 2 + 8, w / 2 - gap - 20);
           ltr(ctx);
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
           ctx.fillStyle = light ? palette.forest.base : palette.wheat.base;
-          ctx.font = canvasFont(500, 50);
-          ctx.fillText(profile.roleLatin.toUpperCase(), 30, h / 2 + 18, w / 2 - 190);
+          ctx.font = canvasFont(500, 54);
+          ctx.fillText(profile.roleLatin.toUpperCase(), w / 2 - gap, h / 2 + 4, w / 2 - gap - 20);
         }),
       }),
     [light],
