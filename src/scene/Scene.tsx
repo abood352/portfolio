@@ -70,7 +70,7 @@ export function Scene() {
   return (
     <Canvas
       shadows={high ? 'soft' : false}
-      dpr={high ? [1, 1.75] : 1}
+      dpr={high ? [1, 1.75] : [1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
       camera={{
         fov: cameraSettings.fov,

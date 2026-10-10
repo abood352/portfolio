@@ -13,6 +13,8 @@ html {
   scrollbar-width: thin;
   scrollbar-color: var(--accent) var(--bg);
   scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -32,6 +34,8 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+  /* يمنع تأخير النقر والتكبير بالنقر المزدوج على الهاتف */
+  touch-action: manipulation;
 }
 
 a {

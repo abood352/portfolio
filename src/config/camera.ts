@@ -32,6 +32,28 @@ export const cameraNodes: PathNode[] = [
   { scene: 'contact', position: [5.2, 1.92, 5.8], target: [5.2, 2.45, 9.9] },
 ];
 
+/**
+ * مسار الشاشات الطولية (الهواتف). مجال الرؤية الأفقي هناك ضيق، فلا يدخل جدار كامل
+ * في الإطار من نقطة واحدة. لذلك تقترب الكاميرا أكثر وتمشي بمحاذاة الجدران:
+ * تمر على شاشات المشاريع اليسرى، تتوقف عند الوسطى، ثم تمر على اليمنى،
+ * وتمسح لوحة المهارات قبل وبعد التوقف عند المكتب.
+ */
+export const cameraNodesPortrait: PathNode[] = [
+  { scene: 'entrance', position: [0, 1.9, 18.8], target: [0, 2.7, 7] },
+  { position: [0, 1.78, 12.4], target: [0, 2.2, 4] },
+  { position: [0, 1.72, 9.3], target: [-0.8, 2.05, 2] },
+  { position: [-1.7, 1.8, 6.8], target: [-6, 2.2, 2.8] },
+  { scene: 'about', position: [-2.4, 1.95, 3.1], target: [-7.9, 2.3, 3.0] },
+  { position: [-3.4, 2.2, -1.2], target: [-5.2, 2.5, -8] },
+  { position: [-3.7, 2.3, -3.6], target: [-4.0, 2.45, -9.9] },
+  { scene: 'projects', position: [0, 2.35, -3.2], target: [0, 2.25, -9.9] },
+  { position: [3.8, 2.3, -3.6], target: [4.0, 2.55, -9.9] },
+  { position: [3.4, 2.2, -0.4], target: [7.9, 3.1, -0.4] },
+  { scene: 'workspace', position: [3.3, 1.98, 1.4], target: [7.9, 2.3, 1.4] },
+  { position: [3.8, 1.96, 4.5], target: [6.6, 2.4, 8.7] },
+  { scene: 'contact', position: [5.2, 1.92, 5.5], target: [5.2, 2.45, 9.9] },
+];
+
 export const scenes: { id: SceneId; label: string; caption: string }[] = [
   { id: 'entrance', label: 'المدخل', caption: 'ادخل المعرض' },
   { id: 'about', label: 'من أنا', caption: 'تعريف مختصر' },
@@ -68,28 +90,37 @@ export const cameraSettings = {
   focusOut: 1.0,
 } as const;
 
-const sceneNodeIndex = scenes.map((s) => cameraNodes.findIndex((n) => n.scene === s.id));
-const lastNode = cameraNodes.length - 1;
-
-const positionCurve = new CatmullRomCurve3(
-  cameraNodes.map((n) => new Vector3(...n.position)),
-  false,
-  'centripetal',
-);
-const targetCurve = new CatmullRomCurve3(
-  cameraNodes.map((n) => new Vector3(...n.target)),
-  false,
-  'centripetal',
-);
-positionCurve.arcLengthDivisions = 600;
+interface CameraPath {
+  position: CatmullRomCurve3;
+  target: CatmullRomCurve3;
+  /** نسبة طول القوس عند كل مشهد */
+  sceneArc: number[];
+  length: number;
+}
 
 /**
- * نسبة طول القوس عند كل مشهد. التقدّم يُحوَّل إلى مسافة مقطوعة على المنحنى
- * (لا إلى وسيط المنحنى الخام)، فتكون سرعة الكاميرا منتظمة مهما تباعدت العقد.
+ * يبني منحنيي Catmull-Rom (للموضع وللنظر) ونِسَب طول القوس عند المشاهد.
+ * التقدّم يُحوَّل إلى مسافة مقطوعة على المنحنى (لا إلى وسيط المنحنى الخام)،
+ * فتكون سرعة الكاميرا منتظمة مهما تباعدت العقد.
  */
-const lengths = positionCurve.getLengths(600);
-const totalLength = lengths[lengths.length - 1];
-const sceneArc = sceneNodeIndex.map((node) => lengths[Math.round((node / lastNode) * 600)] / totalLength);
+function buildPath(nodes: PathNode[]): CameraPath {
+  const position = new CatmullRomCurve3(nodes.map((n) => new Vector3(...n.position)), false, 'centripetal');
+  const target = new CatmullRomCurve3(nodes.map((n) => new Vector3(...n.target)), false, 'centripetal');
+  position.arcLengthDivisions = 600;
+  const lengths = position.getLengths(600);
+  const length = lengths[lengths.length - 1];
+  const last = nodes.length - 1;
+  const sceneArc = scenes.map((s) => {
+    const node = nodes.findIndex((n) => n.scene === s.id);
+    return lengths[Math.round((node / last) * 600)] / length;
+  });
+  return { position, target, sceneArc, length };
+}
+
+const paths = { landscape: buildPath(cameraNodes), portrait: buildPath(cameraNodesPortrait) };
+
+/** الشاشة تُعدّ طولية (مسار الهاتف) إذا كانت نسبة العرض إلى الارتفاع أقل من هذا الحد */
+export const PORTRAIT_ASPECT = 0.8;
 
 const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 const easeInOutSine = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
@@ -102,7 +133,8 @@ export interface PathSample {
 }
 
 /** يحسب موضع الكاميرا ونقطة النظر لتقدّم معيّن (0–1). */
-export function samplePath(progress: number, outPosition: Vector3, outTarget: Vector3): PathSample {
+export function samplePath(progress: number, outPosition: Vector3, outTarget: Vector3, portrait = false): PathSample {
+  const { position: positionCurve, target: targetCurve, sceneArc } = portrait ? paths.portrait : paths.landscape;
   const span = scenes.length - 1;
   const s = clamp01(progress) * span;
   const i = Math.min(Math.floor(s), span - 1);
@@ -133,7 +165,8 @@ export const progressToScene = (progress: number) => Math.round(progress * (scen
  * 1) عدم اختراق الجدران أو الدهليز أو البحرة أو المكتب، بهامش أمان.
  * 2) عدم وجود قفزات: أقصى إزاحة وأقصى دوران بين عيّنتين متتاليتين.
  */
-export function validateCameraPath(samples = 2000) {
+export function validateCameraPath(portrait = false, samples = 2000) {
+  const totalLength = (portrait ? paths.portrait : paths.landscape).length;
   const issues: string[] = [];
   const margin = 0.5;
   const p = new Vector3();
@@ -148,7 +181,7 @@ export function validateCameraPath(samples = 2000) {
   const inner = half.x - arcade.depth;
 
   for (let k = 0; k <= samples; k++) {
-    samplePath(k / samples, p, tgt);
+    samplePath(k / samples, p, tgt, portrait);
     dir.subVectors(tgt, p).normalize();
     if (k > 0) {
       maxStep = Math.max(maxStep, p.distanceTo(prevP));

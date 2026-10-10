@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import { cameraSettings, progressToScene, samplePath, validateCameraPath } from '../config/camera';
+import { cameraSettings, PORTRAIT_ASPECT, progressToScene, samplePath, validateCameraPath } from '../config/camera';
 import { anchors, arcade, gallerySlots, half } from '../config/room';
 import { projects } from '../data/projects';
 import { motion, useStore } from '../store/useStore';
@@ -49,12 +49,17 @@ export function CameraController() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const baseFov = useRef<number>(cameraSettings.fov);
+  const portrait = useRef(false);
+  // على شاشات اللمس يبقى «المؤشر» عند آخر لمسة، فانزياح النظر معه يُميل المشهد بلا سبب
+  const touch = useRef(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
   const state = useRef({ intro: 0, focus: 0, focusId: null as string | null, look: new Vector3(), ready: false, velocity: { v: 0 } });
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const report = validateCameraPath();
-    Object.assign(window, { __cameraReport: report, __motion: motion });
+    const portraitReport = validateCameraPath(true);
+    Object.assign(window, { __cameraReport: report, __cameraReportPortrait: portraitReport, __motion: motion });
+    if (portraitReport.issues.length) console.warn('[camera] المسار الطولي يقترب من عائق عند:', portraitReport.issues.slice(0, 12));
     if (report.issues.length) console.warn('[camera] المسار يقترب من عائق عند:', report.issues.slice(0, 12), report);
     else console.info('[camera] path OK', JSON.stringify({ ...report, issues: 0 }));
   }, []);
@@ -65,6 +70,7 @@ export function CameraController() {
     const base = Math.tan(MathUtils.degToRad(cameraSettings.fov / 2));
     const fov = aspect >= 1.75 ? cameraSettings.fov : MathUtils.radToDeg(2 * Math.atan((base * 1.75) / aspect));
     baseFov.current = Math.min(fov, 85);
+    portrait.current = aspect < PORTRAIT_ASPECT;
   }, [size]);
 
   // الاقتراب من المشروع والعودة منه: حركة موقوتة بمنحنى تسارع سينمائي
@@ -105,7 +111,7 @@ export function CameraController() {
       s.velocity.v = 0;
       s.intro = 1;
     }
-    const { transit } = samplePath(motion.camera, pathPos, pathTgt);
+    const { transit } = samplePath(motion.camera, pathPos, pathTgt, portrait.current);
 
     const sceneNow = progressToScene(motion.camera);
     if (sceneNow !== scene) set({ scene: sceneNow });
@@ -136,13 +142,15 @@ export function CameraController() {
         // تبقى الكاميرا داخل القاعة حتى عند التركيز على الشاشات الطرفية
         const limitX = half.x - arcade.depth - 1;
         const goalX = MathUtils.clamp(x - (portrait ? 0 : viewH * aspect * 0.23), -limitX, limitX);
-        const goalY = y - (portrait ? viewH * 0.24 : 0);
+        // على الهاتف تبقى الكاميرا بارتفاع الوقوف وتميل نظرتها للأسفل، فتظهر الشاشة فوق الورقة السفلية
+        const goalY = portrait ? Math.max(y, 1.5) : y;
+        const lookDrop = portrait ? viewH * 0.24 : 0;
         // عند التنقل بين المشاريع تنزلق نقطة التركيز بنعومة بدل القفز
         const glide = s.focus < 0.02 || reducedMotion ? 1 : 1 - Math.exp(-dt * 4.5);
         focusPos.x += (goalX - focusPos.x) * glide;
         focusPos.y += (goalY - focusPos.y) * glide;
         focusPos.z += (anchors.galleryZ + dist - focusPos.z) * glide;
-        focusTgt.set(focusPos.x, focusPos.y, anchors.galleryZ);
+        focusTgt.set(focusPos.x, focusPos.y - lookDrop, anchors.galleryZ);
         const k = s.focus;
         pathPos.lerp(focusPos, k);
         pathTgt.lerp(focusTgt, k);
@@ -153,7 +161,7 @@ export function CameraController() {
     three.gl.toneMappingExposure = (0.04 + 0.96 * smooth(Math.min(1, s.intro * 1.6))) * (1 - 0.22 * s.focus) * sceneLook.exposure;
 
     // 4) انزياح خفيف للنظر مع المؤشر يمنح المشهد حياة دون دوار
-    if (!reducedMotion) {
+    if (!reducedMotion && !touch.current) {
       const amount = cameraSettings.parallax * (1 - s.focus);
       forward.subVectors(pathTgt, pathPos).normalize();
       right.crossVectors(forward, UP).normalize();

@@ -557,50 +557,151 @@
   }
 }
 
-/* ───────── الشاشات الصغيرة ───────── */
+/* تلميح التمرير: نسخة للفأرة ونسخة للّمس */
+.hintTouch {
+  display: none;
+}
+
+/* ───────── الهاتف ───────── */
 @media (max-width: 760px) {
   .header {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3);
+    padding-top: max(var(--space-3), env(safe-area-inset-top));
+    gap: var(--space-2);
+  }
+  .brand {
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .brand svg {
+    width: 30px;
+    height: 30px;
+    flex: none;
+  }
+  .brand strong {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .brand small,
-  .hideSm {
+  .hideSm,
+  .draft {
     display: none;
   }
   .actions {
-    gap: var(--space-1);
+    gap: var(--space-2);
+    flex: none;
   }
+  /* مساحة لمس مريحة (44px) لكل زر */
   .primary,
   .ghost {
-    padding: 0.4rem 0.8rem;
-    font-size: var(--text-xs);
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font-size: var(--text-sm);
   }
   .stages {
-    inset-inline-end: var(--space-3);
+    inset-inline-end: 0.35rem;
+    gap: 0;
+  }
+  .stages button {
+    min-width: 2.75rem;
+    min-height: 2.6rem;
+    padding: 0;
+    justify-content: center;
   }
   .stageLabel {
     display: none;
   }
-  .hero {
-    inset-inline-start: var(--space-4);
-    bottom: 11rem;
+  .overlay::after {
+    height: 58%;
   }
+  .hero {
+    inset-inline: var(--space-4) 3rem;
+    bottom: calc(9.4rem + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+  .heroKicker {
+    font-size: var(--text-xs);
+  }
+  .heroName {
+    font-size: clamp(2rem, 10vw, 2.9rem);
+  }
+  .heroRole {
+    font-size: var(--text-md);
+  }
+  .heroTagline {
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+  /* شريط سفلي واحد: عنوان المشهد عند البداية وأزرار التنقل عند النهاية */
   .caption {
-    inset-inline-start: var(--space-4);
-    bottom: 5rem;
+    inset-inline: var(--space-4) 9.6rem;
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    padding-inline-start: var(--space-3);
   }
   .caption strong {
     font-size: var(--text-lg);
   }
+  .caption > span:nth-of-type(2) {
+    font-size: var(--text-xs);
+    line-height: 1.5;
+  }
   .footer {
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: var(--space-4);
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    gap: var(--space-2);
+  }
+  .footer > .ghost {
+    position: absolute;
+    inset-inline-start: var(--space-4);
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+  }
+  .stepper .ghost {
+    padding: 0 0.85rem;
   }
   .scrollHint {
+    bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    left: auto;
+    inset-inline-end: 3.2rem;
+    translate: none;
+    grid-auto-flow: column;
+    align-items: center;
+  }
+  .hintDesktop {
     display: none;
   }
-  .contactLinks {
-    bottom: 10.5rem;
+  .hintTouch {
+    display: inline;
   }
+  /* أيقونة الفأرة تتحول إلى مؤشر سحب للأعلى */
+  .mouse {
+    width: 18px;
+    height: 30px;
+  }
+  .mouse::after {
+    top: auto;
+    bottom: 5px;
+    animation-name: swipe;
+  }
+  .contactLinks {
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-inline: var(--space-4);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .contactLinks::-webkit-scrollbar {
+    display: none;
+  }
+  .contactLinks li {
+    flex: none;
+  }
+
+  /* تفاصيل المشروع: ورقة سفلية بمقبض */
   .backdrop {
     background: linear-gradient(to top, var(--scrim), transparent 70%);
   }
@@ -608,11 +709,37 @@
     inset-block: auto 0;
     inset-inline: 0;
     width: auto;
-    height: 58dvh;
-    padding: var(--space-4);
+    height: 62dvh;
+    padding: var(--space-5) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
     border-inline-start: 0;
     border-top: 1px solid var(--border);
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0.55rem;
+    left: 50%;
+    width: 2.6rem;
+    height: 4px;
+    margin-left: -1.3rem;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+  .panelHead {
+    margin-bottom: var(--space-3);
+  }
+  .panel h2 {
+    font-size: var(--text-lg);
+  }
+  .panelSummary {
+    font-size: var(--text-md);
+  }
+  .panelMeta {
+    margin-top: var(--space-4);
+  }
+  .panelNav {
+    margin-top: var(--space-5);
   }
   @keyframes slideIn {
     from {
@@ -626,8 +753,35 @@
       transform: translateY(56px);
     }
   }
-  .draft {
+}
+@keyframes swipe {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+/* هاتف بالعرض: ارتفاع قليل، فنخفي التعريف الطويل ونقرّب العناصر */
+@media (max-height: 480px) and (orientation: landscape) {
+  .heroTagline,
+  .heroKicker,
+  .switchHint {
     display: none;
+  }
+  .hero {
+    bottom: 5.2rem;
+  }
+  .heroName {
+    font-size: 1.9rem;
+  }
+  .panel {
+    padding-block: var(--space-3);
   }
 }
 
@@ -682,5 +836,19 @@
   }
   .modalCentered .panelMeta {
     margin-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .modalCentered {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .modalCentered .panel {
+    width: 100%;
+    max-height: 90dvh;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 }

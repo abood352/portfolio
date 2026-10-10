@@ -55,7 +55,7 @@ export function UIOverlay() {
             {quality === 'high' ? 'جودة عالية' : 'وضع خفيف'}
           </button>
           <button className={styles.ghost} onClick={() => setSimpleMode(true)} title="تصفح تقليدي خفيف بدون مشهد ثلاثي الأبعاد">
-            الوضع المبسط
+            <span className={styles.hideSm}>الوضع&nbsp;</span>المبسط
           </button>
         </div>
       </header>
@@ -114,7 +114,8 @@ export function UIOverlay() {
         {scene === 0 && (
           <div className={styles.scrollHint} aria-hidden="true">
             <span className={styles.mouse} />
-            مرّر للدخول
+            <span className={styles.hintDesktop}>مرّر للدخول</span>
+            <span className={styles.hintTouch}>اسحب للأعلى</span>
           </div>
         )}
         <div className={styles.stepper}>

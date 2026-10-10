@@ -1242,3 +1242,163 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ───────── صقل الهاتف ───────── */
+@media (max-width: 760px) {
+  .site {
+    --gutter: 1.15rem;
+  }
+  /* مساحات لمس 44px */
+  .iconButton,
+  .modeButton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .nav {
+    padding-block: 0.35rem;
+  }
+  .brand span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero {
+    min-height: 100svh;
+  }
+  .heroName {
+    font-size: clamp(3.1rem, 17vw, 4.6rem);
+    line-height: 1.2;
+  }
+  .heroRole {
+    margin-top: var(--space-3);
+  }
+  .heroTagline {
+    font-size: var(--text-md);
+  }
+  .heroDomains {
+    margin-top: var(--space-4) !important;
+  }
+  .heroDomains li {
+    font-size: var(--text-xs);
+  }
+  .heroActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: var(--space-5);
+  }
+  .cta,
+  .ctaGhost {
+    justify-content: center;
+    padding: 0.9rem 0.6rem;
+    min-height: 3.1rem;
+  }
+  .marquee span {
+    gap: 1.4rem;
+    padding: 0.8rem 0.7rem;
+  }
+  .section {
+    padding-block: 4.2rem;
+  }
+  .site h2 {
+    font-size: clamp(2.1rem, 9.5vw, 2.8rem);
+  }
+  .site .statement {
+    font-size: clamp(1.65rem, 7.4vw, 2.2rem);
+  }
+  .lead {
+    margin-top: var(--space-4);
+    font-size: var(--text-md);
+  }
+  .sectionHead {
+    margin-bottom: var(--space-5);
+  }
+  .specialties {
+    margin-top: var(--space-6) !important;
+    gap: var(--space-3);
+  }
+  .specialties li {
+    padding: var(--space-4);
+  }
+  /* الفلاتر صف واحد يُسحب أفقياً بدل أن يلتف على سطرين */
+  .filters {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+  .filters button {
+    flex: none;
+    min-height: 2.75rem;
+    padding-inline: 1.1rem;
+    scroll-snap-align: start;
+  }
+  .card {
+    border-radius: var(--radius-md);
+  }
+  .card:hover,
+  .card:focus-within {
+    translate: none;
+  }
+  .cardBody {
+    padding: var(--space-4);
+  }
+  .skillGroup {
+    padding: var(--space-4);
+  }
+  .skillGroup ul {
+    gap: var(--space-2);
+  }
+  .skillMark {
+    min-width: 2.2rem;
+    height: 2.2rem;
+  }
+  .contact {
+    padding-top: 4.2rem;
+  }
+  .site .contactTitle {
+    font-size: clamp(2.7rem, 15vw, 4rem);
+  }
+  .contactEmail {
+    display: flex;
+    justify-content: space-between;
+    font-size: clamp(1.05rem, 5.4vw, 1.4rem);
+    overflow-wrap: anywhere;
+  }
+  .contactGrid {
+    margin-top: var(--space-6) !important;
+  }
+  .contactGrid a {
+    padding: var(--space-4);
+    min-height: 4.4rem;
+  }
+  .footer {
+    margin-top: var(--space-7);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .footerLinks {
+    gap: var(--space-3) var(--space-5);
+  }
+  .footerLinks a {
+    display: inline-block;
+    padding-block: 0.4rem;
+  }
+}
+/* الأجهزة التي لا تدعم Hover: لا نترك البطاقة «عالقة» في حالة المرور بعد اللمس */
+@media (hover: none) {
+  .card:hover {
+    translate: none;
+    box-shadow: none;
+  }
+  .card:hover .cardCover canvas {
+    scale: 1;
+  }
+  .cardOpen {
+    scale: 1;
+    opacity: 1;
+  }
+}
