@@ -65,7 +65,21 @@ src/
   خط الهوية الرسمي «قمرة» مدفوع وغير مضمَّن؛ طريقة تفعيله عند توفر رخصة ويب موثّقة في `src/styles/tokens.css`.
 - كل قيمة لونية سداسية في `src` من لوحة الدليل حصراً (يمكن التحقق بـ`grep -rhoE "#[0-9a-fA-F]{6}" src`).
 - **الزخارف والعناصر المعمارية** (النجمة الثمانية، المشربية، الأبلق، الإيوان، البحرة، الدهليز) عناصر من العمارة الدمشقية التقليدية
-  وليست جزءاً من الدليل الرسمي؛ شعار الهوية الرسمي غير مستخدم.
+  وليست جزءاً من الدليل الرسمي؛ ملف شعار الهوية المعتمد موجود في `public/brand/eagle.svg`.
+
+## مجسمات Blender
+
+مصدر الاستوديو في `tools/blender/build_studio.py`، ومفروشات القاعة (البحرة، المنحوتتان، المقعد، الحواجز، مجالس المحاريب، الشمعدانات والثريات) في `tools/blender/build_hall.py`، ومصدر أحواض الزيتون في
+`tools/blender/build_planter.py`. كلاهما يصدّر مجسمات GLB بخامات PBR مضمّنة،
+مع دمج الأجزاء الثابتة حسب الخامة. تبقى الشاشات والمراوح مستقلة للتفاعل.
+
+```powershell
+.\tools\blender\build.ps1 -PreviewDir "$PWD\artifacts\studio"
+.\tools\blender\build.ps1 -Script build_planter.py -Out entrance-planter.glb
+.	oolsblenderbuild.ps1 -Script build_hall.py -Out hall.glb
+```
+
+المعاينات وملف Blender القابل للتعديل في `artifacts/studio`.
 
 ## الأداء والوصول
 

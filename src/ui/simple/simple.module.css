@@ -95,7 +95,7 @@
   transition: rotate 700ms var(--ease);
 }
 .brand:hover .brandMark {
-  rotate: 45deg;
+  rotate: 0deg;
 }
 .navLinks {
   display: flex;
@@ -224,9 +224,11 @@
 .rosette line,
 .rosette circle {
   vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: draw 2.4s var(--ease) var(--d, 0ms) forwards;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  animation: fadeIn 1.2s var(--ease) var(--d, 0ms) both;
 }
 .rosette .rosetteDots {
   stroke-dasharray: 1 9;
@@ -1101,11 +1103,6 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-  }
-}
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
   }
 }
 @keyframes spin {

@@ -3,7 +3,7 @@ import { ExtrudeGeometry, MeshBasicMaterial, Path, Shape, ShapeGeometry } from '
 import { anchors, arcade, half, iwan, platform, room, skylight, vestibule, type ArcadeOpening } from '../config/room';
 import { palette } from '../config/tokens';
 import { latticeTexture } from '../lib/canvas';
-import { Bench, Blob, Fountain, LatticePanel, LightShaft, Sculpture } from './Decor';
+import { Blob, Fountain, LatticePanel, LightShaft } from './Decor';
 import { mats } from './materials';
 
 const { width: W, depth: D, height: H, wall: T, facadeHeight: FH, groundY: GY, door } = room;
@@ -269,9 +269,9 @@ export function Environment() {
       <LatticePanel position={[-5.2, 2.6, half.z]} rotationY={Math.PI} width={3.3} height={3.5} />
 
       <Fountain />
-      <Sculpture position={[-6.7, 0, -half.z + 1.5]} />
-      <Sculpture position={[6.7, 0, -half.z + 1.5]} />
-      <Bench position={[0, 0, anchors.galleryZ + 5.2]} />
+      <Blob position={[-6.7, 0.012, -half.z + 1.5]} size={[1.6, 1.6]} />
+      <Blob position={[6.7, 0.012, -half.z + 1.5]} size={[1.6, 1.6]} />
+      <Blob position={[0, 0.012, anchors.galleryZ + 5.2]} size={[3.4, 1.5]} />
     </group>
   );
 }

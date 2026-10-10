@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Stars } from '@react-three/drei';
 import { BoxGeometry, BufferGeometry, ExtrudeGeometry, MeshBasicMaterial, Shape } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { half, room, vestibule } from '../config/room';
 import { canvasFont, palette } from '../config/tokens';
 import { profile } from '../data/profile';
-import { ltr, makeTexture, rtl, star8Path } from '../lib/canvas';
+import { loadEagle, ltr, makeTexture, redraw, rtl } from '../lib/canvas';
 import { LatticePanel, Planter } from './Decor';
 import { archedWallShape } from './Environment';
 import { useStore } from '../store/useStore';
@@ -65,6 +65,17 @@ export function Entrance() {
       }),
     [],
   );
+  // شعار النسر في منتصف لوحة الواجهة، بين الاسم والاختصاص
+  const eagle = useMemo(() => new MeshBasicMaterial({ map: makeTexture(384, 384, () => {}), transparent: true, toneMapped: false }), []);
+  useEffect(() => {
+    let alive = true;
+    loadEagle().then((img) => {
+      if (alive && img && eagle.map) redraw(eagle.map as ReturnType<typeof makeTexture>, (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [eagle]);
   const sign = useMemo(
     () =>
       new MeshBasicMaterial({
@@ -73,16 +84,15 @@ export function Entrance() {
         map: makeTexture(1600, 260, (ctx, w, h) => {
           ctx.strokeStyle = light ? palette.wheat.deep : palette.wheat.base;
           ctx.lineWidth = 5;
-          star8Path(ctx, w / 2, h / 2, 46);
           rtl(ctx);
           // على الجص الفاتح يُكتب الاسم بالأخضر الداكن، وعلى الجدار الأخضر بالقمحي الفاتح
           ctx.fillStyle = light ? palette.forest.deep : palette.wheat.light;
           ctx.font = canvasFont(700, 104);
-          ctx.fillText(profile.name, w - 30, h / 2 + 36, w / 2 - 110);
+          ctx.fillText(profile.name, w - 30, h / 2 + 36, w / 2 - 190);
           ltr(ctx);
           ctx.fillStyle = light ? palette.forest.base : palette.wheat.base;
           ctx.font = canvasFont(500, 50);
-          ctx.fillText(profile.roleLatin.toUpperCase(), 30, h / 2 + 18, w / 2 - 110);
+          ctx.fillText(profile.roleLatin.toUpperCase(), 30, h / 2 + 18, w / 2 - 190);
         }),
       }),
     [light],
@@ -133,6 +143,9 @@ export function Entrance() {
       {/* لوحة الاسم والإفريز */}
       <mesh position={[0, FH - 0.7, faceZ + 0.01]} material={sign}>
         <planeGeometry args={[5.6, 0.91]} />
+      </mesh>
+      <mesh position={[0, FH - 0.7, faceZ + 0.014]} material={eagle}>
+        <planeGeometry args={[0.6, 0.6]} />
       </mesh>
       <mesh position={[0, FH - 0.06, faceZ + 0.05]} material={mats.gold}>
         <boxGeometry args={[room.width + T * 2 + 0.1, 0.12, 0.14]} />

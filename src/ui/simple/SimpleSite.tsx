@@ -5,6 +5,7 @@ import { categoryLabels, skills, type SkillCategory } from '../../data/skills';
 import { setSimpleMode, useStore } from '../../store/useStore';
 import { ProjectCover } from '../ProjectCover';
 import { ThemeToggle } from '../ThemeToggle';
+import { EagleMark } from '../EagleMark';
 import { Arrow, Cube, Lattice, Rosette, Star } from './Ornaments';
 import styles from './simple.module.css';
 
@@ -119,7 +120,7 @@ export function SimpleSite({ canUse3D }: Props) {
       {/* ───────── شريط التنقل ───────── */}
       <nav className={styles.nav} aria-label="التنقل الرئيسي">
         <a className={styles.brand} href="#top" onClick={() => setMenuOpen(false)}>
-          <Star className={styles.brandMark} />
+          <EagleMark className={styles.brandMark} />
           <span>{profile.name}</span>
         </a>
         <ul className={`${styles.navLinks} ${menuOpen ? styles.navOpen : ''}`}>
@@ -394,7 +395,7 @@ export function SimpleSite({ canUse3D }: Props) {
 
           <footer className={styles.footer}>
             <div className={styles.footerBrand}>
-              <Star className={styles.brandMark} />
+              <EagleMark className={styles.brandMark} />
               <div>
                 <strong>{profile.name}</strong>
                 <span>

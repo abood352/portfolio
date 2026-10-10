@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, MathUtils, MeshBasicMaterial, type Mesh } from 'three';
 import { anchors } from '../config/room';
 import { canvasFont, palette } from '../config/tokens';
 import { profile } from '../data/profile';
-import { drawLattice, ltr, makeTexture, roundRect, rtl, star8Path, wrapText } from '../lib/canvas';
+import { drawLattice, loadEagle, ltr, makeTexture, redraw, roundRect, rtl, star8Path, wrapText } from '../lib/canvas';
 import { useStore } from '../store/useStore';
 import { brightness, mats } from './materials';
 
@@ -13,7 +13,7 @@ const { x, y, z, w, h } = anchors.about;
 const far = brightness(0.3);
 const near = brightness(1);
 
-function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number) {
+function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number, eagle?: HTMLImageElement | null) {
   const g = ctx.createLinearGradient(0, 0, cw, ch);
   g.addColorStop(0, forest.base);
   g.addColorStop(0.55, forest.deep);
@@ -37,8 +37,14 @@ function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number) {
   ctx.fillStyle = wheat.light;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = canvasFont(700, 170);
-  ctx.fillText(profile.monogram, ax, ay + 6);
+  if (eagle) {
+    // الشعار: نسر الهوية داخل الدائرة (الحرف يظهر فقط إلى أن يُحمَّل الشعار)
+    const size = 250;
+    ctx.drawImage(eagle, ax - size / 2, ay - size / 2, size, size);
+  } else {
+    ctx.font = canvasFont(700, 170);
+    ctx.fillText(profile.monogram, ax, ay + 6);
+  }
   ctx.font = canvasFont(500, 34);
   const chipW = ctx.measureText(profile.available).width + 90;
   ctx.fillStyle = 'rgba(66,129,119,0.3)';
@@ -61,7 +67,7 @@ function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number) {
   ctx.fillRect(right - 150, 152, 150, 4);
   ctx.fillStyle = charcoal.white;
   ctx.font = canvasFont(700, 128);
-  ctx.fillText(profile.name, right, 296, textW);
+  ctx.fillText(profile.name, right, 264, textW);
   ctx.fillStyle = wheat.base;
   ctx.font = canvasFont(500, 58);
   ctx.fillText(profile.role, right, 382, textW);
@@ -90,9 +96,19 @@ function drawAbout(ctx: CanvasRenderingContext2D, cw: number, ch: number) {
 /** شاشة «من أنا» على الجدار الغربي: تزداد سطوعاً كلما اقتربت الكاميرا، مع خط مسح ضوئي هادئ. */
 export function AboutScreen() {
   const scan = useRef<Mesh>(null);
+  const texture = useMemo(() => makeTexture(1700, 1000, (ctx, w, h) => drawAbout(ctx, w, h)), []);
+  useEffect(() => {
+    let alive = true;
+    loadEagle().then((img) => {
+      if (alive && img) redraw(texture, (ctx, w, h) => drawAbout(ctx, w, h, img));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [texture]);
   const screenMat = useMemo(
-    () => new MeshBasicMaterial({ map: makeTexture(1700, 1000, drawAbout), toneMapped: false, color: far }),
-    [],
+    () => new MeshBasicMaterial({ map: texture, toneMapped: false, color: far }),
+    [texture],
   );
   const scanMat = useMemo(
     () => new MeshBasicMaterial({ color: wheat.light, transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false }),

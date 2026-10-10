@@ -16,12 +16,18 @@ const { forest, wheat, charcoal } = palette;
  */
 export const lighting = {
   /** الضوء المحيط والمنعكس: [مطفأة، مضاءة] */
-  ambient: { off: { color: forest.light, intensity: 0.32 }, on: { color: wheat.light, intensity: 0.95 } },
+  ambient: { off: { color: forest.light, intensity: 0.32 }, on: { color: wheat.light, intensity: 0.4 } },
   hemi: {
     off: { sky: forest.light, ground: forest.deep, intensity: 0.26 },
-    on: { sky: charcoal.white, ground: wheat.base, intensity: 0.9 },
+    on: { sky: charcoal.white, ground: wheat.base, intensity: 0.55 },
   },
-  environment: { off: 0.08, on: 0.85 },
+  /**
+   * الضوء الموجَّه من الفتحة السماوية (مصدر الظلال): قمر خافت والمصابيح مطفأة،
+   * وإضاءة علوية أقوى وهي مضاءة. الضوء المحيط منخفض عمداً ليبقى للظلال والتدرّج حضور،
+   * فالإضاءة المحيطة العالية هي ما يسطّح المشهد ويحرق الأسطح الفاتحة.
+   */
+  sun: { off: 0.42, on: 1.0 },
+  environment: { off: 0.08, on: 0.7 },
   /** ما يتبقى من توهّج عدسة المصباح وهو مطفأ (زجاج معتم لا أسود تام) */
   glowOff: 0.05,
   /** سطوع شاشات المشاريع في وضع السكون */
@@ -57,7 +63,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
  * يُستدعى كل إطار أثناء الانتقال، فتخفت المصابيح أو تتوهّج تدريجياً.
  */
 export function applyLook(scene: Scene, k: number) {
-  const { ambient, hemi, environment, glowOff } = lighting;
+  const { ambient, hemi, environment, glowOff, sun } = lighting;
 
   for (const { material, base } of lampGlow) material.color.copy(base).multiplyScalar(glowOff + (1 - glowOff) * k);
   mats.wash.opacity = lighting.wash * k;
@@ -74,6 +80,8 @@ export function applyLook(scene: Scene, k: number) {
       h.color.lerpColors(color(hemi.off.sky), color(hemi.on.sky), k);
       h.groundColor.lerpColors(color(hemi.off.ground), color(hemi.on.ground), k);
       h.intensity = mix(hemi.off.intensity, hemi.on.intensity, k);
+    } else if (object.name === 'sun') {
+      light.intensity = mix(sun.off, sun.on, k);
     } else if (object.userData.lamp) {
       // مصباح حقيقي: شدته الأصلية مضروبة في نسبة الإضاءة — ينطفئ تماماً عند 0
       // الشدة الأصلية تُحفظ لكل مصباح على حدة (كائن userData مشترك بين المصابيح فلا يصلح للتخزين)

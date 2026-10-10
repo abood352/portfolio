@@ -54,30 +54,9 @@ function CeilingSpot({ from, to, intensity = 55, angle = 0.75, fixture = true }:
   );
 }
 
-/** ثريا معلّقة: قفص ذهبي حول مصباح، مع ضوء نقطي حقيقي يملأ ما حولها. */
+/** ضوء الثريا المعلّقة (جسم الفانوس نفسه في hall.glb). */
 function Pendant({ position, intensity = 16 }: { position: [number, number, number]; intensity?: number }) {
-  const drop = H - position[1];
-  return (
-    <group position={position}>
-      <mesh position-y={drop / 2 + 0.2} material={mats.gold}>
-        <cylinderGeometry args={[0.01, 0.01, drop - 0.4, 6]} />
-      </mesh>
-      <mesh position-y={0.24} material={mats.gold}>
-        <coneGeometry args={[0.16, 0.14, 8]} />
-      </mesh>
-      <mesh material={mats.bulb}>
-        <sphereGeometry args={[0.11, 16, 12]} />
-      </mesh>
-      <mesh rotation-y={Math.PI / 4}>
-        <octahedronGeometry args={[0.26]} />
-        <meshBasicMaterial color={wheat.base} wireframe toneMapped={false} />
-      </mesh>
-      <mesh position-y={-0.3} material={mats.gold}>
-        <octahedronGeometry args={[0.045]} />
-      </mesh>
-      <pointLight color={wheat.light} intensity={intensity} distance={11} decay={1.8} userData={lamp} />
-    </group>
-  );
+  return <pointLight position={position} color={wheat.light} intensity={intensity} distance={11} decay={1.8} userData={lamp} />;
 }
 
 export function Lighting() {
@@ -86,12 +65,12 @@ export function Lighting() {
   return (
     <>
       {/* خريطة انعكاسات مولَّدة محلياً (دون تحميل HDR خارجي) لإحياء المعادن والأرضية المصقولة */}
-      <EnvMap resolution={64} frames={1} background={false}>
+      <EnvMap resolution={high ? 256 : 64} frames={1} background={false}>
         <color attach="background" args={[forest.deep]} />
         <Lightformer form="rect" intensity={3} color={wheat.light} position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[6, 10, 1]} />
         <Lightformer form="rect" intensity={1.2} color={wheat.base} position={[0, 2, -9]} scale={[12, 3, 1]} />
-        <Lightformer form="rect" intensity={1} color={forest.light} position={[-8, 2, 0]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
-        <Lightformer form="rect" intensity={1} color={forest.light} position={[8, 2, 0]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} />
+        <Lightformer form="rect" intensity={1.1} color={wheat.light} position={[-8, 2, 0]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
+        <Lightformer form="rect" intensity={0.8} color={wheat.light} position={[8, 2, 0]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} />
       </EnvMap>
 
       {/* ضوء محيط/منعكس: خافت مائل للأخضر والمصابيح مطفأة، دافئ ومرتفع وهي مضاءة */}
@@ -100,7 +79,8 @@ export function Lighting() {
 
       {/* ضوء القمر من الفتحة السماوية — ثابت لا يتأثر بالمفتاح، وهو مصدر الظلال */}
       <directionalLight
-        position={[skylight.x + 2.2, 12, skylight.z + 1.5]}
+        name="sun"
+        position={[skylight.x + 3.4, 12, skylight.z + 2.6]}
         color={wheat.light}
         intensity={0.42}
         castShadow={high}

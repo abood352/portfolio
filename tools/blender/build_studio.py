@@ -18,11 +18,15 @@ Everything else is joined per material to keep draw calls low.
 """
 
 import math
+import os
+import re
 import sys
 import traceback
+import xml.etree.ElementTree as ET
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
@@ -111,7 +115,80 @@ def make_materials():
     material("LED_Gold", "wheat", rough=0.4, emit="wheat", emit_strength=3.0)
     material("LED_Red", "umber_light", rough=0.4, emit="umber_light", emit_strength=5.0)
     material("LED_White", "ivory", rough=0.4, emit="ivory", emit_strength=2.4)
+    for key, color in (("RGB_Red", "#ff4268"), ("RGB_Green", "#36f9a0"), ("RGB_Blue", "#438aff"), ("RGB_Violet", "#bd58ff")):
+        PALETTE[key] = color
+        material(key, key, rough=0.35, emit=key, emit_strength=2.4)
     material("Screen", "charcoal_deep", rough=0.2)
+    material("Oak", "wheat", rough=0.42, coat=0.18)
+    material("Thread", "wheat_deep", rough=0.9)
+    material("Coffee", "umber", rough=0.22)
+    # Image textures survive glTF export; Blender-only procedural nodes do not.
+    for key in ("FabricWhite", "FabricGreen", "FabricDark", "Rubber", "Aluminium", "Oak"):
+        add_surface_maps(key)
+    for key in ("LED_Green", "LED_Gold", "LED_Red", "LED_White"):
+        MATS[key].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value *= 0.55
+
+
+def add_surface_maps(key):
+    """Deterministic, tileable PBR maps with physically sized UV projection."""
+    size = 256
+    y, x = np.mgrid[0:size, 0:size] / size
+    rng = np.random.default_rng(42)
+    if key == 'Oak':
+        phase = x * math.tau * 18 + np.sin(y * math.tau * 2) * 1.4 + np.sin(y * math.tau * 5) * 0.35
+        height = np.sin(phase) * 0.4 + np.sin(phase * 3) * 0.15
+        base = np.array(rgba('wheat')[:3])
+        color = np.clip(base[None, None, :] * (1 + height[:, :, None] * 0.18), 0, 1)
+        roughness = 0.43 + height * 0.06
+        strength = 0.15
+    elif key == 'Aluminium':
+        height = np.sin(y * math.tau * 96) * 0.25 + rng.random((size, size)) * 0.1
+        color = None
+        roughness = 0.3 + height * 0.12
+        strength = 0.1
+    else:
+        height = (np.sin(x * math.tau * 32) * np.cos(y * math.tau * 32) * 0.4
+                  + np.sin(y * math.tau * 64) * 0.15)
+        color = None
+        roughness = 0.86 + height * 0.08
+        strength = 0.3 if key.startswith('Fabric') else 0.18
+    nodes, links = MATS[key].node_tree.nodes, MATS[key].node_tree.links
+    bsdf = nodes.get('Principled BSDF')
+
+    def image_node(suffix, pixels, data=True):
+        image = bpy.data.images.new(key + '_' + suffix, width=size, height=size, alpha=False)
+        if data:
+            image.colorspace_settings.name = 'Non-Color'
+        image.pixels.foreach_set(np.asarray(pixels, dtype=np.float32).ravel())
+        image.pack()
+        node = nodes.new('ShaderNodeTexImage')
+        node.image = image
+        node.interpolation = 'Linear'
+        return node
+
+    packed = np.ones((size, size, 4))
+    packed[:, :, 1] = roughness
+    packed[:, :, 2] = bsdf.inputs['Metallic'].default_value
+    orm = image_node('ORM', packed)
+    separate = nodes.new('ShaderNodeSeparateColor')
+    links.new(orm.outputs['Color'], separate.inputs['Color'])
+    links.new(separate.outputs['Green'], bsdf.inputs['Roughness'])
+    links.new(separate.outputs['Blue'], bsdf.inputs['Metallic'])
+    dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * strength
+    dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * strength
+    normal = np.stack((-dx, -dy, np.ones_like(dx)), axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    pixels = np.ones((size, size, 4))
+    pixels[:, :, :3] = normal * 0.5 + 0.5
+    normal_map = nodes.new('ShaderNodeNormalMap')
+    links.new(image_node('Normal', pixels).outputs['Color'], normal_map.inputs['Color'])
+    links.new(normal_map.outputs['Normal'], bsdf.inputs['Normal'])
+    if color is not None:
+        pixels = np.ones((size, size, 4))
+        # Encode linear palette values as sRGB for the base-color image.
+        pixels[:, :, :3] = np.where(color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055)
+        links.new(image_node('Color', pixels, data=False).outputs['Color'], bsdf.inputs['Base Color'])
+        bsdf.inputs['Base Color'].default_value = (1, 1, 1, 1)
 
 
 # ───────────────────────── modelling helpers ─────────────────────────
@@ -322,6 +399,80 @@ def star8(name, radius, loc, mat="Gold", thickness=0.006, depth=0.006, rot=(0, 0
                 bar.rotation_euler = Euler((0, -(a + math.pi / 2), 0))
 
 
+def eagle_badge(name, width, loc, rot=(0, 0, 0)):
+    """Raised emblem from the actual supplied SVG, including its three stars."""
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'brand', 'eagle.svg')
+    root = ET.parse(path).getroot()
+    contours = []
+    for element in root.findall('.//{http://www.w3.org/2000/svg}g/{http://www.w3.org/2000/svg}path'):
+        transform = [float(n) for n in re.findall(r'[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', element.get('transform'))]
+        a, b, c, d, tx, ty = transform
+        tokens = re.findall(r'[a-zA-Z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', element.get('d'))
+        i, command, current, start, points = 0, None, Vector((0, 0)), Vector((0, 0)), []
+        def finish_contour():
+            if points:
+                contours.append([(a * p.x + c * p.y + tx, -(b * p.x + d * p.y + ty)) for p in points])
+        while i < len(tokens):
+            if tokens[i].isalpha():
+                command = tokens[i]
+                i += 1
+            relative = command.islower()
+            op = command.upper()
+            if op == 'Z':
+                finish_contour()
+                points = []
+                current = start.copy()
+                command = None
+                continue
+            count = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'C': 6}[op]
+            values = [float(n) for n in tokens[i:i + count]]
+            i += count
+            if op in ('M', 'L'):
+                target = Vector(values)
+                if relative:
+                    target += current
+                if op == 'M':
+                    finish_contour()
+                    points = []
+                    start = target.copy()
+                    command = 'l' if relative else 'L'
+                current = target
+                points.append(current.copy())
+            elif op in ('H', 'V'):
+                axis = 0 if op == 'H' else 1
+                current[axis] = values[0] + (current[axis] if relative else 0)
+                points.append(current.copy())
+            else:
+                p1, p2, end = (Vector(values[j:j + 2]) for j in (0, 2, 4))
+                if relative:
+                    p1 += current
+                    p2 += current
+                    end += current
+                for step in range(1, 9):
+                    t = step / 8
+                    points.append((1-t)**3 * current + 3*(1-t)**2*t*p1 + 3*(1-t)*t*t*p2 + t**3*end)
+                current = end
+        finish_contour()
+    all_points = [p for contour in contours for p in contour]
+    xmin, xmax = min(p[0] for p in all_points), max(p[0] for p in all_points)
+    ymin, ymax = min(p[1] for p in all_points), max(p[1] for p in all_points)
+    scale = width / (xmax - xmin)
+    curve = bpy.data.curves.new(name, 'CURVE')
+    curve.dimensions = '2D'
+    curve.fill_mode = 'BOTH'
+    curve.extrude = 0.00045
+    for contour in contours:
+        spline = curve.splines.new('POLY')
+        spline.points.add(len(contour) - 1)
+        for point, (x, y) in zip(spline.points, contour):
+            point.co = ((x - (xmin + xmax)/2)*scale, (y - (ymin + ymax)/2)*scale, 0, 1)
+        spline.use_cyclic_u = True
+    badge = bpy.data.objects.new(name, curve)
+    badge.location = loc
+    badge.rotation_euler = Euler(rot)
+    link(badge, 'Gold')
+
+
 def fan(name, radius, loc, rot, ring="LED_Green"):
     """Cooling fan: frame, LED ring and a nine-blade rotor that the app spins."""
     with Assembly(name + "_mount", loc):
@@ -420,7 +571,7 @@ def build_shell():
 
 def build_desk():
     top = [(-2.3, 0.62), (-2.3, -0.3), (-1.85, -0.62), (1.85, -0.62), (2.3, -0.3), (2.3, 0.62)]
-    prism("desk_top", top, 0.045, (0, 0, DESK_H - 0.045), "Lacquer", bevel=0.01, segments=3)
+    prism("desk_top", top, 0.045, (0, 0, DESK_H - 0.045), "Oak", bevel=0.006, segments=4)
     # steel frame under the top
     for y in (-0.42, 0.45):
         rbox(f"desk_rail_{y}", (4.1, 0.04, 0.05), (0, y, DESK_H - 0.07), "Graphite", bevel=0.004)
@@ -468,12 +619,17 @@ def monitor(name, width, height, loc, rot_z):
         rbox(name + "_chin", (0.06, 0.004, 0.006), (0, -0.012, -height / 2 - 0.006), "LED_White", bevel=0.0)
         rbox(name + "_vesa", (0.12, 0.016, 0.12), (0, 0.055, 0), "Aluminium", bevel=0.004)
         screen("Screen_" + name[-1].upper(), width, height, (0, -0.0125, 0))
+        for i in range(12):
+            rbox(name + '_vent', (0.004, 0.002, 0.065), ((i - 5.5) * 0.018, 0.049, height * 0.12), 'Rubber', bevel=0.001)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                cyl(name + '_vesa_screw', 0.004, 0.003, (sx * 0.045, 0.065, sz * 0.045), 'Graphite', rot=(math.pi / 2, 0, 0), verts=12)
 
 
 def build_monitors():
     base_z = DESK_H + 0.104
     centre_z = base_z + 0.62
-    monitor("mon_c", 1.6, 0.9, (0, 0.3, centre_z), 0.0)
+    monitor("mon_c", 1.4, 0.7875, (0, 0.3, centre_z), 0.0)
     # centre stand: neck, hinge and a V-shaped foot
     rbox("stand_neck", (0.09, 0.03, 0.5), (0, 0.365, base_z + 0.3), "Aluminium", bevel=0.01)
     cyl("stand_hinge", 0.03, 0.12, (0, 0.36, centre_z - 0.06), "Graphite", rot=(0, math.pi / 2, 0), verts=20)
@@ -481,15 +637,15 @@ def build_monitors():
         foot = rbox(f"stand_foot_{side}", (0.42, 0.07, 0.016), (side * 0.17, 0.3, base_z + 0.008), "Aluminium", bevel=0.006)
         foot.rotation_euler = Euler((0, 0, side * 0.42))
     # light bar on top of the centre monitor
-    cyl("lightbar", 0.014, 0.6, (0, 0.27, centre_z + 0.48), "Graphite", rot=(0, math.pi / 2, 0), verts=16)
-    rbox("lightbar_led", (0.54, 0.006, 0.006), (0, 0.262, centre_z + 0.468), "LED_White", bevel=0.0)
-    rbox("lightbar_clip", (0.08, 0.05, 0.02), (0, 0.3, centre_z + 0.468), "Graphite", bevel=0.005)
+    cyl("lightbar", 0.014, 0.6, (0, 0.27, centre_z + 0.421), "Graphite", rot=(0, math.pi / 2, 0), verts=16)
+    rbox("lightbar_led", (0.54, 0.006, 0.006), (0, 0.262, centre_z + 0.409), "LED_White", bevel=0.0)
+    rbox("lightbar_clip", (0.08, 0.05, 0.02), (0, 0.3, centre_z + 0.409), "Graphite", bevel=0.005)
 
     # side monitors on gas-spring arms, angled toward the seat
     for side, key in ((-1, "l"), (1, "r")):
         x, y = side * 1.3, 0.06
         rot = -side * 0.52
-        monitor("mon_" + key, 1.0, 0.57, (x, y, centre_z), rot)
+        monitor("mon_" + key, 1.3, 0.73125, (x, y, centre_z), rot)
         pole = (side * 0.92, 0.52, 0)
         cyl(f"arm_pole_{key}", 0.022, 0.7, (pole[0], pole[1], DESK_H + 0.35), "Aluminium", verts=18)
         rbox(f"arm_clamp_{key}", (0.09, 0.11, 0.05), (pole[0], pole[1] + 0.03, DESK_H + 0.005), "Graphite", bevel=0.008)
@@ -527,6 +683,8 @@ def build_keyboard():
                 kw = w * u - gap
                 accent = (r == 0 and c == 0) or (r == 2 and c == len(row) - 1)
                 mat = "LED_Gold" if accent else ("KeyDark" if (w != 1.0 and w < 6) else "KeyWhite")
+                rgb = ("RGB_Red", "RGB_Violet", "RGB_Blue", "RGB_Green")[min(3, int((x + width / 2) / width * 4))]
+                rbox("kb_rgb_light", (kw + 0.0006, u - gap + 0.0006, 0.003), (x + w * u / 2, y, 0.0245), rgb, bevel=0.0008)
                 # tapered keycap: top face smaller than the base
                 bm = bmesh.new()
                 bmesh.ops.create_cube(bm, size=1.0)
@@ -538,14 +696,6 @@ def build_keyboard():
                 x += w * u
         for sx in (-1, 1):
             cyl(f"kb_foot_{sx}", 0.008, 0.006, (sx * (width / 2 - 0.02), 0.035, 0.0), "Rubber", verts=12)
-    # coiled keyboard cable to the grommet
-    coil = [(-0.12, -0.2, DESK_H + 0.03), (-0.22, -0.1, DESK_H + 0.012)]
-    for i in range(22):
-        a = i * 1.15
-        coil.append((-0.28 - i * 0.012, -0.02 + math.cos(a) * 0.014, DESK_H + 0.018 + math.sin(a) * 0.012))
-    coil += [(-0.7, 0.12, DESK_H + 0.01), (-0.9, 0.38, DESK_H + 0.01), (-0.95, 0.5, DESK_H - 0.02)]
-    tube("kb_cable", coil, 0.0035, "FabricGreen")
-    cyl("kb_plug", 0.006, 0.03, (-0.22, -0.1, DESK_H + 0.012), "Gold", rot=(0, math.pi / 2, 0.9), verts=12)
 
 
 def build_mouse_and_pad():
@@ -612,23 +762,6 @@ def build_microphone():
 
 
 def build_accessories():
-    # speakers on the riser
-    for side in (-1, 1):
-        with Assembly(f"speaker_{side}", (side * 0.52, 0.2, DESK_H + 0.104), side * -0.25, scale=1.2):
-            rbox("spk_box", (0.12, 0.13, 0.2), (0, 0, 0.1), "Lacquer", bevel=0.014, segments=3)
-            for z, r in ((0.065, 0.04), (0.15, 0.022)):
-                cyl("spk_ring", r + 0.006, 0.006, (0, -0.066, z), "Aluminium", rot=(math.pi / 2, 0, 0), verts=24)
-                cyl("spk_cone", r, 0.008, (0, -0.068, z), "Rubber", rot=(math.pi / 2, 0, 0), radius_top=r * 0.3, verts=24)
-            rbox("spk_led", (0.1, 0.004, 0.004), (0, -0.066, 0.006), "LED_Green", bevel=0.0)
-    # macro pad with lit keys
-    with Assembly("macropad", (-0.7, -0.06, DESK_H + 0.004), 0.2, scale=1.5):
-        wedge = [(-0.06, 0.0), (0.06, 0.0), (0.06, 0.038), (-0.06, 0.018)]
-        prism("macro_body", wedge, 0.16, (-0.08, 0, 0), "Graphite", bevel=0.004, rot=(math.pi / 2, 0, math.pi / 2))
-        colours = ["LED_Green", "LED_Gold", "LED_White", "LED_Red", "LED_Green"]
-        for r in range(3):
-            for c in range(5):
-                key = rbox("macro_key", (0.024, 0.024, 0.006), (-0.06 + c * 0.03, -0.035 + r * 0.03, 0.022 + r * 0.005), colours[(r + c) % 5], bevel=0.003)
-                key.rotation_euler = Euler((math.radians(9.5), 0, 0))
     # phone on a stand
     with Assembly("phone", (0.86, -0.02, DESK_H), -0.3, scale=1.4):
         rbox("phone_base", (0.09, 0.07, 0.008), (0, 0, 0.004), "Aluminium", bevel=0.003)
@@ -639,11 +772,14 @@ def build_accessories():
     lathe("mug", [(0.0, 0.0), (0.036, 0.0), (0.04, 0.012), (0.042, 0.1), (0.038, 0.1), (0.036, 0.014), (0.0, 0.012)], (-0.78, -0.42, DESK_H), "Lacquer", steps=28)
     torus("mug_handle", 0.026, 0.006, (-0.825, -0.42, DESK_H + 0.055), "Lacquer", rot=(math.pi / 2, 0, 0), major_segments=20, minor_segments=8)
     cyl("mug_coaster", 0.052, 0.004, (-0.78, -0.42, DESK_H + 0.002), "Gold", verts=24)
+    cyl('coffee_surface', 0.036, 0.001, (-0.78, -0.42, DESK_H + 0.083), 'Coffee', verts=40)
     # plant
     lathe("pot", [(0.0, 0.0), (0.06, 0.0), (0.085, 0.14), (0.078, 0.14), (0.056, 0.012), (0.0, 0.012)], (-2.05, 0.32, DESK_H), "Lacquer", steps=28)
     for i in range(9):
         a = i * 2.4
-        ico(f"leaf_{i}", 0.07, (-2.05 + math.cos(a) * 0.05, 0.32 + math.sin(a) * 0.05, DESK_H + 0.2 + (i % 3) * 0.06), "Foliage", scale=(0.5, 0.9, 1.5), rot=(math.cos(a) * 0.5, math.sin(a) * 0.5, a))
+        tip = (-2.05 + math.cos(a) * 0.05, 0.32 + math.sin(a) * 0.05, DESK_H + 0.2 + (i % 3) * 0.06)
+        tube(f'plant_stem_{i}', [(-2.05, 0.32, DESK_H + 0.13), tip], 0.002, 'Foliage')
+        sphere(f"leaf_{i}", 0.07, tip, "Foliage", scale=(0.32, 0.65, 1.5), rot=(math.cos(a) * 0.5, math.sin(a) * 0.5, a))
     # vertical RGB light bars at the back corners
     for side, mat in ((-1, "LED_Green"), (1, "LED_Gold")):
         cyl(f"bar_base_{side}", 0.04, 0.012, (side * 2.12, 0.46, DESK_H + 0.006), "Graphite", verts=20)
@@ -660,7 +796,11 @@ def build_accessories():
 
 def build_pc():
     w, d, h = 0.5, 0.23, 0.52  # length (X), width (Y), height (Z); glass faces -Y
-    with Assembly("pc", (1.88, -0.16, DESK_H + 0.018), 0.3, scale=1.3):
+    # Dedicated side stand keeps the case visible and clear of the right screen.
+    rbox("pc_stand_top", (0.78, 0.72, 0.035), (2.68, -0.22, DESK_H - 0.0175), "Oak", bevel=0.008)
+    for dx in (-0.31, 0.31):
+        rbox("pc_stand_leg", (0.04, 0.58, DESK_H - 0.035), (2.68 + dx, -0.22, (DESK_H - 0.035) / 2), "Lacquer", bevel=0.008)
+    with Assembly("pc", (2.68, -0.22, DESK_H + 0.018), 0.3, scale=1.1):
         for sx in (-1, 1):
             for sy in (-1, 1):
                 cyl("pc_foot", 0.016, 0.014, (sx * (w / 2 - 0.04), sy * (d / 2 - 0.03), -0.007), "Rubber", verts=14)
@@ -676,7 +816,7 @@ def build_pc():
         # front panel vents and a gold star badge
         for i in range(9):
             rbox("pc_vent", (0.004, d * 0.7, 0.006), (w / 2 + 0.001, 0, 0.09 + i * 0.04), "Graphite", bevel=0.0)
-        star8("pc_badge", 0.03, (w / 2 - 0.05, -d / 2 - 0.004, h - 0.06), "Gold", thickness=0.003, depth=0.002)
+        eagle_badge('pc_eagle', 0.12, (0, -d / 2 - 0.004, 0.067), rot=(math.pi / 2, 0, 0))
         # PSU shroud
         rbox("pc_shroud", (w - 0.03, d - 0.03, 0.1), (0, 0.004, 0.064), "Graphite", bevel=0.006)
         rbox("pc_shroud_led", (w - 0.06, 0.004, 0.004), (0, -d / 2 + 0.022, 0.115), "LED_Green", bevel=0.0)
@@ -750,6 +890,11 @@ def build_chair():
         rbox("ch_seat_shell", (0.54, 0.52, 0.06), (0, 0.02, 0.47), "Lacquer", bevel=0.022, segments=3)
         rbox("ch_seat_pad", (0.42, 0.46, 0.08), (0, 0.03, 0.525), "FabricWhite", bevel=0.032, segments=4)
         rbox("ch_seat_stripe", (0.1, 0.4, 0.082), (0, 0.03, 0.526), "FabricGreen", bevel=0.03, segments=3)
+        # Upholstery piping and double seams, sized in millimetres.
+        tube('seat_piping', [(-0.18, -0.17, 0.56), (-0.19, 0.19, 0.56), (0.19, 0.19, 0.56), (0.18, -0.17, 0.56)], 0.0015, 'Thread')
+        for side in (-1, 1):
+            for i in range(22):
+                rbox('seat_stitch', (0.001, 0.005, 0.001), (side * 0.065, -0.14 + i * 0.015, 0.568), 'Thread', bevel=0.0)
         for side in (-1, 1):
             bolster = rbox(f"ch_bolster_{side}", (0.085, 0.46, 0.11), (side * 0.25, 0.03, 0.535), "Lacquer", bevel=0.03, segments=4)
             bolster.rotation_euler = Euler((0, side * 0.3, 0))
@@ -760,13 +905,16 @@ def build_chair():
             prism("ch_back_shell", shell, 0.06, (0, 0, -0.03), "Lacquer", bevel=0.02, segments=3)
             pad = [(x * 0.74, 0.07 + y * 0.84) for x, y in shell]
             prism("ch_back_pad", pad, 0.04, (0, 0, -0.06), "FabricWhite", bevel=0.016, segments=3)
+            for side in (-1, 1):
+                tube('back_seam', [(side * 0.16, 0.13, -0.061), (side * 0.18, 0.35, -0.061), (side * 0.17, 0.65, -0.061)], 0.0015, 'Thread')
             rbox("ch_back_stripe", (0.09, 0.62, 0.044), (0, 0.42, -0.042), "FabricGreen", bevel=0.014, segments=3)
             rbox("ch_head", (0.27, 0.15, 0.075), (0, 0.84, -0.085), "FabricGreen", bevel=0.034, segments=4)
             rbox("ch_lumbar", (0.34, 0.15, 0.075), (0, 0.22, -0.08), "FabricGreen", bevel=0.034, segments=4)
             for side in (-1, 1):
                 rbox(f"ch_wing_slot_{side}", (0.05, 0.11, 0.07), (side * 0.19, 0.7, 0.0), "Graphite", bevel=0.016)
                 rbox(f"ch_edge_led_{side}", (0.006, 0.42, 0.006), (side * 0.262, 0.26, 0.034), "LED_Green", bevel=0.0)
-            star8("ch_star", 0.05, (0, 0.6, 0.033), "Gold", thickness=0.005, depth=0.003, rot=(-math.pi / 2, 0, 0))
+            eagle_badge('chair_eagle_back', 0.18, (0, 0.59, 0.032))
+            eagle_badge('chair_eagle_headrest', 0.13, (0, 0.84, -0.1235), rot=(0, math.pi, 0))
         rbox("ch_hinge", (0.5, 0.06, 0.07), (0, -0.23, 0.5), "Graphite", bevel=0.016)
         # adjustable armrests
         for side in (-1, 1):
@@ -856,6 +1004,20 @@ def join_by_material():
         obj.select_set(True)
     bpy.context.view_layer.objects.active = static[0]
     bpy.ops.object.convert(target="MESH")  # applies modifiers, converts curves
+    # Box projection in physical units: stable texel density across large and
+    # small parts, including prisms whose original mesh has no UV coordinates.
+    for obj in static:
+        key = obj.data.materials[0].name if obj.data.materials else ''
+        if key not in ('Oak', 'Aluminium', 'Rubber', 'FabricWhite', 'FabricGreen', 'FabricDark'):
+            continue
+        uv = obj.data.uv_layers.active or obj.data.uv_layers.new(name='UVMap')
+        scale = 1.4 if key == 'Oak' else 5.0
+        for polygon in obj.data.polygons:
+            axis = max(range(3), key=lambda i: abs(polygon.normal[i]))
+            axes = ((1, 2), (0, 2), (0, 1))[axis]
+            for loop_index in polygon.loop_indices:
+                co = obj.data.vertices[obj.data.loops[loop_index].vertex_index].co
+                uv.data[loop_index].uv = (co[axes[0]] * scale, co[axes[1]] * scale)
     groups = {}
     for obj in static:
         key = obj.data.materials[0].name if obj.data.materials else "None"
@@ -945,7 +1107,7 @@ def main():
     build_keyboard()
     build_mouse_and_pad()
     build_headset()
-    build_microphone()
+    # Wireless desk setup: microphone omitted.
     build_accessories()
     build_pc()
     build_chair()
@@ -972,16 +1134,20 @@ def main():
         export_animations=False,
     )
     log("exported", OUT_PATH)
-
-
-try:
-    main()
     if PREVIEW_DIR:
-        render_previews()
-    log("STATUS OK")
-except Exception:
-    log("STATUS FAILED")
-    log(traceback.format_exc())
-finally:
-    with open(LOG_PATH, "w", encoding="utf-8") as f:
-        f.write("\n".join(LOG) + "\n")
+        os.makedirs(PREVIEW_DIR, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(PREVIEW_DIR, 'studio.blend'))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+        if PREVIEW_DIR:
+            render_previews()
+        log("STATUS OK")
+    except Exception:
+        log("STATUS FAILED")
+        log(traceback.format_exc())
+    finally:
+        with open(LOG_PATH, "w", encoding="utf-8") as f:
+            f.write("\n".join(LOG) + "\n")

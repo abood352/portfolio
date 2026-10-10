@@ -2,6 +2,7 @@ import { scenes } from '../config/camera';
 import { contactLinks, contentIsDraft, profile } from '../data/profile';
 import { motion, scrollApi, setSimpleMode, toggleTheme, useStore } from '../store/useStore';
 import styles from './ui.module.css';
+import { EagleMark } from './EagleMark';
 
 const projectsScene = scenes.findIndex((s) => s.id === 'projects');
 const contactScene = scenes.findIndex((s) => s.id === 'contact');
@@ -23,14 +24,14 @@ export function UIOverlay() {
   };
 
   return (
-    <div className={`${styles.overlay} ${entered && !modalOpen ? styles.overlayOn : ''} ${clean ? styles.clean : ''}`} inert={modalOpen || !entered}>
+    <div className={`${styles.overlay} ${scene === 0 ? styles.entranceOverlay : styles.interiorOverlay} ${entered && !modalOpen ? styles.overlayOn : ''} ${clean ? styles.clean : ''}`} inert={clean || modalOpen || !entered}>
       {/* تجوّل حر: يخفي كل نصوص الواجهة ويبقى هذا الزر وحده لإعادتها */}
       <button
         className={styles.cleanToggle}
-        onClick={() => set({ cleanView: !clean })}
+        onClick={() => set({ cleanView: !clean, hoveredSkill: null })}
         aria-pressed={clean}
         aria-label={clean ? 'إظهار نصوص الواجهة' : 'تجوّل حر: إخفاء نصوص الواجهة'}
-        title={clean ? 'إظهار النصوص' : 'تجوّل حر'}
+        title="تجوّل حر: الأسهم للحركة، Shift للتسريع، السحب للدوران والعجلة للزووم. Esc أو نقرتان للعودة"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
@@ -40,10 +41,7 @@ export function UIOverlay() {
       </button>
       <header className={styles.header}>
         <button className={styles.brand} onClick={() => go(0)} aria-label="العودة إلى المدخل">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <rect x="22" y="22" width="56" height="56" />
-            <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
-          </svg>
+          <EagleMark />
           <span>
             <strong>{profile.name}</strong>
             <small>{profile.role}</small>

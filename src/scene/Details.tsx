@@ -1,4 +1,8 @@
-import { anchors, arcade, half, iwan, room, vestibule, type ArcadeOpening } from '../config/room';
+import { useRef } from 'react';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Group, MathUtils } from 'three';
+import { half, room, vestibule } from '../config/room';
+import { motion, useStore } from '../store/useStore';
 import { mats } from './materials';
 
 /**
@@ -6,94 +10,8 @@ import { mats } from './materials';
  * كلها مجسمات بسيطة بخامات مشتركة، ومواضعها مشتقة من مخطط الغرفة في config/room.ts.
  */
 
-const A = arcade.depth;
 const H = room.height;
 const faceZ = half.z + room.wall;
-
-/** مراكز الأكتاف الواقعة بين فتحتين متجاورتين في الرواق */
-function piers(openings: readonly ArcadeOpening[]) {
-  const sorted = [...openings].sort((a, b) => a.center - b.center);
-  return sorted.slice(1).map((o, i) => (sorted[i].center + sorted[i].width / 2 + o.center - o.width / 2) / 2);
-}
-
-/** شمعدان جداري: ذراع ذهبية وغطاء مخروطي ومصباح يتبع مفتاح الإضاءة. */
-function Sconce({ position, rotationY }: { position: [number, number, number]; rotationY: number }) {
-  return (
-    <group position={position} rotation-y={rotationY}>
-      <mesh position-z={0.02} material={mats.gold}>
-        <boxGeometry args={[0.12, 0.34, 0.04]} />
-      </mesh>
-      <mesh position={[0, -0.06, 0.12]} material={mats.gold}>
-        <boxGeometry args={[0.03, 0.03, 0.2]} />
-      </mesh>
-      <mesh position={[0, 0.02, 0.22]} material={mats.gold}>
-        <cylinderGeometry args={[0.07, 0.035, 0.1, 8]} />
-      </mesh>
-      <mesh position={[0, 0.13, 0.22]} material={mats.bulb}>
-        <sphereGeometry args={[0.06, 12, 10]} />
-      </mesh>
-    </group>
-  );
-}
-
-function Vase({ position, tall = false }: { position: [number, number, number]; tall?: boolean }) {
-  return (
-    <group position={position}>
-      <mesh position-y={tall ? 0.19 : 0.12} material={tall ? mats.gold : mats.umber} castShadow>
-        <cylinderGeometry args={[tall ? 0.06 : 0.09, tall ? 0.09 : 0.06, tall ? 0.38 : 0.24, 10]} />
-      </mesh>
-      <mesh position-y={tall ? 0.52 : 0.36} material={mats.foliage} castShadow>
-        <icosahedronGeometry args={[tall ? 0.16 : 0.14, 0]} />
-      </mesh>
-    </group>
-  );
-}
-
-/** مصطبة المحراب تتحول إلى مجلس: وسادة جلوس ومزهرية. */
-function NicheSeat({ opening, side }: { opening: ArcadeOpening; side: -1 | 1 }) {
-  const x = side * (half.x - A / 2);
-  const isScreenNiche = side === -1 && opening.center === anchors.about.z;
-  const end = opening.width / 2 - 0.32;
-  return (
-    <group position={[x, 0.56, opening.center]}>
-      {!isScreenNiche && (
-        <mesh position={[-side * 0.03, 0.045, -0.15]} material={mats.umber} castShadow>
-          <boxGeometry args={[0.4, 0.09, opening.width * 0.52]} />
-        </mesh>
-      )}
-      <Vase position={[-side * 0.02, 0, end]} tall={isScreenNiche} />
-      {isScreenNiche && <Vase position={[-side * 0.02, 0, -end]} tall />}
-    </group>
-  );
-}
-
-/** حواجز المعرض أمام جدار المشاريع: أعمدة ذهبية يصل بينها حبل مخملي. */
-function Stanchions() {
-  const z = -half.z + 1.55;
-  const xs = [-6, -3.6, -1.2, 1.2, 3.6, 6];
-  return (
-    <group position-z={z}>
-      {xs.map((x) => (
-        <group key={x} position-x={x}>
-          <mesh position-y={0.015} material={mats.gold}>
-            <cylinderGeometry args={[0.14, 0.15, 0.03, 16]} />
-          </mesh>
-          <mesh position-y={0.45} material={mats.gold} castShadow>
-            <cylinderGeometry args={[0.022, 0.022, 0.86, 8]} />
-          </mesh>
-          <mesh position-y={0.9} material={mats.gold}>
-            <sphereGeometry args={[0.045, 10, 8]} />
-          </mesh>
-        </group>
-      ))}
-      {xs.slice(1).map((x, i) => (
-        <mesh key={x} position={[(x + xs[i]) / 2, 0.78, 0]} material={mats.umber}>
-          <boxGeometry args={[x - xs[i] - 0.08, 0.035, 0.035]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 /** سجادة ممر من الدهليز نحو البحرة. */
 function Runner() {
@@ -118,24 +36,64 @@ function Runner() {
   );
 }
 
-/** مصراعا الباب الخشبيان مفتوحان إلى الخارج، بمسامير ذهبية. */
+/** مصراعان بمفصلات: التمرير يفتحهما عند الاقتراب ويغلقهما بعد العبور. */
 function DoorLeaves() {
   const height = room.door.straight + 0.5;
+  const width = room.door.width / 2 - 0.04;
+  const hinges = useRef<(Group | null)[]>([]);
+  const opening = useRef(0);
+  const manual = useRef<{ open: boolean; scroll: number } | null>(null);
+  useFrame(({ camera }, dt) => {
+    if (manual.current && Math.abs(motion.scroll - manual.current.scroll) > 0.003) manual.current = null;
+    const automatic = (1 - MathUtils.smoothstep(camera.position.z, faceZ + 2, faceZ + 6))
+      * MathUtils.smoothstep(camera.position.z, faceZ - 3.5, faceZ - 1.5);
+    const target = manual.current ? Number(manual.current.open) : automatic;
+    opening.current = useStore.getState().reducedMotion ? target : MathUtils.damp(opening.current, target, 5, Math.min(dt, 0.1));
+    hinges.current.forEach((hinge, index) => {
+      if (hinge) hinge.rotation.y = (index === 0 ? -1 : 1) * opening.current * Math.PI * 0.47;
+    });
+  });
+  const toggle = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    manual.current = { open: !(manual.current?.open ?? opening.current > 0.5), scroll: motion.scroll };
+  };
+  const hover = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation();
+    document.body.style.cursor = 'pointer';
+  };
   return (
     <>
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * (room.door.width / 2 - 0.04), 0, faceZ + 0.72]}>
-          <mesh position-y={(height + room.groundY) / 2} material={mats.umberDeep} castShadow>
-            <boxGeometry args={[0.07, height - room.groundY, 1.3]} />
+        <group key={s} ref={(group) => { hinges.current[s === -1 ? 0 : 1] = group; }} position={[s * width, 0, faceZ + 0.07]}>
+          <mesh position={[-s * width / 2, (height + room.groundY) / 2, 0]} material={mats.umberDeep} castShadow receiveShadow>
+            <boxGeometry args={[width, height - room.groundY, 0.09]} />
           </mesh>
           {[0.6, 1.5, 2.4].map((y) => (
-            <mesh key={y} position={[-s * 0.04, y, 0]} material={mats.gold}>
-              <boxGeometry args={[0.02, 0.06, 1.22]} />
+            <mesh key={y} position={[-s * width / 2, y, 0]} material={mats.gold}>
+              <boxGeometry args={[width - 0.10, 0.055, 0.104]} />
             </mesh>
           ))}
-          <mesh position={[-s * 0.05, 1.25, 0.5]} material={mats.gold}>
-            <torusGeometry args={[0.07, 0.014, 6, 16]} />
-          </mesh>
+          {[-1, 1].map((face) => (
+            <group key={face} position={[-s * (width - 0.22), 1.25, face * 0.065]} onClick={toggle} onPointerOver={hover} onPointerOut={() => { document.body.style.cursor = ''; }}>
+              <mesh material={mats.gold}>
+                <boxGeometry args={[0.16, 0.24, 0.015]} />
+              </mesh>
+              <mesh position={[0, 0.025, face * 0.027]} material={mats.gold}>
+                <torusGeometry args={[0.07, 0.014, 10, 24]} />
+              </mesh>
+              <mesh position={[0, -0.057, face * 0.011]} material={mats.metalDark}>
+                <circleGeometry args={[0.013, 16]} />
+              </mesh>
+              <mesh position={[0, -0.079, face * 0.013]} material={mats.metalDark}>
+                <boxGeometry args={[0.012, 0.032, 0.002]} />
+              </mesh>
+              {/* مساحة لمس أوسع من الحلقة؛ تعمل من داخل الباب وخارجه. */}
+              <mesh>
+                <boxGeometry args={[0.34, 0.38, 0.14]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
     </>
@@ -174,28 +132,8 @@ function CeilingBosses({ beams }: { beams: number[] }) {
 }
 
 export function Details() {
-  const westPiers = piers(arcade.west);
-  const eastPiers = piers(arcade.east);
   return (
     <group>
-      {westPiers.map((z) => (
-        <Sconce key={`w${z}`} position={[-half.x + A, 2.75, z]} rotationY={Math.PI / 2} />
-      ))}
-      {eastPiers.map((z) => (
-        <Sconce key={`e${z}`} position={[half.x - A, 2.75, z]} rotationY={-Math.PI / 2} />
-      ))}
-      {[-1, 1].map((s) => (
-        <Sconce key={s} position={[s * (iwan.halfWidth + (half.x - iwan.halfWidth) / 2), 2.75, -half.z + iwan.depth]} rotationY={0} />
-      ))}
-
-      {arcade.west.filter((o) => o.arch).map((o) => (
-        <NicheSeat key={`w${o.center}`} opening={o} side={-1} />
-      ))}
-      {arcade.east.filter((o) => o.arch).map((o) => (
-        <NicheSeat key={`e${o.center}`} opening={o} side={1} />
-      ))}
-
-      <Stanchions />
       <Runner />
       <CeilingBosses beams={[-8.2, -5.6, -3, -0.6, 5.6, 8]} />
       <DoorLeaves />

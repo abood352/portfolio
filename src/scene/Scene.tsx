@@ -1,18 +1,20 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { PerformanceMonitor } from '@react-three/drei';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, events, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { ACESFilmicToneMapping } from 'three';
+import { ACESFilmicToneMapping, Mesh } from 'three';
 import { cameraNodes, cameraSettings } from '../config/camera';
 import { half, room } from '../config/room';
 import { palette } from '../config/tokens';
 import { trackLoad, useStore } from '../store/useStore';
 import { AboutScreen } from './AboutScreen';
 import { CameraController } from './CameraController';
+import { FreeNavigation } from './FreeNavigation';
 import { ContactArea } from './ContactArea';
 import { Details } from './Details';
 import { Entrance } from './Entrance';
 import { Environment } from './Environment';
+import { Hall } from './Hall';
 import { Lighting } from './Lighting';
 import { ProjectGallery } from './ProjectGallery';
 import { SkillsBoard } from './SkillsBoard';
@@ -71,6 +73,24 @@ export function Scene() {
 
   return (
     <Canvas
+      events={(state) => ({
+        ...events(state),
+        filter: (hits, root) => {
+          // Include scenery without handlers: Fiber normally raycasts only interactive objects.
+          const blocker = root.raycaster.intersectObjects(root.scene.children, true).find((hit) => {
+            if (!(hit.object instanceof Mesh)) return false;
+            for (let object = hit.object; object; object = object.parent as Mesh) {
+              if (!object.visible) return false;
+            }
+            const materials = Array.isArray(hit.object.material)
+              ? [hit.object.material[hit.face?.materialIndex ?? 0]]
+              : [hit.object.material];
+            return materials.some((material) => material?.visible && material.opacity > 0 && material.depthWrite);
+          });
+          // Transparent touch targets remain clickable; decorative glows do not obstruct them.
+          return blocker ? hits.filter((hit) => hit.distance <= blocker.distance + 0.001) : hits;
+        },
+      })}
       shadows={high ? 'soft' : false}
       // الهواتف شاشاتها عالية الكثافة (2x–3x): الرسم بدقة أقل من 2x يُظهر نصوص الشاشات مغبّشة
       dpr={high || touch ? [1, 2] : 1}
@@ -102,10 +122,12 @@ export function Scene() {
       <Studio />
       <SkillsBoard />
       <ContactArea />
+      <Hall />
       <Details />
       {/* مفتاح الإضاءة الوحيد: على الواجهة الخارجية بجانب الباب */}
       <ThemeSwitch position={[2.58, 1.5, half.z + room.wall + 0.005]} scale={1.7} />
       <CameraController />
+      <FreeNavigation />
       <ThemeDriver />
       <Precompile />
       {high && <Effects />}

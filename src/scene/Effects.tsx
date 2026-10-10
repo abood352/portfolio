@@ -10,8 +10,8 @@ import { ToneMappingMode } from 'postprocessing';
 export function Effects() {
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO aoRadius={0.75} distanceFalloff={0.8} intensity={2.1} quality="medium" halfRes />
-      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.0} luminanceSmoothing={0.25} radius={0.72} />
+      <N8AO aoRadius={0.3} distanceFalloff={0.6} intensity={1.35} quality="medium" halfRes />
+      <Bloom mipmapBlur intensity={0.22} luminanceThreshold={1.15} luminanceSmoothing={0.25} radius={0.5} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <SMAA />
     </EffectComposer>

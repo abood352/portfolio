@@ -1,11 +1,11 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group, InstancedMesh, Mesh } from 'three';
+import { useGLTF } from '@react-three/drei';
+import type { InstancedMesh, Mesh } from 'three';
 import { AdditiveBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three';
 import { fountain, room, skylight } from '../config/room';
 import { palette } from '../config/tokens';
 import { fadeTexture, glowTexture, latticeTexture } from '../lib/canvas';
-import { useStore } from '../store/useStore';
 import { mats } from './materials';
 import { sceneLook } from './theme';
 
@@ -61,60 +61,6 @@ export function Blob({ position, size }: { position: [number, number, number]; s
     <mesh position={position} rotation-x={-Math.PI / 2} material={blobMaterial} renderOrder={1}>
       <planeGeometry args={size} />
     </mesh>
-  );
-}
-
-/** قاعدة حجرية تحمل مجسماً هندسياً ذهبياً يدور ببطء. */
-export function Sculpture({ position }: { position: [number, number, number] }) {
-  const spin = useRef<Group>(null);
-  const reduced = useStore((s) => s.reducedMotion);
-  useFrame((state, dt) => {
-    if (!spin.current || reduced) return;
-    spin.current.rotation.y += dt * 0.35;
-    spin.current.position.y = 1.55 + Math.sin(state.clock.elapsedTime * 0.8) * 0.04;
-  });
-  return (
-    <group position={position}>
-      <Blob position={[0, 0.012, 0]} size={[1.5, 1.5]} />
-      <mesh position-y={0.06} material={mats.umberDeep} receiveShadow>
-        <boxGeometry args={[0.78, 0.12, 0.78]} />
-      </mesh>
-      <mesh position-y={0.56} material={mats.stoneLight} castShadow receiveShadow>
-        <boxGeometry args={[0.62, 0.9, 0.62]} />
-      </mesh>
-      <mesh position-y={1.03} material={mats.gold}>
-        <boxGeometry args={[0.7, 0.04, 0.7]} />
-      </mesh>
-      <group ref={spin} position-y={1.55}>
-        <mesh material={mats.gold} castShadow>
-          <octahedronGeometry args={[0.22]} />
-        </mesh>
-        <mesh rotation-y={Math.PI / 4}>
-          <octahedronGeometry args={[0.36]} />
-          <meshBasicMaterial color={palette.wheat.base} wireframe toneMapped={false} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-/** مقعد معرض أمام جدار المشاريع. */
-export function Bench({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <Blob position={[0, 0.012, 0]} size={[3.4, 1.5]} />
-      <mesh position-y={0.45} material={mats.umber} castShadow receiveShadow>
-        <boxGeometry args={[2.6, 0.12, 0.7]} />
-      </mesh>
-      <mesh position-y={0.375} material={mats.metalDark}>
-        <boxGeometry args={[2.5, 0.04, 0.6]} />
-      </mesh>
-      {[-1.1, 1.1].map((x) => (
-        <mesh key={x} position={[x, 0.18, 0]} material={mats.gold} castShadow>
-          <boxGeometry args={[0.08, 0.36, 0.6]} />
-        </mesh>
-      ))}
-    </group>
   );
 }
 
@@ -177,7 +123,7 @@ export function Fountain() {
       }
       dummy.position.set(x, y, z);
       // القطرة تستطيل مع سرعتها فتبدو خيط ماء لا كرات متفرقة
-      dummy.scale.set(0.016, 0.02 + speed * 0.016, 0.016);
+      dummy.scale.set(0.007, 0.012 + speed * 0.012, 0.007);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -187,18 +133,9 @@ export function Fountain() {
   return (
     <group position={[fountain.x, 0, fountain.z]}>
       <Blob position={[0, 0.012, 0]} size={[r * 3.2, r * 3.2]} />
-      {/* درجة سفلية وحوض */}
-      <mesh position-y={0.05} rotation-y={Math.PI / 8} material={mats.umberDeep} receiveShadow>
-        <cylinderGeometry args={[r + 0.16, r + 0.16, 0.1, 8]} />
-      </mesh>
-      <mesh position-y={0.27} rotation-y={Math.PI / 8} material={mats.stoneLight} castShadow receiveShadow>
-        <cylinderGeometry args={[r, r, 0.36, 8]} />
-      </mesh>
-      <mesh position-y={0.452} rotation-y={Math.PI / 8} material={mats.water}>
-        <cylinderGeometry args={[r - 0.17, r - 0.17, 0.01, 8]} />
-      </mesh>
-      <mesh position-y={0.458} rotation={[Math.PI / 2, 0, Math.PI / 8]} material={mats.gold}>
-        <torusGeometry args={[r - 0.17, 0.014, 6, 8]} />
+      {/* جسم البحرة الحجري في hall.glb؛ هنا سطح الماء وحركته فقط */}
+      <mesh position-y={0.44} rotation-y={Math.PI / 8} material={mats.water}>
+        <cylinderGeometry args={[r - 0.175, r - 0.175, 0.01, 8]} />
       </mesh>
       {rippleMats.map((material, i) => (
         <mesh
@@ -206,25 +143,15 @@ export function Fountain() {
           ref={(m) => {
             ripples.current[i] = m;
           }}
-          position-y={0.462}
+          position-y={0.45}
           rotation-x={-Math.PI / 2}
           material={material}
         >
           <ringGeometry args={[r - 0.26, r - 0.235, 48]} />
         </mesh>
       ))}
-      {/* العمود والطاسة */}
-      <mesh position-y={0.68} rotation-y={Math.PI / 8} material={mats.stoneLight} castShadow>
-        <cylinderGeometry args={[0.13, 0.2, 0.46, 8]} />
-      </mesh>
-      <mesh position-y={0.97} rotation-y={Math.PI / 8} material={mats.gold} castShadow>
-        <cylinderGeometry args={[0.46, 0.14, 0.13, 8]} />
-      </mesh>
-      <mesh position-y={1.035} rotation-y={Math.PI / 8} material={mats.water}>
-        <cylinderGeometry args={[0.41, 0.41, 0.006, 8]} />
-      </mesh>
-      <mesh position-y={1.1} material={mats.gold}>
-        <cylinderGeometry args={[0.03, 0.05, 0.12, 8]} />
+      <mesh position-y={1.045} material={mats.water}>
+        <cylinderGeometry args={[0.44, 0.44, 0.006, 40]} />
       </mesh>
       {/* عمود الماء الصاعد والقطرات */}
       <mesh ref={jet} position-y={1.3} material={mats.waterFlow}>
@@ -272,19 +199,25 @@ export function LightShaft() {
   );
 }
 
-/** حوض حجري بشجيرة مخروطية يحرس المدخل. */
+const PLANTER_MODEL = `${import.meta.env.BASE_URL}models/entrance-planter.glb`;
+
+/** حوض حجري بحواف مشطوفة وشجرة زيتون مبنيان في Blender. */
 export function Planter({ position }: { position: [number, number, number] }) {
+  const { scene } = useGLTF(PLANTER_MODEL);
+  const model = useMemo(() => {
+    const copy = scene.clone(true);
+    copy.traverse((object) => {
+      const mesh = object as Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    return copy;
+  }, [scene]);
   return (
     <group position={position}>
-      <mesh position-y={0.3} material={mats.stoneLight} castShadow receiveShadow>
-        <boxGeometry args={[0.8, 0.6, 0.8]} />
-      </mesh>
-      <mesh position-y={0.62} material={mats.gold}>
-        <boxGeometry args={[0.86, 0.04, 0.86]} />
-      </mesh>
-      <mesh position-y={1.5} material={mats.foliage} castShadow>
-        <coneGeometry args={[0.3, 1.7, 7]} />
-      </mesh>
+      <primitive object={model} />
     </group>
   );
 }

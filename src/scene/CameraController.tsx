@@ -92,6 +92,7 @@ export function CameraController() {
   }, []);
 
   useFrame((three, rawDt) => {
+    if (useStore.getState().cleanView) return;
     const dt = Math.min(rawDt, 0.1);
     const s = state.current;
     const { entered, reducedMotion, scene, set, introDone } = useStore.getState();

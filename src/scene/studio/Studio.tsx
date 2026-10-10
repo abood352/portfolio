@@ -17,7 +17,7 @@ import { drawSkillScreen } from './screens';
  *   Rotor_*                          مراوح تدور باستمرار
  *   LED_*                            خامات مضيئة يلتقطها مؤثر التوهّج
  */
-const MODEL = `${import.meta.env.BASE_URL}models/studio.glb`;
+const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=5`;
 
 /** خريطة نتوء إجرائية لحياكة القماش (بيانات اتجاه، لا ألوان معروضة). */
 function weaveNormal() {
@@ -97,10 +97,12 @@ export function Studio() {
         material.envMapIntensity = 2.2;
       }
       if (name.startsWith('Fabric')) {
-        material.normalMap = weave;
-        material.normalScale.set(0.55, 0.55);
+        material.normalMap ??= weave;
+        material.normalScale.set(0.3, 0.3);
       }
-      if (name === 'FloorGloss' || name === 'Lacquer') material.envMapIntensity = 1.4;
+      if (material.map) material.map.anisotropy = 8;
+      if (material.normalMap) material.normalMap.anisotropy = 8;
+      if (name === 'FloorGloss' || name === 'Lacquer') material.envMapIntensity = 1;
     });
     return { rotors, screens };
   }, [scene]);
@@ -135,6 +137,7 @@ export function Studio() {
 
   // المراوح تدور دائماً (محور الدوران المحلي Z في Blender يصير Y بعد التصدير)
   useFrame((_, dt) => {
+    if (useStore.getState().reducedMotion) return;
     for (let i = 0; i < rotors.length; i++) rotors[i].rotateY(dt * (i % 2 ? -13 : 17));
   });
 

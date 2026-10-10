@@ -119,6 +119,7 @@ export function setSimpleMode(simple: boolean) {
   // العودة إلى 3D تعيد بناء المشهد، فتبدأ شاشة التحميل والجولة من جديد
   useStore.setState({
     simpleMode: simple,
+    cleanView: false,
     webglFailed: false,
     activeProject: null,
     hoveredSkill: null,

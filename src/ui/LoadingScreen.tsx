@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { profile } from '../data/profile';
 import { useStore } from '../store/useStore';
 import styles from './ui.module.css';
+import { EagleMark } from './EagleMark';
 
 /** شاشة تحميل تعكس تقدّماً فعلياً: الخطوط، حزمة المشهد، صور المشاريع، وتجميع المظلِّلات. */
 export function LoadingScreen() {
@@ -31,10 +32,7 @@ export function LoadingScreen() {
 
   return (
     <div className={`${styles.loading} ${entered ? styles.loadingOut : ''}`} role="status" aria-live="polite">
-      <svg className={styles.loadingStar} viewBox="0 0 100 100" aria-hidden="true">
-        <rect x="22" y="22" width="56" height="56" />
-        <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
-      </svg>
+      <EagleMark className={styles.loadingStar} style={{ color: 'var(--accent)' }} />
       <p className={styles.loadingName}>{profile.name}</p>
       <p className={styles.loadingRole}>{profile.role}</p>
       <div className={styles.loadingBar} aria-hidden="true">

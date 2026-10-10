@@ -163,6 +163,44 @@ export function floorTexture(theme: 'dark' | 'light' = 'dark') {
         ctx.fillRect(x * pxPerM + 1.5, z * pxPerM + 1.5, pxPerM - 3, pxPerM - 3);
       }
     }
+    // عروق رخامية خافتة داخل كل بلاطة، وفواصل واضحة بين البلاطات
+    const vein = seeded('marble');
+    ctx.strokeStyle = light ? charcoal.base : wheat.light;
+    ctx.lineCap = 'round';
+    for (let z = 0; z < room.depth; z++) {
+      for (let x = 0; x < room.width; x++) {
+        const count = 1 + Math.floor(vein() * 3);
+        for (let v = 0; v < count; v++) {
+          let px = (x + vein()) * pxPerM;
+          let py = (z + vein()) * pxPerM;
+          const angle = vein() * Math.PI;
+          ctx.globalAlpha = 0.035 + vein() * 0.06;
+          ctx.lineWidth = 0.6 + vein() * 1.6;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          for (let s = 0; s < 6; s++) {
+            const bend = angle + (vein() - 0.5) * 1.1;
+            px = Math.min(Math.max(px + Math.cos(bend) * pxPerM * 0.16, x * pxPerM + 3), (x + 1) * pxPerM - 3);
+            py = Math.min(Math.max(py + Math.sin(bend) * pxPerM * 0.16, z * pxPerM + 3), (z + 1) * pxPerM - 3);
+            ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = light ? 0.55 : 0.8;
+    ctx.strokeStyle = light ? wheat.deep : charcoal.deep;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= room.width; x++) {
+      ctx.moveTo(x * pxPerM, 0);
+      ctx.lineTo(x * pxPerM, h);
+    }
+    for (let z = 0; z <= room.depth; z++) {
+      ctx.moveTo(0, z * pxPerM);
+      ctx.lineTo(w, z * pxPerM);
+    }
+    ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = light ? forest.base : wheat.deep;
     ctx.lineWidth = 5;
@@ -384,6 +422,9 @@ export function drawProjectCover(ctx: Ctx, w: number, h: number, project: Projec
   ctx.lineWidth = 0.5 * u;
   star8Path(ctx, 9 * u, h - 17 * u, 3 * u);
 }
+
+/** شعار صاحب الموقع (نسر الهوية البصرية) لرسمه على شاشات ولوحات المشهد. */
+export const loadEagle = () => loadImage(`${import.meta.env.BASE_URL}brand/eagle.svg`);
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 export function loadImage(src: string) {

@@ -5,3 +5,5 @@ dist
 .claude/
 tools/blender/*.log
 tools/blender/previews/
+artifacts/
+tools/blender/__pycache__/

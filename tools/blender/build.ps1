@@ -28,4 +28,5 @@ while (-not (Test-Path -LiteralPath $log) -and $waited -lt $TimeoutSeconds) { St
 if (-not (Test-Path -LiteralPath $log)) { Write-Output "Timed out after $waited s without a log"; exit 1 }
 
 Get-Content -LiteralPath $log -Encoding utf8
+if (-not (Select-String -LiteralPath $log -Pattern '^STATUS OK$' -Quiet)) { exit 1 }
 if (Test-Path -LiteralPath $glb) { Write-Output ("GLB size: {0:N0} bytes" -f (Get-Item -LiteralPath $glb).Length) }

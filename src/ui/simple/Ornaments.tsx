@@ -8,7 +8,7 @@ import styles from './simple.module.css';
 
 const square = (size: number) => ({ x: -size, y: -size, width: size * 2, height: size * 2 });
 
-/** وردة هندسية: طبقات من النجمة الثمانية تُرسم خطاً خطاً ثم تدور ببطء شديد. */
+/** وردة هندسية بخطوط متصلة تظهر تدريجياً ثم تدور ببطء شديد. */
 export function Rosette({ className }: { className?: string }) {
   const layers = [
     { size: 190, turns: [0, 45], width: 1.1 },
@@ -21,21 +21,21 @@ export function Rosette({ className }: { className?: string }) {
     <svg className={`${styles.rosette} ${className ?? ''}`} viewBox="-280 -280 560 560" aria-hidden="true">
       <g className={styles.rosetteSpin}>
         <circle r="272" className={styles.rosetteDots} />
-        <circle r="236" strokeWidth="0.7" pathLength={1} />
+        <circle r="236" strokeWidth="0.7" />
         {layers.slice(0, 2).map((layer, i) =>
           layer.turns.map((turn) => (
-            <rect key={`${i}-${turn}`} {...square(layer.size)} transform={`rotate(${turn})`} strokeWidth={layer.width} pathLength={1} style={{ '--d': `${i * 160}ms` } as CSSProperties} />
+            <rect key={`${i}-${turn}`} {...square(layer.size)} transform={`rotate(${turn})`} strokeWidth={layer.width} style={{ '--d': `${i * 160}ms` } as CSSProperties} />
           )),
         )}
       </g>
       <g className={styles.rosetteSpinReverse}>
         {layers.slice(2).map((layer, i) =>
           layer.turns.map((turn) => (
-            <rect key={`${i}-${turn}`} {...square(layer.size)} transform={`rotate(${turn})`} strokeWidth={layer.width} pathLength={1} style={{ '--d': `${320 + i * 160}ms` } as CSSProperties} />
+            <rect key={`${i}-${turn}`} {...square(layer.size)} transform={`rotate(${turn})`} strokeWidth={layer.width} style={{ '--d': `${320 + i * 160}ms` } as CSSProperties} />
           )),
         )}
         {Array.from({ length: 8 }, (_, i) => (
-          <line key={i} x1="0" y1="-112" x2="0" y2="-236" transform={`rotate(${i * 45})`} strokeWidth="0.7" pathLength={1} style={{ '--d': '700ms' } as CSSProperties} />
+          <line key={i} x1="0" y1="-112" x2="0" y2="-236" transform={`rotate(${i * 45})`} strokeWidth="0.7" style={{ '--d': '700ms' } as CSSProperties} />
         ))}
       </g>
       <rect {...square(13)} transform="rotate(45)" className={styles.rosetteCore} />
