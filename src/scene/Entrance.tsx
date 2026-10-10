@@ -9,6 +9,7 @@ import { ltr, makeTexture, rtl, star8Path } from '../lib/canvas';
 import { LatticePanel, Planter } from './Decor';
 import { archedWallShape } from './Environment';
 import { useStore } from '../store/useStore';
+import { lamp } from './Lighting';
 import { mats } from './materials';
 
 const { wall: T, door, groundY: GY, facadeHeight: FH } = room;
@@ -91,7 +92,7 @@ export function Entrance() {
 
   return (
     <group>
-      {!light && <Stars radius={70} depth={30} count={900} factor={3} saturation={0} fade speed={0.4} />}
+      <Stars radius={70} depth={30} count={900} factor={3} saturation={0} fade speed={0.4} />
 
       {/* الأرض الخارجية والممر */}
       <mesh rotation-x={-Math.PI / 2} position={[0, GY, 20]} material={mats.ground} receiveShadow>
@@ -164,10 +165,10 @@ export function Entrance() {
             <mesh material={mats.gold}>
               <boxGeometry args={[0.22, 0.5, 0.22]} />
             </mesh>
-            <mesh material={mats.glowWheat}>
+            <mesh material={mats.bulb}>
               <boxGeometry args={[0.16, 0.38, 0.24]} />
             </mesh>
-            <pointLight color={palette.wheat.light} intensity={9} distance={10} decay={2} position-z={0.3} />
+            <pointLight color={palette.wheat.light} intensity={9} distance={10} decay={2} position-z={0.3} userData={lamp} />
           </group>
         </group>
       ))}
@@ -195,14 +196,14 @@ export function Entrance() {
         <mesh position-y={(vestibule.height + 3.75) / 2} material={mats.gold}>
           <cylinderGeometry args={[0.008, 0.008, vestibule.height - 3.75, 6]} />
         </mesh>
-        <mesh position-y={3.55} material={mats.glowWheat}>
+        <mesh position-y={3.55} material={mats.bulb}>
           <octahedronGeometry args={[0.13]} />
         </mesh>
         <mesh position-y={3.55} rotation-y={Math.PI / 4}>
           <octahedronGeometry args={[0.2]} />
           <meshBasicMaterial color={palette.wheat.base} wireframe toneMapped={false} />
         </mesh>
-        <pointLight position-y={3.4} color={palette.wheat.light} intensity={5} distance={7} decay={2} />
+        <pointLight position-y={3.4} color={palette.wheat.light} intensity={5} distance={7} decay={2} userData={lamp} />
       </group>
     </group>
   );

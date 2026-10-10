@@ -1,88 +1,47 @@
-import { Color, type AmbientLight, type DirectionalLight, type Fog, type HemisphereLight, type Light, type Scene } from 'three';
+import { Color, type AmbientLight, type HemisphereLight, type Light, type Scene } from 'three';
 import { palette } from '../config/tokens';
-import { floorTexture } from '../lib/canvas';
-import type { Theme } from '../store/useStore';
 import { mats } from './materials';
 
 const { forest, wheat, charcoal } = palette;
 
 /**
- * مظهر المشهد لكل ثيم. الثيم الفاتح ليس عكساً للألوان: هو قاعة جصّية فاتحة
- * في ضوء النهار بسقف ولمسات خضراء، والداكن قاعة ليلية خضراء بإضاءة ذهبية.
- * كل الألوان من لوحة الهوية؛ عدّل القيم هنا لتغيير أي من المظهرين.
+ * إضاءة القاعة فعلية: الخامات ثابتة لا تتغير، والذي يتغير هو المصابيح نفسها.
+ *
+ * - «المصابيح مضاءة» (الثيم الفاتح): الثريات المعلّقة، كشافات السقف، الفوانيس، مصباح المكتب
+ *   وشرائط الإضاءة المخفية كلها تعمل، ومعها ضوء منعكس يملأ القاعة.
+ * - «المصابيح مطفأة» (الثيم الداكن): تنطفئ كل تلك المصادر فعلاً، ولا يبقى إلا ضوء القمر
+ *   الهابط من الفتحة السماوية وتوهّج الشاشات.
+ *
+ * عدّل القيم هنا لضبط الحالتين.
  */
-interface Look {
-  materials: Partial<Record<keyof typeof mats, string>>;
-  background: string;
-  fog: string;
-  ambient: { color: string; intensity: number };
-  hemi: { sky: string; ground: string; intensity: number };
-  sun: number;
-  /** معامل شدة الكشافات الجدارية والإضاءات الموضعية */
-  accent: number;
-  environment: number;
-  exposure: number;
+export const lighting = {
+  /** الضوء المحيط والمنعكس: [مطفأة، مضاءة] */
+  ambient: { off: { color: forest.light, intensity: 0.2 }, on: { color: wheat.light, intensity: 0.95 } },
+  hemi: {
+    off: { sky: forest.light, ground: forest.deep, intensity: 0.16 },
+    on: { sky: charcoal.white, ground: wheat.base, intensity: 0.9 },
+  },
+  environment: { off: 0.08, on: 0.85 },
+  /** ما يتبقى من توهّج عدسة المصباح وهو مطفأ (زجاج معتم لا أسود تام) */
+  glowOff: 0.05,
   /** سطوع شاشات المشاريع في وضع السكون */
-  screenIdle: number;
-  /** شفافية حزمة الضوء الهابطة من الفتحة السماوية */
-  shaft: number;
-}
-
-export const looks: Record<Theme, Look> = {
-  dark: {
-    materials: {
-      wall: forest.base,
-      wallExtruded: forest.base,
-      wallDark: forest.deep,
-      stoneLight: wheat.light,
-      stoneDark: charcoal.base,
-      metalDark: charcoal.deep,
-      ground: charcoal.deep,
-      foliage: forest.base,
-      water: forest.base,
-      litPlaster: wheat.deep,
-      floor: charcoal.white,
-    },
-    background: charcoal.deep,
-    fog: forest.deep,
-    ambient: { color: forest.light, intensity: 0.42 },
-    hemi: { sky: wheat.light, ground: forest.deep, intensity: 0.58 },
-    sun: 1.5,
-    accent: 1,
-    environment: 0.55,
-    exposure: 1,
-    screenIdle: 0.58,
-    shaft: 0.085,
-  },
-  light: {
-    materials: {
-      wall: wheat.light,
-      wallExtruded: wheat.light,
-      wallDark: forest.base,
-      stoneLight: charcoal.white,
-      stoneDark: wheat.deep,
-      metalDark: charcoal.base,
-      ground: wheat.base,
-      foliage: forest.light,
-      water: forest.light,
-      litPlaster: charcoal.white,
-      floor: charcoal.white,
-    },
-    background: wheat.light,
-    fog: wheat.light,
-    ambient: { color: wheat.light, intensity: 1.05 },
-    hemi: { sky: charcoal.white, ground: wheat.base, intensity: 1.1 },
-    sun: 2.3,
-    accent: 0.4,
-    environment: 0.9,
-    exposure: 0.92,
-    screenIdle: 0.9,
-    shaft: 0.03,
-  },
+  screenIdle: { off: 0.72, on: 0.95 },
+  /** شفافية حزمة ضوء القمر */
+  shaft: 0.06,
+  /** شدة الغسل الضوئي الوهمي أعلى إيوان المشاريع عند الإضاءة */
+  wash: 0.3,
 };
 
-/** قيم يقرؤها المشهد كل إطار (السطوع العام، سطوع الشاشات، حزمة الضوء). */
-export const sceneLook = { exposure: 1, screenIdle: looks.dark.screenIdle, shaft: looks.dark.shaft };
+/** قيم يقرؤها المشهد كل إطار. `power` = نسبة إضاءة المصابيح (0 مطفأة، 1 مضاءة). */
+export const sceneLook = { exposure: 1, screenIdle: lighting.screenIdle.off, shaft: lighting.shaft, power: 0 };
+
+/** الخامات المتوهّجة التابعة للمصابيح: تنطفئ معها وتضيء معها */
+const lampGlow = [
+  { material: mats.bulb, base: new Color(wheat.light) },
+  { material: mats.glowWheat, base: new Color(wheat.light) },
+  { material: mats.glowGold, base: new Color(wheat.base) },
+  { material: mats.glowForest, base: new Color(forest.light) },
+];
 
 const cache = new Map<string, Color>();
 const color = (hex: string) => {
@@ -93,47 +52,34 @@ const color = (hex: string) => {
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /**
- * يطبّق مزيجاً بين المظهرين (0 = داكن، 1 = فاتح) على الخامات المشتركة والإضاءة والخلفية.
- * يُستدعى كل إطار أثناء انتقال الثيم، فتتحوّل القاعة تدريجياً دون أي فلتر CSS على الـCanvas.
+ * يطبّق حالة الإضاءة (k من 0 = مطفأة إلى 1 = مضاءة) على مصادر الضوء الحقيقية وعدساتها.
+ * يُستدعى كل إطار أثناء الانتقال، فتخفت المصابيح أو تتوهّج تدريجياً.
  */
 export function applyLook(scene: Scene, k: number) {
-  const { dark, light } = looks;
-  for (const key of Object.keys(dark.materials) as (keyof typeof mats)[]) {
-    mats[key].color.lerpColors(color(dark.materials[key]!), color(light.materials[key]!), k);
-  }
-  // خامة الأرضية نفسها تتبدّل عند منتصف الانتقال (بلاط داكن ↔ بلاط فاتح)
-  const floorMap = floorTexture(k > 0.5 ? 'light' : 'dark');
-  if (mats.floor.map !== floorMap) {
-    mats.floor.map = floorMap;
-    mats.floor.needsUpdate = true;
-  }
+  const { ambient, hemi, environment, glowOff } = lighting;
 
-  (scene.background as Color).lerpColors(color(dark.background), color(light.background), k);
-  (scene.fog as Fog).color.lerpColors(color(dark.fog), color(light.fog), k);
-  scene.environmentIntensity = mix(dark.environment, light.environment, k);
+  for (const { material, base } of lampGlow) material.color.copy(base).multiplyScalar(glowOff + (1 - glowOff) * k);
+  mats.wash.opacity = lighting.wash * k;
+  scene.environmentIntensity = mix(environment.off, environment.on, k);
 
-  const accent = mix(dark.accent, light.accent, k);
   scene.traverse((object) => {
-    const lightObject = object as Light;
-    if (!lightObject.isLight) return;
+    const light = object as Light;
+    if (!light.isLight) return;
     if (object.name === 'ambient') {
-      (object as AmbientLight).color.lerpColors(color(dark.ambient.color), color(light.ambient.color), k);
-      lightObject.intensity = mix(dark.ambient.intensity, light.ambient.intensity, k);
+      (object as AmbientLight).color.lerpColors(color(ambient.off.color), color(ambient.on.color), k);
+      light.intensity = mix(ambient.off.intensity, ambient.on.intensity, k);
     } else if (object.name === 'hemi') {
-      const hemi = object as HemisphereLight;
-      hemi.color.lerpColors(color(dark.hemi.sky), color(light.hemi.sky), k);
-      hemi.groundColor.lerpColors(color(dark.hemi.ground), color(light.hemi.ground), k);
-      hemi.intensity = mix(dark.hemi.intensity, light.hemi.intensity, k);
-    } else if (object.name === 'sun') {
-      (object as DirectionalLight).intensity = mix(dark.sun, light.sun, k);
-    } else {
-      // أول مرة: نحفظ الشدة الأصلية لنضربها في معامل الثيم لاحقاً
-      object.userData.base ??= lightObject.intensity;
-      lightObject.intensity = object.userData.base * accent;
+      const h = object as HemisphereLight;
+      h.color.lerpColors(color(hemi.off.sky), color(hemi.on.sky), k);
+      h.groundColor.lerpColors(color(hemi.off.ground), color(hemi.on.ground), k);
+      h.intensity = mix(hemi.off.intensity, hemi.on.intensity, k);
+    } else if (object.userData.lamp) {
+      // مصباح حقيقي: شدته الأصلية مضروبة في نسبة الإضاءة — ينطفئ تماماً عند 0
+      object.userData.base ??= light.intensity;
+      light.intensity = object.userData.base * k;
     }
   });
 
-  sceneLook.exposure = mix(dark.exposure, light.exposure, k);
-  sceneLook.screenIdle = mix(dark.screenIdle, light.screenIdle, k);
-  sceneLook.shaft = mix(dark.shaft, light.shaft, k);
+  sceneLook.power = k;
+  sceneLook.screenIdle = mix(lighting.screenIdle.off, lighting.screenIdle.on, k);
 }

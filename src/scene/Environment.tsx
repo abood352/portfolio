@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { AdditiveBlending, ExtrudeGeometry, MeshBasicMaterial, Path, Shape, ShapeGeometry } from 'three';
+import { ExtrudeGeometry, MeshBasicMaterial, Path, Shape, ShapeGeometry } from 'three';
 import { anchors, arcade, half, iwan, platform, room, skylight, vestibule, type ArcadeOpening } from '../config/room';
 import { palette } from '../config/tokens';
-import { fadeTexture, latticeTexture } from '../lib/canvas';
+import { latticeTexture } from '../lib/canvas';
 import { Bench, Blob, Fountain, LatticePanel, LightShaft, Sculpture } from './Decor';
 import { mats } from './materials';
 
@@ -126,19 +126,6 @@ export function Environment() {
     () => new MeshBasicMaterial({ map: latticeTexture(6, 8), color: palette.forest.deep, alphaTest: 0.5 }),
     [],
   );
-  const iwanWash = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        map: fadeTexture(),
-        color: palette.wheat.base,
-        transparent: true,
-        opacity: 0.3,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    [],
-  );
   const pw = platform.x1 - platform.x0;
   const pl = platform.z1 - platform.z0;
   const px = (platform.x0 + platform.x1) / 2;
@@ -165,7 +152,7 @@ export function Environment() {
             </mesh>
           </group>
         ))}
-        <mesh rotation-x={Math.PI / 2} position-y={skylight.well} material={mats.glowWheat}>
+        <mesh rotation-x={Math.PI / 2} position-y={skylight.well} material={mats.skyGlow}>
           <planeGeometry args={[skylight.width, skylight.length]} />
         </mesh>
         <mesh rotation-x={Math.PI / 2} position-y={0.02} material={skylightLattice}>
@@ -234,7 +221,7 @@ export function Environment() {
         <boxGeometry args={[iwan.halfWidth * 2, iwan.lintel - iwan.sill, 0.06]} />
       </mesh>
       {/* غسل ضوئي من أعلى التجويف */}
-      <mesh position={[0, iwan.lintel - 0.9, -half.z + 0.065]} material={iwanWash}>
+      <mesh position={[0, iwan.lintel - 0.9, -half.z + 0.065]} material={mats.wash}>
         <planeGeometry args={[iwan.halfWidth * 2, 1.8]} />
       </mesh>
 

@@ -7,6 +7,7 @@ import { categoryLabels, skills } from '../data/skills';
 import { ltr, makeTexture, redraw, roundRect, rtl, wrapText } from '../lib/canvas';
 import { useStore } from '../store/useStore';
 import { Blob } from './Decor';
+import { lamp as lampLight } from './Lighting';
 import { mats } from './materials';
 import { categoryColors } from './SkillsBoard';
 import { useThemeTrigger } from './ThemeSwitch';
@@ -233,10 +234,10 @@ export function Workspace() {
         <mesh position={[-0.12, 0.6, 0.06]} rotation-z={-0.5} material={mats.gold}>
           <coneGeometry args={[0.13, 0.2, 24, 1, true]} />
         </mesh>
-        <mesh position={[-0.14, 0.55, 0.06]} material={mats.glowWheat}>
+        <mesh position={[-0.14, 0.55, 0.06]} material={mats.bulb}>
           <sphereGeometry args={[0.045, 12, 12]} />
         </mesh>
-        <pointLight position={[-0.2, 0.45, 0.1]} color={wheat.light} intensity={3.5} distance={4} decay={2} />
+        <pointLight position={[-0.2, 0.45, 0.1]} color={wheat.light} intensity={5} distance={4.5} decay={2} userData={lampLight} />
       </group>
 
       {/* وحدة الحاسوب تحت المكتب */}

@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group, Mesh } from 'three';
-import { AdditiveBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import type { Group, InstancedMesh, Mesh } from 'three';
+import { AdditiveBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three';
 import { fountain, room, skylight } from '../config/room';
 import { palette } from '../config/tokens';
 import { fadeTexture, glowTexture, latticeTexture } from '../lib/canvas';
@@ -118,27 +118,70 @@ export function Bench({ position }: { position: [number, number, number] }) {
   );
 }
 
+const DROPS = 170;
+const JET_DROPS = 80;
+
 /**
  * البحرة: حوض مثمّن في مركز القاعة كما في فناء البيت الدمشقي.
  * تمنح المشهد مركزاً بصرياً وعمقاً، ويلتف مسار الكاميرا حولها.
  */
 export function Fountain() {
   const ripples = useRef<(Mesh | null)[]>([]);
+  const drops = useRef<InstancedMesh>(null);
+  const jet = useRef<Mesh>(null);
+  const dummy = useMemo(() => new Object3D(), []);
   const rippleMats = useMemo(
     () =>
-      [0, 1].map(
+      [0, 1, 2].map(
         () => new MeshBasicMaterial({ color: palette.wheat.light, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
       ),
     [],
   );
+  // النافورة تعمل دائماً: الماء يصعد من الطاسة، يسقط فيها، ثم ينسكب من حافتها إلى الحوض
   useFrame((state) => {
-    if (useStore.getState().reducedMotion) return;
+    const time = state.clock.elapsedTime;
     ripples.current.forEach((mesh, i) => {
       if (!mesh) return;
-      const t = (state.clock.elapsedTime * 0.28 + i * 0.5) % 1;
-      mesh.scale.setScalar(0.25 + t * 0.75);
-      rippleMats[i].opacity = (1 - t) * 0.22;
+      const t = (time * 0.42 + i / 3) % 1;
+      mesh.scale.setScalar(0.5 + t * 0.5);
+      rippleMats[i].opacity = (1 - t) * 0.3;
     });
+    if (jet.current) jet.current.scale.set(1 + Math.sin(time * 9) * 0.12, 1 + Math.sin(time * 6.3) * 0.06, 1 + Math.cos(time * 8) * 0.12);
+    const mesh = drops.current;
+    if (!mesh) return;
+    for (let i = 0; i < DROPS; i++) {
+      const angle = i * 2.39996;
+      const phase = (i * 0.618034) % 1;
+      let x: number;
+      let y: number;
+      let z: number;
+      let speed: number;
+      if (i < JET_DROPS) {
+        // قطرات النافورة الصاعدة: مسار قذيفة ينتهي داخل الطاسة
+        const life = 0.56;
+        const t = ((time / life + phase) % 1) * life;
+        const radial = (0.34 + (i % 5) * 0.04) * t;
+        x = Math.cos(angle) * radial;
+        z = Math.sin(angle) * radial;
+        y = 1.12 + 2.6 * t - 4.9 * t * t;
+        speed = Math.abs(2.6 - 9.8 * t);
+      } else {
+        // انسكاب الماء من حافة الطاسة إلى الحوض
+        const life = 0.33;
+        const t = ((time / life + phase) % 1) * life;
+        const radial = 0.45 + 0.24 * t;
+        x = Math.cos(angle) * radial;
+        z = Math.sin(angle) * radial;
+        y = 0.99 - 4.9 * t * t;
+        speed = 9.8 * t;
+      }
+      dummy.position.set(x, y, z);
+      // القطرة تستطيل مع سرعتها فتبدو خيط ماء لا كرات متفرقة
+      dummy.scale.set(0.016, 0.02 + speed * 0.016, 0.016);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
   const r = fountain.radius;
   return (
@@ -167,7 +210,7 @@ export function Fountain() {
           rotation-x={-Math.PI / 2}
           material={material}
         >
-          <ringGeometry args={[r - 0.25, r - 0.22, 48]} />
+          <ringGeometry args={[r - 0.26, r - 0.235, 48]} />
         </mesh>
       ))}
       {/* العمود والطاسة */}
@@ -180,9 +223,16 @@ export function Fountain() {
       <mesh position-y={1.035} rotation-y={Math.PI / 8} material={mats.water}>
         <cylinderGeometry args={[0.41, 0.41, 0.006, 8]} />
       </mesh>
-      <mesh position-y={1.12} material={mats.gold}>
-        <octahedronGeometry args={[0.09]} />
+      <mesh position-y={1.1} material={mats.gold}>
+        <cylinderGeometry args={[0.03, 0.05, 0.12, 8]} />
       </mesh>
+      {/* عمود الماء الصاعد والقطرات */}
+      <mesh ref={jet} position-y={1.3} material={mats.waterFlow}>
+        <cylinderGeometry args={[0.012, 0.026, 0.34, 8]} />
+      </mesh>
+      <instancedMesh ref={drops} args={[undefined, undefined, DROPS]} material={mats.waterFlow} frustumCulled={false}>
+        <sphereGeometry args={[1, 6, 5]} />
+      </instancedMesh>
     </group>
   );
 }
