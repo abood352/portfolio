@@ -65,12 +65,14 @@ function ThemeDriver() {
 export function Scene() {
   const quality = useStore((s) => s.quality);
   const high = quality === 'high';
+  const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const start = cameraNodes[0].position;
 
   return (
     <Canvas
       shadows={high ? 'soft' : false}
-      dpr={high ? [1, 1.75] : [1, 1.5]}
+      // الهواتف شاشاتها عالية الكثافة (2x–3x): الرسم بدقة أقل من 2x يُظهر نصوص الشاشات مغبّشة
+      dpr={high || touch ? [1, 2] : 1}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
       camera={{
         fov: cameraSettings.fov,

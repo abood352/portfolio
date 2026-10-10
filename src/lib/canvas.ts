@@ -18,7 +18,8 @@ export function makeTexture(width: number, height: number, draw: (ctx: Ctx, w: n
   draw(ctx, width, height);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  // أقصى ترشيح متباين يدعمه الجهاز: يُبقي نصوص الشاشات حادة عند النظر إليها بزاوية
+  texture.anisotropy = 16;
   return texture;
 }
 

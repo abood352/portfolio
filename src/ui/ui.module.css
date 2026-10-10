@@ -206,7 +206,8 @@
 .heroName {
   font-size: var(--text-2xl);
   font-weight: 700;
-  line-height: 1.25;
+  /* ارتفاع سطر يتسع للخط البديل (IBM Plex Arabic) وهو أطول من «قمرة» */
+  line-height: 1.5;
   color: var(--text-strong);
 }
 .heroRole {
@@ -621,18 +622,19 @@
     bottom: calc(9.4rem + env(safe-area-inset-bottom));
     max-width: none;
   }
-  .heroKicker {
-    font-size: var(--text-xs);
+  /* على الهاتف: الاسم والاختصاص فقط بتباعد واضح؛ السطر اللاتيني والعبارة الطويلة يزحمان الشاشة */
+  .heroKicker,
+  .heroTagline {
+    display: none;
   }
   .heroName {
-    font-size: clamp(2rem, 10vw, 2.9rem);
+    font-size: clamp(1.9rem, 9vw, 2.6rem);
+    line-height: 1.55;
   }
   .heroRole {
+    margin-top: 0.1rem;
     font-size: var(--text-md);
-  }
-  .heroTagline {
-    font-size: var(--text-sm);
-    line-height: 1.6;
+    line-height: 1.7;
   }
   /* شريط سفلي واحد: عنوان المشهد عند البداية وأزرار التنقل عند النهاية */
   .caption {
