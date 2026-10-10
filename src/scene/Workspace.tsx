@@ -10,7 +10,6 @@ import { Blob } from './Decor';
 import { lamp as lampLight } from './Lighting';
 import { mats } from './materials';
 import { categoryColors } from './SkillsBoard';
-import { useThemeTrigger } from './ThemeSwitch';
 
 const { forest, wheat, charcoal, umber } = palette;
 
@@ -116,7 +115,6 @@ function drawMonitor(ctx: CanvasRenderingContext2D, w: number, h: number, skillI
  */
 export function Workspace() {
   const hoveredSkill = useStore((s) => s.hoveredSkill);
-  const lamp = useThemeTrigger();
   const texture = useMemo(() => makeTexture(1280, 720, (ctx, w, h) => drawMonitor(ctx, w, h, null)), []);
   const screenMat = useMemo(() => new MeshBasicMaterial({ map: texture, toneMapped: false }), [texture]);
   useEffect(() => {
@@ -219,12 +217,7 @@ export function Workspace() {
       </mesh>
 
       {/* مصباح المكتب */}
-      <group position={[1.2, 0.79, -0.35]} scale={lamp.hovered ? 1.08 : 1}>
-        {/* النقر على المصباح يبدّل الثيم (منطقة نقر شفافة تغطيه) */}
-        <mesh position={[-0.06, 0.36, 0.04]} {...lamp.handlers}>
-          <boxGeometry args={[0.44, 0.78, 0.36]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
+      <group position={[1.2, 0.79, -0.35]}>
         <mesh position-y={0.01} material={mats.gold}>
           <cylinderGeometry args={[0.1, 0.11, 0.02, 24]} />
         </mesh>

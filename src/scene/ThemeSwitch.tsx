@@ -32,7 +32,7 @@ export function useThemeTrigger() {
  * مفتاح إضاءة جداري: النقر عليه يبدّل بين الثيم الداكن والفاتح.
  * الزر القلّاب يميل حسب الحالة، وهالة نابضة حوله تدلّ على أنه قابل للنقر.
  */
-export function ThemeSwitch({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+export function ThemeSwitch({ position, rotationY = 0, scale = 1 }: { position: [number, number, number]; rotationY?: number; scale?: number }) {
   const rocker = useRef<Group>(null);
   const halo = useRef<Mesh>(null);
   const { hovered, handlers } = useThemeTrigger();
@@ -61,7 +61,7 @@ export function ThemeSwitch({ position, rotationY = 0 }: { position: [number, nu
   });
 
   return (
-    <group position={position} rotation-y={rotationY}>
+    <group position={position} rotation-y={rotationY} scale={scale}>
       <mesh ref={halo} position-z={0.004} material={haloMat}>
         <planeGeometry args={[0.75, 0.75]} />
       </mesh>

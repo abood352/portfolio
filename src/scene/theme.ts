@@ -43,6 +43,7 @@ const lampGlow = [
   { material: mats.glowForest, base: new Color(forest.light) },
 ];
 
+const baseIntensity = new WeakMap<Light, number>();
 const cache = new Map<string, Color>();
 const color = (hex: string) => {
   let c = cache.get(hex);
@@ -75,8 +76,10 @@ export function applyLook(scene: Scene, k: number) {
       h.intensity = mix(hemi.off.intensity, hemi.on.intensity, k);
     } else if (object.userData.lamp) {
       // مصباح حقيقي: شدته الأصلية مضروبة في نسبة الإضاءة — ينطفئ تماماً عند 0
-      object.userData.base ??= light.intensity;
-      light.intensity = object.userData.base * k;
+      // الشدة الأصلية تُحفظ لكل مصباح على حدة (كائن userData مشترك بين المصابيح فلا يصلح للتخزين)
+      let base = baseIntensity.get(light);
+      if (base === undefined) baseIntensity.set(light, (base = light.intensity));
+      light.intensity = base * k;
     }
   });
 

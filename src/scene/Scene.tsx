@@ -4,7 +4,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { ACESFilmicToneMapping } from 'three';
 import { cameraNodes, cameraSettings } from '../config/camera';
-import { arcade, half, iwan } from '../config/room';
+import { half, room } from '../config/room';
 import { palette } from '../config/tokens';
 import { trackLoad, useStore } from '../store/useStore';
 import { AboutScreen } from './AboutScreen';
@@ -99,10 +99,8 @@ export function Scene() {
       <Workspace />
       <SkillsBoard />
       <ContactArea />
-      {/* مفاتيح الإضاءة: بجانب محراب «من أنا»، على كتف الإيوان، وبجانب لوحة التواصل */}
-      <ThemeSwitch position={[-half.x + arcade.depth, 1.45, 5.57]} rotationY={Math.PI / 2} />
-      <ThemeSwitch position={[-6.55, 1.45, -half.z + iwan.depth]} />
-      <ThemeSwitch position={[2.86, 1.45, half.z]} rotationY={Math.PI} />
+      {/* مفتاح الإضاءة الوحيد: على الواجهة الخارجية بجانب الباب */}
+      <ThemeSwitch position={[2.58, 1.5, half.z + room.wall + 0.005]} scale={1.7} />
       <CameraController />
       <ThemeDriver />
       <Precompile />

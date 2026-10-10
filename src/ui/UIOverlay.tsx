@@ -85,10 +85,10 @@ export function UIOverlay() {
         </span>
         <strong>{scenes[scene].label}</strong>
         <span>{scenes[scene].caption}</span>
-        {scene > 0 && (
+        {scene === 0 && (
           <span className={styles.switchHint}>
             <i aria-hidden="true" />
-            {scenes[scene].id === 'workspace' ? 'انقر مصباح المكتب لتبديل الإضاءة' : 'انقر مفتاح الجدار لتبديل الإضاءة'}
+            مفتاح الإضاءة بجانب الباب
           </span>
         )}
       </div>
