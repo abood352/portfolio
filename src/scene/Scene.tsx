@@ -18,7 +18,8 @@ import { ProjectGallery } from './ProjectGallery';
 import { SkillsBoard } from './SkillsBoard';
 import { ThemeSwitch } from './ThemeSwitch';
 import { applyLook } from './theme';
-import { Workspace } from './Workspace';
+import { Effects } from './Effects';
+import { Studio } from './studio/Studio';
 
 /** يجمّع المظلِّلات ويرفع الخامات قبل إخفاء شاشة التحميل حتى لا يتقطع أول إطار. */
 function Precompile() {
@@ -82,7 +83,6 @@ export function Scene() {
       }}
       style={{ touchAction: 'pan-y' }}
       onCreated={({ gl }) => {
-        gl.toneMappingExposure = 0.04;
         gl.domElement.addEventListener('webglcontextlost', () => {
           // عند مغادرة وضع 3D يُتلف السياق عمداً؛ نعدّه عطلاً فقط إن حدث والمشهد ما زال معروضاً
           if (!useStore.getState().simpleMode && gl.domElement.isConnected) useStore.getState().set({ webglFailed: true });
@@ -99,7 +99,7 @@ export function Scene() {
       <Entrance />
       <AboutScreen />
       <ProjectGallery />
-      <Workspace />
+      <Studio />
       <SkillsBoard />
       <ContactArea />
       <Details />
@@ -108,6 +108,7 @@ export function Scene() {
       <CameraController />
       <ThemeDriver />
       <Precompile />
+      {high && <Effects />}
     </Canvas>
   );
 }

@@ -6,7 +6,6 @@ import { cameraSettings, PORTRAIT_ASPECT, progressToScene, samplePath, validateC
 import { anchors, arcade, gallerySlots, half } from '../config/room';
 import { projects } from '../data/projects';
 import { motion, useStore } from '../store/useStore';
-import { sceneLook } from './theme';
 
 const pathPos = new Vector3();
 const pathTgt = new Vector3();
@@ -52,7 +51,7 @@ export function CameraController() {
   const portrait = useRef(false);
   // على شاشات اللمس يبقى «المؤشر» عند آخر لمسة، فانزياح النظر معه يُميل المشهد بلا سبب
   const touch = useRef(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
-  const state = useRef({ intro: 0, focus: 0, focusId: null as string | null, look: new Vector3(), ready: false, velocity: { v: 0 } });
+  const state = useRef({ intro: 0, focus: 0, focusId: null as string | null, look: new Vector3(), ready: false, velocity: { v: 0 }, dim: undefined as HTMLElement | null | undefined });
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -158,7 +157,9 @@ export function CameraController() {
         pathPos.y += Math.sin(k * Math.PI) * 0.12;
       }
     }
-    three.gl.toneMappingExposure = (0.04 + 0.96 * smooth(Math.min(1, s.intro * 1.6))) * (1 - 0.22 * s.focus) * sceneLook.exposure;
+    const light = (0.04 + 0.96 * smooth(Math.min(1, s.intro * 1.6))) * (1 - 0.22 * s.focus);
+    if (s.dim === undefined) s.dim = document.getElementById('stage-dim');
+    if (s.dim) s.dim.style.opacity = String(1 - light);
 
     // 4) انزياح خفيف للنظر مع المؤشر يمنح المشهد حياة دون دوار
     if (!reducedMotion && !touch.current) {

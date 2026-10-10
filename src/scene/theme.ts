@@ -16,9 +16,9 @@ const { forest, wheat, charcoal } = palette;
  */
 export const lighting = {
   /** الضوء المحيط والمنعكس: [مطفأة، مضاءة] */
-  ambient: { off: { color: forest.light, intensity: 0.2 }, on: { color: wheat.light, intensity: 0.95 } },
+  ambient: { off: { color: forest.light, intensity: 0.32 }, on: { color: wheat.light, intensity: 0.95 } },
   hemi: {
-    off: { sky: forest.light, ground: forest.deep, intensity: 0.16 },
+    off: { sky: forest.light, ground: forest.deep, intensity: 0.26 },
     on: { sky: charcoal.white, ground: wheat.base, intensity: 0.9 },
   },
   environment: { off: 0.08, on: 0.85 },

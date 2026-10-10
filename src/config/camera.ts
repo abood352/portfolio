@@ -26,9 +26,12 @@ export const cameraNodes: PathNode[] = [
   { scene: 'about', position: [-3.3, 1.95, 3.3], target: [-7.9, 2.3, 3.0] },
   { position: [-3.1, 2.1, 0.1], target: [-5.6, 2.45, -7.6] },
   { scene: 'projects', position: [0, 2.4, -1.6], target: [0, 2.6, -9.9] },
-  { position: [2.5, 2.2, -1.0], target: [6.4, 2.45, -4.8] },
-  { scene: 'workspace', position: [3.1, 1.98, 1.4], target: [7.9, 2.45, 1.4] },
-  { position: [3.6, 1.95, 4.4], target: [6.9, 2.35, 8.7] },
+  // الاستوديو: لقطة واسعة تكشفه كاملاً ← أمامية للمكتب والشاشات ← قريبة ← جانبية للحاسوب والكرسي
+  { position: [1.3, 2.45, -1.3], target: [7.6, 2.3, 1.5] },
+  { scene: 'workspace', position: [3.0, 1.95, 1.4], target: [7.9, 2.3, 1.4] },
+  { position: [4.4, 1.6, 1.25], target: [7.3, 1.45, 1.35] },
+  { position: [4.2, 1.62, 3.9], target: [6.4, 1.05, 1.7] },
+  { position: [4.3, 1.9, 5.3], target: [6.7, 2.3, 8.8] },
   { scene: 'contact', position: [5.2, 1.92, 5.8], target: [5.2, 2.45, 9.9] },
 ];
 
@@ -48,9 +51,11 @@ export const cameraNodesPortrait: PathNode[] = [
   { position: [-3.7, 2.3, -3.6], target: [-4.0, 2.45, -9.9] },
   { scene: 'projects', position: [0, 2.35, -3.2], target: [0, 2.25, -9.9] },
   { position: [3.8, 2.3, -3.6], target: [4.0, 2.55, -9.9] },
-  { position: [3.4, 2.2, -0.4], target: [7.9, 3.1, -0.4] },
-  { scene: 'workspace', position: [3.3, 1.98, 1.4], target: [7.9, 2.3, 1.4] },
-  { position: [3.8, 1.96, 4.5], target: [6.6, 2.4, 8.7] },
+  { position: [3.0, 2.3, -1.2], target: [7.4, 2.6, 0.4] },
+  { scene: 'workspace', position: [3.2, 1.9, 1.4], target: [7.9, 2.0, 1.4] },
+  { position: [4.4, 1.62, 1.35], target: [7.3, 1.45, 1.4] },
+  { position: [4.2, 1.62, 3.9], target: [6.4, 1.1, 1.9] },
+  { position: [4.2, 1.95, 5.1], target: [6.6, 2.4, 8.7] },
   { scene: 'contact', position: [5.2, 1.92, 5.5], target: [5.2, 2.45, 9.9] },
 ];
 

@@ -77,6 +77,8 @@ export default function App() {
   return (
     <>
       <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
+        {/* طبقة تعتيم يتحكم بها متحكم الكاميرا: إضاءة الافتتاح والتركيز على مشروع */}
+        <div id="stage-dim" style={{ position: 'absolute', inset: 0, zIndex: 1, background: '#161616', opacity: 1, pointerEvents: 'none' }} />
         {fontsReady && (
           <SceneBoundary>
             <Suspense fallback={null}>
