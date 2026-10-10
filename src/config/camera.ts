@@ -19,17 +19,17 @@ interface PathNode {
 }
 
 export const cameraNodes: PathNode[] = [
-  { scene: 'entrance', position: [0, 1.9, 17.5], target: [0, 2.5, 6] },
-  { position: [0, 1.78, 11.4], target: [0, 2.1, 3] },
-  { position: [0, 1.72, 8.3], target: [-0.8, 2.0, 1.5] },
-  { position: [-1.5, 1.8, 6.1], target: [-5.2, 2.2, 2.6] },
-  { scene: 'about', position: [-2.7, 1.95, 3.5], target: [-6.9, 2.3, 3.2] },
-  { position: [-2.6, 2.1, 0.5], target: [-5.0, 2.4, -6.5] },
-  { scene: 'projects', position: [0, 2.35, -1.0], target: [0, 2.5, -8.9] },
-  { position: [2.1, 2.15, -0.5], target: [5.6, 2.4, -4.2] },
-  { scene: 'workspace', position: [2.4, 1.98, 1.6], target: [6.9, 2.4, 1.6] },
-  { position: [3.0, 1.95, 4.3], target: [6.0, 2.35, 7.8] },
-  { scene: 'contact', position: [4.55, 1.92, 5.0], target: [4.55, 2.45, 8.9] },
+  { scene: 'entrance', position: [0, 1.9, 18.8], target: [0, 2.7, 7] },
+  { position: [0, 1.78, 12.4], target: [0, 2.2, 4] },
+  { position: [0, 1.72, 9.3], target: [-0.8, 2.05, 2] },
+  { position: [-1.7, 1.8, 6.8], target: [-6, 2.2, 2.6] },
+  { scene: 'about', position: [-3.3, 1.95, 3.3], target: [-7.9, 2.3, 3.0] },
+  { position: [-3.1, 2.1, 0.1], target: [-5.6, 2.45, -7.6] },
+  { scene: 'projects', position: [0, 2.4, -1.6], target: [0, 2.6, -9.9] },
+  { position: [2.5, 2.2, -1.0], target: [6.4, 2.45, -4.8] },
+  { scene: 'workspace', position: [3.1, 1.98, 1.4], target: [7.9, 2.45, 1.4] },
+  { position: [3.6, 1.95, 4.4], target: [6.9, 2.35, 8.7] },
+  { scene: 'contact', position: [5.2, 1.92, 5.8], target: [5.2, 2.45, 9.9] },
 ];
 
 export const scenes: { id: SceneId; label: string; caption: string }[] = [

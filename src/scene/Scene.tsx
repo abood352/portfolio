@@ -10,6 +10,7 @@ import { trackLoad, useStore } from '../store/useStore';
 import { AboutScreen } from './AboutScreen';
 import { CameraController } from './CameraController';
 import { ContactArea } from './ContactArea';
+import { Details } from './Details';
 import { Entrance } from './Entrance';
 import { Environment } from './Environment';
 import { Lighting } from './Lighting';
@@ -99,6 +100,7 @@ export function Scene() {
       <Workspace />
       <SkillsBoard />
       <ContactArea />
+      <Details />
       {/* مفتاح الإضاءة الوحيد: على الواجهة الخارجية بجانب الباب */}
       <ThemeSwitch position={[2.58, 1.5, half.z + room.wall + 0.005]} scale={1.7} />
       <CameraController />

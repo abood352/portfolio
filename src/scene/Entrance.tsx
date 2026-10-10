@@ -131,13 +131,13 @@ export function Entrance() {
       </group>
 
       {/* لوحة الاسم والإفريز */}
-      <mesh position={[0, 5.42, faceZ + 0.01]} material={sign}>
+      <mesh position={[0, FH - 0.7, faceZ + 0.01]} material={sign}>
         <planeGeometry args={[5.6, 0.91]} />
       </mesh>
       <mesh position={[0, FH - 0.06, faceZ + 0.05]} material={mats.gold}>
         <boxGeometry args={[room.width + T * 2 + 0.1, 0.12, 0.14]} />
       </mesh>
-      <mesh position={[0, 4.92, faceZ + 0.02]} material={mats.glowGold}>
+      <mesh position={[0, FH - 1.22, faceZ + 0.02]} material={mats.glowGold}>
         <boxGeometry args={[room.width + T * 2, 0.03, 0.03]} />
       </mesh>
 
@@ -157,7 +157,7 @@ export function Entrance() {
       {/* نوافذ مشربية مضيئة وفوانيس */}
       {[-1, 1].map((s) => (
         <group key={s}>
-          <LatticePanel position={[s * 5, 2.45, faceZ]} width={2.2} height={3.3} glow="wheat" />
+          <LatticePanel position={[s * 5.6, 2.6, faceZ]} width={2.4} height={3.6} glow="wheat" />
           <group position={[s * 2.95, 3.1, faceZ + 0.16]}>
             <mesh position-y={0.3} material={mats.gold}>
               <boxGeometry args={[0.06, 0.1, 0.3]} />

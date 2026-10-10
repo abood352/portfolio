@@ -109,18 +109,19 @@ export function Lighting() {
         shadow-normalBias={0.03}
         shadow-radius={5}
       >
-        <orthographicCamera attach="shadow-camera" args={[-11, 11, 12, -12, 1, 24]} />
+        <orthographicCamera attach="shadow-camera" args={[-12, 12, 13, -13, 1, 26]} />
       </directionalLight>
       <pointLight position={[skylight.x, H - 0.5, skylight.z]} color={forest.light} intensity={5} distance={12} decay={1.7} />
 
       {/* ───── المصابيح الحقيقية (كلها تتبع مفتاح الإضاءة) ───── */}
-      <Pendant position={[-4.3, 3.75, -1.3]} />
-      <Pendant position={[4.3, 3.75, -2.6]} />
-      <CeilingSpot from={[-3.4, H - 0.4, -4.6]} to={[-3.4, 2.3, -half.z]} />
-      <CeilingSpot from={[3.4, H - 0.4, -4.6]} to={[3.4, 2.3, -half.z]} />
-      <CeilingSpot from={[-3.6, H - 0.4, anchors.about.z]} to={[-half.x, 2.2, anchors.about.z]} intensity={42} />
-      <CeilingSpot from={[3.4, H - 0.4, anchors.desk.z]} to={[half.x, 2.2, anchors.desk.z]} intensity={48} angle={0.85} />
-      <CeilingSpot from={[anchors.contact.x, H - 0.4, 5.4]} to={[anchors.contact.x, 2.2, half.z]} intensity={42} />
+      <Pendant position={[-5.0, 4.25, -1.7]} />
+      <Pendant position={[5.0, 4.25, -3.3]} />
+      <Pendant position={[-4.6, 4.25, 6.4]} intensity={11} />
+      <CeilingSpot from={[-3.6, H - 0.4, -5.3]} to={[-3.6, 2.4, -half.z]} intensity={62} />
+      <CeilingSpot from={[3.6, H - 0.4, -5.3]} to={[3.6, 2.4, -half.z]} intensity={62} />
+      <CeilingSpot from={[-4.4, H - 0.4, anchors.about.z]} to={[-half.x, 2.2, anchors.about.z]} intensity={42} />
+      <CeilingSpot from={[4.4, H - 0.4, anchors.desk.z]} to={[half.x, 2.2, anchors.desk.z]} intensity={48} angle={0.85} />
+      <CeilingSpot from={[anchors.contact.x, H - 0.4, 6.3]} to={[anchors.contact.x, 2.2, half.z]} intensity={42} />
       {/* كشاف الواجهة الخارجي */}
       <CeilingSpot from={[0, 7.5, half.z + 5]} to={[0, 2.5, half.z]} intensity={90} angle={0.7} fixture={false} />
     </>

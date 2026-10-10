@@ -173,7 +173,7 @@ export function Environment() {
       <LightShaft />
 
       {/* عوارض السقف */}
-      {[-7, -4.2, -1.4, 5.9].map((z) => (
+      {[-8.2, -5.6, -3, -0.6, 5.6, 8].map((z) => (
         <mesh key={z} position={[0, H - 0.13, z]} material={mats.wall}>
           <boxGeometry args={[W, 0.26, 0.34]} />
         </mesh>
@@ -262,15 +262,15 @@ export function Environment() {
       <Blob position={[platform.x0 - 0.25, 0.012, pz]} size={[1.1, pl + 0.6]} />
 
       {/* ألواح المشربية داخل المحاريب */}
-      <LatticePanel position={[-half.x, 2.5, -3.6]} rotationY={Math.PI / 2} width={3.3} height={3.3} />
-      <LatticePanel position={[-half.x, 2.5, 7.1]} rotationY={Math.PI / 2} width={2.2} height={3.3} />
-      <LatticePanel position={[half.x, 2.5, -4.9]} rotationY={-Math.PI / 2} width={3.3} height={3.3} />
-      <LatticePanel position={[half.x, 2.5, 7.0]} rotationY={-Math.PI / 2} width={2.2} height={3.3} />
-      <LatticePanel position={[-4.75, 2.5, half.z]} rotationY={Math.PI} width={3.3} height={3.3} />
+      <LatticePanel position={[-half.x, 2.6, arcade.west[0].center]} rotationY={Math.PI / 2} width={3.3} height={3.5} />
+      <LatticePanel position={[-half.x, 2.6, arcade.west[2].center]} rotationY={Math.PI / 2} width={2.2} height={3.5} />
+      <LatticePanel position={[half.x, 2.6, arcade.east[0].center]} rotationY={-Math.PI / 2} width={3.3} height={3.5} />
+      <LatticePanel position={[half.x, 2.6, arcade.east[2].center]} rotationY={-Math.PI / 2} width={2.2} height={3.5} />
+      <LatticePanel position={[-5.2, 2.6, half.z]} rotationY={Math.PI} width={3.3} height={3.5} />
 
       <Fountain />
-      <Sculpture position={[-5.8, 0, -7.4]} />
-      <Sculpture position={[5.8, 0, -7.5]} />
+      <Sculpture position={[-6.7, 0, -half.z + 1.5]} />
+      <Sculpture position={[6.7, 0, -half.z + 1.5]} />
       <Bench position={[0, 0, anchors.galleryZ + 5.2]} />
     </group>
   );
