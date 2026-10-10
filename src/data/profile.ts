@@ -1,13 +1,7 @@
-/**
- * بياناتك الشخصية — عدّل هذا الملف فقط.
- * الاسم وروابط التواصل حقيقية. النبذة والإحصاءات والشعار النصي ما زالت نصوصاً مؤقتة.
- */
+import { projects } from './projects';
+import { categoryLabels, skills } from './skills';
 
-/**
- * ما دامت القيمة true تظهر شارة «محتوى تجريبي» في الواجهة ليبقى واضحاً أن
- * البيانات ليست نهائية. اجعلها false بعد إدخال بياناتك الحقيقية.
- */
-export const contentIsDraft = true;
+/** البيانات الشخصية — تُعدَّل من هذا الملف فقط. الأرقام تُحسب من ملفي المشاريع والمهارات. */
 export const profile = {
   name: 'عبدالهادي المحمد',
   monogram: 'ع',
@@ -17,9 +11,9 @@ export const profile = {
   tagline: 'أبني منتجات رقمية تجمع بين الهندسة المتينة والتصميم المدروس.',
   bio: 'مهندس برمجيات أعمل على الواجهات والأنظمة الخلفية معاً. أهتم بتحويل الأفكار إلى منتجات واضحة، سريعة، وسهلة الاستخدام، من أول مخطط في Figma حتى النشر.',
   stats: [
-    { value: '5+', label: 'سنوات خبرة' },
-    { value: '20+', label: 'مشروعاً منجزاً' },
-    { value: '12', label: 'تقنية أساسية' },
+    { value: String(skills.length), label: 'تقنية أساسية' },
+    { value: String(projects.length), label: 'مشاريع في المعرض' },
+    { value: String(Object.keys(categoryLabels).length), label: 'مجالات عمل' },
   ],
   available: 'متاح لمشاريع جديدة',
 } as const;

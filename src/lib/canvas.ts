@@ -301,7 +301,7 @@ function seeded(seed: string) {
 }
 
 /**
- * غلاف شاشة المشروع: صورة المشروع إن وُجدت، وإلا واجهة توضيحية مؤقتة،
+ * غلاف شاشة المشروع: صورة المشروع إن وُجدت، وإلا واجهة توضيحية مرسومة،
  * وفوقها شريط الاسم والتصنيف. تُستخدم للشاشة ثلاثية الأبعاد وللمعاينة المكبّرة.
  */
 export function drawProjectCover(ctx: Ctx, w: number, h: number, project: Project, index: number, image?: HTMLImageElement | null, bare = false) {
@@ -372,20 +372,7 @@ export function drawProjectCover(ctx: Ctx, w: number, h: number, project: Projec
     }
   }
 
-  if (bare) {
-    if (!project.image) {
-      rtl(ctx);
-      ctx.font = canvasFont(500, 4.2 * u);
-      const label = 'غلاف مؤقت';
-      const lw = ctx.measureText(label).width + 6 * u;
-      ctx.fillStyle = 'rgba(22,22,22,0.7)';
-      roundRect(ctx, w - lw - 4 * u, 3.5 * u, lw, 8 * u, 4 * u);
-      ctx.fill();
-      ctx.fillStyle = wheat.base;
-      ctx.fillText(label, w - 7 * u, 9 * u);
-    }
-    return;
-  }
+  if (bare) return;
 
   const shade = ctx.createLinearGradient(0, h * 0.5, 0, h);
   shade.addColorStop(0, 'rgba(0,0,0,0)');
@@ -402,17 +389,6 @@ export function drawProjectCover(ctx: Ctx, w: number, h: number, project: Projec
   ctx.font = canvasFont(500, 5.4 * u);
   ctx.fillText(`${project.category}  ·  ${project.year}`, w - 6 * u, h - 5.5 * u);
 
-  if (!project.image) {
-    // وسم صريح: هذا ليس لقطة حقيقية للمشروع
-    ctx.font = canvasFont(500, 4.2 * u);
-    const label = 'غلاف مؤقت';
-    const lw = ctx.measureText(label).width + 6 * u;
-    ctx.fillStyle = 'rgba(22,22,22,0.7)';
-    roundRect(ctx, w - lw - 4 * u, 3.5 * u, lw, 8 * u, 4 * u);
-    ctx.fill();
-    ctx.fillStyle = wheat.base;
-    ctx.fillText(label, w - 7 * u, 9 * u);
-  }
 
   ltr(ctx);
   ctx.font = canvasFont(700, 5.4 * u);

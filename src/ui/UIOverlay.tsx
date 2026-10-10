@@ -1,5 +1,5 @@
 import { scenes } from '../config/camera';
-import { contactLinks, contentIsDraft, profile } from '../data/profile';
+import { contactLinks, profile } from '../data/profile';
 import { motion, scrollApi, setSimpleMode, toggleTheme, useStore } from '../store/useStore';
 import styles from './ui.module.css';
 import { EagleMark } from './EagleMark';
@@ -48,11 +48,6 @@ export function UIOverlay() {
           </span>
         </button>
         <div className={styles.actions}>
-          {contentIsDraft && (
-            <span className={styles.draft} title="عدّل ملفات src/data ثم اجعل contentIsDraft = false">
-              محتوى تجريبي
-            </span>
-          )}
           <button className={styles.primary} onClick={() => go(projectsScene)}>
             المشاريع
           </button>

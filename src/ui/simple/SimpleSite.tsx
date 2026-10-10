@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { contactLinks, contentIsDraft, profile } from '../../data/profile';
+import { contactLinks, profile } from '../../data/profile';
 import { projectKinds, projects, type ProjectKind } from '../../data/projects';
 import { categoryLabels, skills, type SkillCategory } from '../../data/skills';
 import { setSimpleMode, useStore } from '../../store/useStore';
@@ -220,17 +220,14 @@ export function SimpleSite({ canUse3D }: Props) {
               <p className={styles.lead} data-reveal style={delay(2)}>
                 {profile.bio}
               </p>
-              {/* الأرقام تظهر فقط بعد اعتماد البيانات الحقيقية (contentIsDraft = false) */}
-              {!contentIsDraft && (
-                <ul className={styles.stats}>
-                  {profile.stats.map((s, i) => (
-                    <li key={s.label} data-reveal style={delay(3 + i)}>
-                      <strong dir="ltr">{s.value}</strong>
-                      {s.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className={styles.stats}>
+                {profile.stats.map((s, i) => (
+                  <li key={s.label} data-reveal style={delay(3 + i)}>
+                    <strong dir="ltr">{s.value}</strong>
+                    {s.label}
+                  </li>
+                ))}
+              </ul>
             </div>
             {/* قوس دمشقي بمشربية ونجمة: العنصر البصري للقسم */}
             <div className={styles.archWrap} data-reveal style={delay(2)} aria-hidden="true">
@@ -415,7 +412,6 @@ export function SimpleSite({ canUse3D }: Props) {
             </ul>
             <p className={styles.footerNote}>
               <span dir="ltr">© {new Date().getFullYear()}</span> {profile.name}
-              {contentIsDraft && <span className={styles.draft}>محتوى تجريبي — بعض النصوص والمشاريع مؤقتة</span>}
               {!canUse3D && <span className={styles.draft}>العرض ثلاثي الأبعاد غير متاح على هذا الجهاز</span>}
             </p>
           </footer>
