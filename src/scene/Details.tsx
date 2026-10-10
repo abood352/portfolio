@@ -1,5 +1,4 @@
-import { anchors, arcade, half, iwan, platform, room, vestibule, type ArcadeOpening } from '../config/room';
-import { Blob } from './Decor';
+import { anchors, arcade, half, iwan, room, vestibule, type ArcadeOpening } from '../config/room';
 import { mats } from './materials';
 
 /**
@@ -159,34 +158,6 @@ function Merlons() {
   );
 }
 
-/** خزانة منخفضة بجانب المكتب عليها كتب ومزهرية. */
-function Sideboard() {
-  const x = half.x - A - 0.32;
-  const z = platform.z1 - 0.45;
-  return (
-    <group position={[x, platform.height, z]}>
-      <Blob position={[-0.1, 0.012, 0]} size={[1.1, 1.3]} />
-      <mesh position-y={0.42} material={mats.wallDark} castShadow receiveShadow>
-        <boxGeometry args={[0.5, 0.84, 0.8]} />
-      </mesh>
-      <mesh position-y={0.85} material={mats.gold}>
-        <boxGeometry args={[0.54, 0.025, 0.84]} />
-      </mesh>
-      {[-0.2, 0.2].map((dz) => (
-        <mesh key={dz} position={[-0.255, 0.45, dz]} material={mats.gold}>
-          <boxGeometry args={[0.012, 0.16, 0.02]} />
-        </mesh>
-      ))}
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0.02, 0.98, -0.3 + i * 0.075]} rotation-x={i === 3 ? 0.22 : 0} material={[mats.umber, mats.goldMatte, mats.stoneLight, mats.umberDeep][i]} castShadow>
-          <boxGeometry args={[0.2, 0.26 - (i % 2) * 0.04, 0.055]} />
-        </mesh>
-      ))}
-      <Vase position={[0, 0.86, 0.22]} tall />
-    </group>
-  );
-}
-
 /** زهرات ذهبية عند تقاطع عوارض السقف. */
 function CeilingBosses({ beams }: { beams: number[] }) {
   return (
@@ -226,7 +197,6 @@ export function Details() {
 
       <Stanchions />
       <Runner />
-      <Sideboard />
       <CeilingBosses beams={[-8.2, -5.6, -3, -0.6, 5.6, 8]} />
       <DoorLeaves />
       <Merlons />

@@ -38,7 +38,7 @@ export const fountain = { x: 0, z: 2.4, radius: 1.15 } as const;
 export const skylight = { x: 0, z: 2.4, width: 3.2, length: 4.6, well: 0.9 } as const;
 
 /** منصّة المكتب المرتفعة */
-export const platform = { x0: 4.7, x1: 7.6, z0: -1.8, z1: 3.8, height: 0.14 } as const;
+export const platform = { x0: 4.7, x1: 7.6, z0: -2.2, z1: 4.85, height: 0.14 } as const;
 
 export interface ArcadeOpening {
   /** مركز الفتحة على امتداد الجدار (إحداثي Z العالمي) */
