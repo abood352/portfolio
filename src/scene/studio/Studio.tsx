@@ -18,7 +18,7 @@ import { drawKeyLegends, drawSkillScreen } from './screens';
  *   Rotor_*                          مراوح تدور باستمرار
  *   LED_*                            خامات مضيئة يلتقطها مؤثر التوهّج
  */
-const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=6`;
+const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=7`;
 
 /** خريطة نتوء إجرائية لحياكة القماش (بيانات اتجاه، لا ألوان معروضة). */
 function weaveNormal() {

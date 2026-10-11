@@ -794,6 +794,61 @@ def build_accessories():
     rbox("power_led", (0.012, 0.004, 0.012), (0.44, 0.368, 0.675), "LED_Red", bevel=0.0)
 
 
+def build_desk_extras():
+    """A designer's working desk: speakers, pen tablet, macro pad, notebook, swatches."""
+    # bookshelf speakers at the desk ends, toed in toward the seat
+    for side in (-1, 1):
+        with Assembly(f"speaker_{side}", (side * 2.06, 0.06, DESK_H), -side * 0.38):
+            rbox("spk_pad", (0.12, 0.14, 0.008), (0, 0, 0.004), "Rubber", bevel=0.002)
+            rbox("spk_body", (0.125, 0.15, 0.21), (0, 0, 0.113), "Lacquer", bevel=0.014, segments=3)
+            rbox("spk_baffle", (0.105, 0.004, 0.19), (0, -0.076, 0.113), "Graphite", bevel=0.01)
+            cyl("spk_woofer", 0.04, 0.006, (0, -0.079, 0.08), "Rubber", rot=(math.pi / 2, 0, 0), verts=28)
+            sphere("spk_cap", 0.016, (0, -0.078, 0.08), "Aluminium", scale=(1, 0.5, 1))
+            torus("spk_ring", 0.042, 0.0025, (0, -0.081, 0.08), "LED_Green", rot=(math.pi / 2, 0, 0), major_segments=28, minor_segments=6)
+            cyl("spk_tweeter", 0.017, 0.005, (0, -0.079, 0.165), "Aluminium", rot=(math.pi / 2, 0, 0), verts=20)
+            cyl("spk_knob", 0.008, 0.008, (0.036, -0.08, 0.2), "Gold", rot=(math.pi / 2, 0, 0), verts=14)
+
+    # macro pad left of the keyboard
+    with Assembly("macropad", (-0.66, -0.2, DESK_H + 0.004), 0.16):
+        rbox("macro_body", (0.125, 0.09, 0.016), (0, 0, 0.008), "Lacquer", bevel=0.005)
+        for i in range(6):
+            mat = ("LED_Green", "KeyWhite", "LED_Gold", "KeyWhite", "LED_Red", "KeyDark")[i]
+            rbox(f"macro_key_{i}", (0.03, 0.03, 0.007), ((i % 3 - 1) * 0.036, (i // 3 - 0.5) * 0.036, 0.0195), mat, bevel=0.003)
+        cyl("macro_dial", 0.011, 0.012, (0.048, 0.03, 0.022), "Aluminium", verts=18, bevel=0.002)
+
+    # wrist rest in front of the keyboard
+    rbox("wrist_rest", (0.44, 0.07, 0.018), (-0.12, -0.44, DESK_H + 0.013), "FabricGreen", bevel=0.009, segments=3)
+
+    # pen tablet with stylus, right of the mouse
+    with Assembly("tablet", (1.24, -0.32, DESK_H), -0.14):
+        rbox("tab_body", (0.37, 0.25, 0.008), (0, 0, 0.004), "Graphite", bevel=0.004)
+        rbox("tab_surface", (0.3, 0.2, 0.001), (0.022, 0, 0.0085), "FabricDark", bevel=0.0)
+        for i in range(4):
+            rbox(f"tab_key_{i}", (0.02, 0.03, 0.002), (-0.158, (i - 1.5) * 0.045, 0.009), "KeyDark", bevel=0.001)
+        rbox("tab_led", (0.004, 0.02, 0.001), (-0.176, 0.105, 0.0085), "LED_Green", bevel=0.0)
+        cyl("stylus", 0.0045, 0.15, (0.06, -0.02, 0.0135), "Lacquer", rot=(math.pi / 2, 0, 0.7), verts=12)
+        cyl("stylus_grip", 0.005, 0.04, (0.095, -0.062, 0.0135), "Rubber", rot=(math.pi / 2, 0, 0.7), verts=12)
+
+    # colour swatch fan
+    for i, mat in enumerate(("Umber", "Gold", "FabricGreen", "ForestPanel", "KeyDark", "Lacquer")):
+        with Assembly(f"swatch_{i}", (1.72, -0.5, DESK_H + 0.001 + i * 0.0022), 0.9 - i * 0.2):
+            rbox("swatch", (0.045, 0.15, 0.002), (0, 0.065, 0), mat, bevel=0.0006)
+    cyl("swatch_rivet", 0.006, 0.016, (1.72, -0.5, DESK_H + 0.008), "Aluminium", verts=12)
+
+    # sketchbook with a pen, and a pen cup
+    with Assembly("sketchbook", (-1.66, -0.36, DESK_H), 0.12):
+        rbox("book_pages", (0.2, 0.275, 0.014), (0, 0, 0.008), "Ivory", bevel=0.002)
+        rbox("book_cover", (0.206, 0.28, 0.003), (0, 0, 0.0165), "Umber", bevel=0.001)
+        rbox("book_band", (0.012, 0.281, 0.0035), (0.07, 0, 0.0167), "Gold", bevel=0.0)
+        cyl("book_pen", 0.004, 0.14, (-0.04, 0.02, 0.0225), "Gold", rot=(math.pi / 2, 0, -0.5), verts=10)
+    lathe("pen_cup", [(0.0, 0.0), (0.038, 0.0), (0.04, 0.1), (0.035, 0.1), (0.033, 0.008), (0.0, 0.008)], (-1.9, -0.06, DESK_H), "Graphite", steps=24)
+    for i, mat in enumerate(("Gold", "Lacquer", "Umber", "FabricGreen", "Aluminium")):
+        a = i * 1.26
+        base = Vector((-1.9 + math.cos(a) * 0.012, -0.06 + math.sin(a) * 0.012, DESK_H + 0.01))
+        tip = base + Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0.15 + (i % 2) * 0.02))
+        tube(f"cup_pen_{i}", [tuple(base), tuple(tip)], 0.004, mat)
+
+
 # ───────────────────────── gaming PC ─────────────────────────
 
 def build_pc():
@@ -1111,6 +1166,7 @@ def main():
     build_headset()
     # Wireless desk setup: microphone omitted.
     build_accessories()
+    build_desk_extras()
     build_pc()
     build_chair()
     build_shelves()
