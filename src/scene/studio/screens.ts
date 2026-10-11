@@ -143,3 +143,56 @@ export function drawKeyLegends(ctx: CanvasRenderingContext2D, w: number, h: numb
     });
   });
 }
+
+/** غلاف دفتر الاسكتشات: عبارة تحفيزية بخط ذهبي على الجلد العنابي (الشريط الذهبي يمر يمين الغلاف). */
+export function drawNoteCover(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h);
+  const cx = w * 0.4;
+  rtl(ctx);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = wheat.base;
+  ctx.strokeStyle = wheat.base;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(cx - 250, 130, 500, h - 260);
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(700, 100);
+  ['كل تصميم', 'عظيم', 'بدأ بخربشة'].forEach((line, i) => ctx.fillText(line, cx, 400 + i * 130));
+  ctx.fillStyle = wheat.base;
+  ctx.fillRect(cx - 60, 730, 120, 5);
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(400, 46);
+  ctx.fillText('ابدأ قبل أن تكون جاهزاً', cx, 830);
+  ltr(ctx);
+  ctx.textAlign = 'center';
+  ctx.font = canvasFont(700, 36);
+  ctx.fillStyle = wheat.base;
+  ctx.fillText('SKETCHBOOK · 2026', cx, 230);
+}
+
+/** كعوب الكتب الأربعة القائمة على الرف: [العبارة، لون الحبر، ارتفاع الكتاب نسبةً إلى اللوحة]. */
+const spines: [string, string, number][] = [
+  ['البساطة قوة', wheat.base, 0.22 / 0.24],
+  ['جرّب · أخطئ · تعلّم', forest.deep, 0.19 / 0.24],
+  ['التفاصيل تصنع الفرق', wheat.base, 1],
+  ['ابدأ الآن', charcoal.deep, 0.2 / 0.24],
+];
+
+export function drawBookSpines(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h);
+  const col = w / spines.length;
+  spines.forEach(([text, ink, height], i) => {
+    const bookH = h * height;
+    ctx.save();
+    ctx.translate((i + 0.5) * col, h - bookH / 2);
+    ctx.rotate(-Math.PI / 2);
+    rtl(ctx);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = ink;
+    ctx.font = canvasFont(700, 58);
+    ctx.fillText(text, 0, 4, bookH - 150);
+    ctx.fillRect(-bookH / 2 + 34, -44, 8, 88);
+    ctx.fillRect(bookH / 2 - 42, -44, 8, 88);
+    ctx.restore();
+  });
+}

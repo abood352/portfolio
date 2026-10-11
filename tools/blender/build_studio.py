@@ -13,6 +13,7 @@ white / ivory as the base, Forest green, Golden Wheat and Deep Umber as accents.
 
 Objects that the web app drives at runtime keep their own node and name:
     Screen_C / Screen_L / Screen_R   monitor panels (the app assigns live textures)
+    Key_Legends / Note_Cover / Book_Spines*   quads the app letters with canvas textures
     Rotor_*                          fan rotors, spin axis = local Z
 Everything else is joined per material to keep draw calls low.
 """
@@ -845,7 +846,9 @@ def build_desk_extras():
         rbox("book_pages", (0.2, 0.275, 0.014), (0, 0, 0.008), "Ivory", bevel=0.002)
         rbox("book_cover", (0.206, 0.28, 0.003), (0, 0, 0.0165), "Umber", bevel=0.001)
         rbox("book_band", (0.012, 0.281, 0.0035), (0.07, 0, 0.0167), "Gold", bevel=0.0)
-        cyl("book_pen", 0.004, 0.14, (-0.04, 0.02, 0.0225), "Gold", rot=(math.pi / 2, 0, -0.5), verts=10)
+        cyl("book_pen", 0.004, 0.14, (-0.135, 0.01, 0.004), "Gold", rot=(math.pi / 2, 0, -0.08), verts=14)
+        # the app writes the cover lettering onto this quad
+        screen("Note_Cover", 0.2, 0.275, (0, 0, 0.0186), rot=(-math.pi / 2, 0, 0))
     lathe("pen_cup", [(0.0, 0.0), (0.038, 0.0), (0.04, 0.1), (0.035, 0.1), (0.033, 0.008), (0.0, 0.008)], (-1.9, -0.06, DESK_H), "Graphite", steps=24)
     for i, mat in enumerate(("Gold", "Lacquer", "Umber", "FabricGreen", "Aluminium")):
         a = i * 1.26
@@ -1003,6 +1006,8 @@ def trophy(loc, kind):
             book = rbox("book", (0.034, 0.15, hgt), (x - 0.08 + i * 0.038, y, z + hgt / 2), mat, bevel=0.003)
             if i == 4:
                 book.rotation_euler = Euler((0, -0.2, 0))
+        # spine lettering for the four upright books, drawn by the app
+        screen("Book_Spines", 0.148, 0.24, (x - 0.023, y - 0.0762, z + 0.12))
     elif kind == 3:  # globe
         cyl("globe_base", 0.045, 0.012, (x, y, z + 0.006), "Graphite", verts=20)
         cyl("globe_stem", 0.005, 0.05, (x, y, z + 0.035), "Gold", verts=10)

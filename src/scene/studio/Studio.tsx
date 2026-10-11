@@ -7,18 +7,18 @@ import { palette } from '../../config/tokens';
 import { projects } from '../../data/projects';
 import { drawProjectCover, loadImage, makeTexture, redraw } from '../../lib/canvas';
 import { trackLoad, useStore } from '../../store/useStore';
-import { drawKeyLegends, drawSkillScreen } from './screens';
+import { drawBookSpines, drawKeyLegends, drawNoteCover, drawSkillScreen } from './screens';
 
 /**
  * استوديو الألعاب/التطوير. المجسمات مبنية في Blender ومصدَّرة إلى GLB واحد
  * (tools/blender/build_studio.py ← public/models/studio.glb): حواف مشطوفة، أسطح ناعمة،
  * وخامات PBR. هذا المكوّن يحمّل الملف ويحيي ما يتغير وقت التشغيل:
  *   Screen_C / Screen_L / Screen_R   شاشات تعرض مشاريع من data/projects.ts
- *   Key_Legends                      لوحة فوق أغطية المفاتيح تُرسم عليها الأحرف
+ *   Key_Legends / Note_Cover / Book_Spines   لوحات تُكتب عليها أحرف المفاتيح وعبارات الدفتر وكعوب الكتب
  *   Rotor_*                          مراوح تدور باستمرار
  *   LED_*                            خامات مضيئة يلتقطها مؤثر التوهّج
  */
-const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=8`;
+const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=9`;
 
 /** خريطة نتوء إجرائية لحياكة القماش (بيانات اتجاه، لا ألوان معروضة). */
 function weaveNormal() {
@@ -88,8 +88,9 @@ export function Studio() {
         screens[object.name] = mesh;
         return;
       }
-      if (object.name === 'Key_Legends') {
-        const legends = makeTexture(2400, 800, drawKeyLegends);
+      const lettering = object.name === 'Key_Legends' ? ([2400, 800, drawKeyLegends] as const) : object.name === 'Note_Cover' ? ([800, 1100, drawNoteCover] as const) : object.name.startsWith('Book_Spines') ? ([592, 960, drawBookSpines] as const) : null;
+      if (lettering) {
+        const legends = makeTexture(lettering[0], lettering[1], lettering[2]);
         legends.flipY = false;
         mesh.material = new MeshBasicMaterial({ map: legends, transparent: true, depthWrite: false, toneMapped: false });
         return;
