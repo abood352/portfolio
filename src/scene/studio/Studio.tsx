@@ -7,18 +7,18 @@ import { palette } from '../../config/tokens';
 import { projects } from '../../data/projects';
 import { drawProjectCover, loadImage, makeTexture, redraw } from '../../lib/canvas';
 import { trackLoad, useStore } from '../../store/useStore';
-import { drawBookSpines, drawKeyLegends, drawNoteCover, drawSkillScreen } from './screens';
+import { drawBookSpines, drawKeyLegends, drawMottoScreen, drawNoteCover, drawPhoneScreen, drawSkillScreen, drawTabletScreen } from './screens';
 
 /**
  * استوديو الألعاب/التطوير. المجسمات مبنية في Blender ومصدَّرة إلى GLB واحد
  * (tools/blender/build_studio.py ← public/models/studio.glb): حواف مشطوفة، أسطح ناعمة،
  * وخامات PBR. هذا المكوّن يحمّل الملف ويحيي ما يتغير وقت التشغيل:
  *   Screen_C / Screen_L / Screen_R   شاشات تعرض مشاريع من data/projects.ts
- *   Key_Legends / Note_Cover / Book_Spines   لوحات تُكتب عليها أحرف المفاتيح وعبارات الدفتر وكعوب الكتب
+ *   Key_Legends / Note_Cover / Book_Spines / Panel_*   لوحات تُكتب عليها الأحرف والعبارات (مفاتيح، دفتر، كتب، جوال، تابلت)
  *   Rotor_*                          مراوح تدور باستمرار
  *   LED_*                            خامات مضيئة يلتقطها مؤثر التوهّج
  */
-const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=9`;
+const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=10`;
 
 /** خريطة نتوء إجرائية لحياكة القماش (بيانات اتجاه، لا ألوان معروضة). */
 function weaveNormal() {
@@ -67,12 +67,29 @@ function useProjectScreen(index: number) {
   return texture;
 }
 
+type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+const panels: Record<string, [number, number, Draw, boolean?]> = {
+  Key_Legends: [2400, 800, drawKeyLegends],
+  Note_Cover: [800, 1100, drawNoteCover],
+  Book_Spines: [592, 960, drawBookSpines],
+  Panel_Phone: [528, 1152, drawPhoneScreen, true],
+  Panel_Tablet: [1200, 800, drawTabletScreen, true],
+};
+
 export function Studio() {
   const { scene } = useGLTF(MODEL);
   const hoveredSkill = useStore((s) => s.hoveredSkill);
   const centre = useProjectScreen(0);
-  const left = useProjectScreen(1);
-  const right = useProjectScreen(2);
+  // الشاشتان الجانبيتان خلفيتان بعبارة، والوسطى تعرض المشروع
+  const [left, right] = useMemo(
+    () =>
+      [0, 1].map((i) => {
+        const t = makeTexture(1280, 720, (ctx, w, h) => drawMottoScreen(ctx, w, h, i));
+        t.flipY = false;
+        return t;
+      }),
+    [],
+  );
 
   const { rotors, screens } = useMemo(() => {
     const rotors: Object3D[] = [];
@@ -88,11 +105,13 @@ export function Studio() {
         screens[object.name] = mesh;
         return;
       }
-      const lettering = object.name === 'Key_Legends' ? ([2400, 800, drawKeyLegends] as const) : object.name === 'Note_Cover' ? ([800, 1100, drawNoteCover] as const) : object.name.startsWith('Book_Spines') ? ([592, 960, drawBookSpines] as const) : null;
+      // لوحات تُرسم عليها نصوص: الشفافة تُركَّب فوق سطح الغرض، والمعتمة شاشات كاملة
+      const lettering = Object.entries(panels).find(([prefix]) => object.name.startsWith(prefix))?.[1];
       if (lettering) {
-        const legends = makeTexture(lettering[0], lettering[1], lettering[2]);
-        legends.flipY = false;
-        mesh.material = new MeshBasicMaterial({ map: legends, transparent: true, depthWrite: false, toneMapped: false });
+        const [width, height, draw, opaque] = lettering;
+        const texture = makeTexture(width, height, draw);
+        texture.flipY = false;
+        mesh.material = new MeshBasicMaterial({ map: texture, transparent: !opaque, depthWrite: !!opaque, toneMapped: false });
         return;
       }
       const emissive = name.startsWith('LED_');

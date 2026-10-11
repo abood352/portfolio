@@ -13,7 +13,7 @@ white / ivory as the base, Forest green, Golden Wheat and Deep Umber as accents.
 
 Objects that the web app drives at runtime keep their own node and name:
     Screen_C / Screen_L / Screen_R   monitor panels (the app assigns live textures)
-    Key_Legends / Note_Cover / Book_Spines*   quads the app letters with canvas textures
+    Key_Legends / Note_Cover / Book_Spines* / Panel_Phone / Panel_Tablet   quads the app letters with canvas textures
     Rotor_*                          fan rotors, spin axis = local Z
 Everything else is joined per material to keep draw calls low.
 """
@@ -775,7 +775,8 @@ def build_accessories():
         rbox("phone_base", (0.09, 0.07, 0.008), (0, 0, 0.004), "Aluminium", bevel=0.003)
         rbox("phone_arm", (0.02, 0.008, 0.11), (0, 0.025, 0.06), "Aluminium", bevel=0.003, rot=(-0.25, 0, 0))
         rbox("phone_body", (0.075, 0.009, 0.155), (0, 0.0, 0.1), "Graphite", bevel=0.004, rot=(-0.25, 0, 0))
-        rbox("phone_screen", (0.068, 0.002, 0.146), (0, -0.0062, 0.1012), "LED_Green", bevel=0.0, rot=(-0.25, 0, 0))
+        rbox("phone_screen", (0.068, 0.002, 0.146), (0, -0.0062, 0.1012), "Graphite", bevel=0.0, rot=(-0.25, 0, 0))
+        screen("Panel_Phone", 0.066, 0.144, (0, -0.00765, 0.10157), rot=(-0.25, 0, 0))
     # mug
     lathe("mug", [(0.0, 0.0), (0.036, 0.0), (0.04, 0.012), (0.042, 0.1), (0.038, 0.1), (0.036, 0.014), (0.0, 0.012)], (-0.78, -0.42, DESK_H), "Lacquer", steps=28)
     torus("mug_handle", 0.026, 0.006, (-0.825, -0.42, DESK_H + 0.055), "Lacquer", rot=(math.pi / 2, 0, 0), major_segments=20, minor_segments=8)
@@ -829,6 +830,7 @@ def build_desk_extras():
     with Assembly("tablet", (1.24, -0.32, DESK_H), -0.14):
         rbox("tab_body", (0.37, 0.25, 0.008), (0, 0, 0.004), "Graphite", bevel=0.004)
         rbox("tab_surface", (0.3, 0.2, 0.001), (0.022, 0, 0.0085), "FabricDark", bevel=0.0)
+        screen("Panel_Tablet", 0.3, 0.2, (0.022, 0, 0.0093), rot=(-math.pi / 2, 0, 0))
         for i in range(4):
             rbox(f"tab_key_{i}", (0.02, 0.03, 0.002), (-0.158, (i - 1.5) * 0.045, 0.009), "KeyDark", bevel=0.001)
         rbox("tab_led", (0.004, 0.02, 0.001), (-0.176, 0.105, 0.0085), "LED_Green", bevel=0.0)

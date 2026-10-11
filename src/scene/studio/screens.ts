@@ -196,3 +196,110 @@ export function drawBookSpines(ctx: CanvasRenderingContext2D, w: number, h: numb
     ctx.restore();
   });
 }
+
+/** خلفية الشاشتين الجانبيتين: عبارة كبيرة فوق تدرّج أخضر، وتوقيع صغير في الأسفل. */
+const mottos: [string, string][] = [
+  ['التصميم الجيد يُرى،', 'والعظيم يُحَسّ'],
+  ['بسّط حتى يبقى', 'المهم فقط'],
+];
+
+export function drawMottoScreen(ctx: CanvasRenderingContext2D, w: number, h: number, index: number) {
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, index ? umber.base : forest.base);
+  g.addColorStop(1, index ? umber.deep : forest.deep);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(237,235,224,0.07)';
+  ctx.lineWidth = 2;
+  for (let x = -h; x < w + h; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + h, h);
+    ctx.moveTo(x + h, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  rtl(ctx);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = wheat.base;
+  ctx.fillRect(w / 2 - 50, 190, 100, 6);
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(700, 104);
+  mottos[index].forEach((line, i) => ctx.fillText(line, w / 2, 340 + i * 150));
+  ltr(ctx);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = wheat.base;
+  ctx.font = canvasFont(500, 34);
+  ctx.fillText(index ? 'LESS, BUT BETTER' : 'DESIGN IS FELT', w / 2, 620);
+}
+
+/** شاشة قفل الجوال: الساعة وعبارة قصيرة. */
+export function drawPhoneScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, forest.light);
+  g.addColorStop(1, forest.deep);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ltr(ctx);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(700, 150);
+  ctx.fillText('09:41', w / 2, 330);
+  rtl(ctx);
+  ctx.textAlign = 'center';
+  ctx.font = canvasFont(400, 44);
+  ctx.fillText('السبت ١٠ تشرين الأول', w / 2, 410);
+  ctx.fillStyle = 'rgba(22,22,22,0.45)';
+  roundRect(ctx, 40, 640, w - 80, 250, 36);
+  ctx.fill();
+  ctx.fillStyle = wheat.base;
+  ctx.font = canvasFont(700, 40);
+  ctx.fillText('تذكير اليوم', w / 2, 715);
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(700, 56);
+  ctx.fillText('خطوة صغيرة', w / 2, 790);
+  ctx.fillText('كل يوم', w / 2, 855);
+}
+
+/** سطح تابلت الرسم: مخطط واجهة بخطوط يدوية وعبارة. */
+export function drawTabletScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = charcoal.base;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(237,235,224,0.07)';
+  ctx.lineWidth = 1;
+  for (let x = 50; x < w; x += 50) ctx.strokeRect(x, 0, 0.5, h);
+  for (let y = 50; y < h; y += 50) ctx.strokeRect(0, y, w, 0.5);
+  // إطار واجهة مرسوم باليد (يمين السطح، حيث يستقر القلم)
+  ctx.save();
+  ctx.translate(630, 0);
+  ctx.strokeStyle = wheat.base;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  roundRect(ctx, 70, 80, 430, 640, 28);
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  roundRect(ctx, 110, 130, 350, 190, 16);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(110, 320);
+  ctx.lineTo(240, 210);
+  ctx.lineTo(320, 280);
+  ctx.lineTo(390, 230);
+  ctx.lineTo(460, 320);
+  ctx.stroke();
+  [380, 440, 500].forEach((y, i) => ctx.strokeRect(110, y, 350 - i * 90, 0.5));
+  roundRect(ctx, 110, 590, 200, 70, 35);
+  ctx.stroke();
+  ctx.restore();
+  rtl(ctx);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = wheat.light;
+  ctx.font = canvasFont(700, 84);
+  ctx.fillText('ارسم فكرتك', 330, 330);
+  ctx.fillText('قبل أن تبنيها', 330, 450);
+  ctx.fillStyle = forest.light;
+  ctx.fillRect(280, 510, 100, 6);
+  ctx.fillStyle = wheat.base;
+  ctx.font = canvasFont(400, 40);
+  ctx.fillText('مخطط أولي · نسخة ٣', 330, 600);
+}
