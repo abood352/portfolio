@@ -30,7 +30,7 @@ function Precompile() {
     trackLoad(gl.compileAsync(scene, camera)).then(() => {
       requestAnimationFrame(() => useStore.getState().set({ sceneReady: true }));
     });
-    if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera });
+    if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera, __store: useStore });
   }, [gl, scene, camera]);
   return null;
 }

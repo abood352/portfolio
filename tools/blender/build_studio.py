@@ -68,11 +68,12 @@ def rgba(name, alpha=1.0):
 MATS = {}
 
 
-def material(key, color, rough=0.5, metal=0.0, coat=0.0, emit=None, emit_strength=0.0, alpha=1.0):
+def material(key, color, rough=0.5, metal=0.0, coat=0.0, emit=None, emit_strength=0.0, alpha=1.0, value=1.0):
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = rgba(color)
+    r, g, b, a = rgba(color)
+    bsdf.inputs["Base Color"].default_value = (r * value, g * value, b * value, a)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
     if coat:
@@ -93,22 +94,22 @@ def material(key, color, rough=0.5, metal=0.0, coat=0.0, emit=None, emit_strengt
 
 
 def make_materials():
-    material("Lacquer", "white", rough=0.28, coat=0.7)  # glossy white furniture shells
+    material("Lacquer", "white", rough=0.26, coat=0.8, value=0.8)  # glossy white furniture shells
     material("Ivory", "ivory", rough=0.6)  # matte wall / ceiling panels
     material("FloorGloss", "ivory", rough=0.16, coat=0.5)  # polished platform deck
-    material("Graphite", "charcoal_deep", rough=0.42, metal=0.35)
-    material("Rubber", "charcoal_deep", rough=0.92)
-    material("Aluminium", "white", rough=0.3, metal=1.0)
-    material("Gold", "wheat", rough=0.26, metal=0.92)
-    material("FabricWhite", "white", rough=0.95)
+    material("Graphite", "charcoal_deep", rough=0.38, metal=0.5)
+    material("Rubber", "charcoal_deep", rough=0.85)
+    material("Aluminium", "white", rough=0.32, metal=1.0, value=0.85)
+    material("Gold", "wheat", rough=0.22, metal=1.0)
+    material("FabricWhite", "white", rough=0.95, value=0.82)
     material("FabricGreen", "forest", rough=0.9)
     material("FabricDark", "charcoal", rough=0.95)
     material("ForestPanel", "forest", rough=0.55)
     material("Umber", "umber_light", rough=0.6)
     material("Foliage", "forest_light", rough=0.9)
     material("PCB", "forest_deep", rough=0.6, metal=0.2)
-    material("Glass", "white", rough=0.04, alpha=0.16)
-    material("KeyWhite", "white", rough=0.45)
+    material("Glass", "white", rough=0.02, alpha=0.14)
+    material("KeyWhite", "white", rough=0.5, value=0.78)
     material("KeyDark", "charcoal", rough=0.5)
     # LEDs: emissive strength > 1 so the bloom pass picks them up
     material("LED_Green", "forest_light", rough=0.4, emit="forest_light", emit_strength=4.0)
@@ -131,24 +132,28 @@ def make_materials():
 
 def add_surface_maps(key):
     """Deterministic, tileable PBR maps with physically sized UV projection."""
-    size = 256
+    size = 512
     y, x = np.mgrid[0:size, 0:size] / size
     rng = np.random.default_rng(42)
     if key == 'Oak':
-        phase = x * math.tau * 18 + np.sin(y * math.tau * 2) * 1.4 + np.sin(y * math.tau * 5) * 0.35
-        height = np.sin(phase) * 0.4 + np.sin(phase * 3) * 0.15
+        # grain runs along X: growth rings drift slowly, fibres and pores are fine streaks
+        rings = np.sin(math.tau * (7 * y + 0.3 * np.sin(math.tau * x) + 0.1 * np.sin(math.tau * 3 * x + 1.3)))
+        fibre = np.sin(math.tau * (58 * y + 0.5 * np.sin(math.tau * 2 * x)))
+        pores = np.repeat(rng.random((size, size // 64)), 64, axis=1)
+        pores = (pores + np.roll(pores, 16, axis=1) + np.roll(pores, -16, axis=1)) / 3 - 0.5
+        height = rings * 0.22 + fibre * 0.08 + pores * 0.5
         base = np.array(rgba('wheat')[:3])
-        color = np.clip(base[None, None, :] * (1 + height[:, :, None] * 0.18), 0, 1)
-        roughness = 0.43 + height * 0.06
-        strength = 0.15
+        color = np.clip(base[None, None, :] * (0.94 + height[:, :, None] * 0.13), 0, 1)
+        roughness = 0.4 + height * 0.1
+        strength = 0.1
     elif key == 'Aluminium':
-        height = np.sin(y * math.tau * 96) * 0.25 + rng.random((size, size)) * 0.1
+        height = np.sin(y * math.tau * 160) * 0.2 + np.repeat(rng.random((size, 8)), size // 8, axis=1) * 0.25
         color = None
         roughness = 0.3 + height * 0.12
         strength = 0.1
     else:
-        height = (np.sin(x * math.tau * 32) * np.cos(y * math.tau * 32) * 0.4
-                  + np.sin(y * math.tau * 64) * 0.15)
+        height = (np.sin(x * math.tau * 64) * np.cos(y * math.tau * 64) * 0.4
+                  + np.sin(y * math.tau * 128) * 0.12 + (rng.random((size, size)) - 0.5) * 0.12)
         color = None
         roughness = 0.86 + height * 0.08
         strength = 0.3 if key.startswith('Fabric') else 0.18
@@ -208,7 +213,7 @@ def link(obj, mat, static=True):
     return obj
 
 
-def finish(obj, bevel=0.0, segments=2):
+def finish(obj, bevel=0.0, segments=3):
     """Smooth shading + optional bevel + weighted normals = believable edges."""
     mesh = obj.data
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
@@ -234,7 +239,7 @@ def new_object(name, bm, loc=(0, 0, 0), rot=(0, 0, 0)):
     return obj
 
 
-def rbox(name, size, loc, mat, bevel=0.008, segments=2, rot=(0, 0, 0), static=True):
+def rbox(name, size, loc, mat, bevel=0.008, segments=3, rot=(0, 0, 0), static=True):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
     bmesh.ops.scale(bm, vec=size, verts=bm.verts)
@@ -243,19 +248,19 @@ def rbox(name, size, loc, mat, bevel=0.008, segments=2, rot=(0, 0, 0), static=Tr
     return link(finish(obj, min(bevel, limit), segments), mat, static)
 
 
-def cyl(name, radius, height, loc, mat, rot=(0, 0, 0), radius_top=None, verts=28, bevel=0.0, static=True):
+def cyl(name, radius, height, loc, mat, rot=(0, 0, 0), radius_top=None, verts=40, bevel=0.0, static=True):
     bm = bmesh.new()
     bmesh.ops.create_cone(
         bm, cap_ends=True, cap_tris=False, segments=verts,
         radius1=radius, radius2=radius if radius_top is None else radius_top, depth=height, calc_uvs=True,
     )
     obj = new_object(name, bm, loc, rot)
-    return link(finish(obj, bevel, 2), mat, static)
+    return link(finish(obj, bevel, 3), mat, static)
 
 
 def sphere(name, radius, loc, mat, scale=(1, 1, 1), rot=(0, 0, 0), cut_below=None, static=True):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=16, radius=radius, calc_uvs=True)
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=radius, calc_uvs=True)
     bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
     if cut_below is not None:
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
@@ -290,7 +295,7 @@ def prism(name, outline, depth, loc, mat, bevel=0.008, segments=2, rot=(0, 0, 0)
     return link(finish(obj, bevel, segments), mat, static)
 
 
-def lathe(name, profile, loc, mat, steps=32, rot=(0, 0, 0)):
+def lathe(name, profile, loc, mat, steps=48, rot=(0, 0, 0)):
     """Spin a (radius, height) profile around the Z axis."""
     bm = bmesh.new()
     verts = [bm.verts.new((r, 0, z)) for r, z in profile]
@@ -302,7 +307,7 @@ def lathe(name, profile, loc, mat, steps=32, rot=(0, 0, 0)):
     return link(finish(obj), mat)
 
 
-def torus(name, major, minor, loc, mat, rot=(0, 0, 0), major_segments=40, minor_segments=10, scale=(1, 1, 1), static=True, sweep=math.tau):
+def torus(name, major, minor, loc, mat, rot=(0, 0, 0), major_segments=56, minor_segments=12, scale=(1, 1, 1), static=True, sweep=math.tau):
     bm = bmesh.new()
     ring = []
     for i in range(minor_segments):
@@ -1184,6 +1189,8 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=OUT_PATH,
         export_format="GLB",
+        export_image_format="JPEG",
+        export_jpeg_quality=88,
         export_apply=True,
         export_yup=True,
         export_cameras=False,

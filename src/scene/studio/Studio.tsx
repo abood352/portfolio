@@ -18,7 +18,7 @@ import { drawKeyLegends, drawSkillScreen } from './screens';
  *   Rotor_*                          مراوح تدور باستمرار
  *   LED_*                            خامات مضيئة يلتقطها مؤثر التوهّج
  */
-const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=7`;
+const MODEL = `${import.meta.env.BASE_URL}models/studio.glb?v=8`;
 
 /** خريطة نتوء إجرائية لحياكة القماش (بيانات اتجاه، لا ألوان معروضة). */
 function weaveNormal() {
@@ -117,7 +117,18 @@ export function Studio() {
   // الشاشات: مشاريع من ملف البيانات؛ الوسطى تتحول إلى تفاصيل المهارة عند المرور على لوحة المهارات
   useEffect(() => {
     const assign = (key: string, texture: CanvasTexture) => {
-      if (screens[key]) screens[key].material = new MeshBasicMaterial({ map: texture, toneMapped: false, color: palette.charcoal.white });
+      // لوح زجاجي لامع يبعث صورته: يلتقط انعكاسات الغرفة كشاشة حقيقية
+      if (screens[key]) {
+        screens[key].material = new MeshStandardMaterial({
+          color: palette.charcoal.deep,
+          emissive: palette.charcoal.white,
+          emissiveMap: texture,
+          toneMapped: false,
+          roughness: 0.16,
+          metalness: 0,
+          envMapIntensity: 0.5,
+        });
+      }
     };
     assign('Screen_C', centre);
     assign('Screen_L', left);
@@ -132,12 +143,12 @@ export function Studio() {
   useEffect(() => {
     const mesh = screens.Screen_C;
     if (!mesh) return;
-    const material = mesh.material as MeshBasicMaterial;
+    const material = mesh.material as MeshStandardMaterial;
     if (hoveredSkill) {
       redraw(skillTexture, (ctx, w, h) => drawSkillScreen(ctx, w, h, hoveredSkill));
-      material.map = skillTexture;
+      material.emissiveMap = skillTexture;
     } else {
-      material.map = centre;
+      material.emissiveMap = centre;
     }
     material.needsUpdate = true;
   }, [hoveredSkill, screens, skillTexture, centre]);
