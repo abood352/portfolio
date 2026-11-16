@@ -1,0 +1,117 @@
+/*
+ * رفّ — design tokens.
+ * Identity: a craft gallery, not a marketplace. Warm paper, fired clay, palm green and
+ * Sadu red; a geometric Kufi display face over a calm humanist sans; generous whitespace,
+ * products always shown standing on a "shelf" line.
+ */
+:root {
+  --font-display: 'Reem Kufi', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* raw palette */
+  --paper-50: #faf7f1;
+  --paper-100: #f3ede2;
+  --paper-200: #e8dfcf;
+  --paper-300: #d9ccb5;
+  --ink-900: #231d19;
+  --ink-700: #4a403a;
+  --ink-500: #7a6e65;
+  --clay-500: #b4532c;
+  --clay-600: #983f1e;
+  --clay-300: #e09a76;
+  --palm-600: #4f5c27;
+  --palm-500: #69773a;
+  --sadu-600: #8a231e;
+  --saffron-500: #d4962b;
+  --night-950: #141110;
+  --night-900: #1a1613;
+  --night-800: #241f1b;
+  --night-700: #312a25;
+  --night-600: #463c35;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(1.6rem, 3.4vw, 2.1rem);
+  --text-3xl: clamp(2rem, 5vw, 3rem);
+  --text-hero: clamp(2.4rem, 6.4vw, 4.6rem);
+
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 160ms;
+  --dur-2: 280ms;
+  --dur-3: 520ms;
+
+  --container: 1240px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --header-h: 64px;
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--paper-100);
+  --bg-raised: var(--paper-50);
+  --bg-sunken: var(--paper-200);
+  --surface: #ffffff;
+  --line: rgb(35 29 25 / 0.12);
+  --line-strong: rgb(35 29 25 / 0.28);
+  --text: var(--ink-900);
+  --text-2: var(--ink-700);
+  --text-3: var(--ink-500);
+  --accent: var(--clay-500);
+  --accent-strong: var(--clay-600);
+  --accent-soft: rgb(180 83 44 / 0.1);
+  --on-accent: #fffaf3;
+  --green: var(--palm-600);
+  --green-soft: rgb(105 119 58 / 0.14);
+  --danger: #a62c22;
+  --danger-soft: rgb(166 44 34 / 0.1);
+  --warn: #9a6a12;
+  --warn-soft: rgb(212 150 43 / 0.16);
+  --shelf: #c9b796;
+  --stage: #ebe2d2;
+  --shadow-1: 0 1px 2px rgb(35 29 25 / 0.06), 0 4px 14px rgb(35 29 25 / 0.06);
+  --shadow-2: 0 2px 6px rgb(35 29 25 / 0.08), 0 18px 48px rgb(35 29 25 / 0.12);
+  --skeleton: #e6dccb;
+  --skeleton-hi: #f2ebdf;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--clay-500);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--night-900);
+  --bg-raised: var(--night-800);
+  --bg-sunken: var(--night-950);
+  --surface: var(--night-800);
+  --line: rgb(243 237 226 / 0.1);
+  --line-strong: rgb(243 237 226 / 0.26);
+  --text: #efe7da;
+  --text-2: #cdc2b3;
+  --text-3: #9d9184;
+  --accent: #df7a4c;
+  --accent-strong: #ec9068;
+  --accent-soft: rgb(223 122 76 / 0.14);
+  --on-accent: #1a1613;
+  --green: #a5b46a;
+  --green-soft: rgb(165 180 106 / 0.14);
+  --danger: #ef7d6f;
+  --danger-soft: rgb(239 125 111 / 0.12);
+  --warn: #e7b459;
+  --warn-soft: rgb(231 180 89 / 0.14);
+  --shelf: #4a3f36;
+  --stage: #26201c;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 48px rgb(0 0 0 / 0.45);
+  --skeleton: #2a241f;
+  --skeleton-hi: #352d27;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #df7a4c;
+}

@@ -1,0 +1,8 @@
+[
+  { "id": "pottery", "name": { "ar": "فخار", "en": "Pottery" }, "story": { "ar": "طين الأحساء يُشكَّل على الدولاب ويُحرق في أفران الحطب كما يفعل أهل جبل القارة منذ قرون.", "en": "Al-Ahsa clay, thrown on the wheel and wood-fired the way the potters of Jabal Al-Qarah have done for centuries." } },
+  { "id": "palm", "name": { "ar": "خوص", "en": "Palm weaving" }, "story": { "ar": "سعف النخيل يُجفف ويُلوَّن ثم يُضفر يدوياً في سلال وأطباق تحمل نقوش الواحات.", "en": "Palm fronds dried, dyed and plaited by hand into baskets and trays patterned after the oases." } },
+  { "id": "sadu", "name": { "ar": "سدو", "en": "Sadu" }, "story": { "ar": "نسيج البادية المدرج في قائمة اليونسكو: صوف مغزول يدوياً بمثلثاته وخطوطه الحمراء.", "en": "The Bedouin weave on UNESCO's heritage list: hand-spun wool in bold red bands and triangles." } },
+  { "id": "hospitality", "name": { "ar": "ضيافة", "en": "Hospitality" }, "story": { "ar": "دلال وفناجين وصواني تليق بمجلس القهوة السعودية.", "en": "Dallahs, finjans and trays made for the Saudi coffee majlis." } },
+  { "id": "scent", "name": { "ar": "بخور وشموع", "en": "Incense & candles" }, "story": { "ar": "مباخر من الطين والنحاس وشموع مصبوبة يدوياً بروائح العود والورد الطائفي.", "en": "Clay and brass incense burners, and hand-poured candles scented with oud and Taif rose." } },
+  { "id": "light", "name": { "ar": "إضاءة", "en": "Lighting" }, "story": { "ar": "فوانيس نحاسية مخرّمة تنثر ظلال المشربيات على الجدران.", "en": "Pierced brass lanterns that scatter mashrabiya shadows across the walls." } }
+]

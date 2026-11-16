@@ -1,0 +1,8 @@
+[
+  { "id": "a1", "name": { "ar": "ورشة جبل القارة", "en": "Jabal Al-Qarah Workshop" }, "city": { "ar": "الأحساء", "en": "Al-Ahsa" }, "since": 1994 },
+  { "id": "a2", "name": { "ar": "نورة العنزي", "en": "Noura Al-Anazi" }, "city": { "ar": "حائل", "en": "Hail" }, "since": 2009 },
+  { "id": "a3", "name": { "ar": "بيت الخوص", "en": "Bayt Al-Khous" }, "city": { "ar": "القطيف", "en": "Qatif" }, "since": 2015 },
+  { "id": "a4", "name": { "ar": "نحّاسة الحجاز", "en": "Hijaz Coppersmiths" }, "city": { "ar": "جدة", "en": "Jeddah" }, "since": 1987 },
+  { "id": "a5", "name": { "ar": "عطارة الطائف", "en": "Taif Perfumery" }, "city": { "ar": "الطائف", "en": "Taif" }, "since": 2003 },
+  { "id": "a6", "name": { "ar": "استوديو طين", "en": "Teen Studio" }, "city": { "ar": "الرياض", "en": "Riyadh" }, "since": 2019 }
+]

@@ -1,0 +1,14 @@
+{
+  "clay":     { "hex": "#b4532c", "name": { "ar": "طيني", "en": "Clay" } },
+  "sand":     { "hex": "#d8c3a0", "name": { "ar": "رملي", "en": "Sand" } },
+  "ivory":    { "hex": "#efe6d4", "name": { "ar": "عاجي", "en": "Ivory" } },
+  "indigo":   { "hex": "#2f4a6d", "name": { "ar": "نيلي", "en": "Indigo" } },
+  "palm":     { "hex": "#69773a", "name": { "ar": "سعفي", "en": "Palm" } },
+  "charcoal": { "hex": "#3a3431", "name": { "ar": "فحمي", "en": "Charcoal" } },
+  "saffron":  { "hex": "#d4962b", "name": { "ar": "زعفراني", "en": "Saffron" } },
+  "rose":     { "hex": "#c4857a", "name": { "ar": "وردي ترابي", "en": "Dusty rose" } },
+  "brass":    { "hex": "#b8893c", "name": { "ar": "نحاسي", "en": "Brass" } },
+  "silver":   { "hex": "#a9a8a1", "name": { "ar": "فضي", "en": "Silver" } },
+  "sadu":     { "hex": "#9b2a24", "name": { "ar": "أحمر سدو", "en": "Sadu red" } },
+  "natural":  { "hex": "#c9a66b", "name": { "ar": "طبيعي", "en": "Natural" } }
+}

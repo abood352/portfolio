@@ -10,3 +10,10 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# standalone project builds (apps/<slug>) — hashed file names, safe to cache forever
+/projects/:app/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/cases/*
+  Cache-Control: public, max-age=604800

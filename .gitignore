@@ -7,3 +7,4 @@ tools/blender/previews/
 artifacts/
 tools/blender/__pycache__/
 .wrangler/
+.ssr/

@@ -3,6 +3,7 @@ import { scenes } from '../config/camera';
 import { projects, projectStatus } from '../data/projects';
 import { motion, scrollApi, useStore } from '../store/useStore';
 import { hasDemo, openDemo } from '../demos/registry';
+import { openCase } from './case/CaseHost';
 import { ProjectCover } from './ProjectCover';
 import styles from './ui.module.css';
 
@@ -57,7 +58,7 @@ export function ProjectDetails({ variant = 'side' }: Props) {
     const onKey = (e: KeyboardEvent) => {
       const { activeProject, activeDemo } = useStore.getState();
       // النموذج التفاعلي المفتوح فوق اللوحة يملك لوحة المفاتيح
-      if (!activeProject || activeDemo) return;
+      if (!activeProject || activeDemo || location.hash.startsWith('#case/')) return;
       const at = projects.findIndex((p) => p.id === activeProject);
       if (e.key === 'Escape') set({ activeProject: null });
       // في واجهة RTL السهم الأيسر يعني «التالي»
@@ -101,6 +102,21 @@ export function ProjectDetails({ variant = 'side' }: Props) {
           </p>
           <h2 id="project-title">{project.name}</h2>
           <p className={styles.panelSummary}>{project.summary}</p>
+          {(project.caseStudy || project.liveUrl) && (
+            <div className={styles.demoCta}>
+              {project.caseStudy && (
+                <button className={styles.primary} onClick={() => openCase(project.id)}>
+                  دراسة الحالة كاملة
+                </button>
+              )}
+              {project.liveUrl && (
+                <a className={styles.ghost} href={project.liveUrl} target="_blank" rel="noopener">
+                  النسخة الحية ↗
+                </a>
+              )}
+              <span>تطبيق كامل منشور، والخادم موثّق للبناء</span>
+            </div>
+          )}
           {demoId && (
             <div className={styles.demoCta}>
               <button className={styles.primary} onClick={() => openDemo(demoId)}>

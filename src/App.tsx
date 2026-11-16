@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { fontFamily } from './config/tokens';
 import { scrollApi, trackLoad, useStore } from './store/useStore';
 import { DemoHost } from './demos/DemoHost';
+import { CaseHost } from './ui/case/CaseHost';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { ProjectDetails } from './ui/ProjectDetails';
 import { ScrollController } from './ui/ScrollController';
@@ -72,6 +73,7 @@ export default function App() {
         <SimpleSite canUse3D={webgl && !webglFailed} />
         <ProjectDetails variant="modal" />
         <DemoHost />
+        <CaseHost />
       </>
     );
   }
@@ -96,6 +98,7 @@ export default function App() {
       <StaticSite />
       <LoadingScreen />
       <DemoHost />
+      <CaseHost />
     </>
   );
 }

@@ -1,0 +1,57 @@
+{
+  "url": "https://abdulhadi.review/projects/raff/",
+  "measuredAt": "2026-11-16T11:02:32.397Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 91,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "2.9 s",
+    "fcp": "2.5 s",
+    "tbt": "50 ms",
+    "cls": "0",
+    "lcpElement": "<p class=\"_heroLead_q08rs_125\">",
+    "lcpPhases": [
+      "TTFB: 456ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 2485ms"
+    ],
+    "failing": [
+      "first-contentful-paint",
+      "largest-contentful-paint",
+      "mainthread-work-breakdown",
+      "largest-contentful-paint-element",
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.6 s",
+    "fcp": "0.5 s",
+    "tbt": "0 ms",
+    "cls": "0",
+    "lcpElement": "<span style=\"--d:0ms\">",
+    "lcpPhases": [
+      "TTFB: 126ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 473ms"
+    ],
+    "failing": [
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}
