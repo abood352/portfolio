@@ -1,11 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { projects } from '../data/projects';
 import { scrollApi, useStore } from '../store/useStore';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { clearDemo } from './kit';
 import { closeDemo, type DemoId } from './registry';
 import s from './demo.module.css';
-import ui from '../ui/ui.module.css';
 
 const apps: Record<DemoId, ComponentType> = {
   jamiaty: lazy(() => import('./apps/jamiaty')),
@@ -16,7 +14,10 @@ const apps: Record<DemoId, ComponentType> = {
   nabd: lazy(() => import('./apps/nabd')),
 };
 
-/** إطار كل نموذج: الاسم، تنبيه البيانات التجريبية، إعادة البيانات، الثيم، والإغلاق. */
+/**
+ * إطار النموذج: شريط معاينة رفيع في الأعلى (مثل أشرطة بيئات المعاينة) يذكّر بأنه نموذج من المعرض،
+ * وما تحته ملك التطبيق بالكامل: هويته وخطوطه وألوانه وتنقله.
+ */
 export function DemoShell({ id }: { id: DemoId }) {
   const project = projects.find((p) => p.id === id)!;
   const App = apps[id];
@@ -30,22 +31,15 @@ export function DemoShell({ id }: { id: DemoId }) {
     root.style.overflow = 'hidden';
     scrollApi.lock(true);
     const title = document.title;
-    document.title = `${project.name} — نموذج تفاعلي`;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
-      closeDemo();
-    };
-    window.addEventListener('keydown', onKey);
+    closeRef.current?.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener('keydown', onKey);
       root.style.overflow = previousOverflow;
       document.title = title;
       // لوحة التفاصيل (إن بقيت مفتوحة تحت النموذج) تملك قفل التمرير
       if (!useStore.getState().activeProject) scrollApi.lock(false);
       previousFocus?.focus?.();
     };
-  }, [project.name]);
+  }, []);
 
   const reset = () => {
     if (!confirm('إعادة النموذج إلى بياناته الأولى؟ ستُمسح التعديلات التي أجريتها.')) return;
@@ -53,33 +47,25 @@ export function DemoShell({ id }: { id: DemoId }) {
     setRun((n) => n + 1);
   };
 
-  const brand = { '--brand': project.colors[0], '--brand-2': project.colors[1] } as CSSProperties;
-
   return (
-    <div className={s.root} style={brand} role="dialog" aria-modal="true" aria-labelledby="demo-title" data-lenis-prevent>
-      <header className={s.shellHead}>
-        <div className={s.shellBrand}>
-          <span className={s.logo} aria-hidden="true">
-            {project.name[0]}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <h1 id="demo-title">{project.name}</h1>
-            <p>{project.category} · بيانات تجريبية تُحفظ في متصفحك فقط</p>
-          </div>
-          <span className={s.badge}>نموذج تفاعلي</span>
-        </div>
-        <div className={s.shellActions}>
-          <button className={`${s.btn} ${s.sm}`} onClick={reset} title="إعادة البيانات التجريبية">
+    <div className={s.root} role="dialog" aria-modal="true" aria-label={`${project.name} — نموذج تفاعلي`} data-lenis-prevent>
+      <div className={s.banner}>
+        <i className={s.bannerDot} aria-hidden="true" />
+        <span>
+          <b>{project.name}</b>
+          <span className={s.bannerText}> — نموذج تفاعلي من معرض الأعمال. البيانات تجريبية وتُحفظ في متصفحك فقط.</span>
+        </span>
+        <div className={s.bannerActions}>
+          <button onClick={reset} title="إعادة البيانات التجريبية">
             ↺ <span className={s.hideSm}>إعادة البيانات</span>
           </button>
-          <ThemeToggle className={ui.icon} />
-          <button ref={closeRef} className={`${s.btn} ${s.sm}`} onClick={closeDemo}>
-            إغلاق ✕
+          <button ref={closeRef} onClick={closeDemo}>
+            العودة إلى المعرض ✕
           </button>
         </div>
-      </header>
-      <div className={s.shellBody}>
-        <Suspense fallback={<p className={s.empty} style={{ margin: '2rem' }}>جارٍ تحميل النموذج…</p>}>
+      </div>
+      <div className={s.shellBody} data-demo-scroll>
+        <Suspense fallback={<p style={{ padding: '2rem', color: '#999' }}>جارٍ تحميل النموذج…</p>}>
           <App key={run} />
         </Suspense>
       </div>

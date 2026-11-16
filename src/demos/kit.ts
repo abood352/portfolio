@@ -90,3 +90,73 @@ export function addDays(iso: string, days: number) {
 export function daysBetween(a: string, b: string) {
   return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 }
+
+/* ───────── التنقل داخل النموذج: #demo/<id>/<page>/<param> ───────── */
+function parse(id: string) {
+  const parts = location.hash.replace(/^#demo\//, '').split('/').map(decodeURIComponent);
+  return parts[0] === id ? { page: parts[1] || '', param: parts[2] || '' } : { page: '', param: '' };
+}
+
+/**
+ * صفحات النموذج روابط حقيقية: زر الرجوع والتقدّم يعملان، ويمكن فتح أي صفحة في تبويب جديد.
+ * `href(page, param)` للروابط و`go(page, param)` للتنقل من الكود.
+ */
+export function useRoute<T extends string>(id: string, pages: readonly T[], fallback: T) {
+  const [route, setRoute] = useState(() => parse(id));
+  useEffect(() => {
+    const sync = () => setRoute(parse(id));
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  }, [id]);
+  const page = (pages as readonly string[]).includes(route.page) ? (route.page as T) : fallback;
+  const href = useCallback((p: T, param?: string) => `#demo/${id}/${p}${param ? `/${encodeURIComponent(param)}` : ''}`, [id]);
+  const go = useCallback(
+    (p: T, param?: string) => {
+      const next = href(p, param);
+      if (location.hash !== next) history.pushState(null, '', next);
+      setRoute({ page: p, param: param ?? '' });
+      document.querySelector('[data-demo-scroll]')?.scrollTo({ top: 0 });
+    },
+    [href],
+  );
+  return { page, param: route.param, go, href };
+}
+
+/** عنوان تبويب المتصفح يتبع الصفحة الحالية، كأي موقع حقيقي */
+export function useTitle(title: string) {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}
+
+const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** يعدّ الرقم صعوداً عند الظهور، وينتقل بسلاسة إلى أي قيمة جديدة (يحترم تقليل الحركة). */
+export function useCountUp(target: number, ms = 900) {
+  const [value, setValue] = useState(() => (reduced() ? target : 0));
+  const from = useRef(value);
+  useEffect(() => {
+    if (reduced()) {
+      setValue(target);
+      return;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = a + (target - a) * eased;
+      from.current = v;
+      setValue(v);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return value;
+}

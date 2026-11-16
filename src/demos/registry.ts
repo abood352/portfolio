@@ -14,12 +14,12 @@ const HASH = '#demo/';
 
 export function demoFromHash(): DemoId | null {
   if (typeof location === 'undefined' || !location.hash.startsWith(HASH)) return null;
-  const id = decodeURIComponent(location.hash.slice(HASH.length));
+  const id = decodeURIComponent(location.hash.slice(HASH.length).split('/')[0]);
   return hasDemo(id) ? id : null;
 }
 
 export function openDemo(id: DemoId) {
-  if (location.hash !== HASH + id) history.pushState(null, '', HASH + id);
+  if (!location.hash.startsWith(HASH + id)) history.pushState(null, '', HASH + id);
   useStore.setState({ activeDemo: id });
 }
 

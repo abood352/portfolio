@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import s from './demo.module.css';
+import { useCountUp } from './kit';
 
 export { s };
 
@@ -129,4 +130,45 @@ export function Avatar({ name }: { name: string }) {
       {name.trim()[0]}
     </span>
   );
+}
+
+/**
+ * رابط داخلي حقيقي: النقر العادي ينتقل داخل النموذج، والنقر الأوسط أو Ctrl يفتح الصفحة في تبويب جديد.
+ */
+export function Link({
+  to,
+  go,
+  children,
+  className,
+  style,
+  current,
+}: {
+  to: string;
+  go: () => void;
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+  current?: boolean;
+}) {
+  return (
+    <a
+      href={to}
+      className={className}
+      style={style}
+      aria-current={current ? 'page' : undefined}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        go();
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** رقم متحرك: يعدّ صعوداً ثم يُعرض بالتنسيق المطلوب */
+export function CountUp({ value, digits = 0, format }: { value: number; digits?: number; format?: (n: number) => string }) {
+  const v = useCountUp(value);
+  return <>{format ? format(v) : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}</>;
 }
