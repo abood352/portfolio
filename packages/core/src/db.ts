@@ -5,9 +5,11 @@
  */
 export interface MockDb<T> {
   data: T;
-  /** mutate then persist */
+  /** mutate then persist (other tabs' writes arrive via the storage event before the next commit) */
   commit(fn: (data: T) => void): void;
   reset(): void;
+  /** called when another tab changed the database — e.g. to refetch every query */
+  onExternalChange(fn: () => void): () => void;
 }
 
 export function createDb<T>(key: string, version: number, seed: () => T): MockDb<T> {
@@ -28,6 +30,26 @@ export function createDb<T>(key: string, version: number, seed: () => T): MockDb
     }
   };
   persist();
+
+  // Cross-tab "realtime": the storage event fires in every other tab of the same origin,
+  // which is how a restaurant screen in one tab sees an order placed in another.
+  const external = new Set<() => void>();
+  const reload = () => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? (JSON.parse(raw) as { v: number; data: T }) : null;
+      if (parsed && parsed.v === version) data = parsed.data;
+    } catch {
+      /* keep memory copy */
+    }
+  };
+  if (typeof window !== 'undefined')
+    window.addEventListener('storage', (e) => {
+      if (e.key !== storageKey) return;
+      reload();
+      external.forEach((fn) => fn());
+    });
+
   return {
     get data() {
       return data;
@@ -35,6 +57,10 @@ export function createDb<T>(key: string, version: number, seed: () => T): MockDb
     commit(fn) {
       fn(data);
       persist();
+    },
+    onExternalChange(fn) {
+      external.add(fn);
+      return () => void external.delete(fn);
     },
     reset() {
       data = seed();

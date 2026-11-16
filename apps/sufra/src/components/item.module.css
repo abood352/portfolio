@@ -1,0 +1,155 @@
+.sheet {
+  display: grid;
+  gap: 16px;
+}
+.hero {
+  height: 170px;
+  margin: -6px 0 0;
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.heroArt {
+  width: 190px;
+  animation: plate 620ms var(--ease-spring) both;
+}
+@keyframes plate {
+  from {
+    transform: scale(0.6) rotate(-20deg);
+    opacity: 0;
+  }
+}
+.desc {
+  color: var(--text-2);
+}
+.group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.group legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+.group legend small {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+}
+.group[data-bad] legend small {
+  background: var(--danger-soft);
+  color: var(--danger);
+  animation: nudge 360ms var(--ease-out);
+}
+@keyframes nudge {
+  30% {
+    transform: translateX(-4px);
+  }
+  70% {
+    transform: translateX(4px);
+  }
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--line);
+  cursor: pointer;
+  transition: border-color var(--dur-1), background-color var(--dur-1);
+}
+.opt:hover {
+  border-color: var(--line-strong);
+}
+.opt[data-on] {
+  border-color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+.opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.opt:has(input:focus-visible) {
+  box-shadow: var(--focus);
+}
+.opt:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 2px solid var(--line-strong);
+  color: var(--on-accent);
+  flex: none;
+  transition: background-color var(--dur-1), border-color var(--dur-1), transform var(--dur-2) var(--ease-spring);
+}
+.opt input[type='radio'] + .mark {
+  border-radius: 50%;
+}
+.opt[data-on] .mark {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  transform: scale(1.08);
+}
+.optName {
+  flex: 1;
+  font-weight: 600;
+}
+.optPrice {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.note {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.note input {
+  height: 46px;
+  padding-inline: 14px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+}
+.note input:focus {
+  outline: none;
+  border-color: var(--accent-strong);
+}
+.foot {
+  position: sticky;
+  bottom: -24px;
+  display: flex;
+  gap: 10px;
+  padding: 12px 0 4px;
+  background: var(--bg-raised);
+}
+.add {
+  flex: 1;
+}
+.replaceBody {
+  color: var(--text-2);
+  margin-bottom: 16px;
+}
+.replaceActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

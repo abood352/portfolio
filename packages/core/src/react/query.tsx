@@ -56,7 +56,7 @@ export interface QueryResult<T> {
   refetch: () => void;
 }
 
-export function useQuery<T>(key: string | null, fn: () => Promise<T>, opts: { staleMs?: number } = {}): QueryResult<T> {
+export function useQuery<T>(key: string | null, fn: () => Promise<T>, opts: { staleMs?: number; /** poll while mounted and the tab is visible */ refetchMs?: number } = {}): QueryResult<T> {
   const staleMs = opts.staleMs ?? 30_000;
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -82,6 +82,23 @@ export function useQuery<T>(key: string | null, fn: () => Promise<T>, opts: { st
     const e = cache.get(key);
     if (!e || (Date.now() - e.fetchedAt > staleMs && !e.promise) || e.status === 'error') run(key);
   }, [key, staleMs]);
+
+  const refetchMs = opts.refetchMs;
+  useEffect(() => {
+    if (!key || !refetchMs) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') run(key);
+    }, refetchMs);
+    return () => clearInterval(timer);
+  }, [key, refetchMs]);
+
+  useEffect(() => {
+    if (!key || !opts.refetchMs) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') run(key);
+    }, opts.refetchMs);
+    return () => clearInterval(timer);
+  }, [key, opts.refetchMs]);
 
   return {
     status: !key ? 'loading' : (entry?.status ?? 'loading'),

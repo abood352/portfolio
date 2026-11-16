@@ -12,9 +12,73 @@ const raffAddress = {
   'raff-co-address': JSON.stringify({ name: 'ريم الشهري', phone: '0551234567', city: 'الرياض', district: 'الملقا', street: 'طريق أنس بن مالك', building: '8241', postal: '13521', shortCode: 'RHMA8241' }),
 };
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clickSel = (sel) => async (page) => {
+  await page.evaluate((s) => document.querySelector(s)?.click(), sel);
+};
+
+const sufraCart = JSON.stringify({
+  restaurantId: 'r1',
+  restaurantSlug: 'bayt-alkabsa',
+  restaurantName: { ar: 'بيت الكبسة', en: 'Bayt Al-Kabsa' },
+  lines: [
+    { key: 'r1-kabsa-chicken|riceAdd:daqoos;riceSize:double', itemId: 'r1-kabsa-chicken', qty: 1, selections: { riceSize: ['double'], riceAdd: ['daqoos'] } },
+    { key: 'r1-sambosa|', itemId: 'r1-sambosa', qty: 2, selections: {} },
+    { key: 'r1-laban|', itemId: 'r1-laban', qty: 2, selections: {} },
+  ],
+  coupon: 'SUFRA20',
+  tip: 5,
+});
+
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' } },
+  // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
+  sufra: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'restaurant', hash: '#/r/bayt-alkabsa' },
+    { name: 'item', hash: '#/r/alhay-burger', run: async (page) => {
+      await page.evaluate(() => [...document.querySelectorAll('main article button')].find((b) => b.getAttribute('aria-label')?.length)?.click());
+      await sleep(900);
+    } },
+    { name: 'step-login', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('عميلة')(page);
+      await sleep(1500);
+    } },
+    { name: 'cart', keep: true, storage: { 'sufra-cart': sufraCart }, hash: '#/cart', wait: 2200 },
+    { name: 'step-place', keep: true, capture: false, hash: '#/cart', run: async (page) => {
+      await sleep(1500);
+      await page.evaluate(() => [...document.querySelectorAll('aside button')].find((b) => b.innerText.includes('اطلب'))?.click());
+      await sleep(3000);
+    } },
+    { name: 'partner', keep: true, hash: '#/partner', run: async (page) => {
+      await clickText('دخول')(page);
+      await clickText('مدير المطعم')(page);
+      await sleep(2500);
+    } },
+    { name: 'step-accept', keep: true, capture: false, hash: '#/partner', run: async (page) => {
+      await sleep(1500);
+      await page.evaluate(() => [...document.querySelectorAll('article button')].find((b) => b.innerText.includes('قبول'))?.click());
+      await sleep(2000);
+      await page.evaluate(() => [...document.querySelectorAll('article button')].find((b) => b.innerText.includes('جاهز'))?.click());
+      await sleep(1500);
+    } },
+    { name: 'track', keep: true, hash: '#/orders', run: async (page) => {
+      await sleep(1500);
+      await clickSel('a[data-live]')(page);
+      await sleep(14000);
+    } },
+    { name: 'm-track', keep: true, device: 'mobile', hash: '#/orders', run: async (page) => {
+      await sleep(1500);
+      await clickSel('a[data-live]')(page);
+      await sleep(3000);
+    } },
+    { name: 'partner-stats', keep: true, hash: '#/partner/stats', wait: 2500 },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-restaurant', device: 'mobile', hash: '#/r/alhay-burger' },
+    { name: 'home-dark-en', hash: '#/', storage: { 'sufra-lang': 'en', 'sufra-theme': 'dark' } },
+  ],
   raff: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
     { name: 'home', hash: '#/', fullPage: false },

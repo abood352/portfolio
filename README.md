@@ -67,6 +67,7 @@ npm run build    # فحص الأنواع ثم البناء إلى dist
 
 ```bash
 npm run dev:raff     # http://localhost:5184/projects/raff/
+npm run dev:sufra    # http://localhost:5185/projects/sufra/
 npm run build        # المعرض ثم كل التطبيقات
 npm run preview      # الموقع كاملاً من dist
 ```

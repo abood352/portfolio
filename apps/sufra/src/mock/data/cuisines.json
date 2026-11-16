@@ -1,0 +1,158 @@
+{
+  "groups": {
+    "riceSize": { "name": { "ar": "الحجم", "en": "Size" }, "min": 1, "max": 1, "options": [
+      { "id": "single", "name": { "ar": "فردي", "en": "Single" }, "price": 0 },
+      { "id": "double", "name": { "ar": "لشخصين", "en": "For two" }, "price": 28 },
+      { "id": "family", "name": { "ar": "عائلي (4)", "en": "Family (4)" }, "price": 74 } ] },
+    "riceAdd": { "name": { "ar": "إضافات", "en": "Extras" }, "min": 0, "max": 3, "options": [
+      { "id": "daqoos", "name": { "ar": "دقوس", "en": "Daqoos sauce" }, "price": 2 },
+      { "id": "salad", "name": { "ar": "سلطة خضراء", "en": "Green salad" }, "price": 6 },
+      { "id": "laban", "name": { "ar": "لبن", "en": "Laban" }, "price": 4 },
+      { "id": "nuts", "name": { "ar": "مكسرات محمصة", "en": "Toasted nuts" }, "price": 5 } ] },
+    "burgerSize": { "name": { "ar": "الحجم", "en": "Size" }, "min": 1, "max": 1, "options": [
+      { "id": "single", "name": { "ar": "قطعة واحدة", "en": "Single patty" }, "price": 0 },
+      { "id": "double", "name": { "ar": "قطعتان", "en": "Double patty" }, "price": 9 } ] },
+    "burgerAdd": { "name": { "ar": "إضافات", "en": "Add-ons" }, "min": 0, "max": 4, "options": [
+      { "id": "cheese", "name": { "ar": "جبن شيدر", "en": "Cheddar" }, "price": 3 },
+      { "id": "jalapeno", "name": { "ar": "هالبينو", "en": "Jalapeño" }, "price": 2 },
+      { "id": "egg", "name": { "ar": "بيض", "en": "Fried egg" }, "price": 3 },
+      { "id": "bacon", "name": { "ar": "لحم مدخن (بقري)", "en": "Beef bacon" }, "price": 5 } ] },
+    "combo": { "name": { "ar": "اجعلها وجبة", "en": "Make it a meal" }, "min": 0, "max": 1, "options": [
+      { "id": "meal", "name": { "ar": "بطاطس + مشروب", "en": "Fries + drink" }, "price": 9 } ] },
+    "spice": { "name": { "ar": "درجة الحرارة", "en": "Spice level" }, "min": 1, "max": 1, "options": [
+      { "id": "mild", "name": { "ar": "عادي", "en": "Mild" }, "price": 0 },
+      { "id": "medium", "name": { "ar": "وسط", "en": "Medium" }, "price": 0 },
+      { "id": "hot", "name": { "ar": "حار", "en": "Hot" }, "price": 0 } ] },
+    "wrapBread": { "name": { "ar": "الخبز", "en": "Bread" }, "min": 1, "max": 1, "options": [
+      { "id": "saj", "name": { "ar": "صاج", "en": "Saj" }, "price": 0 },
+      { "id": "samoon", "name": { "ar": "صامولي", "en": "Samoon" }, "price": 1 } ] },
+    "pizzaSize": { "name": { "ar": "الحجم", "en": "Size" }, "min": 1, "max": 1, "options": [
+      { "id": "s", "name": { "ar": "صغير", "en": "Small" }, "price": 0 },
+      { "id": "m", "name": { "ar": "وسط", "en": "Medium" }, "price": 12 },
+      { "id": "l", "name": { "ar": "كبير", "en": "Large" }, "price": 22 } ] },
+    "crust": { "name": { "ar": "العجينة", "en": "Crust" }, "min": 1, "max": 1, "options": [
+      { "id": "classic", "name": { "ar": "كلاسيك", "en": "Classic" }, "price": 0 },
+      { "id": "thin", "name": { "ar": "رقيقة", "en": "Thin" }, "price": 0 },
+      { "id": "stuffed", "name": { "ar": "محشوة جبن", "en": "Cheese-stuffed" }, "price": 7 } ] },
+    "milk": { "name": { "ar": "الحليب", "en": "Milk" }, "min": 1, "max": 1, "options": [
+      { "id": "full", "name": { "ar": "كامل الدسم", "en": "Whole" }, "price": 0 },
+      { "id": "oat", "name": { "ar": "شوفان", "en": "Oat" }, "price": 3 },
+      { "id": "almond", "name": { "ar": "لوز", "en": "Almond" }, "price": 3 } ] },
+    "cupSize": { "name": { "ar": "الحجم", "en": "Size" }, "min": 1, "max": 1, "options": [
+      { "id": "s", "name": { "ar": "صغير", "en": "Small" }, "price": 0 },
+      { "id": "l", "name": { "ar": "كبير", "en": "Large" }, "price": 4 } ] },
+    "shot": { "name": { "ar": "إضافات", "en": "Extras" }, "min": 0, "max": 2, "options": [
+      { "id": "shot", "name": { "ar": "شوت إسبريسو", "en": "Extra shot" }, "price": 4 },
+      { "id": "syrup", "name": { "ar": "سيرب", "en": "Syrup" }, "price": 3 } ] },
+    "dessertAdd": { "name": { "ar": "إضافات", "en": "Toppings" }, "min": 0, "max": 2, "options": [
+      { "id": "pistachio", "name": { "ar": "فستق حلبي", "en": "Pistachio" }, "price": 6 },
+      { "id": "cream", "name": { "ar": "قشطة", "en": "Clotted cream" }, "price": 5 },
+      { "id": "icecream", "name": { "ar": "آيس كريم", "en": "Ice cream" }, "price": 7 } ] },
+    "protein": { "name": { "ar": "البروتين", "en": "Protein" }, "min": 1, "max": 1, "options": [
+      { "id": "chicken", "name": { "ar": "دجاج مشوي", "en": "Grilled chicken" }, "price": 0 },
+      { "id": "salmon", "name": { "ar": "سلمون", "en": "Salmon" }, "price": 12 },
+      { "id": "tofu", "name": { "ar": "توفو", "en": "Tofu" }, "price": 0 } ] },
+    "dressing": { "name": { "ar": "الصوص", "en": "Dressing" }, "min": 0, "max": 1, "options": [
+      { "id": "lemon", "name": { "ar": "ليمون وزيت زيتون", "en": "Lemon & olive oil" }, "price": 0 },
+      { "id": "tahini", "name": { "ar": "طحينة", "en": "Tahini" }, "price": 0 },
+      { "id": "pomegranate", "name": { "ar": "دبس رمان", "en": "Pomegranate molasses" }, "price": 0 } ] }
+  },
+  "cuisines": [
+    { "id": "saudi", "name": { "ar": "سعودي", "en": "Saudi" }, "art": "rice",
+      "cats": [["main", "الأطباق الرئيسية", "Mains"], ["sides", "المقبلات", "Sides"], ["drinks", "المشروبات", "Drinks"]],
+      "items": [
+        { "key": "kabsa-chicken", "cat": "main", "art": "rice", "price": 32, "popular": true, "groups": ["riceSize", "riceAdd"], "name": { "ar": "كبسة دجاج", "en": "Chicken kabsa" }, "desc": { "ar": "أرز بسمتي بالبهارات مع نصف دجاجة مشوية على الفحم.", "en": "Spiced basmati with half a charcoal-roasted chicken." } },
+        { "key": "kabsa-lamb", "cat": "main", "art": "rice", "price": 58, "popular": true, "groups": ["riceSize", "riceAdd"], "name": { "ar": "كبسة لحم حاشي", "en": "Camel kabsa" }, "desc": { "ar": "لحم حاشي طري مطهو ببطء على أرز الكبسة.", "en": "Slow-cooked camel on kabsa rice." } },
+        { "key": "mandi", "cat": "main", "art": "rice", "price": 46, "groups": ["riceSize", "riceAdd"], "name": { "ar": "مندي لحم", "en": "Lamb mandi" }, "desc": { "ar": "لحم ضأن مدخن في التنور مع أرز المندي.", "en": "Tandoor-smoked lamb with mandi rice." } },
+        { "key": "jareesh", "cat": "main", "art": "bowl", "price": 22, "groups": ["riceAdd"], "name": { "ar": "جريش", "en": "Jareesh" }, "desc": { "ar": "قمح مجروش بالحليب واللبن، مزين بالبصل المحمّر.", "en": "Cracked wheat in milk and laban, topped with fried onion." } },
+        { "key": "mutabbaq", "cat": "sides", "art": "pastry", "price": 14, "groups": [], "name": { "ar": "مطبق لحم", "en": "Meat mutabbaq" }, "desc": { "ar": "عجينة رقيقة محشوة لحماً وبيضاً وكراثاً.", "en": "Thin pastry stuffed with meat, egg and leek." } },
+        { "key": "sambosa", "cat": "sides", "art": "pastry", "price": 12, "groups": [], "name": { "ar": "سمبوسة (6)", "en": "Sambosa (6)" }, "desc": { "ar": "ست قطع مقرمشة بالجبن واللحم.", "en": "Six crisp pieces, cheese and meat." } },
+        { "key": "laban", "cat": "drinks", "art": "juice", "price": 4, "groups": [], "name": { "ar": "لبن بارد", "en": "Cold laban" }, "desc": { "ar": "لبن طازج من المزرعة.", "en": "Fresh farm laban." } },
+        { "key": "vimto", "cat": "drinks", "art": "can", "price": 4, "groups": [], "name": { "ar": "فيمتو", "en": "Vimto" }, "desc": { "ar": "علبة باردة.", "en": "Chilled can." } }
+      ] },
+    { "id": "burgers", "name": { "ar": "برجر", "en": "Burgers" }, "art": "burger",
+      "cats": [["burgers", "البرجر", "Burgers"], ["sides", "الجانبيات", "Sides"], ["drinks", "المشروبات", "Drinks"]],
+      "items": [
+        { "key": "classic", "cat": "burgers", "art": "burger", "price": 29, "popular": true, "groups": ["burgerSize", "burgerAdd", "combo"], "name": { "ar": "كلاسيك سماش", "en": "Classic smash" }, "desc": { "ar": "لحم بقري مضغوط على الصاج، جبن، مخلل، وصوص البيت.", "en": "Smashed beef, cheese, pickles and house sauce." } },
+        { "key": "truffle", "cat": "burgers", "art": "burger", "price": 38, "popular": true, "groups": ["burgerSize", "burgerAdd", "combo"], "name": { "ar": "ترفل مشروم", "en": "Truffle mushroom" }, "desc": { "ar": "مشروم سوتيه ومايونيز الكمأة وجبن سويسري.", "en": "Sautéed mushrooms, truffle mayo, Swiss cheese." } },
+        { "key": "chicken", "cat": "burgers", "art": "burger", "price": 27, "groups": ["burgerAdd", "combo", "spice"], "name": { "ar": "دجاج مقرمش", "en": "Crispy chicken" }, "desc": { "ar": "صدر دجاج مقرمش مع كول سلو.", "en": "Crispy chicken breast with coleslaw." } },
+        { "key": "jalapeno", "cat": "burgers", "art": "burger", "price": 31, "groups": ["burgerSize", "burgerAdd", "combo"], "name": { "ar": "هالبينو فاير", "en": "Jalapeño fire" }, "desc": { "ar": "هالبينو مشوي وصوص حار مدخن.", "en": "Charred jalapeños and smoky hot sauce." } },
+        { "key": "fries", "cat": "sides", "art": "fries", "price": 11, "popular": true, "groups": [], "name": { "ar": "بطاطس مقلية", "en": "Fries" }, "desc": { "ar": "مقرمشة ومملحة بملح البحر.", "en": "Crispy, sea-salted." } },
+        { "key": "cheesefries", "cat": "sides", "art": "fries", "price": 16, "groups": [], "name": { "ar": "بطاطس بالجبن", "en": "Cheese fries" }, "desc": { "ar": "صوص جبن شيدر ساخن.", "en": "Hot cheddar sauce." } },
+        { "key": "cola", "cat": "drinks", "art": "can", "price": 5, "groups": [], "name": { "ar": "مشروب غازي", "en": "Soft drink" }, "desc": { "ar": "علبة 330 مل.", "en": "330 ml can." } },
+        { "key": "shake", "cat": "drinks", "art": "juice", "price": 15, "groups": [], "name": { "ar": "ميلك شيك فانيلا", "en": "Vanilla shake" }, "desc": { "ar": "آيس كريم فانيلا مخفوق.", "en": "Whipped vanilla ice cream." } }
+      ] },
+    { "id": "shawarma", "name": { "ar": "شاورما", "en": "Shawarma" }, "art": "wrap",
+      "cats": [["wraps", "السندويشات", "Wraps"], ["plates", "الصحون", "Plates"], ["drinks", "المشروبات", "Drinks"]],
+      "items": [
+        { "key": "chicken", "cat": "wraps", "art": "wrap", "price": 12, "popular": true, "groups": ["wrapBread", "spice"], "name": { "ar": "شاورما دجاج", "en": "Chicken shawarma" }, "desc": { "ar": "ثوم، مخلل، وبطاطس داخل الساندويتش.", "en": "Garlic, pickles and fries inside." } },
+        { "key": "meat", "cat": "wraps", "art": "wrap", "price": 15, "popular": true, "groups": ["wrapBread", "spice"], "name": { "ar": "شاورما لحم", "en": "Beef shawarma" }, "desc": { "ar": "طحينة وبصل وبقدونس.", "en": "Tahini, onion and parsley." } },
+        { "key": "arabi", "cat": "plates", "art": "grill", "price": 26, "groups": ["spice"], "name": { "ar": "عربي دجاج", "en": "Chicken arabi" }, "desc": { "ar": "شاورما مقطعة مع ثوم وبطاطس ومخلل.", "en": "Sliced shawarma with garlic, fries and pickles." } },
+        { "key": "plate", "cat": "plates", "art": "rice", "price": 29, "groups": [], "name": { "ar": "صحن شاورما", "en": "Shawarma plate" }, "desc": { "ar": "أرز وشاورما وسلطة وحمص.", "en": "Rice, shawarma, salad and hummus." } },
+        { "key": "falafel", "cat": "wraps", "art": "wrap", "price": 8, "groups": ["wrapBread"], "name": { "ar": "فلافل", "en": "Falafel wrap" }, "desc": { "ar": "فلافل مقرمشة بالطحينة والخضار.", "en": "Crisp falafel, tahini and greens." } },
+        { "key": "hummus", "cat": "plates", "art": "bowl", "price": 12, "groups": [], "name": { "ar": "حمص بيروتي", "en": "Beiruti hummus" }, "desc": { "ar": "بالليمون والثوم وزيت الزيتون.", "en": "With lemon, garlic and olive oil." } },
+        { "key": "ayran", "cat": "drinks", "art": "juice", "price": 5, "groups": [], "name": { "ar": "عيران", "en": "Ayran" }, "desc": { "ar": "لبن مملح بارد.", "en": "Chilled salted yoghurt drink." } },
+        { "key": "lemon-mint", "cat": "drinks", "art": "juice", "price": 10, "groups": [], "name": { "ar": "ليمون بالنعناع", "en": "Lemon mint" }, "desc": { "ar": "عصير طازج مثلّج.", "en": "Fresh and iced." } }
+      ] },
+    { "id": "pizza", "name": { "ar": "بيتزا", "en": "Pizza" }, "art": "pizza",
+      "cats": [["pizza", "البيتزا", "Pizza"], ["sides", "المقبلات", "Starters"], ["dessert", "الحلى", "Dessert"]],
+      "items": [
+        { "key": "margherita", "cat": "pizza", "art": "pizza", "price": 34, "popular": true, "groups": ["pizzaSize", "crust"], "name": { "ar": "مارغريتا", "en": "Margherita" }, "desc": { "ar": "صلصة طماطم وموزاريلا طازجة وريحان.", "en": "Tomato, fresh mozzarella, basil." } },
+        { "key": "pepperoni", "cat": "pizza", "art": "pizza", "price": 42, "popular": true, "groups": ["pizzaSize", "crust"], "name": { "ar": "بيبروني بقري", "en": "Beef pepperoni" }, "desc": { "ar": "بيبروني بقري مقرمش الحواف.", "en": "Crisp-edged beef pepperoni." } },
+        { "key": "zaatar", "cat": "pizza", "art": "pizza", "price": 30, "groups": ["pizzaSize", "crust"], "name": { "ar": "زعتر وجبنة", "en": "Za'atar & cheese" }, "desc": { "ar": "زعتر بلدي وجبنة عكاوي.", "en": "Za'atar and akkawi cheese." } },
+        { "key": "bbq", "cat": "pizza", "art": "pizza", "price": 45, "groups": ["pizzaSize", "crust"], "name": { "ar": "دجاج باربكيو", "en": "BBQ chicken" }, "desc": { "ar": "دجاج مدخن وصوص باربكيو وبصل أحمر.", "en": "Smoked chicken, BBQ sauce, red onion." } },
+        { "key": "garlic", "cat": "sides", "art": "pastry", "price": 14, "groups": [], "name": { "ar": "خبز بالثوم", "en": "Garlic bread" }, "desc": { "ar": "زبدة الثوم والأعشاب.", "en": "Garlic and herb butter." } },
+        { "key": "caesar", "cat": "sides", "art": "salad", "price": 22, "groups": ["dressing"], "name": { "ar": "سلطة سيزر", "en": "Caesar salad" }, "desc": { "ar": "خس روماني وبارميزان وخبز محمص.", "en": "Romaine, parmesan, croutons." } },
+        { "key": "tiramisu", "cat": "dessert", "art": "dessert", "price": 21, "groups": [], "name": { "ar": "تيراميسو", "en": "Tiramisu" }, "desc": { "ar": "ماسكاربوني وقهوة.", "en": "Mascarpone and coffee." } },
+        { "key": "soda", "cat": "dessert", "art": "can", "price": 5, "groups": [], "name": { "ar": "مشروب غازي", "en": "Soft drink" }, "desc": { "ar": "علبة باردة.", "en": "Chilled can." } }
+      ] },
+    { "id": "coffee", "name": { "ar": "قهوة", "en": "Coffee" }, "art": "cup",
+      "cats": [["hot", "مشروبات حارة", "Hot"], ["cold", "مشروبات باردة", "Iced"], ["bakery", "مخبوزات", "Bakery"]],
+      "items": [
+        { "key": "spanish", "cat": "cold", "art": "juice", "price": 19, "popular": true, "groups": ["cupSize", "milk", "shot"], "name": { "ar": "سبانش لاتيه", "en": "Spanish latte" }, "desc": { "ar": "إسبريسو وحليب مكثّف محلى.", "en": "Espresso with sweetened condensed milk." } },
+        { "key": "flatwhite", "cat": "hot", "art": "cup", "price": 16, "popular": true, "groups": ["cupSize", "milk", "shot"], "name": { "ar": "فلات وايت", "en": "Flat white" }, "desc": { "ar": "شوتين ريستريتو وحليب مخملي.", "en": "Double ristretto, velvety milk." } },
+        { "key": "saudi-coffee", "cat": "hot", "art": "cup", "price": 18, "groups": [], "name": { "ar": "دلة قهوة سعودية", "en": "Saudi coffee pot" }, "desc": { "ar": "هيل وزعفران، مع تمر سكري.", "en": "Cardamom and saffron, with sukkari dates." } },
+        { "key": "v60", "cat": "hot", "art": "cup", "price": 21, "groups": [], "name": { "ar": "V60 إثيوبي", "en": "Ethiopian V60" }, "desc": { "ar": "محصول اليوم، نكهات توت وزهور.", "en": "Today's crop, berry and floral notes." } },
+        { "key": "cold-brew", "cat": "cold", "art": "juice", "price": 18, "groups": ["cupSize"], "name": { "ar": "كولد برو", "en": "Cold brew" }, "desc": { "ar": "منقوع 18 ساعة.", "en": "Steeped 18 hours." } },
+        { "key": "matcha", "cat": "cold", "art": "juice", "price": 20, "groups": ["cupSize", "milk"], "name": { "ar": "ماتشا لاتيه", "en": "Matcha latte" }, "desc": { "ar": "ماتشا ياباني فاخر.", "en": "Ceremonial-grade matcha." } },
+        { "key": "croissant", "cat": "bakery", "art": "pastry", "price": 12, "popular": true, "groups": [], "name": { "ar": "كرواسون زبدة", "en": "Butter croissant" }, "desc": { "ar": "مخبوز صباح اليوم.", "en": "Baked this morning." } },
+        { "key": "cookie", "cat": "bakery", "art": "dessert", "price": 10, "groups": [], "name": { "ar": "كوكيز تمر", "en": "Date cookie" }, "desc": { "ar": "بتمر الخلاص وقرفة.", "en": "Khalas dates and cinnamon." } }
+      ] },
+    { "id": "desserts", "name": { "ar": "حلويات", "en": "Desserts" }, "art": "dessert",
+      "cats": [["sweets", "الحلى", "Sweets"], ["boxes", "البوكسات", "Boxes"], ["drinks", "المشروبات", "Drinks"]],
+      "items": [
+        { "key": "kunafa", "cat": "sweets", "art": "dessert", "price": 24, "popular": true, "groups": ["dessertAdd"], "name": { "ar": "كنافة نابلسية", "en": "Nabulsi kunafa" }, "desc": { "ar": "جبنة نابلسية وقطر بماء الورد.", "en": "Nabulsi cheese, rose-water syrup." } },
+        { "key": "luqaimat", "cat": "sweets", "art": "dessert", "price": 15, "popular": true, "groups": ["dessertAdd"], "name": { "ar": "لقيمات", "en": "Luqaimat" }, "desc": { "ar": "بدبس التمر والسمسم.", "en": "With date syrup and sesame." } },
+        { "key": "basbousa", "cat": "sweets", "art": "dessert", "price": 16, "groups": ["dessertAdd"], "name": { "ar": "بسبوسة بالقشطة", "en": "Basbousa with cream" }, "desc": { "ar": "سميد وجوز الهند وقشطة.", "en": "Semolina, coconut, cream." } },
+        { "key": "cheesecake", "cat": "sweets", "art": "dessert", "price": 23, "groups": [], "name": { "ar": "تشيز كيك لوتس", "en": "Lotus cheesecake" }, "desc": { "ar": "قاعدة بسكويت لوتس.", "en": "Lotus biscuit base." } },
+        { "key": "box-mix", "cat": "boxes", "art": "dessert", "price": 69, "groups": [], "name": { "ar": "بوكس مشكّل (12)", "en": "Mixed box (12)" }, "desc": { "ar": "تشكيلة للعزايم.", "en": "A selection for gatherings." } },
+        { "key": "box-kunafa", "cat": "boxes", "art": "dessert", "price": 85, "groups": ["dessertAdd"], "name": { "ar": "صينية كنافة عائلية", "en": "Family kunafa tray" }, "desc": { "ar": "تكفي 6 أشخاص.", "en": "Serves six." } },
+        { "key": "tea", "cat": "drinks", "art": "cup", "price": 6, "groups": [], "name": { "ar": "شاي بالنعناع", "en": "Mint tea" }, "desc": { "ar": "إبريق صغير.", "en": "Small pot." } },
+        { "key": "karak", "cat": "drinks", "art": "cup", "price": 7, "groups": [], "name": { "ar": "شاي كرك", "en": "Karak tea" }, "desc": { "ar": "حليب وهيل وزعفران.", "en": "Milk, cardamom and saffron." } }
+      ] },
+    { "id": "healthy", "name": { "ar": "صحي", "en": "Healthy" }, "art": "salad",
+      "cats": [["bowls", "البولز", "Bowls"], ["salads", "السلطات", "Salads"], ["juices", "العصائر", "Juices"]],
+      "items": [
+        { "key": "protein-bowl", "cat": "bowls", "art": "bowl", "price": 36, "popular": true, "groups": ["protein", "dressing"], "name": { "ar": "بول البروتين", "en": "Protein bowl" }, "desc": { "ar": "كينوا وأفوكادو وبيض وخضار مشوية — 540 سعرة.", "en": "Quinoa, avocado, egg, grilled veg — 540 kcal." } },
+        { "key": "fattoush", "cat": "salads", "art": "salad", "price": 19, "popular": true, "groups": ["dressing"], "name": { "ar": "فتوش", "en": "Fattoush" }, "desc": { "ar": "خبز محمص وسماق ودبس رمان.", "en": "Toasted bread, sumac, pomegranate molasses." } },
+        { "key": "tabbouleh", "cat": "salads", "art": "salad", "price": 17, "groups": [], "name": { "ar": "تبولة", "en": "Tabbouleh" }, "desc": { "ar": "بقدونس وبرغل وليمون.", "en": "Parsley, bulgur, lemon." } },
+        { "key": "salmon-bowl", "cat": "bowls", "art": "bowl", "price": 44, "groups": ["dressing"], "name": { "ar": "بول السلمون", "en": "Salmon bowl" }, "desc": { "ar": "سلمون مشوي وأرز بني وإدامامي.", "en": "Grilled salmon, brown rice, edamame." } },
+        { "key": "falafel-bowl", "cat": "bowls", "art": "bowl", "price": 29, "groups": ["dressing"], "name": { "ar": "بول الفلافل", "en": "Falafel bowl" }, "desc": { "ar": "نباتي بالكامل.", "en": "Fully plant-based." } },
+        { "key": "green", "cat": "juices", "art": "juice", "price": 16, "groups": [], "name": { "ar": "عصير أخضر", "en": "Green juice" }, "desc": { "ar": "سبانخ وتفاح وزنجبيل.", "en": "Spinach, apple, ginger." } },
+        { "key": "orange", "cat": "juices", "art": "juice", "price": 13, "groups": [], "name": { "ar": "برتقال طازج", "en": "Fresh orange" }, "desc": { "ar": "معصور عند الطلب.", "en": "Squeezed to order." } },
+        { "key": "water", "cat": "juices", "art": "can", "price": 2, "groups": [], "name": { "ar": "مياه", "en": "Water" }, "desc": { "ar": "330 مل.", "en": "330 ml." } }
+      ] },
+    { "id": "asian", "name": { "ar": "آسيوي", "en": "Asian" }, "art": "sushi",
+      "cats": [["sushi", "السوشي", "Sushi"], ["hot", "أطباق ساخنة", "Hot dishes"], ["drinks", "المشروبات", "Drinks"]],
+      "items": [
+        { "key": "california", "cat": "sushi", "art": "sushi", "price": 32, "popular": true, "groups": [], "name": { "ar": "كاليفورنيا رول (8)", "en": "California roll (8)" }, "desc": { "ar": "سلطعون وأفوكادو وخيار.", "en": "Crab, avocado, cucumber." } },
+        { "key": "salmon-roll", "cat": "sushi", "art": "sushi", "price": 39, "groups": [], "name": { "ar": "رول السلمون المشوي", "en": "Torched salmon roll" }, "desc": { "ar": "سلمون محروق بالشعلة وصوص ترياكي.", "en": "Torched salmon, teriyaki." } },
+        { "key": "dynamite", "cat": "hot", "art": "bowl", "price": 34, "popular": true, "groups": ["spice"], "name": { "ar": "روبيان ديناميت", "en": "Dynamite shrimp" }, "desc": { "ar": "روبيان مقرمش بصوص حار كريمي.", "en": "Crispy shrimp in creamy hot sauce." } },
+        { "key": "ramen", "cat": "hot", "art": "bowl", "price": 36, "groups": ["spice"], "name": { "ar": "رامن دجاج", "en": "Chicken ramen" }, "desc": { "ar": "مرق 12 ساعة ونودلز وبيض منقوع.", "en": "12-hour broth, noodles, marinated egg." } },
+        { "key": "teriyaki", "cat": "hot", "art": "rice", "price": 33, "groups": [], "name": { "ar": "دجاج ترياكي", "en": "Chicken teriyaki" }, "desc": { "ar": "على أرز ياباني.", "en": "Over Japanese rice." } },
+        { "key": "edamame", "cat": "sushi", "art": "salad", "price": 14, "groups": [], "name": { "ar": "إدامامي", "en": "Edamame" }, "desc": { "ar": "بملح البحر.", "en": "With sea salt." } },
+        { "key": "green-tea", "cat": "drinks", "art": "cup", "price": 8, "groups": [], "name": { "ar": "شاي أخضر", "en": "Green tea" }, "desc": { "ar": "ساخن.", "en": "Hot." } },
+        { "key": "yuzu", "cat": "drinks", "art": "juice", "price": 14, "groups": [], "name": { "ar": "ليموناضة يوزو", "en": "Yuzu lemonade" }, "desc": { "ar": "حمضيات يابانية.", "en": "Japanese citrus." } }
+      ] }
+  ]
+}

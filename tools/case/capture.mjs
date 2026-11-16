@@ -33,17 +33,25 @@ try {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const url = `${base}/projects/${slug}/`;
     await page.goto(url, { waitUntil: 'networkidle0' });
-    await page.evaluate((prefs, session) => {
-      localStorage.clear();
-      sessionStorage.clear();
+    // keep: continue from the previous shot's state (signed-in users, placed orders…)
+    await page.evaluate((prefs, session, keep) => {
+      if (!keep) {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
       for (const [k, v] of Object.entries(prefs)) localStorage.setItem(k, v);
       for (const [k, v] of Object.entries(session)) sessionStorage.setItem(k, v);
-    }, { ...(shot.defaults ?? {}), ...(shot.storage ?? {}) }, shot.session ?? {});
+    }, shot.keep ? (shot.storage ?? {}) : { ...(shot.defaults ?? {}), ...(shot.storage ?? {}) }, shot.session ?? {}, !!shot.keep);
     // leave the app first so its in-memory state can't write over the seeded storage
     await page.goto('about:blank');
     await page.goto(url + (shot.hash ?? '#/'), { waitUntil: 'networkidle0' });
     if (shot.run) await shot.run(page);
     await new Promise((r) => setTimeout(r, shot.wait ?? 1200));
+    // a step that only prepares state for the next shots
+    if (shot.capture === false) {
+      await page.close();
+      continue;
+    }
     const file = path.join(out, `${shot.name}.webp`);
     await page.screenshot({ path: file, type: 'webp', quality: 82, fullPage: !!shot.fullPage });
     console.log('✓', path.relative(process.cwd(), file));

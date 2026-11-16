@@ -1,0 +1,54 @@
+{
+  "url": "https://abdulhadi.review/projects/sufra/",
+  "measuredAt": "2026-11-16T19:38:45.475Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 96,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "2.4 s",
+    "fcp": "2.1 s",
+    "tbt": "20 ms",
+    "cls": "0.001",
+    "lcpElement": "<h1>",
+    "lcpPhases": [
+      "TTFB: 457ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 1899ms"
+    ],
+    "failing": [
+      "first-contentful-paint",
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.6 s",
+    "fcp": "0.5 s",
+    "tbt": "0 ms",
+    "cls": "0.003",
+    "lcpElement": "<h1>",
+    "lcpPhases": [
+      "TTFB: 125ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 457ms"
+    ],
+    "failing": [
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

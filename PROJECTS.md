@@ -9,8 +9,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | # | Project | Inspired by | Status | Lighthouse mobile (P/A/BP/SEO) | Desktop | Initial JS (gz) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **رفّ Raff** — crafts store + merchant dashboard | Salla, Zid, Tamara | ✅ Built, in review | 91 / 100 / 100 / 100 · LCP 2.9 s | 100 / 100 / 100 / 100 | 105 KB + 7 KB mock + 2 KB home |
-| 2 | سفرة Sufra — food delivery + restaurant screen | Jahez, HungerStation, Foodics | ⏳ Next | | | |
-| 3 | دار Dar — real-estate listings with map | Aqar, Bayut, Sakani | ⏳ | | | |
+| 2 | **سفرة Sufra** — food delivery, live tracking, restaurant tablet | Jahez, HungerStation, Keeta, Foodics | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 101 KB + 6 KB mock + 2 KB home |
+| 3 | دار Dar — real-estate listings with map | Aqar, Bayut, Sakani | ⏳ Next | | | |
 | 4 | نُزُل Nuzul — chalets & vacation rentals | Gathern | ⏳ | | | |
 | 5 | موعد Mawid — clinic booking | Vezeeta, Sehhaty | ⏳ | | | |
 | 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ | | | |
@@ -42,6 +42,7 @@ list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each 
 
 ```bash
 npm run dev:raff                          # http://localhost:5184/projects/raff/
+npm run dev:sufra                         # http://localhost:5185/projects/sufra/
 npm run build                             # portfolio + every app → dist/
 npm run preview                           # http://localhost:4173 (whole site, production build)
 node tools/case/lighthouse.mjs raff       # scores → apps/raff/docs/lighthouse.json
@@ -76,3 +77,32 @@ chart text scaling with width; stale chunks after a deploy (now auto-reload once
 - Backend repo link is a placeholder (`github.com/abood352`) until the API exists.
 - The 3D gallery wall has 6 screens and shows the first 6 projects; new projects appear in the simple site,
   details panel and screen-reader list. Adding wall slots is a separate change to `src/config/room.ts`.
+
+## 2 · Sufra — notes
+
+**Done:** home (greeting, cuisine rail, offers, reorder, favourites, filters/sort), restaurant (brand hero, sticky
+category tabs with scroll-spy, popular row, quick add), item sheet (required/optional option groups, live price,
+kitchen note), one-restaurant cart (replace prompt, coupons, courier tip outside VAT, saved card / Apple Pay /
+cash), location sheet (saved addresses or a pin on the SVG map; prices and ETAs follow the point), phone + OTP
+sign-in, live tracking (status, demo-clock ETA, street-routed courier with trail, cancel window, rating, reorder),
+orders, account, search (restaurants + dishes), and the **restaurant tablet** (#/partner): live board in four
+columns with chime, accept with prep time / decline with reason, cooking progress, ready; pause; menu availability
+and prices; today's stats; history.
+
+**Decisions:**
+- Realtime without a server: the mock DB syncs across tabs through the storage event, and live screens poll.
+  Production swaps in a WebSocket channel (documented in the contract).
+- A tab opened on #/partner keeps its own session (token key), so one browser can be customer and restaurant.
+- Orders run on a 20× clock so the whole lifecycle can be watched in about two minutes; the demo restaurant
+  auto-accepts after 60 s, others after 15 s.
+- Map is hand-drawn SVG (districts, street grid, boulevards); routes follow streets; no map SDK or key.
+- Tip is excluded from VAT; tips go 100% to the courier.
+
+**Bugs found and fixed during review:** session read before the token key was configured (protected pages bounced
+to sign-in after a reload — **also fixed in Raff**); badge/banner text contrast in dark mode; invalid ARIA roles on
+the cuisine rail; pins jumping to the map origin (CSS animation overriding the SVG transform); stepper not
+completing on delivery; dev pill covering the partner sidebar.
+
+**Shared-core changes:** db cross-tab sync (`onExternalChange`), query polling (`refetchMs`), `Link` respects
+`target="_blank"`. Raff unaffected apart from the session fix.
+

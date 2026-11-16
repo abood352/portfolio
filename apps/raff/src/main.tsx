@@ -1,3 +1,4 @@
+import './boot';
 // Two weights per family, Arabic + Latin subsets only (unicode-range loads Latin only when digits/Latin appear).
 // 500 renders with 400 and 700 with 600 by the browser's weight matching.
 import '@fontsource/reem-kufi/arabic-600.css';
@@ -9,14 +10,12 @@ import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 
-import { configureTokenKey } from '@pf/core/auth';
 import { USE_MOCK } from '@pf/core/env';
 import { useMockServer } from '@pf/core/http';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App, resolve } from './App';
 
-configureTokenKey('raff-token');
 
 async function start() {
   // The mock backend is its own chunk (preloaded in index.html, absent from real-API builds).
