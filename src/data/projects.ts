@@ -17,6 +17,7 @@ export type ProjectKind = keyof typeof projectKinds;
 
 export const projectStatus = {
   concept: 'مشروع تصوّري',
+  prototype: 'نموذج أولي تفاعلي',
   progress: 'قيد التنفيذ',
   completed: 'مكتمل',
 } as const;
@@ -48,7 +49,7 @@ export const projects: Project[] = [
     name: 'جامعتي',
     category: 'نظام إدارة جامعي',
     year: '2025',
-    status: 'concept',
+    status: 'prototype',
     summary: 'بوابة موحدة للتسجيل والمقررات والعلامات والرسوم في الكلية.',
     description:
       'نظام ويب لشؤون الطلاب يجمع التسجيل الفصلي، الشعب والجداول، الامتحانات والرسوم في لوحة واحدة للمسجّل، مع بوابة للطالب يتابع منها مقرراته وعلاماته.',
@@ -73,7 +74,7 @@ export const projects: Project[] = [
     name: 'صرّاف',
     category: 'محفظة رقمية',
     year: '2025',
-    status: 'concept',
+    status: 'prototype',
     summary: 'محفظة متعددة العملات: تحويل فوري، فواتير، وميزانية شهرية.',
     description:
       'تطبيق محفظة رقمية يركّز على ثلاث مهام يومية: معرفة الرصيد، إرسال المال، ودفع الفواتير، مع تحليل شهري يوضح أين يذهب الإنفاق.',
@@ -98,7 +99,7 @@ export const projects: Project[] = [
     name: 'كوادر',
     category: 'نظام موارد بشرية',
     year: '2024',
-    status: 'concept',
+    status: 'prototype',
     summary: 'ملفات الموظفين والحضور والإجازات والرواتب في لوحة واحدة.',
     description:
       'لوحة موارد بشرية للشركات الصغيرة والمتوسطة: سجل موحد لكل موظف، حضور وإجازات، مسير رواتب شهري، ومسار توظيف من الإعلان حتى العرض.',
@@ -123,7 +124,7 @@ export const projects: Project[] = [
     name: 'منهل',
     category: 'منصة تعليم إلكتروني',
     year: '2024',
-    status: 'concept',
+    status: 'prototype',
     summary: 'دورات برمجة بالعربية: دروس قصيرة، تمارين، وشهادة إتمام.',
     description:
       'منصة تعليمية للدورات التقنية بالعربية. كل درس فيديو قصير يليه تمرين عملي، ويتقدّم الطالب في مسار واضح ينتهي بمشروع تخرّج.',
@@ -148,7 +149,7 @@ export const projects: Project[] = [
     name: 'مسار',
     category: 'تتبع أسطول ومراقبة',
     year: '2025',
-    status: 'concept',
+    status: 'prototype',
     summary: 'خريطة حية لمركبات التوزيع مع تنبيهات التأخير والتوقف.',
     description:
       'نظام مراقبة لحظي لأساطيل التوزيع: مواقع المركبات على الخريطة، حالة كل رحلة، وتنبيهات عند التأخير أو التوقف غير المجدول أو ارتفاع حرارة التبريد.',
@@ -172,7 +173,7 @@ export const projects: Project[] = [
     name: 'نبض',
     category: 'موقع منتج SaaS',
     year: '2025',
-    status: 'concept',
+    status: 'prototype',
     summary: 'موقع تعريفي لخدمة مراقبة زمن التشغيل وصفحات الحالة.',
     description:
       'تصميم الموقع التسويقي لخدمة «نبض» لمراقبة المواقع والواجهات البرمجية: صفحة رئيسية، أسعار، ووثائق، مع معاينة لصفحة الحالة داخل الواجهة.',

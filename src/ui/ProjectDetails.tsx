@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { scenes } from '../config/camera';
 import { projects, projectStatus } from '../data/projects';
 import { motion, scrollApi, useStore } from '../store/useStore';
+import { hasDemo, openDemo } from '../demos/registry';
 import { ProjectCover } from './ProjectCover';
 import styles from './ui.module.css';
 
@@ -54,8 +55,9 @@ export function ProjectDetails({ variant = 'side' }: Props) {
       document.documentElement.style.overflow = 'hidden';
     }
     const onKey = (e: KeyboardEvent) => {
-      const { activeProject } = useStore.getState();
-      if (!activeProject) return;
+      const { activeProject, activeDemo } = useStore.getState();
+      // النموذج التفاعلي المفتوح فوق اللوحة يملك لوحة المفاتيح
+      if (!activeProject || activeDemo) return;
       const at = projects.findIndex((p) => p.id === activeProject);
       if (e.key === 'Escape') set({ activeProject: null });
       // في واجهة RTL السهم الأيسر يعني «التالي»
@@ -76,6 +78,7 @@ export function ProjectDetails({ variant = 'side' }: Props) {
   }, [project, open]);
 
   if (!project) return null;
+  const demoId = hasDemo(project.id) ? project.id : null;
   const step = (delta: number) => set({ activeProject: projects[(index + delta + projects.length) % projects.length].id });
 
   return (
@@ -98,6 +101,14 @@ export function ProjectDetails({ variant = 'side' }: Props) {
           </p>
           <h2 id="project-title">{project.name}</h2>
           <p className={styles.panelSummary}>{project.summary}</p>
+          {demoId && (
+            <div className={styles.demoCta}>
+              <button className={styles.primary} onClick={() => openDemo(demoId)}>
+                ▶ جرّب النموذج التفاعلي
+              </button>
+              <span>نسخة تعمل فعلياً ببيانات تجريبية</span>
+            </div>
+          )}
           <p className={styles.panelBody}>{project.description}</p>
           <section className={styles.panelSection}>
             <h3>المشكلة</h3>

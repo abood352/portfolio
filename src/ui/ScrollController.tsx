@@ -53,8 +53,8 @@ export function ScrollController() {
     };
 
     const onKey = (e: KeyboardEvent) => {
-      const { activeProject, scene, entered, cleanView } = useStore.getState();
-      if (cleanView || activeProject || !entered || (e.target as HTMLElement)?.closest('input, textarea')) return;
+      const { activeProject, activeDemo, scene, entered, cleanView } = useStore.getState();
+      if (cleanView || activeProject || activeDemo || !entered || (e.target as HTMLElement)?.closest('input, textarea')) return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
         scrollApi.goToScene(scene + 1);

@@ -928,3 +928,16 @@
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 }
+
+/* ───────── زر النموذج التفاعلي في تفاصيل المشروع ───────── */
+.demoCta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-4);
+}
+.demoCta span {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

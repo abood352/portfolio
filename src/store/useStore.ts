@@ -16,6 +16,8 @@ interface State {
   introDone: boolean;
   scene: number;
   activeProject: string | null;
+  /** النموذج التفاعلي المفتوح لمشروع (انظر src/demos) */
+  activeDemo: string | null;
   hoveredSkill: string | null;
   quality: Quality;
   reducedMotion: boolean;
@@ -57,6 +59,7 @@ export const useStore = create<State>((set) => ({
   introDone: false,
   scene: 0,
   activeProject: null,
+  activeDemo: null,
   hoveredSkill: null,
   quality: coarse || fewCores ? 'low' : 'high',
   reducedMotion: hasDom && matchMedia('(prefers-reduced-motion: reduce)').matches,

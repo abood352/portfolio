@@ -299,7 +299,7 @@ export function SimpleSite({ canUse3D }: Props) {
                     </h3>
                     <p className={styles.cardSummary}>{project.summary}</p>
                     <span className={styles.cardMore} aria-hidden="true">
-                      عرض التفاصيل
+                      التفاصيل والنموذج التفاعلي
                     </span>
                     <ul className={styles.tags}>
                       {project.tech.map((t) => (
