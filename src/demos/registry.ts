@@ -5,7 +5,7 @@ import { useStore } from '../store/useStore';
  * يُحمَّل عند فتحه فقط، فلا يزيد حجم الصفحة الأولى.
  * الرابط المباشر لأي نموذج: /#demo/<id>
  */
-export const demoIds = ['jamiaty', 'sarraf', 'kawader', 'manhal', 'masar', 'nabd'] as const;
+export const demoIds = ['jamiaty', 'sarraf', 'kawader', 'manhal', 'masar', 'nabd', 'mawid', 'midad'] as const;
 export type DemoId = (typeof demoIds)[number];
 
 export const hasDemo = (id: string): id is DemoId => (demoIds as readonly string[]).includes(id);

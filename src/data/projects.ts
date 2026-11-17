@@ -289,7 +289,6 @@ const allProjects: Project[] = [
   },
   {
     id: 'mawid',
-    draft: true,
     kind: 'app',
     name: 'موعد',
     category: 'منصة حجز مواعيد',
@@ -342,7 +341,6 @@ const allProjects: Project[] = [
   },
   {
     id: 'midad',
-    draft: true,
     kind: 'app',
     name: 'مِداد',
     category: 'مساعد كتابة بالذكاء الاصطناعي',

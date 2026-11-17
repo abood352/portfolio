@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
-import { projects } from '../data/projects';
+import { findProject } from '../data/projects';
 import { scrollApi, useStore } from '../store/useStore';
 import { clearDemo } from './kit';
 import { closeDemo, type DemoId } from './registry';
@@ -12,6 +12,8 @@ const apps: Record<DemoId, ComponentType> = {
   manhal: lazy(() => import('./apps/manhal')),
   masar: lazy(() => import('./apps/masar')),
   nabd: lazy(() => import('./apps/nabd')),
+  mawid: lazy(() => import('./apps/mawid')),
+  midad: lazy(() => import('./apps/midad')),
 };
 
 /**
@@ -19,7 +21,7 @@ const apps: Record<DemoId, ComponentType> = {
  * وما تحته ملك التطبيق بالكامل: هويته وخطوطه وألوانه وتنقله.
  */
 export function DemoShell({ id }: { id: DemoId }) {
-  const project = projects.find((p) => p.id === id)!;
+  const project = findProject(id)!;
   const App = apps[id];
   const [run, setRun] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
