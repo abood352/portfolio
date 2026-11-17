@@ -289,6 +289,7 @@ const allProjects: Project[] = [
   },
   {
     id: 'mawid',
+    draft: true, // مخفي حتى يجهز التطبيق المستقل (PROJECTS.md #5)
     kind: 'app',
     name: 'موعد',
     category: 'منصة حجز مواعيد',
@@ -341,6 +342,7 @@ const allProjects: Project[] = [
   },
   {
     id: 'midad',
+    draft: true, // مخفي حتى يجهز التطبيق المستقل (PROJECTS.md #8)
     kind: 'app',
     name: 'مِداد',
     category: 'مساعد كتابة بالذكاء الاصطناعي',
