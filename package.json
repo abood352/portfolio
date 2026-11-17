@@ -10,7 +10,8 @@
     "build:apps": "npm run build --workspaces --if-present",
     "typecheck": "tsc -b",
     "preview": "vite preview --port 4173 --strictPort",
-    "dev:sufra": "npm run dev -w apps/sufra"
+    "dev:sufra": "npm run dev -w apps/sufra",
+    "dev:dar": "npm run dev -w apps/dar"
   },
   "dependencies": {
     "@fontsource/almarai": "^5.3.0",

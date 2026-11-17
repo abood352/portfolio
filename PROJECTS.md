@@ -10,8 +10,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **رفّ Raff** — crafts store + merchant dashboard | Salla, Zid, Tamara | ✅ Built, in review | 91 / 100 / 100 / 100 · LCP 2.9 s | 100 / 100 / 100 / 100 | 105 KB + 7 KB mock + 2 KB home |
 | 2 | **سفرة Sufra** — food delivery, live tracking, restaurant tablet | Jahez, HungerStation, Keeta, Foodics | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 101 KB + 6 KB mock + 2 KB home |
-| 3 | دار Dar — real-estate listings with map | Aqar, Bayut, Sakani | ⏳ Next | | | |
-| 4 | نُزُل Nuzul — chalets & vacation rentals | Gathern | ⏳ | | | |
+| 3 | **دار Dar** — map-first home search, finance tools, viewings, broker dashboard | Aqar, Bayut, Sakani, Nafath | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 10 KB mock + 2 KB home |
+| 4 | نُزُل Nuzul — chalets & vacation rentals | Gathern | ⏳ Next | | | |
 | 5 | موعد Mawid — clinic booking | Vezeeta, Sehhaty | ⏳ | | | |
 | 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ | | | |
 | 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ | | | |
@@ -43,6 +43,7 @@ list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each 
 ```bash
 npm run dev:raff                          # http://localhost:5184/projects/raff/
 npm run dev:sufra                         # http://localhost:5185/projects/sufra/
+npm run dev:dar                           # http://localhost:5186/projects/dar/
 npm run build                             # portfolio + every app → dist/
 npm run preview                           # http://localhost:4173 (whole site, production build)
 node tools/case/lighthouse.mjs raff       # scores → apps/raff/docs/lighthouse.json
@@ -105,4 +106,35 @@ completing on delivery; dev pill covering the partner sidebar.
 
 **Shared-core changes:** db cross-tab sync (`onExternalChange`), query polling (`refetchMs`), `Link` respects
 `target="_blank"`. Raff unaffected apart from the session fix.
+
+## 3 · Dar — notes
+
+**Done:** home (hero search, cities with live counts, below-market deals, rentals), search (URL-driven filters,
+quick type chips, filter dialog, sort incl. "best deal", pagination, list ↔ map split with hover-linked pins,
+"search this area" by map box, save search with alerts), listing (façade / living / bedroom / generated floor plan,
+facts, features, price vs. district median bar, price history, nearby places with mini map, mortgage calculator,
+rent instalments, licences, similar homes), compare (up to 3, best value per row), saved (favourites + saved
+searches), viewings (upcoming / past, accept a proposed time, cancel), simulated national digital ID sign-in
+(number-matching, polling, demo accounts), account, and the **broker dashboard** (#/agent): KPIs, 30-day chart,
+top listings, listings table (inline price edit with change preview, sold / rented / re-list), viewing requests
+(confirm, propose another time, decline, done), and a 4-step new-listing wizard (type cards, a pin on the map picks
+the district, details, price with a district-based suggestion, REGA ad-licence format, live preview card).
+
+**Decisions:**
+- Search state lives entirely in the URL; a saved search is just its query.
+- Prices always carry context: % vs. the district median per m² on cards, the listing page and compare.
+- Finance follows Saudi rules (SAMA LTV 90% / 70%, 5% RETT with the first-home exemption up to SAR 1M,
+  2.5% brokerage cap) and says it is an estimate.
+- Viewing slots run 16:00–21:00, none on Friday before 17:00, and an agency can't be double-booked (server rule).
+- Sign-in mirrors the national digital ID number-matching flow and is clearly labelled as a simulation.
+- Map pins are sized in screen pixels (ResizeObserver), the active pin draws on top, and tall phone panels fit
+  the whole map instead of cropping its middle.
+
+**Bugs found and fixed during review:** pins too small in compact maps; click / drag maths assumed the SVG filled
+its box (wrong with slice fitting); the hovered pin drew under its neighbours; a signed-in seeker opening the agent
+page had no way to switch accounts; agent badges used the seeker's wording; the mobile search bar was sticky and
+took a third of the screen; seeded descriptions disagreed with the bathroom count; English search-title casing.
+
+**Shared-core change:** `navigate()` now swallows the expected rejection when a newer navigation skips a View
+Transition (it surfaced as an uncaught AbortError). Raff and Sufra benefit with no other change.
 

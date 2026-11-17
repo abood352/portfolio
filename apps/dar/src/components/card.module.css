@@ -1,0 +1,218 @@
+.card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  transition: border-color var(--dur-1), box-shadow var(--dur-2), transform var(--dur-2) var(--ease-out);
+  animation: cardIn 480ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.card:hover,
+.card[data-active] {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-3px);
+}
+.card[data-closed] .art {
+  filter: grayscale(0.8);
+  opacity: 0.6;
+}
+.media {
+  position: relative;
+  aspect-ratio: 400 / 240;
+  overflow: hidden;
+  background: var(--stage);
+}
+.art {
+  width: 100%;
+  height: 100%;
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.card:hover .art {
+  transform: scale(1.05);
+}
+.badges {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  display: flex;
+  gap: 6px;
+}
+.badges span {
+  padding: 3px 9px;
+  border-radius: var(--r-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.featured {
+  background: var(--brass);
+  color: #1a1305;
+}
+.new {
+  background: var(--surface);
+  color: var(--text);
+}
+.purpose {
+  background: rgb(15 27 46 / 0.78);
+  color: #fff;
+}
+.purpose[data-p='rent'] {
+  background: rgb(15 125 99 / 0.9);
+}
+.fav {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.94);
+  color: #46536a;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-2) var(--ease-spring);
+}
+.fav:active {
+  transform: scale(0.85);
+}
+.fav[data-on] {
+  color: #c0392b;
+}
+.fav[data-on] svg {
+  fill: currentColor;
+  animation: pop 480ms var(--ease-spring);
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.4);
+  }
+}
+.closedTag {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(10 18 32 / 0.5);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+.body {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 16px;
+}
+.price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.price b {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.1;
+}
+.price small {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.priceLg b {
+  font-size: var(--text-3xl);
+}
+.body h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.body h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.body h3 a:focus-visible {
+  box-shadow: none;
+}
+.body h3 a:focus-visible::after {
+  box-shadow: inset 0 0 0 3px var(--accent);
+  border-radius: var(--r-lg);
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  display: flex;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.below,
+.above,
+.fair {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+}
+.below {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.above {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.fair {
+  background: var(--bg-sunken);
+  color: var(--text-2);
+}
+.cmp {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.cmp[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}

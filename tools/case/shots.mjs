@@ -13,6 +13,18 @@ const raffAddress = {
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Dar: open the first result of the current search, or light up a card's pin on the map
+const darOpenFirst = async (page) => {
+  await sleep(1200);
+  await page.evaluate(() => document.querySelector('main article h3 a')?.click());
+  await sleep(1800);
+};
+const darHover = async (page) => {
+  await sleep(1200);
+  const card = await page.$('main article:nth-of-type(2)');
+  await card?.hover();
+  await sleep(500);
+};
 const clickSel = (sel) => async (page) => {
   await page.evaluate((s) => document.querySelector(s)?.click(), sel);
 };
@@ -32,7 +44,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -78,6 +90,63 @@ export const shots = {
     { name: 'm-home', device: 'mobile', hash: '#/' },
     { name: 'm-restaurant', device: 'mobile', hash: '#/r/alhay-burger' },
     { name: 'home-dark-en', hash: '#/', storage: { 'sufra-lang': 'en', 'sufra-theme': 'dark' } },
+  ],
+// Dar: search on the map → a listing with its finance tools → book a viewing → the broker confirms it
+  dar: [
+    { name: 'cover', hash: '#/search?purpose=sale&city=riyadh', width: 1280, height: 720, run: darHover },
+    { name: 'home', hash: '#/' },
+    { name: 'search', hash: '#/search?purpose=sale&city=riyadh', run: darHover },
+    { name: 'listing', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', run: darOpenFirst },
+    { name: 'mortgage', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', run: async (page) => {
+      await darOpenFirst(page);
+      await page.evaluate(() => document.querySelector('main section[aria-labelledby=h-market]')?.scrollIntoView({ block: 'start' }));
+      await sleep(900);
+    } },
+    { name: 'compare', hash: '#/search?purpose=sale&city=riyadh', run: async (page) => {
+      await sleep(1200);
+      await page.evaluate(() => [...document.querySelectorAll('main article button')].filter((b) => b.innerText.includes('قارن')).slice(0, 3).forEach((b) => b.click()));
+      await page.evaluate(() => (location.hash = '#/compare'));
+      await sleep(1800);
+    } },
+    { name: 'step-seeker', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('سلطان')(page);
+      await sleep(3500);
+    } },
+    { name: 'book', keep: true, hash: '#/search?purpose=rent&city=jeddah', run: async (page) => {
+      await sleep(4000);
+      await darOpenFirst(page);
+      await clickText('احجز معاينة')(page);
+      await page.evaluate(() => [...document.querySelectorAll('dialog [role=radio]')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[2]?.click());
+      await sleep(600);
+    } },
+    { name: 'step-send', keep: true, capture: false, hash: '#/search?purpose=rent&city=jeddah', run: async (page) => {
+      await darOpenFirst(page);
+      await clickText('احجز معاينة')(page);
+      await page.evaluate(() => [...document.querySelectorAll('dialog [role=radio]')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[2]?.click());
+      await clickText('أرسل الطلب')(page);
+    } },
+    { name: 'viewings', keep: true, hash: '#/viewings' },
+    { name: 'step-agent', keep: true, capture: false, hash: '#/agent', run: async (page) => {
+      await clickText('الدخول بحساب وسيط')(page);
+      await clickText('فيصل')(page);
+      await sleep(4000);
+    } },
+    { name: 'agent', keep: true, hash: '#/agent', wait: 2000 },
+    { name: 'agent-leads', keep: true, hash: '#/agent/leads' },
+    { name: 'wizard', keep: true, hash: '#/agent/new', run: async (page) => {
+      await clickText('التالي')(page);
+      const box = await page.$eval('main svg[role=application]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width * 0.45, y: r.y + r.height * 0.4 }; });
+      await page.mouse.click(box.x, box.y);
+      await sleep(800);
+    } },
+    { name: 'listing-dark-en', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', storage: { 'dar-lang': 'en', 'dar-theme': 'dark' }, run: darOpenFirst },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-map', device: 'mobile', hash: '#/search?purpose=sale&city=riyadh', run: async (page) => {
+      await sleep(1000);
+      await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'الخريطة')?.click());
+      await sleep(1200);
+    } },
+    { name: 'm-listing', device: 'mobile', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', run: darOpenFirst },
   ],
   raff: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },

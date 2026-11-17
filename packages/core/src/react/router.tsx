@@ -33,7 +33,7 @@ if (typeof window !== 'undefined') {
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-type VTDoc = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+type VTDoc = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean; keepScroll?: boolean } = {}) {
   const target = '#' + (to.startsWith('/') ? to : '/' + to);
@@ -45,8 +45,12 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
     if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
   const doc = document as VTDoc;
-  if (opts.transition !== false && doc.startViewTransition && !reduced()) doc.startViewTransition(go);
-  else go();
+  if (opts.transition !== false && doc.startViewTransition && !reduced()) {
+    const vt = doc.startViewTransition(go);
+    // a newer navigation skips this one; that rejection is expected, not an error
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+  } else go();
 }
 
 /** Update query params in place (filters, pagination) without a page transition. */

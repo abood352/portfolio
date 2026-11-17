@@ -1,0 +1,31 @@
+[
+  { "id": "riyadh", "name": { "ar": "الرياض", "en": "Riyadh" },
+    "districts": [
+      { "id": "malqa", "name": { "ar": "الملقا", "en": "Al Malqa" }, "at": [300, 170], "sale": 7200, "land": 5200, "rent": 420 },
+      { "id": "narjis", "name": { "ar": "النرجس", "en": "An Narjis" }, "at": [640, 140], "sale": 6400, "land": 4300, "rent": 360 },
+      { "id": "hittin", "name": { "ar": "حطين", "en": "Hittin" }, "at": [130, 330], "sale": 7800, "land": 5800, "rent": 450 },
+      { "id": "yasmin", "name": { "ar": "الياسمين", "en": "Al Yasmin" }, "at": [470, 290], "sale": 6600, "land": 4600, "rent": 380 },
+      { "id": "arid", "name": { "ar": "العارض", "en": "Al Arid" }, "at": [840, 250], "sale": 5600, "land": 3600, "rent": 320 },
+      { "id": "qirawan", "name": { "ar": "القيروان", "en": "Al Qirawan" }, "at": [230, 520], "sale": 6200, "land": 4200, "rent": 350 },
+      { "id": "sahafah", "name": { "ar": "الصحافة", "en": "As Sahafah" }, "at": [550, 480], "sale": 6100, "land": 4400, "rent": 360 },
+      { "id": "rimal", "name": { "ar": "الرمال", "en": "Ar Rimal" }, "at": [850, 540], "sale": 4800, "land": 2600, "rent": 280 }
+    ] },
+  { "id": "jeddah", "name": { "ar": "جدة", "en": "Jeddah" },
+    "districts": [
+      { "id": "shati", "name": { "ar": "الشاطئ", "en": "Ash Shati" }, "at": [220, 260], "sale": 9000, "land": 7000, "rent": 520 },
+      { "id": "obhur", "name": { "ar": "أبحر الشمالية", "en": "North Obhur" }, "at": [300, 90], "sale": 6800, "land": 4200, "rent": 400 },
+      { "id": "rawdah", "name": { "ar": "الروضة", "en": "Ar Rawdah" }, "at": [560, 380], "sale": 7000, "land": 5000, "rent": 420 },
+      { "id": "zahra", "name": { "ar": "الزهراء", "en": "Az Zahra" }, "at": [430, 240], "sale": 6600, "land": 4800, "rent": 400 },
+      { "id": "muhammadiyah", "name": { "ar": "المحمدية", "en": "Al Muhammadiyah" }, "at": [620, 170], "sale": 6300, "land": 4300, "rent": 380 },
+      { "id": "naeem", "name": { "ar": "النعيم", "en": "An Naeem" }, "at": [760, 330], "sale": 5900, "land": 4000, "rent": 360 }
+    ] },
+  { "id": "eastern", "name": { "ar": "الدمام والخبر", "en": "Dammam & Khobar" },
+    "districts": [
+      { "id": "shati-dammam", "name": { "ar": "الشاطئ (الدمام)", "en": "Ash Shati (Dammam)" }, "at": [620, 140], "sale": 5800, "land": 3600, "rent": 330 },
+      { "id": "faisaliyah", "name": { "ar": "الفيصلية", "en": "Al Faisaliyah" }, "at": [330, 160], "sale": 4600, "land": 2600, "rent": 280 },
+      { "id": "nawras", "name": { "ar": "النورس", "en": "An Nawras" }, "at": [500, 300], "sale": 5200, "land": 3200, "rent": 310 },
+      { "id": "olaya-khobar", "name": { "ar": "العليا (الخبر)", "en": "Al Olaya (Khobar)" }, "at": [600, 470], "sale": 6400, "land": 4100, "rent": 380 },
+      { "id": "golden-belt", "name": { "ar": "الحزام الذهبي", "en": "Golden Belt" }, "at": [820, 560], "sale": 6000, "land": 3800, "rent": 360 },
+      { "id": "rakah", "name": { "ar": "الراكة", "en": "Ar Rakah" }, "at": [380, 520], "sale": 5200, "land": 3200, "rent": 320 }
+    ] }
+]

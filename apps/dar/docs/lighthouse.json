@@ -1,0 +1,57 @@
+{
+  "url": "https://abdulhadi.review/projects/dar/",
+  "measuredAt": "2026-11-17T11:22:54.585Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 96,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "2.4 s",
+    "fcp": "2.1 s",
+    "tbt": "30 ms",
+    "cls": "0",
+    "lcpElement": "<p class=\"_lead_wxxjo_162\">",
+    "lcpPhases": [
+      "TTFB: 457ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 1910ms"
+    ],
+    "failing": [
+      "first-contentful-paint",
+      "label-content-name-mismatch",
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "forced-reflow-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.6 s",
+    "fcp": "0.5 s",
+    "tbt": "0 ms",
+    "cls": "0",
+    "lcpElement": "<span>",
+    "lcpPhases": [
+      "TTFB: 127ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 444ms"
+    ],
+    "failing": [
+      "label-content-name-mismatch",
+      "render-blocking-resources",
+      "unused-javascript",
+      "dom-size",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

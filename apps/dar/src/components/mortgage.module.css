@@ -1,0 +1,146 @@
+.box {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.box h2 {
+  font-size: var(--text-xl);
+}
+.box h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  margin-top: 4px;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.out {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.out span {
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+.out b {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+.out small {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+}
+.slider {
+  display: grid;
+  gap: 6px;
+}
+.slider label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--text-sm);
+}
+.slider output {
+  font-weight: 600;
+}
+.slider small {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.slider input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--p), var(--bg-sunken) var(--p));
+  outline: none;
+}
+[dir='rtl'] .slider input {
+  background: linear-gradient(to left, var(--accent) var(--p), var(--bg-sunken) var(--p));
+}
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--accent);
+  box-shadow: var(--shadow-1);
+  cursor: grab;
+  transition: transform var(--dur-1);
+}
+.slider input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--accent);
+}
+.slider input:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.slider input:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--focus);
+}
+.rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+}
+.rows dt {
+  color: var(--text-2);
+  display: grid;
+}
+.rows dt small {
+  color: var(--green);
+  font-size: var(--text-xs);
+}
+.rows dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.curve {
+  margin: 0;
+}
+.curve svg {
+  width: 100%;
+  height: 70px;
+}
+.curve figcaption {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  margin-top: 4px;
+}
+.note {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

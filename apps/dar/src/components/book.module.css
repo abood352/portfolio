@@ -1,0 +1,127 @@
+.form {
+  display: grid;
+  gap: 18px;
+}
+.form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.form legend {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  margin-bottom: 8px;
+}
+.who {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.who span {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.days button {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  width: 62px;
+  padding: 8px 0;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  line-height: 1.25;
+  transition: background-color var(--dur-1), border-color var(--dur-1), transform var(--dur-2) var(--ease-spring);
+}
+.days button b {
+  font-size: var(--text-lg);
+  font-family: var(--font-display);
+}
+.days button small {
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+.days button[data-fri] small:first-child {
+  color: var(--brass);
+}
+.days button[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  transform: translateY(-2px);
+}
+.days button[aria-checked='true'] small {
+  color: inherit;
+  opacity: 0.85;
+}
+.hijri {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+.slots button {
+  height: 40px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.slots button:disabled {
+  opacity: 0.4;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.slots button[aria-checked='true'] {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+.none {
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+.note {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.note small {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.note textarea {
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-weight: 400;
+}
+.note textarea:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+  outline: none;
+}
+.err {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

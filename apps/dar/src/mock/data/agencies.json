@@ -1,0 +1,8 @@
+[
+  { "id": "ag1", "name": { "ar": "مكتب الركن العقاري", "en": "Al Rukn Realty" }, "fal": "1200048211", "city": "riyadh", "rating": 4.8, "colors": ["#14324f", "#e8c37a"], "agent": { "ar": "فيصل الدوسري", "en": "Faisal Al-Dosari" } },
+  { "id": "ag2", "name": { "ar": "دار السكن", "en": "Dar Al-Sakan" }, "fal": "1200093470", "city": "riyadh", "rating": 4.6, "colors": ["#0f5a4a", "#d8efe6"], "agent": { "ar": "ريم الشهري", "en": "Reem Al-Shehri" } },
+  { "id": "ag3", "name": { "ar": "أملاك البحر", "en": "Amlak Al-Bahr" }, "fal": "1200061528", "city": "jeddah", "rating": 4.7, "colors": ["#1b4f8f", "#cfe3ff"], "agent": { "ar": "عبدالعزيز باعشن", "en": "Abdulaziz Baashen" } },
+  { "id": "ag4", "name": { "ar": "بيوت الحجاز", "en": "Buyut Al-Hijaz" }, "fal": "1200077304", "city": "jeddah", "rating": 4.4, "colors": ["#7a2e1d", "#f6dccf"], "agent": { "ar": "لمى قاضي", "en": "Lama Qadi" } },
+  { "id": "ag5", "name": { "ar": "الشرقية للعقار", "en": "Ash-Sharqiyah Realty" }, "fal": "1200015987", "city": "eastern", "rating": 4.5, "colors": ["#3b2f63", "#e2dcf7"], "agent": { "ar": "خالد العمري", "en": "Khalid Al-Omari" } },
+  { "id": "ag6", "name": { "ar": "منازل الخليج", "en": "Manazil Al-Khaleej" }, "fal": "1200029643", "city": "eastern", "rating": 4.3, "colors": ["#0d4f61", "#d3eef4"], "agent": { "ar": "نوف القحطاني", "en": "Nouf Al-Qahtani" } }
+]

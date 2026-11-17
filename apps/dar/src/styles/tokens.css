@@ -1,0 +1,137 @@
+/*
+ * دار — design tokens.
+ * Identity: calm, architectural, trustworthy. Najdi limestone canvas, night-navy ink, one decisive
+ * "deed blue" for action, brass for featured, a quiet green for "below market" and verified.
+ * Headings in El Messiri (an elegant Arabic display with architectural curves), text in Readex Pro.
+ * Square-ish corners (12–20px) and hairline rules — the grid of a floor plan, not pills.
+ */
+:root {
+  --font-display: 'El Messiri', 'Readex Pro', system-ui, sans-serif;
+  --font-body: 'Readex Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --stone-50: #fbfaf7;
+  --stone-100: #f5f2ec;
+  --stone-200: #ebe5da;
+  --navy-950: #0a1220;
+  --navy-900: #0f1b2e;
+  --navy-800: #16243b;
+  --navy-700: #22324d;
+  --ink-900: #11203a;
+  --ink-600: #46536a;
+  --ink-400: #6d7890;
+  --blue-600: #1e56c8;
+  --blue-700: #1846a8;
+  --brass-500: #b88a2c;
+  --green-600: #0f7d63;
+  --amber-600: #a2620f;
+
+  --text-xs: 0.76rem;
+  --text-sm: 0.88rem;
+  --text-md: 1rem;
+  --text-lg: 1.14rem;
+  --text-xl: 1.38rem;
+  --text-2xl: clamp(1.55rem, 3.4vw, 2.1rem);
+  --text-3xl: clamp(1.9rem, 4.6vw, 2.8rem);
+  --text-hero: clamp(2.2rem, 6vw, 4rem);
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 150ms;
+  --dur-2: 260ms;
+  --dur-3: 480ms;
+
+  --container: 1280px;
+  --gutter: clamp(16px, 3.6vw, 36px);
+  --header-h: 66px;
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--stone-100);
+  --bg-raised: var(--stone-50);
+  --bg-sunken: var(--stone-200);
+  --surface: #ffffff;
+  --line: rgb(17 32 58 / 0.1);
+  --line-strong: rgb(17 32 58 / 0.24);
+  --text: var(--ink-900);
+  --text-2: var(--ink-600);
+  --text-3: var(--ink-400);
+  --accent: var(--blue-600);
+  --accent-strong: var(--blue-700);
+  --accent-soft: rgb(30 86 200 / 0.09);
+  --on-accent: #ffffff;
+  --brass: var(--brass-500);
+  --green: var(--green-600);
+  --green-soft: rgb(15 125 99 / 0.1);
+  --amber: var(--amber-600);
+  --amber-soft: rgb(162 98 15 / 0.1);
+  --danger: #b4321f;
+  --danger-soft: rgb(180 50 31 / 0.09);
+  --warn: var(--amber-600);
+  --warn-soft: rgb(162 98 15 / 0.1);
+  --hot-bg: #b4321f;
+  --stage: #eae4d8;
+  --map-land: #efe9de;
+  --map-road: #ffffff;
+  --map-park: #dde6d0;
+  --hero-sky-1: #f3e3c4;
+  --hero-sky-2: #e9eef6;
+  --hero-far: #cdd6e4;
+  --hero-near: #e3d4b8;
+  --hero-win: #1e56c8;
+  --map-district: rgb(30 86 200 / 0.05);
+  --shadow-1: 0 1px 2px rgb(17 32 58 / 0.06), 0 4px 16px rgb(17 32 58 / 0.06);
+  --shadow-2: 0 4px 12px rgb(17 32 58 / 0.08), 0 22px 54px rgb(17 32 58 / 0.14);
+  --skeleton: #e7e1d5;
+  --skeleton-hi: #f4f0e8;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--blue-600);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--navy-900);
+  --bg-raised: var(--navy-800);
+  --bg-sunken: var(--navy-950);
+  --surface: var(--navy-800);
+  --line: rgb(232 237 246 / 0.09);
+  --line-strong: rgb(232 237 246 / 0.24);
+  --text: #e8edf6;
+  --text-2: #bcc6d8;
+  --text-3: #8d99b0;
+  --accent: #7aa4ff;
+  --accent-strong: #9bbbff;
+  --accent-soft: rgb(122 164 255 / 0.13);
+  --on-accent: #0a1220;
+  --brass: #dcb35c;
+  --green: #4fd1a5;
+  --green-soft: rgb(79 209 165 / 0.12);
+  --amber: #f0b45a;
+  --amber-soft: rgb(240 180 90 / 0.12);
+  --danger: #ff8a78;
+  --danger-soft: rgb(255 138 120 / 0.12);
+  --warn: #f0b45a;
+  --warn-soft: rgb(240 180 90 / 0.12);
+  --hot-bg: #b4321f;
+  --stage: #1b2a43;
+  --map-land: #121f33;
+  --map-road: #22324d;
+  --map-park: #17301f;
+  --hero-sky-1: #1b2c4a;
+  --hero-sky-2: #2a3f63;
+  --hero-far: #23365a;
+  --hero-near: #33496f;
+  --hero-win: #e8c67a;
+  --map-district: rgb(122 164 255 / 0.06);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 0.35), 0 22px 54px rgb(0 0 0 / 0.5);
+  --skeleton: #1a2840;
+  --skeleton-hi: #22324d;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #7aa4ff;
+}
