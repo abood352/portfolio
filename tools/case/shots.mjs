@@ -19,6 +19,19 @@ const darOpenFirst = async (page) => {
   await page.evaluate(() => document.querySelector('main article h3 a')?.click());
   await sleep(1800);
 };
+// Nuzul: open the first result with this weekend's dates already picked
+const nuzulOpenWeekend = async (page) => {
+  await sleep(1200);
+  await page.evaluate(() => {
+    const href = document.querySelector('main article h3 a')?.getAttribute('href')?.split('?')[0];
+    let d = new Date();
+    while (d.getDay() !== 4) d = new Date(d.getTime() + 864e5);
+    const iso = (x) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    const out = new Date(d.getTime() + 2 * 864e5);
+    if (href) location.hash = href.replace(/^#/, '') + '?checkIn=' + iso(d) + '&checkOut=' + iso(out);
+  });
+  await sleep(2200);
+};
 const darHover = async (page) => {
   await sleep(1200);
   const card = await page.$('main article:nth-of-type(2)');
@@ -44,7 +57,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -147,6 +160,67 @@ export const shots = {
       await sleep(1200);
     } },
     { name: 'm-listing', device: 'mobile', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', run: darOpenFirst },
+  ],
+  // Nuzul: weekend dates → a chalet's calendar → pay with Tabby → today's door code → the host's calendar
+  nuzul: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'dates', hash: '#/', run: async (page) => {
+      await clickText('أي تاريخ')(page);
+      await clickText('هذا الويكند')(page);
+    } },
+    { name: 'search', hash: '#/search?city=riyadh' },
+    { name: 'unit', hash: '#/search?city=jeddah&category=chalet', run: nuzulOpenWeekend },
+    { name: 'calendar', hash: '#/search?city=jeddah&category=chalet', run: async (page) => {
+      await nuzulOpenWeekend(page);
+      await page.evaluate(() => document.querySelector('#h-cal')?.scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => window.scrollBy(0, -90));
+      await sleep(700);
+    } },
+    { name: 'step-guest', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('ضيف: نواف')(page);
+    } },
+    { name: 'checkout', keep: true, hash: '#/search?city=jeddah&category=chalet', run: async (page) => {
+      await nuzulOpenWeekend(page);
+      await page.evaluate(() => [...document.querySelectorAll('aside button')].find((b) => /احجز|أرسل/.test(b.innerText))?.click());
+      await sleep(1800);
+      await page.evaluate(() => [...document.querySelectorAll('label')].find((l) => l.innerText.includes('تابي'))?.click());
+      await page.type('input[placeholder="مثلاً NUZUL50"]', 'NUZUL50');
+      await clickText('تطبيق')(page);
+    } },
+    { name: 'trip-today', keep: true, hash: '#/trips', run: async (page) => {
+      await sleep(800);
+      await page.evaluate(() => [...document.querySelectorAll('main li')].find((l) => l.innerText.includes('إقامتك الآن'))?.querySelector('h2 a')?.click());
+      await sleep(1800);
+    } },
+    { name: 'trips', keep: true, hash: '#/trips' },
+    { name: 'review', keep: true, hash: '#/trips?tab=past', run: async (page) => {
+      await sleep(800);
+      await page.evaluate(() => document.querySelector('main li h2 a')?.click());
+      await sleep(1500);
+      await page.evaluate(() => document.querySelectorAll('main [role=radio]')[4]?.click());
+      await page.type('main textarea', 'المسبح نظيف والجلسة الخارجية وقت المغرب ما لها حل');
+      await sleep(300);
+    } },
+    { name: 'step-host', capture: false, hash: '#/login?as=host', run: async (page) => {
+      await clickText('مضيفة: مشاعل')(page);
+    } },
+    { name: 'host', keep: true, hash: '#/host', wait: 2000 },
+    { name: 'host-calendar', keep: true, hash: '#/host/calendar', run: async (page) => {
+      await sleep(1000);
+      await page.evaluate(() => {
+        const d = [...document.querySelectorAll('main [data-date]')].filter((b) => !b.disabled && !b.dataset.taken);
+        d[8]?.click();
+        d[10]?.click();
+      });
+      await sleep(400);
+      await page.type('main aside input[type=number]', '1850');
+    } },
+    { name: 'host-units', keep: true, hash: '#/host/units' },
+    { name: 'unit-dark-en', hash: '#/search?city=alula&category=camp', storage: { 'nuzul-lang': 'en', 'nuzul-theme': 'dark' }, run: nuzulOpenWeekend },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-unit', device: 'mobile', hash: '#/search?city=jeddah&category=chalet', run: nuzulOpenWeekend },
+    { name: 'm-search', device: 'mobile', hash: '#/search?city=riyadh' },
   ],
   raff: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },

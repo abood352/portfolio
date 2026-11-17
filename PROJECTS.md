@@ -11,8 +11,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | 1 | **رفّ Raff** — crafts store + merchant dashboard | Salla, Zid, Tamara | ✅ Built, in review | 91 / 100 / 100 / 100 · LCP 2.9 s | 100 / 100 / 100 / 100 | 105 KB + 7 KB mock + 2 KB home |
 | 2 | **سفرة Sufra** — food delivery, live tracking, restaurant tablet | Jahez, HungerStation, Keeta, Foodics | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 101 KB + 6 KB mock + 2 KB home |
 | 3 | **دار Dar** — map-first home search, finance tools, viewings, broker dashboard | Aqar, Bayut, Sakani, Nafath | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 10 KB mock + 2 KB home |
-| 4 | نُزُل Nuzul — chalets & vacation rentals | Gathern | ⏳ Next | | | |
-| 5 | موعد Mawid — clinic booking | Vezeeta, Sehhaty | ⏳ | | | |
+| 4 | **نُزُل Nuzul** — chalets, rest houses & camps, live calendar, host dashboard | Gathern, Airbnb, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 102 KB + 6 KB mock + 2 KB home |
+| 5 | موعد Mawid — clinic booking | Vezeeta, Sehhaty | ⏳ Next | | | |
 | 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ | | | |
 | 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ | | | |
 | 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ | | | |
@@ -44,6 +44,7 @@ list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each 
 npm run dev:raff                          # http://localhost:5184/projects/raff/
 npm run dev:sufra                         # http://localhost:5185/projects/sufra/
 npm run dev:dar                           # http://localhost:5186/projects/dar/
+npm run dev:nuzul                         # http://localhost:5187/projects/nuzul/
 npm run build                             # portfolio + every app → dist/
 npm run preview                           # http://localhost:4173 (whole site, production build)
 node tools/case/lighthouse.mjs raff       # scores → apps/raff/docs/lighthouse.json
@@ -138,3 +139,35 @@ took a third of the screen; seeded descriptions disagreed with the bathroom coun
 **Shared-core change:** `navigate()` now swallows the expected rejection when a newer navigation skips a View
 Transition (it surfaced as an uncaught AbortError). Raff and Sufra benefit with no other change.
 
+## 4 · Nuzul — notes
+
+**Done:** home (trip bar with "this weekend", types, places free this weekend, destinations, top rated, host
+call-out), search (dates filter out booked places and show the whole-stay price; types, private pool, instant book,
+families / groups, amenities, max nightly price, sort, pagination), place page (gallery mosaic + lightbox,
+host, highlights, amenities, two-month calendar with nightly prices and booked nights, house rules, cancellation
+policy, reviews with breakdown and "more", sticky booking card / mobile action bar with a live quote), checkout
+(mada, Apple Pay, Tabby schedule, promo codes validated by the API, note to host, policy consent), trips (upcoming /
+past / cancelled), trip page (booking celebration, door code revealed at noon on arrival day, refund preview before
+cancelling, star review after the stay), saved, phone OTP sign-in with demo accounts, account, and the **host
+dashboard** (#/host): revenue / occupancy / requests / rating, request inbox with accept / decline, 6-month revenue
+chart, next arrivals, calendar per place (select nights → custom price, reset, close, reopen; booked nights can't be
+closed), and per-place weekday / weekend / cleaning prices with an instant-book switch.
+
+**Decisions:**
+- One pricing module (`src/api/stay.ts`) for the UI preview and the server: Thursday and Friday are weekend nights,
+  peak dates are weekend + 20%, 10% off 7+ nights, VAT 15% on nights + cleaning, deposit held apart.
+- Refunds are shown as an amount before the guest confirms, computed from the policy and the time to check-in.
+- Requests (non-instant places) hold the dates and become confirmed or declined by the host.
+- The seed is relative to today, so the demo always has a stay starting today (door code visible), an upcoming
+  weekend, a past stay to review and two waiting host requests.
+- Fonts: Lalezar + Almarai were the first choice, but their Arabic files (52 KB + 31 KB) pushed mobile LCP to
+  2.8–3.1 s. Rubik 400/700 alone (17 KB) brought it to 2.4 s.
+
+**Bugs found and fixed during review:** the prerendered home painted before the trip bar's stylesheet (a lazily
+loaded chunk), shifting the page (desktop CLS 0.32) — the build now inlines small first-screen chunk CSS; past days
+were selectable in the host calendar; compact "1.2k" prices hid real differences; repeated place names got number
+suffixes; the host saw the guest's "awaiting host" wording; the booking list overflowed its panel; the 3-photo gallery
+left an empty row; the bottom tab bar sat under the booking bar on phones; "2 ليالٍ" instead of "ليلتان".
+
+**Shared-core change:** `t()` supports plural forms (`key#one`, `#two`, `#few`, `#many` via `Intl.PluralRules`);
+dictionaries without them behave exactly as before, so Raff, Sufra and Dar are unaffected.

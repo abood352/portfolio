@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview --port 4173 --strictPort",
     "dev:sufra": "npm run dev -w apps/sufra",
-    "dev:dar": "npm run dev -w apps/dar"
+    "dev:dar": "npm run dev -w apps/dar",
+    "dev:nuzul": "npm run dev -w apps/nuzul"
   },
   "dependencies": {
     "@fontsource/almarai": "^5.3.0",

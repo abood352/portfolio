@@ -50,11 +50,16 @@ export function I18nProvider({ dicts, storageKey, children }: { dicts: Record<La
 
   const value = useMemo<I18n>(() => {
     const dict = dicts[lang];
+    // Plurals: when vars.n is a number, `key#one` / `#two` / `#few` / `#many` / `#other` win over `key`
+    // (Intl plural categories — Arabic has six). Dictionaries without them behave as before.
+    const rules = new Intl.PluralRules(lang);
     return {
       lang,
       dir: lang === 'ar' ? 'rtl' : 'ltr',
       t: (key, vars) => {
-        let s = dict[key] ?? dicts.ar[key] ?? key;
+        const n = vars?.n;
+        const plural = typeof n === 'number' ? dict[`${key}#${rules.select(n)}`] : undefined;
+        let s = plural ?? dict[key] ?? dicts.ar[key] ?? key;
         if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
         return s;
       },

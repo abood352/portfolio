@@ -1,0 +1,139 @@
+/*
+ * نُزُل — design tokens.
+ * Identity: a weekend getaway at dusk. Warm sand canvas, pool-water teal for every action,
+ * a sunset coral for prices and "tonight" moments, and a night-oasis dark mode.
+ * One rounded family, Rubik: 700 for headings and prices, 400 for text (light to load on mobile).
+ * Big soft radii and pill chips — a holiday app, not a spreadsheet.
+ */
+:root {
+  --font-display: 'Rubik', system-ui, sans-serif;
+  --font-body: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --sand-50: #fdf9f3;
+  --sand-100: #f8f1e7;
+  --sand-200: #efe4d3;
+  --night-950: #0a1514;
+  --night-900: #0f1d1c;
+  --night-800: #172928;
+  --night-700: #223836;
+  --ink-900: #1d2a29;
+  --ink-600: #4c5856;
+  --ink-400: #707b79;
+  --teal-600: #0b6b66;
+  --teal-700: #08544f;
+  --coral-600: #c2471f;
+  --coral-500: #e2643a;
+  --gold-500: #c99a2e;
+  --green-600: #13784f;
+  --amber-600: #a2620f;
+
+  --text-xs: 0.76rem;
+  --text-sm: 0.88rem;
+  --text-md: 1rem;
+  --text-lg: 1.14rem;
+  --text-xl: 1.4rem;
+  --text-2xl: clamp(1.6rem, 3.4vw, 2.2rem);
+  --text-3xl: clamp(2rem, 4.8vw, 3rem);
+  --text-hero: clamp(2.5rem, 7vw, 4.6rem);
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 150ms;
+  --dur-2: 260ms;
+  --dur-3: 480ms;
+
+  --container: 1240px;
+  --gutter: clamp(16px, 3.6vw, 36px);
+  --header-h: 68px;
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--sand-100);
+  --bg-raised: var(--sand-50);
+  --bg-sunken: var(--sand-200);
+  --surface: #ffffff;
+  --line: rgb(29 42 41 / 0.1);
+  --line-strong: rgb(29 42 41 / 0.24);
+  --text: var(--ink-900);
+  --text-2: var(--ink-600);
+  --text-3: var(--ink-400);
+  --accent: var(--teal-600);
+  --accent-strong: var(--teal-700);
+  --accent-soft: rgb(11 107 102 / 0.1);
+  --on-accent: #ffffff;
+  --coral: var(--coral-600);
+  --coral-soft: rgb(226 100 58 / 0.12);
+  --gold: var(--gold-500);
+  --brass: var(--gold-500);
+  --green: var(--green-600);
+  --green-soft: rgb(19 120 79 / 0.1);
+  --amber: var(--amber-600);
+  --amber-soft: rgb(162 98 15 / 0.1);
+  --danger: #b4321f;
+  --danger-soft: rgb(180 50 31 / 0.09);
+  --warn: var(--amber-600);
+  --warn-soft: rgb(162 98 15 / 0.1);
+  --hot-bg: #b4321f;
+  --stage: #efe4d3;
+  --sky-1: #ffd9a8;
+  --sky-2: #ffefd8;
+  --dune-1: #e9c99a;
+  --dune-2: #dcb07a;
+  --pool: #2fa7a0;
+  --cal-off: #efe8dc;
+  --shadow-1: 0 1px 2px rgb(29 42 41 / 0.06), 0 4px 16px rgb(29 42 41 / 0.07);
+  --shadow-2: 0 6px 14px rgb(29 42 41 / 0.08), 0 24px 56px rgb(29 42 41 / 0.16);
+  --skeleton: #ebe1d1;
+  --skeleton-hi: #f6efe4;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--teal-600);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--night-900);
+  --bg-raised: var(--night-800);
+  --bg-sunken: var(--night-950);
+  --surface: var(--night-800);
+  --line: rgb(236 244 242 / 0.09);
+  --line-strong: rgb(236 244 242 / 0.24);
+  --text: #ecf4f2;
+  --text-2: #bfd0cd;
+  --text-3: #8ea3a0;
+  --accent: #4fd1c5;
+  --accent-strong: #7ae0d6;
+  --accent-soft: rgb(79 209 197 / 0.13);
+  --on-accent: #062221;
+  --coral: #ff9b75;
+  --coral-soft: rgb(255 155 117 / 0.13);
+  --gold: #e8c26a;
+  --brass: #e8c26a;
+  --green: #5fd49e;
+  --green-soft: rgb(95 212 158 / 0.12);
+  --amber: #f0b45a;
+  --amber-soft: rgb(240 180 90 / 0.12);
+  --danger: #ff8a78;
+  --danger-soft: rgb(255 138 120 / 0.12);
+  --warn: #f0b45a;
+  --warn-soft: rgb(240 180 90 / 0.12);
+  --hot-bg: #b4321f;
+  --stage: #1a2e2c;
+  --sky-1: #1c2c4a;
+  --sky-2: #3a3557;
+  --dune-1: #2a3433;
+  --dune-2: #223030;
+  --pool: #2b8f89;
+  --cal-off: #13201f;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 6px 14px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.5);
+  --skeleton: #182a28;
+  --skeleton-hi: #223836;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #4fd1c5;
+}
