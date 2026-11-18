@@ -1,0 +1,52 @@
+.form {
+  display: grid;
+  gap: 14px;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.gender {
+  display: grid;
+  gap: 6px;
+}
+.gender > span {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  justify-self: start;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+}
+.seg button {
+  height: 38px;
+  min-height: 44px;
+  padding-inline: 22px;
+  border-radius: var(--r-pill);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.seg button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.err {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .two {
+    grid-template-columns: 1fr;
+  }
+}

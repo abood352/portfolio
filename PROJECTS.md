@@ -12,8 +12,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | 2 | **سفرة Sufra** — food delivery, live tracking, restaurant tablet | Jahez, HungerStation, Keeta, Foodics | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 101 KB + 6 KB mock + 2 KB home |
 | 3 | **دار Dar** — map-first home search, finance tools, viewings, broker dashboard | Aqar, Bayut, Sakani, Nafath | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 10 KB mock + 2 KB home |
 | 4 | **نُزُل Nuzul** — chalets, rest houses & camps, live calendar, host dashboard | Gathern, Airbnb, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 102 KB + 6 KB mock + 2 KB home |
-| 5 | موعد Mawid — clinic booking | Vezeeta, Sehhaty | ⏳ Next | | | |
-| 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ | | | |
+| 5 | **موعد Mawid** — clinic booking, family, queue, reception timeline | Vezeeta, Sehhaty | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 11 KB mock + 2 KB home |
+| 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ Next | | | |
 | 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ | | | |
 | 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ | | | |
 
@@ -45,6 +45,7 @@ npm run dev:raff                          # http://localhost:5184/projects/raff/
 npm run dev:sufra                         # http://localhost:5185/projects/sufra/
 npm run dev:dar                           # http://localhost:5186/projects/dar/
 npm run dev:nuzul                         # http://localhost:5187/projects/nuzul/
+npm run dev:mawid                         # http://localhost:5188/projects/mawid/
 npm run build                             # portfolio + every app → dist/
 npm run preview                           # http://localhost:4173 (whole site, production build)
 node tools/case/lighthouse.mjs raff       # scores → apps/raff/docs/lighthouse.json
@@ -171,3 +172,33 @@ left an empty row; the bottom tab bar sat under the booking bar on phones; "2 ل
 
 **Shared-core change:** `t()` supports plural forms (`key#one`, `#two`, `#few`, `#many` via `Intl.PluralRules`);
 dictionaries without them behave exactly as before, so Raff, Sufra and Dar are unaffected.
+
+## 5 · Mawid — notes
+
+**Done:** home (hero search by specialty / city / female doctor, 8 specialties, doctors free today, how it works,
+insurers, clinic call-out), doctors search (URL-driven filters: specialty, city, gender, video visits, insurer,
+language, Arabic-normalised name search, sort incl. soonest, pagination; cards with the next free time and three
+quick slots), doctor page (profile, clinic and accepted insurers, reviews, 14-day strip with Hijri dates, slot grid
+with prayer breaks shown as dividers, visit type, live price), 4-step booking wizard (who → time → details & payment
+→ review; family members added inline; insurance copay, mada, Apple Pay, cash; draft persisted), appointments
+(upcoming / past / cancelled), appointment page (celebration once, visit timeline, deterministic QR-style check-in
+code, live queue position, video join, reschedule, cancel with the 2-hour rule, add to calendar `.ics`, follow-up,
+review, receipt with the insurance approval number), family, phone OTP sign-in, and the **reception** dashboard
+(#/clinic): per-doctor timeline with a moving "now" line and shaded prayer windows, check-in / start / complete /
+no-show, waiting queue, time-off blocks with a conflicts warning, 7-day stats (no-show rate, average wait).
+
+**Decisions:**
+- One rules module (`src/api/clinic.ts`) for slots, prayer breaks, pricing, cancel rule and `.ics`, shared by UI and mock.
+- Prayer windows are fixed approximations (Dhuhr 12:00–12:40, Asr 15:20–15:50, Maghrib 17:50–18:20); production would
+  compute them per city and date.
+- Insurance copay is 20% capped at SAR 100 with no VAT; cash and card carry 15% VAT.
+- Times use the device clock (the demo targets Saudi users); production should evaluate everything in Asia/Riyadh.
+- Seed dates are relative to when it first runs, so a late-evening first visit shows a quieter "today".
+
+**Reviews:** code and UI reviews ran before the first commit and 17 fixes landed: impossible dates rejected, stale draft
+dates in the wizard, `.ics` floating local times with line folding, no-show only on or before the day, the patient's
+own slot not shown as taken when rescheduling, WCAG contrast tokens, 44 px touch targets, a sticky timeline time rail.
+
+**Known limits:** a video visit can't pass through reception (check-in is rejected for video), so it can only end as
+cancelled or no-show; creating a time-off block doesn't cancel overlapping bookings (it reports a count); reminders
+and insurer eligibility are documented for the backend but not simulated.

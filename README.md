@@ -70,6 +70,7 @@ npm run dev:raff     # http://localhost:5184/projects/raff/
 npm run dev:sufra    # http://localhost:5185/projects/sufra/
 npm run dev:dar      # http://localhost:5186/projects/dar/
 npm run dev:nuzul    # http://localhost:5187/projects/nuzul/
+npm run dev:mawid    # http://localhost:5188/projects/mawid/
 npm run build        # المعرض ثم كل التطبيقات
 npm run preview      # الموقع كاملاً من dist
 ```

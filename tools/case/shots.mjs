@@ -19,6 +19,12 @@ const darOpenFirst = async (page) => {
   await page.evaluate(() => document.querySelector('main article h3 a')?.click());
   await sleep(1800);
 };
+// Mawid: open the first doctor of the current results
+const mawidOpenFirst = async (page) => {
+  await sleep(1300);
+  await page.evaluate(() => document.querySelector('main article a[href*="/doctor/"]')?.click());
+  await sleep(1800);
+};
 // Nuzul: open the first result with this weekend's dates already picked
 const nuzulOpenWeekend = async (page) => {
   await sleep(1200);
@@ -57,7 +63,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -162,6 +168,52 @@ export const shots = {
     { name: 'm-listing', device: 'mobile', hash: '#/search?purpose=sale&city=riyadh&type=villa&sort=deal', run: darOpenFirst },
   ],
   // Nuzul: weekend dates → a chalet's calendar → pay with Tabby → today's door code → the host's calendar
+  // Mawid: find a doctor → pick a slot (prayer break shown) → book for the child → check-in code → reception timeline
+  mawid: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'doctors', hash: '#/doctors?specialty=dental' },
+    { name: 'doctor', hash: '#/doctors?specialty=dental', run: mawidOpenFirst },
+    { name: 'step-patient', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('مريضة: هند')(page);
+    } },
+    { name: 'book', keep: true, hash: '#/doctors?specialty=dermatology', run: async (page) => {
+      await mawidOpenFirst(page);
+      await page.evaluate(() => [...document.querySelectorAll('main button')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[1]?.click());
+      await sleep(400);
+      await clickText('متابعة الحجز')(page);
+      await sleep(900);
+      await page.evaluate(() => [...document.querySelectorAll('main [role=radio]')][1]?.click());
+      await clickText('التالي')(page);
+      await sleep(500);
+      await clickText('التالي')(page);
+      await sleep(500);
+    } },
+    { name: 'appointments', keep: true, hash: '#/appointments' },
+    { name: 'appointment', keep: true, hash: '#/appointments', run: async (page) => {
+      await sleep(700);
+      await page.evaluate(() => [...document.querySelectorAll('main li a')].find((a) => a.closest('li').innerText.includes('اليوم'))?.click());
+      await sleep(1800);
+    } },
+    { name: 'family', keep: true, hash: '#/family' },
+    { name: 'step-reception', capture: false, hash: '#/login', run: async (page) => {
+      await page.evaluate(() => { localStorage.removeItem('mawid-token'); localStorage.removeItem('mawid-user'); });
+      await page.reload({ waitUntil: 'networkidle0' });
+      await sleep(600);
+      await clickText('استقبال')(page);
+    } },
+    { name: 'clinic', keep: true, hash: '#/clinic', wait: 2200 },
+    { name: 'clinic-panel', keep: true, hash: '#/clinic', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('main button[data-status="checked_in"]')?.click());
+      await sleep(700);
+    } },
+    { name: 'clinic-stats', keep: true, hash: '#/clinic/stats', wait: 2200 },
+    { name: 'doctor-dark-en', hash: '#/doctors?specialty=cardiology', storage: { 'mawid-lang': 'en', 'mawid-theme': 'dark' }, run: mawidOpenFirst },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-doctor', device: 'mobile', hash: '#/doctors?specialty=pediatrics', run: mawidOpenFirst },
+    { name: 'm-doctors', device: 'mobile', hash: '#/doctors?specialty=dental' },
+  ],
   nuzul: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
     { name: 'home', hash: '#/' },

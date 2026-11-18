@@ -1,0 +1,55 @@
+{
+  "url": "https://abdulhadi.review/projects/mawid/",
+  "measuredAt": "2026-11-18T11:07:05.614Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 96,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "2.4 s",
+    "fcp": "2.1 s",
+    "tbt": "20 ms",
+    "cls": "0.003",
+    "lcpElement": "<h1>",
+    "lcpPhases": [
+      "TTFB: 455ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 1899ms"
+    ],
+    "failing": [
+      "first-contentful-paint",
+      "label-content-name-mismatch",
+      "render-blocking-resources",
+      "unused-javascript",
+      "forced-reflow-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.5 s",
+    "fcp": "0.5 s",
+    "tbt": "0 ms",
+    "cls": "0.003",
+    "lcpElement": "<h1>",
+    "lcpPhases": [
+      "TTFB: 126ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 382ms"
+    ],
+    "failing": [
+      "label-content-name-mismatch",
+      "render-blocking-resources",
+      "unused-javascript",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}
