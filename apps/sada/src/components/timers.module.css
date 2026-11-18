@@ -1,0 +1,75 @@
+.ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.ring svg {
+  position: absolute;
+  inset: 0;
+}
+.track {
+  stroke: var(--line);
+}
+.bar {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 1s linear, stroke var(--dur-2);
+}
+.tone_warn .bar {
+  stroke: var(--amber);
+}
+.tone_danger .bar {
+  stroke: var(--coral);
+}
+.tone_green .bar {
+  stroke: var(--green);
+}
+.center {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  line-height: 1;
+}
+.center b {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.hold {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.holdLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
+.cd {
+  display: inline-flex;
+  gap: 6px;
+  direction: ltr;
+}
+.cd > span {
+  display: grid;
+  justify-items: center;
+  min-width: 46px;
+  padding: 6px 4px 5px;
+  border-radius: 12px;
+  background: var(--bg-sunken);
+  line-height: 1.1;
+}
+.cd b {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.cd small {
+  font-size: 0.7rem;
+  color: var(--text-2);
+  font-weight: 700;
+}

@@ -1,0 +1,119 @@
+.page {
+  padding-block: 16px 56px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.room {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  max-width: 920px;
+  margin-inline: auto;
+  width: 100%;
+}
+.art {
+  max-width: 280px;
+  width: 100%;
+  margin-inline: auto;
+  transform: rotate(-2deg);
+  filter: drop-shadow(0 24px 30px rgb(0 0 0 / 0.25));
+}
+.panel {
+  display: grid;
+  gap: 16px;
+  padding: clamp(18px, 4vw, 32px);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.panel h1 {
+  font-size: var(--text-2xl);
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--accent-strong);
+}
+.stub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
+  border: 2px dashed var(--line-strong);
+}
+.stub small {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.stub b {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  line-height: 1.1;
+}
+.pos {
+  color: var(--accent-strong);
+}
+.badgeOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 700;
+}
+.bar {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transform-origin: left center;
+  transition: transform 1.2s var(--ease-out);
+}
+[dir='rtl'] .bar i {
+  transform-origin: right center;
+}
+.eta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--gold-soft);
+  font-size: var(--text-sm);
+}
+.note svg {
+  margin-top: 2px;
+  color: var(--gold-text);
+}
+@media (min-width: 820px) {
+  .room {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 40px;
+  }
+}

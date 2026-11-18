@@ -1,0 +1,348 @@
+/* ───────── pan / zoom viewport ───────── */
+.pz {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  cursor: grab;
+}
+.dragging {
+  cursor: grabbing;
+}
+/* the drawing stays left-to-right whatever the page direction; overlays (buttons, hints) follow the page */
+.pzInner {
+  direction: ltr;
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.overview {
+  aspect-ratio: 1000 / 700;
+  max-height: 72dvh;
+  width: 100%;
+}
+.sectionBox {
+  height: clamp(340px, 64dvh, 700px);
+  width: 100%;
+}
+.svg {
+  display: block;
+  max-width: none;
+  overflow: visible;
+}
+.zoomBtns {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-end: 10px;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+}
+.zoomBtns button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-1);
+  transition: background-color var(--dur-1), opacity var(--dur-1);
+}
+.zoomBtns button:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}
+.pz button:focus-visible {
+  outline: 2px solid var(--ruby-600);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 4px var(--surface);
+}
+.zoomBtns button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  max-width: 240px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  transform: translate(-50%, calc(-100% - 26px));
+  pointer-events: none;
+  box-shadow: var(--shadow-2);
+}
+.tip b {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+}
+.tip em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--gold);
+}
+.seatInfo {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  max-width: calc(100% - 80px);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.wheelHint,
+.touchHint {
+  position: absolute;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: fadeIn 200ms ease;
+}
+.wheelHint {
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+}
+.touchHint {
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
+  max-width: calc(100% - 80px);
+  border-radius: 14px;
+}
+
+/* ───────── venue overview shapes ───────── */
+.mini {
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+}
+.focal {
+  fill: var(--bg-raised);
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+}
+.stage {
+  fill: var(--text);
+  opacity: 0.85;
+}
+.focalText {
+  fill: var(--text-2);
+  font-size: 24px;
+  font-weight: 700;
+  font-family: var(--font-display);
+}
+.stageText {
+  fill: var(--bg);
+  font-size: 18px;
+  font-weight: 700;
+}
+.sec {
+  outline: none;
+  cursor: pointer;
+}
+.secShape {
+  transition: fill-opacity var(--dur-2);
+}
+.secEdge {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.sec:hover .secEdge,
+.sec:focus-visible .secEdge,
+.secActive .secEdge {
+  stroke: var(--text);
+  stroke-width: 4;
+}
+.sec:focus-visible .secEdge {
+  stroke: var(--seat-focus);
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+.secOff {
+  cursor: not-allowed;
+}
+.secOff .secEdge {
+  stroke: var(--line-strong);
+  stroke-dasharray: 7 5;
+  stroke-width: 2.5;
+}
+.secName {
+  fill: var(--text);
+  font-size: 19px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.secBadge {
+  fill: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.tierNum {
+  fill: var(--text);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ───────── seats ───────── */
+.seat {
+  stroke-width: 1.5;
+  outline: none;
+  cursor: pointer;
+  transition: fill 180ms, stroke 180ms;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.noPtr {
+  pointer-events: none;
+}
+.v_f {
+  fill: var(--seat-free);
+  stroke: var(--seat-free-line);
+}
+.v_f:hover {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.v_h {
+  stroke: var(--seat-free-line);
+  cursor: not-allowed;
+}
+.v_s {
+  fill: var(--seat-sold);
+  stroke: var(--seat-sold);
+  cursor: not-allowed;
+}
+.v_m {
+  fill: var(--seat-mine);
+  stroke: var(--seat-mine);
+}
+.v_u {
+  fill: var(--green-fill);
+  stroke: var(--green-fill);
+  cursor: default;
+}
+.acc {
+  stroke: var(--seat-acc);
+  stroke-width: 2;
+}
+.seat:focus-visible {
+  stroke: var(--seat-focus);
+  stroke-width: 3.4;
+  stroke-dasharray: none;
+}
+.pop {
+  animation: seatPop 380ms var(--ease-spring);
+}
+@keyframes seatPop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+}
+.flash {
+  animation: seatFlash 1100ms ease-out;
+}
+@keyframes seatFlash {
+  0% {
+    transform: scale(1.7);
+    stroke: var(--gold);
+    stroke-width: 3;
+  }
+}
+.glyphs path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.soldMark {
+  stroke: var(--seat-sold-mark);
+  stroke-width: 1.5;
+}
+.mineMark {
+  stroke: var(--on-accent);
+  stroke-width: 2.2;
+}
+.usedMark {
+  stroke: #fff;
+  stroke-width: 2.2;
+}
+.compMark {
+  fill: var(--seat-acc) !important;
+  stroke: none;
+}
+.wcMark {
+  color: var(--seat-acc);
+}
+.ringSuggest {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.4;
+  stroke-dasharray: 4 2.5;
+}
+.ringWarn {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 2.2;
+  stroke-dasharray: 1.5 2.5;
+  stroke-linecap: round;
+}
+.rowLabel text {
+  fill: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .flash {
+    animation: none;
+  }
+  .seat {
+    transition: none;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}

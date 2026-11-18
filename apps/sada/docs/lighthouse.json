@@ -1,0 +1,52 @@
+{
+  "url": "https://abdulhadi.review/projects/sada/",
+  "measuredAt": "2026-11-18T14:22:27.781Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "1.4 s",
+    "fcp": "1.1 s",
+    "tbt": "10 ms",
+    "cls": "0",
+    "lcpElement": "<h1 id=\"home-title\">",
+    "lcpPhases": [
+      "TTFB: 458ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 917ms"
+    ],
+    "failing": [
+      "mainthread-work-breakdown",
+      "render-blocking-resources",
+      "unused-javascript",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.3 s",
+    "fcp": "0.3 s",
+    "tbt": "0 ms",
+    "cls": "0",
+    "lcpElement": "<h1 id=\"home-title\">",
+    "lcpPhases": [
+      "TTFB: 126ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 213ms"
+    ],
+    "failing": [
+      "render-blocking-resources",
+      "unused-javascript",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

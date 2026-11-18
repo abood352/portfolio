@@ -19,6 +19,20 @@ const darOpenFirst = async (page) => {
   await page.evaluate(() => document.querySelector('main article h3 a')?.click());
   await sleep(1800);
 };
+// Sada: open a section of the seat map and select two free seats side by side
+const sadaPickSeats = async (page) => {
+  await sleep(900);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.includes('أفراد وأصدقاء'))?.click());
+  await sleep(900);
+  const sections = (await page.$$('svg [role=button]:not([aria-disabled=true])')) ?? [];
+  await sections[Math.min(2, Math.max(0, sections.length - 1))]?.click();
+  await sleep(1500);
+  // best-available picks two adjacent seats; clicking one more seat shows the live selection state
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.includes('اقترح لي المقاعد'))?.click());
+  await sleep(1200);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /اختيار هذه المقاعد/.test(b.innerText))?.click());
+  await sleep(900);
+};
 // Mawid: open the first doctor of the current results
 const mawidOpenFirst = async (page) => {
   await sleep(1300);
@@ -63,7 +77,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' }, qist: { 'qist-theme': 'light', 'qist-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' }, qist: { 'qist-theme': 'light', 'qist-lang': 'ar' }, sada: { 'sada-theme': 'light', 'sada-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -170,6 +184,61 @@ export const shots = {
   // Nuzul: weekend dates → a chalet's calendar → pay with Tabby → today's door code → the host's calendar
   // Mawid: find a doctor → pick a slot (prayer break shown) → book for the child → check-in code → reception timeline
   // Qist: calculator → partner store → pay in 4 → my plans (a late one) → merchant dashboard and refund
+  // Sada: find an event → pick a section → choose seats → pay → rotating-QR ticket → organizer scanner
+  sada: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'events', hash: '#/events' },
+    { name: 'event', hash: '#/events/ufuq-nakheel-r14' },
+    { name: 'step-fan', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('ريان')(page);
+    } },
+    { name: 'seats-overview', keep: true, hash: '#/events/ufuq-nakheel-r14/seats', run: async (page) => {
+      await sleep(900);
+      await clickText('أفراد وأصدقاء')(page);
+      await sleep(900);
+    } },
+    { name: 'seats-section', keep: true, hash: '#/events/ufuq-nakheel-r14/seats', run: sadaPickSeats },
+    { name: 'checkout', keep: true, hash: '#/events/ufuq-nakheel-r14/seats', run: async (page) => {
+      await sadaPickSeats(page);
+      await clickText('تابع للدفع')(page);
+      await sleep(1200);
+      await clickText('تابع على أي حال')(page);
+      await sleep(2500);
+    } },
+    { name: 'tickets', keep: true, hash: '#/tickets', wait: 2000 },
+    { name: 'ticket', keep: true, hash: '#/tickets', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('main a[href*="/tickets/"]')?.click());
+      await sleep(2200);
+    } },
+    { name: 'queue', keep: true, hash: '#/events/nabd-al-ufuq-2026/queue', run: async (page) => {
+      await sleep(900);
+      await clickText('انضم')(page);
+      await sleep(1800);
+    } },
+    { name: 'step-organizer', capture: false, hash: '#/login?as=organizer', run: async (page) => {
+      await page.evaluate(() => { localStorage.clear(); localStorage.setItem('sada-theme', 'light'); localStorage.setItem('sada-lang', 'ar'); });
+      await page.reload({ waitUntil: 'networkidle0' });
+      await sleep(600);
+      await clickText('موجة')(page);
+    } },
+    { name: 'organizer', keep: true, hash: '#/organizer', wait: 2200 },
+    { name: 'organizer-event', keep: true, hash: '#/organizer', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('main a[href*="/organizer/event/"]')?.click());
+      await sleep(2500);
+    } },
+    { name: 'scanner', keep: true, hash: '#/organizer/scanner', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => [...document.querySelectorAll('main button')].find((b) => /محاكاة|تجربة/.test(b.innerText))?.click());
+      await sleep(1200);
+    } },
+    { name: 'seats-dark-en', hash: '#/events/ufuq-nakheel-r14', storage: { 'sada-lang': 'en', 'sada-theme': 'dark' } },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-event', device: 'mobile', hash: '#/events/ufuq-nakheel-r14' },
+    { name: 'm-events', device: 'mobile', hash: '#/events' },
+  ],
   qist: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
     { name: 'home', hash: '#/' },

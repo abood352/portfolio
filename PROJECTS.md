@@ -14,8 +14,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | 4 | **نُزُل Nuzul** — chalets, rest houses & camps, live calendar, host dashboard | Gathern, Airbnb, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 102 KB + 6 KB mock + 2 KB home |
 | 5 | **موعد Mawid** — clinic booking, family, queue, reception timeline | Vezeeta, Sehhaty | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 11 KB mock + 2 KB home |
 | 6 | **قسط Qist** — buy now pay later, limits, autopay, merchant dashboard | Tamara, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.5 s | 100 / 100 / 100 / 100 | 102 KB + 9 KB mock + 2 KB home |
-| 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ Next | | | |
-| 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ | | | |
+| 7 | صدى Sada — event ticketing with seat map | Webook | ✅ Built | 100 / 100 / 100 / 100 · LCP 1.4 s | 100 / 100 / 100 / 100 | 103 KB JS |
+| 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ Next | | | |
 
 The earlier unfinished in-portfolio demos for دار، سفرة، موعد، رفّ، مِداد were folded into this
 list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each standalone app ships.
@@ -234,3 +234,40 @@ pattern as well as colour, honest "free" wording, and a remove-card dialog that 
 **Known limits:** the mock receives full card numbers (a real backend must use tokenisation and never see them);
 `cancelled` plan status exists but nothing produces it yet; conversion uplift in the merchant overview is illustrative;
 the merchant is settled per order at T+2, not per instalment.
+
+## 7 · Sada — notes
+
+**Done:** home (hero search, tonight strip with doors countdown, featured carousel, categories, coming-soon with a
+live countdown), events list (URL-driven filters, status ribbons), event page (price tiers with availability, venue map
+preview, policies, disabled-state reasons), virtual waiting room for hot on-sales, the **seat map** (group type →
+two-level SVG: venue overview heat by price tier and availability → section view with every seat; pan / zoom / pinch;
+roving-tabindex keyboard model; best-available; "choose without map" form; live 5 s status polling; 8-minute hold with
+a server-time countdown), checkout (named tickets, ID last 4, promo codes, payment, hold expiry handling), my tickets,
+full-screen ticket with a QR that rotates every 30 s, transfer to a friend (pending / accept / decline / cancel), refund
+with exact amounts, and the **organizer** dashboard (#/organizer): sales and sell-through per event, pause / resume,
+a section- and seat-level occupancy heat map, and a gate scanner simulator with live per-gate counters.
+
+**Decisions:**
+- Venue geometry is generated procedurally in one shared module (`src/api/venues.ts`): stadium 5,968 seats / 12 sections,
+  theatre 898, arena 2,500 seats + 1,500 standing, a festival ground with 11,800 standing places in 4 zones.
+- Seat state is never colour-only: hatch = held, × = sold, ✓ + ring = mine, wheelchair glyph = accessible, corner mark = companion.
+- The section view is one SVG with event delegation (a section can hold 600 seats); status polling only refreshes the open section.
+- Rules: max 6 per order and 12 per user per event; family sections need a family booking; an accessible seat needs an
+  adjacent companion; ticket prices include VAT, the 5% service fee carries 15% VAT and is not refundable except when the
+  event is cancelled; refunds close 48 h before the start.
+- The rotating QR is time-windowed (30 s, current + previous window accepted); a transfer issues a new ticket code that
+  kills the old QR. Scan precedence is documented in `docs/api-contract.md`.
+- Fonts: Reem Kufi 700 (display, ~9 KB) + Tajawal (text); after Nuzul's Lalezar/Almarai result, the first-screen font budget decides.
+- Below-the-fold Home sections render after mount so the prerendered HTML never contains a suspended boundary (that caused a
+  hydration warning, React #419).
+
+**Reviews:** the data layer was reviewed first (past events could still be sold, a lone accessible seat was suggested without a
+companion, another company's event answered 403 instead of 404, demo-order seats could collide with pre-sold seats, refunds on a
+cancelled event, per-day sales including refunded orders), then the UI and the page logic (double-submit guards, a checkout
+"processing" timer that re-appeared after errors, stale selection after reload, hold countdown vs. server clock, a stale scanner
+result after a failed scan, queue window expiry, the mobile tray covering the tab bar, touch targets in the seat map, the wheel trap,
+constant aria-live announcements). All were applied before the first commit.
+
+**Known limits:** the mock's payment never declines; the 12-ticket cap is enforced on holds only (not on best-available);
+tickets exist only for orders (pre-sold inventory has no ticket records); refunds are all-or-nothing per order and buyer-only;
+there is no real wallet pass, only a labelled demo action.

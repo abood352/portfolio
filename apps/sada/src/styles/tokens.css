@@ -1,0 +1,179 @@
+/*
+ * صدى — design tokens.
+ * Identity: "night at the venue". Warm paper canvas, aubergine-black ink, a ruby accent for every
+ * action and a gold highlight for fills and badges (always with dark ink on it). Night mode is a
+ * deep aubergine with a rose accent, like house lights going down.
+ * Display: Reem Kufi 700 (headings, big numerals). Body: Tajawal 400/700.
+ * Seat colours are never the only signal: free = outline, held = diagonal hatch, sold = filled dot
+ * cross, mine = filled with a check, accessible = wheelchair glyph. Tier colours are paired with a
+ * tier number on screen. Text colours meet WCAG AA (4.5:1) on their usual backgrounds.
+ */
+:root {
+  --font-display: 'Reem Kufi', 'Tajawal', system-ui, sans-serif;
+  --font-body: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --paper-50: #fffdfb;
+  --paper-100: #faf6f1;
+  --paper-200: #efe7de;
+  --night-950: #0b0610;
+  --night-900: #120a18;
+  --night-800: #1d1226;
+  --ink-900: #1a1022;
+  --ink-600: #4d4057;
+  --ink-400: #6b5d75;
+  --ruby-600: #c8123e;
+  --ruby-700: #a50e32;
+  --gold-400: #d9a21b;
+
+  --text-xs: 0.78rem;
+  --text-sm: 0.9rem;
+  --text-md: 1.02rem;
+  --text-lg: 1.16rem;
+  --text-xl: 1.45rem;
+  --text-2xl: clamp(1.7rem, 3.6vw, 2.3rem);
+  --text-3xl: clamp(2.1rem, 5vw, 3.2rem);
+  --text-hero: clamp(2.5rem, 6.6vw, 4.4rem);
+  /* countdowns, prices, gate counters */
+  --text-num: clamp(2.2rem, 7vw, 3.4rem);
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-card: 18px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 150ms;
+  --dur-2: 260ms;
+  --dur-3: 480ms;
+
+  --container: 1200px;
+  --gutter: clamp(16px, 3.6vw, 36px);
+  --header-h: 68px;
+  --tabbar-h: 0px;
+}
+@media (max-width: 860px) {
+  :root {
+    --tabbar-h: 56px;
+  }
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #faf6f1;
+  --bg-raised: var(--paper-50);
+  --bg-sunken: var(--paper-200);
+  --surface: #ffffff;
+  --line: rgb(26 16 34 / 0.1);
+  --line-strong: rgb(26 16 34 / 0.4);
+  --text: var(--ink-900);
+  --text-2: var(--ink-600);
+  --text-3: var(--ink-400);
+  --accent: var(--ruby-600);
+  --accent-strong: var(--ruby-700);
+  --accent-soft: rgb(200 18 62 / 0.08);
+  --on-accent: #ffffff;
+  /* gold: fills and badges only; text on it is always --gold-ink. --lime* are aliases (shared UI css) */
+  --gold: var(--gold-400);
+  --gold-ink: #1a1022;
+  --gold-soft: rgb(217 162 27 / 0.2);
+  --gold-text: #7a5600;
+  --lime: var(--gold);
+  --lime-ink: var(--gold-ink);
+  --lime-soft: var(--gold-soft);
+  --green: #1c8a52;
+  --green-text: #11683e;
+  --green-fill: #11683e;
+  --green-soft: rgb(28 138 82 / 0.11);
+  --amber: #b7791f;
+  --amber-text: #8a5a0e;
+  --amber-soft: rgb(183 121 31 / 0.12);
+  --coral: #c4412c;
+  --coral-text: #b0321f;
+  --coral-soft: rgb(196 65 44 / 0.1);
+  --danger: #b0321f;
+  --danger-soft: rgb(196 65 44 / 0.1);
+  --warn: #8a5a0e;
+  --warn-soft: rgb(183 121 31 / 0.12);
+
+  /* seat map: pair each with its non-colour cue (see header comment) */
+  --seat-free: #ffffff;
+  --seat-free-line: #5b4d66;
+  --seat-held: #e6b94a;
+  --seat-sold: #857690; /* 3.4:1 on the sunken map background */
+  --seat-sold-mark: #ffffff;
+  --seat-mine: var(--ruby-600);
+  --seat-acc: #1d6fb8;
+  --seat-focus: #1a1022;
+  /* ticket tiers, 1 = best */
+  --tier-1: #c8123e;
+  --tier-2: #d9801b;
+  --tier-3: #2a8a83;
+  --tier-4: #5a6bb0;
+
+  --shadow-1: 0 1px 2px rgb(26 16 34 / 0.05), 0 4px 16px rgb(26 16 34 / 0.06);
+  --shadow-2: 0 6px 14px rgb(26 16 34 / 0.08), 0 24px 56px rgb(26 16 34 / 0.16);
+  --skeleton: #ece3d9;
+  --skeleton-hi: #f7f1ea;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--ruby-600);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--night-900);
+  --bg-raised: var(--night-800);
+  --bg-sunken: var(--night-950);
+  --surface: #1d1226;
+  --line: rgb(245 232 250 / 0.11);
+  --line-strong: rgb(245 232 250 / 0.42);
+  --text: #f6eefa;
+  --text-2: #cdbfd6;
+  --text-3: #a698b1;
+  --accent: #ff6b8a;
+  --accent-strong: #ff9bb0;
+  --accent-soft: rgb(255 107 138 / 0.15);
+  --on-accent: #1a0610;
+  --gold: #f0c14b;
+  --gold-ink: #1a1022;
+  --gold-soft: rgb(240 193 75 / 0.16);
+  --gold-text: #f0c14b;
+  --lime: var(--gold);
+  --lime-ink: var(--gold-ink);
+  --lime-soft: var(--gold-soft);
+  --green: #4fd8a0;
+  --green-text: #5fe0a8;
+  --green-fill: #11683e;
+  --green-soft: rgb(79 216 160 / 0.13);
+  --amber: #f0b45a;
+  --amber-text: #f0b45a;
+  --amber-soft: rgb(240 180 90 / 0.13);
+  --coral: #ff9a86;
+  --coral-text: #ff9a86;
+  --coral-soft: rgb(255 154 134 / 0.14);
+  --danger: #ff9a86;
+  --danger-soft: rgb(255 154 134 / 0.14);
+  --warn: #f0b45a;
+  --warn-soft: rgb(240 180 90 / 0.13);
+
+  --seat-free: #2a1d36;
+  --seat-free-line: #b5a6c1;
+  --seat-held: #f0c14b;
+  --seat-sold: #6e5d7c; /* 3.4:1 on the sunken map background */
+  --seat-sold-mark: #f1e8f6;
+  --seat-mine: #ff6b8a;
+  --seat-acc: #6cb4f0;
+  --seat-focus: #f6eefa;
+  --tier-1: #ff6b8a;
+  --tier-2: #f0a14b;
+  --tier-3: #5fd4cb;
+  --tier-4: #9fb0f0;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 6px 14px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.55);
+  --skeleton: #2a1d36;
+  --skeleton-hi: #36264a;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #ff6b8a;
+}
