@@ -63,7 +63,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' }, qist: { 'qist-theme': 'light', 'qist-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -169,6 +169,58 @@ export const shots = {
   ],
   // Nuzul: weekend dates → a chalet's calendar → pay with Tabby → today's door code → the host's calendar
   // Mawid: find a doctor → pick a slot (prayer break shown) → book for the child → check-in code → reception timeline
+  // Qist: calculator → partner store → pay in 4 → my plans (a late one) → merchant dashboard and refund
+  qist: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'stores', hash: '#/stores' },
+    { name: 'store', hash: '#/stores/s1' },
+    { name: 'step-shopper', capture: false, hash: '#/login', run: async (page) => {
+      await clickText('لمى')(page);
+    } },
+    { name: 'checkout', keep: true, hash: '#/pay/s1-p1', run: async (page) => {
+      await sleep(800);
+      await page.evaluate(() => document.querySelector('main input[type=checkbox]')?.click());
+      await sleep(300);
+    } },
+    { name: 'checkout-card', keep: true, hash: '#/pay/s2-p1', run: async (page) => {
+      await sleep(800);
+      await page.evaluate(() => [...document.querySelectorAll('main input[type=radio]')].find((r) => (r.closest('label') ?? r.parentElement)?.innerText.includes('بطاقة جديدة'))?.click());
+      await sleep(500);
+      const inputs = await page.$('main input:not([type=checkbox]):not([type=radio])');
+      if (inputs.length >= 3) {
+        await inputs[inputs.length - 3].type('4000000000000002');
+        await inputs[inputs.length - 2].type('1229');
+        await inputs[inputs.length - 1].type('123');
+      }
+      await sleep(400);
+    } },
+    { name: 'plans', keep: true, hash: '#/plans', wait: 2200 },
+    { name: 'plan', keep: true, hash: '#/plans', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('main a[href*="/plans/"]')?.click());
+      await sleep(1800);
+    } },
+    { name: 'upcoming', keep: true, hash: '#/upcoming' },
+    { name: 'wallet', keep: true, hash: '#/wallet' },
+    { name: 'verify', keep: true, hash: '#/verify' },
+    { name: 'step-merchant', capture: false, hash: '#/login?as=merchant', run: async (page) => {
+      await page.evaluate(() => { localStorage.clear(); localStorage.setItem('qist-theme', 'light'); localStorage.setItem('qist-lang', 'ar'); });
+      await page.reload({ waitUntil: 'networkidle0' });
+      await sleep(600);
+      await clickText('مجوهرات')(page);
+    } },
+    { name: 'merchant', keep: true, hash: '#/merchant', wait: 2200 },
+    { name: 'merchant-order', keep: true, hash: '#/merchant/orders', run: async (page) => {
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('main tbody tr button')?.click());
+      await sleep(1000);
+    } },
+    { name: 'merchant-settlements', keep: true, hash: '#/merchant/settlements' },
+    { name: 'home-dark-en', hash: '#/', storage: { 'qist-lang': 'en', 'qist-theme': 'dark' } },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-store', device: 'mobile', hash: '#/stores/s1' },
+  ],
   mawid: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
     { name: 'home', hash: '#/' },

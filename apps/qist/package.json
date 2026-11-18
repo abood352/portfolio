@@ -1,0 +1,16 @@
+{
+  "name": "@pf/qist",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr --emptyOutDir && node scripts/prerender.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pf/core": "*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
+}

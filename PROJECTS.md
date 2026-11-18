@@ -13,8 +13,8 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | 3 | **دار Dar** — map-first home search, finance tools, viewings, broker dashboard | Aqar, Bayut, Sakani, Nafath | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 10 KB mock + 2 KB home |
 | 4 | **نُزُل Nuzul** — chalets, rest houses & camps, live calendar, host dashboard | Gathern, Airbnb, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 102 KB + 6 KB mock + 2 KB home |
 | 5 | **موعد Mawid** — clinic booking, family, queue, reception timeline | Vezeeta, Sehhaty | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 11 KB mock + 2 KB home |
-| 6 | قسط Qist — buy now, pay later | Tamara, Tabby | ⏳ Next | | | |
-| 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ | | | |
+| 6 | **قسط Qist** — buy now pay later, limits, autopay, merchant dashboard | Tamara, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.5 s | 100 / 100 / 100 / 100 | 102 KB + 9 KB mock + 2 KB home |
+| 7 | صدى Sada — event ticketing with seat map | Webook | ⏳ Next | | | |
 | 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ | | | |
 
 The earlier unfinished in-portfolio demos for دار، سفرة، موعد، رفّ، مِداد were folded into this
@@ -202,3 +202,35 @@ own slot not shown as taken when rescheduling, WCAG contrast tokens, 44 px touch
 **Known limits:** a video visit can't pass through reception (check-in is rejected for video), so it can only end as
 cancelled or no-show; creating a time-off block doesn't cancel overlapping bookings (it reports a count); reminders
 and insurer eligibility are documented for the backend but not simulated.
+
+## 6 · Qist — notes
+
+**Done:** home (hero, live instalment calculator, how it works, partner stores, plain-language trust section with the
+late-fee rule, FAQ, merchant call-out), partner stores and store pages, Qist checkout (plan radiogroup with schedule
+previews and ineligibility reasons, saved / new / Apple Pay payment, limit before and after, consent, declined-card
+and over-limit handling), identity and eligibility check (approved / pending / declined with reasons), my plans (limit
+ring, due this month, late filter), plan detail (instalment timeline, pay one, early settlement, autopay), upcoming
+payments by week, wallet (add, remove with consequences, default), phone OTP sign-in, and the **merchant** dashboard
+(#/merchant): KPIs and 14-day sales, orders with a detail dialog (customer schedule, fee and net settlement), full or
+partial refund that reshapes the unpaid instalments, and the settlement schedule.
+
+**Decisions:**
+- One rules module (`src/api/plans.ts`): schedules (cents distributed so the sum is exact; month-end clamping),
+  eligibility, late fees, limit and increases, refunds, merchant fee (6% + SAR 1) and settlement date (T+2 working days).
+- Late fee is a clearly labelled DEMO rule inspired by SAMA's BNPL rules: SAR 29 per late instalment, capped at 20% of
+  the order and at two per plan, late from the day after the due date; everything labelled "free" carries "as long as you
+  pay on time".
+- Instalments are paid in order, early settlement has no penalty, and autopay stops at the first late instalment.
+- The browser has no background jobs, so autopay runs when the app is opened (for due, not late, instalments).
+- Demo data is rebuilt daily for the demo accounts only (so a due-soon and a late payment always exist) while
+  accounts created by visitors are kept.
+- Fonts: Tajawal only (~9 KB Arabic subset) — after Nuzul, the first-screen font budget decides the typeface.
+
+**Reviews:** code and UI reviews ran before the first commit; 17 fixes landed, notably autopay respecting payment order,
+polling for pending eligibility after a reload, the Mastercard 2-series range, a double-submit guard on checkout,
+refund-aware on-time counting for limit increases, merchants no longer seeing card details, late instalments marked by
+pattern as well as colour, honest "free" wording, and a remove-card dialog that names the affected autopay plans.
+
+**Known limits:** the mock receives full card numbers (a real backend must use tokenisation and never see them);
+`cancelled` plan status exists but nothing produces it yet; conversion uplift in the merchant overview is illustrative;
+the merchant is settled per order at T+2, not per instalment.
