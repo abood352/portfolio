@@ -15,7 +15,7 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 | 5 | **موعد Mawid** — clinic booking, family, queue, reception timeline | Vezeeta, Sehhaty | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.4 s | 100 / 100 / 100 / 100 | 99 KB + 11 KB mock + 2 KB home |
 | 6 | **قسط Qist** — buy now pay later, limits, autopay, merchant dashboard | Tamara, Tabby | ✅ Built, in review | 96 / 100 / 100 / 100 · LCP 2.5 s | 100 / 100 / 100 / 100 | 102 KB + 9 KB mock + 2 KB home |
 | 7 | صدى Sada — event ticketing with seat map | Webook | ✅ Built | 100 / 100 / 100 / 100 · LCP 1.4 s | 100 / 100 / 100 / 100 | 103 KB JS |
-| 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ⏳ Next | | | |
+| 8 | مِداد Midad — Arabic AI writing assistant | HUMAIN Chat, ALLaM | ✅ Built | 100 / 100 / 100 / 100 · LCP 1.4 s | 100 / 100 / 100 / 100 | 96 KB JS |
 
 The earlier unfinished in-portfolio demos for دار، سفرة، موعد، رفّ، مِداد were folded into this
 list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each standalone app ships.
@@ -271,3 +271,23 @@ constant aria-live announcements). All were applied before the first commit.
 **Known limits:** the mock's payment never declines; the 12-ticket cap is enforced on holds only (not on best-available);
 tickets exist only for orders (pre-sold inventory has no ticket records); refunds are all-or-nothing per order and buyer-only;
 there is no real wallet pass, only a labelled demo action.
+
+## 8 · Midad — notes
+
+**Done:** home with a quick-try box and template shortcuts, the chat (streamed word-by-word answers with stop / regenerate / resume,
+edit-and-resend with branches, quick actions: shorter / longer / formal / friendly / rephrase / translate ar↔en / grammar / tashkeel, rich blocks
+with tables and code + copy, tone / length / dialect popover, guest limit and daily quota states), 17 templates with typed fields,
+a documents editor (autosave, selection actions with a word-level diff preview, versions + restore, export), searchable history with
+archive and undoable bulk delete, usage and plans, settings, OTP login with one-tap demo accounts.
+
+**Decisions:**
+- No real model. A deterministic template-based Arabic generator (`src/api/{compose,generator,banks,tone}.ts`) answers; regenerate rotates variants. The footer says so plainly.
+- The prompt's own wording beats saved settings: "رسالة رسمية" yields a formal letter even if the saved tone is friendly.
+- Streaming contract: `/chat/send` → handle, `/chat/stream` → word chunks paced on the client (abort, resume with `from`), `/chat/commit` records done / stopped. Docs describe the SSE equivalent for a real backend.
+- Guests are identified by a local id; their counter survives login/logout so logging out never grants fresh free messages; their chats merge into the account once (`merged:<id>`).
+- Refused, empty and too-long prompts never count against the quota; the 429 carries `details.resetAt` (next Riyadh midnight).
+- First-screen budget: Tajawal + Reem Kufi only, entry script injected after first paint (theme.js), Home sections after mount with fixed-height placeholders.
+
+**Reviews:** stream runner races (generation ids, stop during the in-flight request, double send), quota lock after reset, document autosave vs. AI edits vs. a newer server copy, version pruning order, history delete/undo timing; UI: drawer focus return and inert main, Enter on touch keyboards, 44px targets, AltGr shortcut collisions. All applied before the first commit.
+
+**Known limits:** translation is a ~150-phrase dictionary (unknown words are kept in guillemets), tashkeel only vocalises known words, usage shows 7 days, no folders, the stream is one JSON response paced on the client (a real backend would use SSE).

@@ -1,0 +1,112 @@
+.wrap {
+  display: grid;
+  justify-items: center;
+  padding-block: clamp(24px, 6vw, 64px);
+}
+.card {
+  display: grid;
+  gap: 16px;
+  inline-size: min(100%, 460px);
+  padding: clamp(20px, 4vw, 32px);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.card h1 {
+  font-size: var(--text-2xl);
+}
+.lead {
+  color: var(--text-2);
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.notice svg {
+  margin-block-start: 2px;
+  color: var(--amber-text);
+}
+.demos {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 14px;
+  border-block-start: 1px dashed var(--line-strong);
+}
+.demos b {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.demos > div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.demos button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding-inline: 14px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--bg-raised);
+  text-align: start;
+  transition: border-color var(--dur-1), background-color var(--dur-1);
+}
+.demos button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.demos button:disabled {
+  opacity: 0.6;
+}
+.demos span {
+  display: grid;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.demos small {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.link {
+  min-height: 44px;
+  padding-inline: 4px;
+  color: var(--accent-strong);
+  font-weight: 700;
+  text-decoration: underline;
+  justify-self: start;
+}
+.link:disabled {
+  color: var(--text-3);
+  text-decoration: none;
+  cursor: default;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 22px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}

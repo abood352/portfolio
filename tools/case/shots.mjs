@@ -77,7 +77,7 @@ const sufraCart = JSON.stringify({
 
 export const shots = {
   // localStorage applied to every shot unless the shot overrides it
-  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' }, qist: { 'qist-theme': 'light', 'qist-lang': 'ar' }, sada: { 'sada-theme': 'light', 'sada-lang': 'ar' } },
+  defaults: { raff: { 'raff-theme': 'light', 'raff-lang': 'ar' }, sufra: { 'sufra-theme': 'light', 'sufra-lang': 'ar' }, dar: { 'dar-theme': 'light', 'dar-lang': 'ar' }, nuzul: { 'nuzul-theme': 'light', 'nuzul-lang': 'ar' }, mawid: { 'mawid-theme': 'light', 'mawid-lang': 'ar' }, qist: { 'qist-theme': 'light', 'qist-lang': 'ar' }, sada: { 'sada-theme': 'light', 'sada-lang': 'ar' }, midad: { 'midad-theme': 'light', 'midad-lang': 'ar' } },
   // Sufra tells a story across shots: sign in → order → the restaurant accepts in its own tab → courier on the map
   sufra: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
@@ -185,6 +185,23 @@ export const shots = {
   // Mawid: find a doctor → pick a slot (prayer break shown) → book for the child → check-in code → reception timeline
   // Qist: calculator → partner store → pay in 4 → my plans (a late one) → merchant dashboard and refund
   // Sada: find an event → pick a section → choose seats → pay → rotating-QR ticket → organizer scanner
+  midad: [
+    { name: 'cover', hash: '#/', width: 1280, height: 720 },
+    { name: 'home', hash: '#/' },
+    { name: 'chat', hash: '#/chat?q=' + encodeURIComponent('اكتب لي رسالة رسمية لطلب إجازة'), wait: 9000 },
+    { name: 'chat-actions', hash: '#/chat?q=' + encodeURIComponent('اكتب منشورًا عن افتتاح مقهى جديد'), wait: 9000, run: async (page) => { await sleep(9000); await clickText('أكثر ودّية')(page); await sleep(2500); } },
+    { name: 'templates', hash: '#/templates' },
+    { name: 'template', hash: '#/templates', run: async (page) => { await sleep(600); await page.evaluate(() => document.querySelector('main a[href*="templates/"]')?.click()); await sleep(1500); } },
+    { name: 'step-login', capture: false, hash: '#/login', run: async (page) => { await sleep(600); await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.includes('0566666666'))?.click()); await sleep(1800); await page.evaluate(() => document.querySelector('form button[type=submit]')?.click()); await sleep(2500); } },
+    { name: 'doc', keep: true, hash: '#/docs', run: async (page) => { await sleep(900); await clickText('مستند جديد')(page); await sleep(2500); await page.evaluate(() => { const t = document.querySelector('main textarea'); if (t) { const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, 'مسوّدة خطاب الشكر' + String.fromCharCode(10) + String.fromCharCode(10) + 'أتقدّم بجزيل الشكر لفريق العمل على جهودهم خلال هذا الربع، فقد كان لعملهم أثر واضح في نجاح المشروع.'); t.dispatchEvent(new Event('input', { bubbles: true })); } }); await sleep(2500); } },
+    { name: 'docs', keep: true, hash: '#/docs', wait: 1500 },
+    { name: 'history', keep: true, hash: '#/history', wait: 1500 },
+    { name: 'usage', keep: true, hash: '#/usage', wait: 1500 },
+    { name: 'chat-dark-en', theme: 'dark', hash: '#/chat?q=' + encodeURIComponent('write a short thank-you note to my team'), storage: { 'midad-theme': 'dark', 'midad-lang': 'en' }, wait: 9000 },
+    { name: 'm-home', device: 'mobile', hash: '#/' },
+    { name: 'm-chat', device: 'mobile', hash: '#/chat?q=' + encodeURIComponent('اكتب منشورًا عن افتتاح مقهى جديد'), wait: 9000 },
+    { name: 'm-templates', device: 'mobile', hash: '#/templates' },
+  ],
   sada: [
     { name: 'cover', hash: '#/', width: 1280, height: 720 },
     { name: 'home', hash: '#/' },

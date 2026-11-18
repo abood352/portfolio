@@ -1,0 +1,221 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: clamp(20px, 4vw, 40px) 16px;
+}
+.head h1 {
+  font-size: var(--text-2xl);
+}
+.tools {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-end: 14px;
+}
+.search {
+  flex: 1 1 240px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  height: 48px;
+  padding-inline: 42px 14px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+}
+.search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+}
+.tabs button {
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.tabs button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-1);
+}
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  margin-block-end: 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  position: sticky;
+  inset-block-start: calc(var(--header-h) + 6px);
+  z-index: 5;
+  backdrop-filter: blur(6px);
+}
+.bulk b {
+  margin-inline-end: auto;
+}
+.check,
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input,
+.pick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.pick {
+  padding-inline-start: 14px;
+}
+.skels {
+  display: grid;
+  gap: 10px;
+}
+.group {
+  margin-block-end: 22px;
+}
+.group h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-2);
+  margin-block-end: 8px;
+}
+.group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.row {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--r-card);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  transition: border-color var(--dur-1), background-color var(--dur-1);
+}
+.row:hover,
+.row:focus-within {
+  border-color: var(--accent);
+}
+.picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 72px;
+  padding: 10px 16px;
+  border-radius: inherit;
+  text-align: start;
+}
+.body b {
+  font-size: var(--text-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body span {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body small {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.acts {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 4px;
+}
+.acts button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-3);
+}
+.acts button:hover {
+  background: var(--bg-sunken);
+  color: var(--text);
+}
+.acts button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.acts .danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+@media (max-width: 560px) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .acts {
+    width: 100%;
+    justify-content: flex-end;
+    border-block-start: 1px solid var(--line);
+  }
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 22px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.confirm {
+  display: grid;
+  gap: 12px;
+  padding: 4px 20px 20px;
+}
+.confirm small {
+  color: var(--text-2);
+}
+.confirmRow {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}

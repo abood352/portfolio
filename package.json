@@ -15,7 +15,8 @@
     "dev:nuzul": "npm run dev -w apps/nuzul",
     "dev:mawid": "npm run dev -w apps/mawid",
     "dev:qist": "npm run dev -w apps/qist",
-    "dev:sada": "npm run dev -w apps/sada"
+    "dev:sada": "npm run dev -w apps/sada",
+    "dev:midad": "npm run dev -w apps/midad"
   },
   "dependencies": {
     "@fontsource/almarai": "^5.3.0",

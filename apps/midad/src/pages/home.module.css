@@ -1,0 +1,336 @@
+.hero {
+  display: grid;
+  gap: 18px;
+  padding-block: clamp(28px, 7vw, 72px) 32px;
+  max-width: 760px;
+}
+.hero h1 {
+  font-size: var(--text-hero);
+  line-height: 1.15;
+}
+.lead {
+  font-size: var(--text-lg);
+  color: var(--text-2);
+}
+.try {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.tryLabel {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--accent-strong);
+}
+.try textarea {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  line-height: 1.7;
+}
+.tryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tryRow small {
+  color: var(--text-3);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--amber-soft);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.chips button:hover {
+  border-color: var(--amber);
+}
+
+/* ───────── below the fold ───────── */
+.sections {
+  display: grid;
+  gap: clamp(28px, 5vw, 56px);
+  padding-block: 16px 64px;
+}
+/* min-heights hold each section's space before it renders (placeholder and real section share the class) */
+.phShortcuts {
+  min-height: 250px;
+}
+.phFeatures {
+  min-height: 560px;
+}
+.phHow {
+  min-height: 620px;
+}
+.phPlans {
+  min-height: 880px;
+}
+.phCta {
+  min-height: 190px;
+}
+@media (min-width: 640px) {
+  .phShortcuts {
+    min-height: 220px;
+  }
+  .phFeatures {
+    min-height: 270px;
+  }
+  .phHow {
+    min-height: 300px;
+  }
+  .phPlans {
+    min-height: 520px;
+  }
+  .phCta {
+    min-height: 150px;
+  }
+}
+.phBlock {
+  display: block;
+}
+.sec {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.sec h2 {
+  font-size: var(--text-xl);
+}
+.secHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.sub {
+  color: var(--text-2);
+}
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  transition:
+    border-color var(--dur-1),
+    transform var(--dur-2) var(--ease-out);
+}
+.shortcuts a:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.shortcuts svg {
+  color: var(--amber-text);
+}
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.features article {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 20px;
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+}
+.features svg {
+  color: var(--accent);
+}
+.features h3 {
+  font-size: var(--text-lg);
+}
+.features p {
+  color: var(--text-2);
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  counter-reset: none;
+}
+.steps li {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 20px;
+  border-radius: var(--r-card);
+  border: 1px dashed var(--line-strong);
+}
+.steps svg {
+  color: var(--accent);
+}
+.steps h3 {
+  font-size: var(--text-lg);
+}
+.steps p {
+  color: var(--text-2);
+}
+.stepNo {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 16px;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  color: var(--amber-text);
+  opacity: 0.8;
+}
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  max-width: 820px;
+}
+.plan {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 22px;
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+}
+.plan header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.planPro {
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.badge {
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.planLimit {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--accent-strong);
+}
+.plan ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.plan li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+.plan li svg {
+  color: var(--green-text);
+}
+.planBtn,
+.planBtnSolid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--r-pill);
+  font-weight: 700;
+}
+.planBtn {
+  border: 1.5px solid var(--accent);
+  color: var(--accent-strong);
+}
+.planBtn:hover {
+  background: var(--accent-soft);
+}
+.planBtnSolid {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.planBtnSolid:hover {
+  background: var(--accent-strong);
+}
+.demoNote {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: var(--r-lg);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cta h2 {
+  font-size: var(--text-2xl);
+}
+.cta p {
+  opacity: 0.9;
+}
+.ctaBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 24px;
+  border-radius: var(--r-pill);
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-weight: 700;
+}
+.ctaBtn:hover {
+  filter: brightness(1.06);
+}

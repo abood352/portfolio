@@ -1,0 +1,51 @@
+{
+  "url": "https://abdulhadi.review/projects/midad/",
+  "measuredAt": "2026-11-18T17:39:44.435Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "mobile": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "1.4 s",
+    "fcp": "1.2 s",
+    "tbt": "0 ms",
+    "cls": "0.004",
+    "lcpElement": "<p class=\"_lead_1m30m_11\">",
+    "lcpPhases": [
+      "TTFB: 454ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 908ms"
+    ],
+    "failing": [
+      "render-blocking-resources",
+      "unused-javascript",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "desktop": {
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 100,
+    "lcp": "0.3 s",
+    "fcp": "0.3 s",
+    "tbt": "0 ms",
+    "cls": "0.001",
+    "lcpElement": "<h1 id=\"home-h\">",
+    "lcpPhases": [
+      "TTFB: 124ms",
+      "Load Delay: 0ms",
+      "Load Time: 0ms",
+      "Render Delay: 209ms"
+    ],
+    "failing": [
+      "render-blocking-resources",
+      "unused-javascript",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

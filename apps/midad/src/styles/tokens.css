@@ -1,0 +1,139 @@
+/*
+ * مِداد — design tokens.
+ * Identity: "ink on paper". A warm paper canvas, deep ink-indigo for every action and the reed-pen amber
+ * as the highlight (fills and badges, always with dark ink on it). Night mode is an indigo night with
+ * lavender ink and the same amber nib.
+ * Display: Reem Kufi 700 (headings only). Body: Tajawal 400/700. Both Arabic + Latin subsets, nothing heavier.
+ * Text colours meet WCAG AA (4.5:1) on their usual backgrounds.
+ */
+:root {
+  --font-display: 'Reem Kufi', 'Tajawal', system-ui, sans-serif;
+  --font-body: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --paper-50: #fffcf6;
+  --paper-100: #f7f1e6;
+  --paper-200: #ebe2d1;
+  --night-950: #090b1c;
+  --night-900: #0f1226;
+  --night-800: #181c38;
+  --ink-900: #171a3a;
+  --ink-600: #474a6b;
+  --ink-400: #62658a;
+  --indigo-600: #3438a0;
+  --indigo-700: #262a82;
+  --amber-500: #d98e1f;
+
+  --text-xs: 0.78rem;
+  --text-sm: 0.9rem;
+  --text-md: 1.02rem;
+  --text-lg: 1.16rem;
+  --text-xl: 1.45rem;
+  --text-2xl: clamp(1.7rem, 3.6vw, 2.3rem);
+  --text-3xl: clamp(2.1rem, 5vw, 3.2rem);
+  --text-hero: clamp(2.4rem, 6.4vw, 4.2rem);
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-card: 18px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 150ms;
+  --dur-2: 260ms;
+  --dur-3: 480ms;
+
+  --container: 1200px;
+  --gutter: clamp(16px, 3.6vw, 36px);
+  --header-h: 64px;
+  --tabbar-h: 0px;
+}
+@media (max-width: 860px) {
+  :root {
+    --tabbar-h: 56px;
+  }
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f1e6;
+  --bg-raised: var(--paper-50);
+  --bg-sunken: var(--paper-200);
+  --surface: #ffffff;
+  --line: rgb(23 26 58 / 0.11);
+  --line-strong: rgb(23 26 58 / 0.42);
+  --text: var(--ink-900);
+  --text-2: var(--ink-600);
+  --text-3: var(--ink-400);
+  --accent: var(--indigo-600);
+  --accent-strong: var(--indigo-700);
+  --accent-soft: rgb(52 56 160 / 0.09);
+  --on-accent: #ffffff;
+  /* the reed-pen amber: fills and badges only; text on it is --amber-ink */
+  --amber: var(--amber-500);
+  --amber-ink: #1b1306;
+  --amber-soft: rgb(217 142 31 / 0.2);
+  --amber-text: #7a4b00;
+  --lime-ink: var(--amber-ink);
+  --green: #1c8a52;
+  --green-text: #11683e;
+  --green-soft: rgb(28 138 82 / 0.11);
+  --danger: #b0321f;
+  --danger-soft: rgb(196 65 44 / 0.1);
+  --warn: #8a5a0e;
+  --warn-soft: rgb(183 121 31 / 0.12);
+  /* chat */
+  --bubble-user: #e3e1f6;
+  --bubble-bot: #ffffff;
+  --code-bg: #1b1d3f;
+  --code-text: #ecebff;
+
+  --shadow-1: 0 1px 2px rgb(23 26 58 / 0.05), 0 4px 16px rgb(23 26 58 / 0.06);
+  --shadow-2: 0 6px 14px rgb(23 26 58 / 0.08), 0 24px 56px rgb(23 26 58 / 0.16);
+  --skeleton: #e8dfce;
+  --skeleton-hi: #f5eedf;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--indigo-600);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--night-900);
+  --bg-raised: var(--night-800);
+  --bg-sunken: var(--night-950);
+  --surface: #181c38;
+  --line: rgb(226 228 255 / 0.12);
+  --line-strong: rgb(226 228 255 / 0.44);
+  --text: #eeeffc;
+  --text-2: #c3c6e6;
+  --text-3: #9b9ec6;
+  --accent: #a9acff;
+  --accent-strong: #c9cbff;
+  --accent-soft: rgb(169 172 255 / 0.15);
+  --on-accent: #10122a;
+  --amber: #f0b24a;
+  --amber-ink: #1b1306;
+  --amber-soft: rgb(240 178 74 / 0.16);
+  --amber-text: #f0b24a;
+  --lime-ink: var(--amber-ink);
+  --green: #4fd8a0;
+  --green-text: #5fe0a8;
+  --green-soft: rgb(79 216 160 / 0.13);
+  --danger: #ff9a86;
+  --danger-soft: rgb(255 154 134 / 0.14);
+  --warn: #f0b45a;
+  --warn-soft: rgb(240 180 90 / 0.13);
+  --bubble-user: #2a2f63;
+  --bubble-bot: #181c38;
+  --code-bg: #0b0d22;
+  --code-text: #e4e5ff;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 6px 14px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.55);
+  --skeleton: #232850;
+  --skeleton-hi: #2f3568;
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #a9acff;
+}

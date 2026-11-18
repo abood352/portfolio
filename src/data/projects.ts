@@ -404,7 +404,6 @@ const allProjects: Project[] = [
   },
   {
     id: 'midad',
-    draft: true, // مخفي حتى يجهز التطبيق المستقل (PROJECTS.md #8)
     kind: 'app',
     name: 'مِداد',
     category: 'مساعد كتابة بالذكاء الاصطناعي',
@@ -424,7 +423,9 @@ const allProjects: Project[] = [
       'تحكم بالنبرة والطول وسجل محادثات قابل للبحث',
       'ثيم داكن وفاتح ودعم كامل للاتجاه من اليمين',
     ],
-    tech: ['React', 'TypeScript', 'Claude API', 'Server-Sent Events'],
+    tech: ['React 19', 'TypeScript', 'NestJS', 'PostgreSQL', 'SSE'],
+    image: '/cases/midad/cover.webp',
+    liveUrl: '/projects/midad/',
     colors: [charcoal.deep, umber.light],
   },
 ];
