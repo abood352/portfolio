@@ -11,6 +11,14 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# standalone project builds may be framed by the portfolio itself (live previews in the desktop
+# view mode), never by other sites. `!` drops the global header first so the values don't merge.
+/projects/*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+
 # standalone project builds (apps/<slug>) — hashed file names, safe to cache forever
 /projects/:app/assets/*
   Cache-Control: public, max-age=31536000, immutable
