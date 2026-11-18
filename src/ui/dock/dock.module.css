@@ -1,0 +1,300 @@
+.dock {
+  position: fixed;
+  z-index: var(--z-overlay);
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  max-width: calc(100vw - 2rem);
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  animation: dockIn var(--duration) var(--ease) both;
+}
+/* in 3D the dock leaves the bottom edge (hero, contact links, caption live there):
+   vertical pill on the inline-start edge (the stage dots sit on the other edge), top row on mobile */
+.dock3d {
+  left: auto;
+  inset-inline-start: var(--space-4);
+  bottom: auto;
+  top: 50%;
+  translate: 0 -50%;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  max-width: none;
+}
+.dock3d .item {
+  padding: 0;
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--duration) var(--ease);
+}
+.item:hover {
+  background: var(--ornament-soft);
+}
+.item[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.item:focus-visible,
+.card:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.iconOnly {
+  padding: 0;
+}
+.icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent);
+  animation: pulse 2s ease-out infinite;
+}
+.dock3d .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stars {
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  /* above the simple site's sticky nav (60) and 3D overlay; below the game panel (200) */
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+}
+.dialog {
+  width: min(880px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-5);
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  animation: dockIn var(--duration) var(--ease) both;
+}
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+.dialogHead h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3);
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
+}
+.card:not([aria-disabled='true']):hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+.card[aria-current='true'] {
+  border-color: var(--accent);
+}
+/* dim only the preview so the text keeps AA contrast */
+.card[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+.card[aria-disabled='true'] .preview {
+  opacity: 0.45;
+}
+.preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 120 / 70;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
+  box-sizing: border-box;
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fill {
+  fill: var(--ornament-soft);
+}
+.dots circle {
+  fill: var(--accent);
+  stroke: none;
+}
+.tagline {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.chip {
+  margin-top: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.chipOn {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.still,
+.still * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes dockIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--success) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .dot,
+  .dialog {
+    animation: none;
+  }
+}
+:root[data-reduce-effects='true'] .dock,
+:root[data-reduce-effects='true'] .dot,
+:root[data-reduce-effects='true'] .dialog {
+  animation: none;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .dock {
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  /* compact horizontal row at the top-center, just below the 3D header */
+  .dock3d {
+    inset-inline-start: auto;
+    left: 50%;
+    top: calc(3.9rem + env(safe-area-inset-top));
+    bottom: auto;
+    translate: -50% 0;
+    flex-direction: row;
+    border-radius: var(--radius-pill);
+    max-width: calc(100vw - 2rem);
+  }
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .item {
+    padding: 0;
+    min-width: 44px;
+  }
+  .dialog {
+    padding: var(--space-4);
+  }
+  .grid {
+    gap: var(--space-2);
+  }
+  .card {
+    padding: var(--space-2);
+  }
+}

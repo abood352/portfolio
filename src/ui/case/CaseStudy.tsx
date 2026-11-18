@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { projects, projectStatus } from '../../data/projects';
 import { scrollApi, useStore } from '../../store/useStore';
+import { HiddenStar } from '../../game';
 import { closeCase } from './CaseHost';
 import s from './case.module.css';
 
@@ -96,7 +97,7 @@ export function CaseStudy({ id }: { id: string }) {
       <article className={s.page}>
         <header className={s.hero}>
           <p className={s.meta}>
-            {project.category} · <span dir="ltr">{project.year}</span> · {projectStatus[project.status]}
+            {project.category} · <span dir="ltr">{project.year}</span> · {projectStatus[project.status]} <HiddenStar id="case" />
           </p>
           <h1>
             {project.name}

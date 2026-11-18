@@ -6,6 +6,7 @@ import { canvasFont, palette } from '../config/tokens';
 import { skills, type Skill, type SkillCategory } from '../data/skills';
 import { ltr, makeTexture, roundRect } from '../lib/canvas';
 import { useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { brightness, mats } from './materials';
 import { setCursor } from './ProjectScreen';
 
@@ -71,7 +72,7 @@ function Tile({ skill, index }: { skill: Skill; index: number }) {
   useFrame((state, dt) => {
     const g = group.current;
     if (!g) return;
-    const reduced = useStore.getState().reducedMotion;
+    const reduced = motionReduced();
     const wave = reduced ? 0 : Math.pow(Math.max(0, Math.sin(state.clock.elapsedTime * 1.1 - (col + row) * 0.55)), 10) * 0.035;
     g.position.z = MathUtils.damp(g.position.z, hovered ? 0.16 : wave, 9, dt);
     material.color.lerp(hovered ? lit : idle, 1 - Math.exp(-dt * 8));

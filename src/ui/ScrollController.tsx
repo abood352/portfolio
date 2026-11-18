@@ -5,6 +5,7 @@ import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { cameraSettings, sceneProgress, scenes } from '../config/camera';
 import { motion, scrollApi, useStore } from '../store/useStore';
+import { useMotionReduced } from '../lib/motion';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -16,7 +17,7 @@ const trackHeight = `${100 + (scenes.length - 1) * cameraSettings.scrollPerTrans
  * قيمة 0–1 تقرؤها الكاميرا. Lenis ينعّم عجلة الفأرة، ويُعطَّل مع prefers-reduced-motion.
  */
 export function ScrollController() {
-  const reducedMotion = useStore((s) => s.reducedMotion);
+  const reducedMotion = useMotionReduced();
 
   useEffect(() => {
     const lenis = reducedMotion ? null : new Lenis({ lerp: 0.1, wheelMultiplier: 0.85 });

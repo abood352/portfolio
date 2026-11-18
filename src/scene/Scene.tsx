@@ -7,6 +7,7 @@ import { cameraNodes, cameraSettings } from '../config/camera';
 import { half, room } from '../config/room';
 import { palette } from '../config/tokens';
 import { trackLoad, useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { AboutScreen } from './AboutScreen';
 import { CameraController } from './CameraController';
 import { FreeNavigation } from './FreeNavigation';
@@ -54,7 +55,7 @@ function ThemeDriver() {
     }
     const tween = gsap.to(state, {
       k: goal,
-      duration: useStore.getState().reducedMotion ? 0.01 : 0.9,
+      duration: motionReduced() ? 0.01 : 0.9,
       ease: 'power2.inOut',
       onUpdate: () => applyLook(scene, state.k),
     });

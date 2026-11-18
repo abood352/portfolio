@@ -1,10 +1,14 @@
 import { create } from 'zustand';
+import { READY_MODES, VIEW_MODES, type ViewMode } from '../modes/ids';
+
+export type { ViewMode };
 
 export type Quality = 'high' | 'low';
 export type Theme = 'dark' | 'light';
 
 const THEME_KEY = 'pf-theme';
 const MODE_KEY = 'pf-mode';
+const FX_KEY = 'pf-fx';
 
 interface State {
   /** تحميل فعلي: عدد المهام المسجّلة والمنجزة (خطوط، صور، تجميع المظلّلات) */
@@ -24,6 +28,13 @@ interface State {
   webglFailed: boolean;
   /** الوضع المبسط (HTML) باختيار الزائر؛ يُحفظ بين الزيارات */
   simpleMode: boolean;
+  /** Current view mode (persisted under pf-mode). `simpleMode` is kept in sync for compatibility. */
+  mode: ViewMode;
+  /** Reduce effects (persisted under pf-fx). Use `reducedMotion || reduceEffects` as the effective flag. */
+  reduceEffects: boolean;
+  modeSwitcherOpen: boolean;
+  /** A view mode can hide the floating dock while it shows its own full-screen gate/intro. */
+  dockHidden: boolean;
   /** تجوّل حر: إخفاء نصوص الواجهة فوق مشهد 3D والإبقاء على التصفح فقط */
   cleanView: boolean;
   /** الثيم الحالي؛ يحدده سكربت index.html قبل أول رسم ثم يُحفظ عند تغييره */
@@ -50,6 +61,20 @@ function write(key: string, value: string) {
   }
 }
 
+const baseQuality: Quality = coarse || fewCores ? 'low' : 'high';
+const initialFx = read(FX_KEY) === '1';
+/** Quality to restore when reduce-effects is turned off. */
+let qualityBeforeFx: Quality = baseQuality;
+function reflectFx(on: boolean) {
+  if (!hasDom) return;
+  if (on) document.documentElement.dataset.reduceEffects = 'true';
+  else delete document.documentElement.dataset.reduceEffects;
+}
+reflectFx(initialFx);
+
+const stored = read(MODE_KEY) as ViewMode | null;
+const initialMode: ViewMode = stored && VIEW_MODES.includes(stored) && READY_MODES.includes(stored) ? stored : '3d';
+
 export const useStore = create<State>((set) => ({
   loadTotal: 0,
   loadDone: 0,
@@ -61,10 +86,14 @@ export const useStore = create<State>((set) => ({
   activeProject: null,
   activeDemo: null,
   hoveredSkill: null,
-  quality: coarse || fewCores ? 'low' : 'high',
+  quality: initialFx ? 'low' : baseQuality,
   reducedMotion: hasDom && matchMedia('(prefers-reduced-motion: reduce)').matches,
   webglFailed: false,
-  simpleMode: read(MODE_KEY) === 'simple',
+  simpleMode: initialMode === 'simple',
+  mode: initialMode,
+  reduceEffects: initialFx,
+  modeSwitcherOpen: false,
+  dockHidden: false,
   cleanView: false,
   theme: hasDom && document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   set,
@@ -110,9 +139,10 @@ export function setTheme(theme: Theme) {
 }
 export const toggleTheme = () => setTheme(useStore.getState().theme === 'dark' ? 'light' : 'dark');
 
-/** يبدّل بين الوضع ثلاثي الأبعاد والمبسط مع الاحتفاظ بالثيم، ويحفظ الاختيار. */
-export function setSimpleMode(simple: boolean) {
-  write(MODE_KEY, simple ? 'simple' : '3d');
+/** Switches the view mode, persists it and resets the tour state. */
+export function setMode(mode: ViewMode) {
+  const next: ViewMode = READY_MODES.includes(mode) ? mode : '3d';
+  write(MODE_KEY, next);
   motion.scroll = 0;
   motion.camera = 0;
   motion.skipIntro = false;
@@ -121,7 +151,10 @@ export function setSimpleMode(simple: boolean) {
   window.scrollTo(0, 0);
   // العودة إلى 3D تعيد بناء المشهد، فتبدأ شاشة التحميل والجولة من جديد
   useStore.setState({
-    simpleMode: simple,
+    mode: next,
+    simpleMode: next === 'simple',
+    modeSwitcherOpen: false,
+    dockHidden: false,
     cleanView: false,
     webglFailed: false,
     activeProject: null,
@@ -133,4 +166,21 @@ export function setSimpleMode(simple: boolean) {
     loadTotal: 0,
     loadDone: 0,
   });
+}
+
+/** Compat wrapper: toggles between the 3D and simple modes. */
+export function setSimpleMode(simple: boolean) {
+  setMode(simple ? 'simple' : '3d');
+}
+
+export function setReduceEffects(on: boolean) {
+  write(FX_KEY, on ? '1' : '0');
+  reflectFx(on);
+  const { quality, reduceEffects } = useStore.getState();
+  if (on) {
+    if (!reduceEffects) qualityBeforeFx = quality;
+    useStore.setState({ reduceEffects: true, quality: 'low' });
+  } else {
+    useStore.setState({ reduceEffects: false, quality: qualityBeforeFx });
+  }
 }

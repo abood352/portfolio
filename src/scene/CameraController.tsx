@@ -6,6 +6,7 @@ import { cameraSettings, PORTRAIT_ASPECT, progressToScene, samplePath, validateC
 import { anchors, arcade, gallerySlots, half } from '../config/room';
 import { projects } from '../data/projects';
 import { motion, useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 
 const pathPos = new Vector3();
 const pathTgt = new Vector3();
@@ -85,7 +86,7 @@ export function CameraController() {
       if (opening && !fresh) return;
       gsap.to(s, {
         focus: opening ? 1 : 0,
-        duration: now.reducedMotion ? 0.01 : opening ? cameraSettings.focusIn : cameraSettings.focusOut,
+        duration: motionReduced() ? 0.01 : opening ? cameraSettings.focusIn : cameraSettings.focusOut,
         ease: opening ? 'power3.inOut' : 'power2.inOut',
       });
     });
@@ -95,7 +96,8 @@ export function CameraController() {
     if (useStore.getState().cleanView) return;
     const dt = Math.min(rawDt, 0.1);
     const s = state.current;
-    const { entered, reducedMotion, scene, set, introDone } = useStore.getState();
+    const { entered, scene, set, introDone } = useStore.getState();
+    const reducedMotion = motionReduced();
 
     // 1) تقدّم الكاميرا يلحق بتقدّم التمرير بنابض مخمَّد وسرعة قصوى محددة
     motion.camera = smoothDamp(

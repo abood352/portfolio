@@ -5,7 +5,7 @@ import { anchors } from '../config/room';
 import { canvasFont, palette } from '../config/tokens';
 import { profile } from '../data/profile';
 import { drawLattice, loadEagle, ltr, makeTexture, redraw, roundRect, rtl, star8Path, wrapText } from '../lib/canvas';
-import { useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { brightness, mats } from './materials';
 
 const { forest, wheat, charcoal } = palette;
@@ -122,7 +122,7 @@ export function AboutScreen() {
     const d = state.camera.position.distanceTo(scan.current!.parent!.position);
     const proximity = 1 - MathUtils.smoothstep(d, 4.5, 11);
     screenMat.color.lerp(proximity > 0.5 ? near : far, 1 - Math.exp(-dt * 3));
-    if (useStore.getState().reducedMotion) {
+    if (motionReduced()) {
       scanMat.opacity = 0;
       return;
     }

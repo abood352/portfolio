@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { scenes } from '../config/camera';
 import { projects, projectStatus } from '../data/projects';
+import { hasOpenDialog } from '../lib/dialogStack';
 import { motion, scrollApi, useStore } from '../store/useStore';
 import { hasDemo, openDemo } from '../demos/registry';
 import { openCase } from './case/CaseHost';
 import { ProjectCover } from './ProjectCover';
+import { HiddenStar } from '../game';
 import styles from './ui.module.css';
 
 const projectsScene = scenes.findIndex((s) => s.id === 'projects');
@@ -56,6 +58,8 @@ export function ProjectDetails({ variant = 'side' }: Props) {
       document.documentElement.style.overflow = 'hidden';
     }
     const onKey = (e: KeyboardEvent) => {
+      // a game/mode dialog on top owns the keyboard
+      if (e.defaultPrevented || hasOpenDialog()) return;
       const { activeProject, activeDemo } = useStore.getState();
       // النموذج التفاعلي المفتوح فوق اللوحة يملك لوحة المفاتيح
       if (!activeProject || activeDemo || location.hash.startsWith('#case/')) return;
@@ -98,7 +102,7 @@ export function ProjectDetails({ variant = 'side' }: Props) {
         <div className={styles.panelContent} key={project.id}>
           <ProjectCover project={project} index={index} className={styles.preview} bare />
           <p className={styles.panelMeta}>
-            {project.category} · <span dir="ltr">{project.year}</span> · {projectStatus[project.status]}
+            {project.category} · <span dir="ltr">{project.year}</span> · {projectStatus[project.status]} <HiddenStar id="project" />
           </p>
           <h2 id="project-title">{project.name}</h2>
           <p className={styles.panelSummary}>{project.summary}</p>

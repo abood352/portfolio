@@ -3,6 +3,7 @@ import { contactLinks, profile } from '../data/profile';
 import { motion, scrollApi, setSimpleMode, toggleTheme, useStore } from '../store/useStore';
 import styles from './ui.module.css';
 import { EagleMark } from './EagleMark';
+import { HiddenStar } from '../game';
 
 const projectsScene = scenes.findIndex((s) => s.id === 'projects');
 const contactScene = scenes.findIndex((s) => s.id === 'contact');
@@ -13,7 +14,6 @@ export function UIOverlay() {
   const scene = useStore((s) => s.scene);
   const entered = useStore((s) => s.entered);
   const introDone = useStore((s) => s.introDone);
-  const quality = useStore((s) => s.quality);
   const modalOpen = useStore((s) => s.activeProject !== null);
   const clean = useStore((s) => s.cleanView);
   const set = useStore((s) => s.set);
@@ -54,16 +54,8 @@ export function UIOverlay() {
           <button className="sr-only" onClick={toggleTheme}>
             تبديل الإضاءة بين الداكن والفاتح
           </button>
-          <button
-            className={`${styles.ghost} ${styles.hideSm}`}
-            onClick={() => set({ quality: quality === 'high' ? 'low' : 'high' })}
-            aria-pressed={quality === 'low'}
-            title="يخفّض الدقة ويوقف الظلال للأجهزة الضعيفة"
-          >
-            {quality === 'high' ? 'جودة عالية' : 'وضع خفيف'}
-          </button>
           <button className={styles.ghost} onClick={() => setSimpleMode(true)} title="تصفح تقليدي خفيف بدون مشهد ثلاثي الأبعاد">
-            <span className={styles.hideSm}>الوضع </span>المبسط
+            <span className={styles.hideSm}>التصفح </span>المبسط
           </button>
         </div>
       </header>
@@ -92,7 +84,9 @@ export function UIOverlay() {
           {two(scene + 1)} <i>/ {two(scenes.length)}</i>
         </span>
         <strong>{scenes[scene].label}</strong>
-        <span>{scenes[scene].caption}</span>
+        <span>
+          {scenes[scene].caption} <HiddenStar id="tour-caption" />
+        </span>
         {scene === 0 && (
           <span className={styles.switchHint}>
             <i aria-hidden="true" />
@@ -110,6 +104,9 @@ export function UIOverlay() {
               </a>
             </li>
           ))}
+          <li>
+            <HiddenStar id="tour-contact" />
+          </li>
         </ul>
       )}
 

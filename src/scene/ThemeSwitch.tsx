@@ -4,6 +4,7 @@ import { AdditiveBlending, MathUtils, MeshBasicMaterial, type Group, type Mesh }
 import { palette } from '../config/tokens';
 import { glowTexture } from '../lib/canvas';
 import { toggleTheme, useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { mats } from './materials';
 import { setCursor } from './ProjectScreen';
 
@@ -51,7 +52,8 @@ export function ThemeSwitch({ position, rotationY = 0, scale = 1 }: { position: 
   );
 
   useFrame((state, dt) => {
-    const { theme, reducedMotion } = useStore.getState();
+    const { theme } = useStore.getState();
+    const reducedMotion = motionReduced();
     if (rocker.current) {
       rocker.current.rotation.x = MathUtils.damp(rocker.current.rotation.x, theme === 'light' ? -0.22 : 0.22, 12, dt);
     }

@@ -6,6 +6,7 @@ import { setSimpleMode, useStore } from '../../store/useStore';
 import { ProjectCover } from '../ProjectCover';
 import { ThemeToggle } from '../ThemeToggle';
 import { EagleMark } from '../EagleMark';
+import { HiddenStar } from '../../game';
 import { Arrow, Cube, Lattice, Rosette, Star } from './Ornaments';
 import styles from './simple.module.css';
 
@@ -157,6 +158,7 @@ export function SimpleSite({ canUse3D }: Props) {
             <p className={styles.heroKicker}>
               <Star />
               {profile.location}
+              <HiddenStar id="hero" />
               <i />
               <span dir="ltr">{profile.roleLatin}</span>
             </p>
@@ -228,6 +230,7 @@ export function SimpleSite({ canUse3D }: Props) {
                   </li>
                 ))}
               </ul>
+              <HiddenStar id="about" />
             </div>
             {/* قوس دمشقي بمشربية ونجمة: العنصر البصري للقسم */}
             <div className={styles.archWrap} data-reveal style={delay(2)} aria-hidden="true">
@@ -331,6 +334,7 @@ export function SimpleSite({ canUse3D }: Props) {
                 من تصميم الواجهة حتى قاعدة البيانات: مجموعة تقنيات أستخدمها معاً لتسليم منتج متكامل.
               </p>
               <Rosette className={styles.skillsRosette} />
+              <HiddenStar id="skills" />
             </div>
             <div className={styles.skillGroups}>
               {categories.map((c, gi) => (
@@ -410,7 +414,7 @@ export function SimpleSite({ canUse3D }: Props) {
                 </li>
               ))}
               <li>
-                <a href="#top">العودة للأعلى ↑</a>
+                <a href="#top">العودة للأعلى ↑</a> <HiddenStar id="footer" />
               </li>
             </ul>
             <p className={styles.footerNote}>

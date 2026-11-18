@@ -8,6 +8,7 @@ import { canvasFont, palette } from '../config/tokens';
 import { contactLinks, type ContactLink } from '../data/profile';
 import { ltr, makeTexture, roundRect, rtl } from '../lib/canvas';
 import { useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { brightness, mats } from './materials';
 import { setCursor } from './ProjectScreen';
 
@@ -116,7 +117,8 @@ export function ContactArea() {
   );
 
   useFrame((state, dt) => {
-    const { scene, reducedMotion } = useStore.getState();
+    const { scene } = useStore.getState();
+    const reducedMotion = motionReduced();
     reveal.current = MathUtils.damp(reveal.current, scene === contactScene ? 1 : 0, reducedMotion ? 20 : 1.6, dt);
     const r = reveal.current;
     const breathe = reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.7) * 0.012;

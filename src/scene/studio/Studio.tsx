@@ -7,6 +7,7 @@ import { palette } from '../../config/tokens';
 import { projects } from '../../data/projects';
 import { drawProjectCover, loadImage, makeTexture, redraw } from '../../lib/canvas';
 import { trackLoad, useStore } from '../../store/useStore';
+import { motionReduced } from '../../lib/motion';
 import { drawBookSpines, drawKeyLegends, drawMottoScreen, drawNoteCover, drawPhoneScreen, drawSkillScreen, drawTabletScreen } from './screens';
 
 /**
@@ -175,7 +176,7 @@ export function Studio() {
 
   // المراوح تدور دائماً (محور الدوران المحلي Z في Blender يصير Y بعد التصدير)
   useFrame((_, dt) => {
-    if (useStore.getState().reducedMotion) return;
+    if (motionReduced()) return;
     for (let i = 0; i < rotors.length; i++) rotors[i].rotateY(dt * (i % 2 ? -13 : 17));
   });
 

@@ -68,6 +68,9 @@
   --z-overlay: 10;
   --z-modal: 20;
   --z-loading: 30;
+  /* floating dock: bottom-docked in simple mode; layers above it (toast, page padding) offset by these */
+  --dock-h: 3.5rem;
+  --dock-gap: 1rem;
 }
 
 /* ───── الثيم الداكن (الافتراضي) ───── */
@@ -88,6 +91,7 @@
   --accent: var(--wheat);
   --accent-hover: var(--wheat-light);
   --accent-contrast: var(--forest-deep);
+  --success: #3ecf7a;
   /* لون العناوين العملاقة الثانوي */
   --accent-display: var(--wheat);
   --ornament: var(--wheat);
@@ -119,6 +123,7 @@
   --accent: var(--forest);
   --accent-hover: var(--forest-light);
   --accent-contrast: var(--wheat-light);
+  --success: #1f8a4c;
   --accent-display: var(--umber-light);
   --ornament: var(--wheat-deep);
   --ornament-soft: rgb(152 133 97 / 0.22);

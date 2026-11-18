@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group, MathUtils } from 'three';
 import { half, room, vestibule } from '../config/room';
-import { motion, useStore } from '../store/useStore';
+import { motion } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { mats } from './materials';
 
 /**
@@ -48,7 +49,7 @@ function DoorLeaves() {
     const automatic = (1 - MathUtils.smoothstep(camera.position.z, faceZ + 2, faceZ + 6))
       * MathUtils.smoothstep(camera.position.z, faceZ - 3.5, faceZ - 1.5);
     const target = manual.current ? Number(manual.current.open) : automatic;
-    opening.current = useStore.getState().reducedMotion ? target : MathUtils.damp(opening.current, target, 5, Math.min(dt, 0.1));
+    opening.current = motionReduced() ? target : MathUtils.damp(opening.current, target, 5, Math.min(dt, 0.1));
     hinges.current.forEach((hinge, index) => {
       if (hinge) hinge.rotation.y = (index === 0 ? -1 : 1) * opening.current * Math.PI * 0.47;
     });

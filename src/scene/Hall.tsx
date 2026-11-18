@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Mesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
-import { useStore } from '../store/useStore';
+import { motionReduced } from '../lib/motion';
 import { mats } from './materials';
 
 /**
@@ -44,7 +44,7 @@ export function Hall() {
   }, [scene]);
 
   useFrame((_, dt) => {
-    if (useStore.getState().reducedMotion) return;
+    if (motionReduced()) return;
     for (let i = 0; i < spinners.length; i++) spinners[i].rotateOnWorldAxis(UP, dt * (i % 2 ? -0.55 : 0.4));
   });
 

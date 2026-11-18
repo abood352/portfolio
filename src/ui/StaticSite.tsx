@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { contactLinks, profile } from '../data/profile';
 import { projects } from '../data/projects';
 import { categoryLabels, skills } from '../data/skills';
-import { useStore } from '../store/useStore';
+import { setMode, useStore } from '../store/useStore';
 import styles from './StaticSite.module.css';
 
 interface Props {
@@ -22,9 +22,9 @@ export function StaticSite({ visible = false, reason }: Props) {
     <main className={visible ? styles.page : 'sr-only'}>
       {visible && (
         <p className={styles.notice}>
-          {reason === 'unsupported' ? 'تعذّر تشغيل العرض ثلاثي الأبعاد على هذا الجهاز، فهذه نسخة مبسطة من المعرض.' : 'أنت تتصفح النسخة المبسطة.'}
+          {reason === 'unsupported' ? 'تعذّر تشغيل العرض ثلاثي الأبعاد على هذا الجهاز، فهذا تصفح مبسط للمعرض.' : 'أنت في التصفح المبسط.'}
           {reason === 'chosen' && (
-            <button className={styles.link} onClick={() => set({ simpleMode: false })}>
+            <button className={styles.link} onClick={() => setMode('3d')}>
               العودة إلى المعرض ثلاثي الأبعاد
             </button>
           )}

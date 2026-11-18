@@ -2,6 +2,10 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { fontFamily } from './config/tokens';
 import { scrollApi, trackLoad, useStore } from './store/useStore';
 import { DemoHost } from './demos/DemoHost';
+import { GameHost } from './game';
+import { isModeAvailable } from './modes/registry';
+import { isExtraMode, ModeHost } from './modes/ModeHost';
+import { Dock } from './ui/dock/Dock';
 import { CaseHost } from './ui/case/CaseHost';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { ProjectDetails } from './ui/ProjectDetails';
@@ -47,7 +51,7 @@ export default function App() {
   const [webgl] = useState(detectWebGL);
   const fontsReady = useStore((s) => s.fontsReady);
   const webglFailed = useStore((s) => s.webglFailed);
-  const simpleMode = useStore((s) => s.simpleMode);
+  const mode = useStore((s) => s.mode);
   const entered = useStore((s) => s.entered);
   useFonts();
 
@@ -58,7 +62,10 @@ export default function App() {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  const immersive = webgl && !webglFailed && !simpleMode;
+  const canUse3D = webgl && !webglFailed;
+  // Effective mode: unavailable -> simple without WebGL, 3D otherwise (not-ready modes fall back)
+  const effective = isModeAvailable(mode, canUse3D) ? mode : canUse3D ? '3d' : 'simple';
+  const immersive = effective === '3d';
 
   // لا تمرير قبل اكتمال التحميل
   useEffect(() => {
@@ -67,13 +74,28 @@ export default function App() {
     return () => scrollApi.lock(false);
   }, [immersive, entered]);
 
-  if (!immersive) {
+  if (isExtraMode(effective)) {
     return (
       <>
-        <SimpleSite canUse3D={webgl && !webglFailed} />
+        <ModeHost mode={effective} />
         <ProjectDetails variant="modal" />
         <DemoHost />
         <CaseHost />
+        <Dock mode={effective} />
+        <GameHost />
+      </>
+    );
+  }
+
+  if (!immersive) {
+    return (
+      <>
+        <SimpleSite canUse3D={canUse3D} />
+        <ProjectDetails variant="modal" />
+        <DemoHost />
+        <CaseHost />
+        <Dock mode="simple" />
+        <GameHost />
       </>
     );
   }
@@ -99,6 +121,8 @@ export default function App() {
       <LoadingScreen />
       <DemoHost />
       <CaseHost />
+      <Dock mode="3d" />
+      <GameHost />
     </>
   );
 }

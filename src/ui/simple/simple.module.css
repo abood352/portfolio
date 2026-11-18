@@ -923,7 +923,8 @@
 /* ───────── التواصل والتذييل ───────── */
 .contact {
   margin-top: var(--space-6);
-  padding: var(--space-9) var(--gutter) var(--space-5);
+  /* bottom padding keeps the footer clear of the fixed dock */
+  padding: var(--space-9) var(--gutter) calc(var(--space-5) + var(--dock-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px));
   border-radius: clamp(1.6rem, 5vw, 4rem) clamp(1.6rem, 5vw, 4rem) 0 0;
   background: var(--feature-bg);
   color: var(--feature-text);
