@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { scenes } from '../config/camera';
 import { projects, projectStatus } from '../data/projects';
 import { hasOpenDialog } from '../lib/dialogStack';
+import { trapTab } from '../lib/focusTrap';
 import { motion, scrollApi, useStore } from '../store/useStore';
 import { hasDemo, openDemo } from '../demos/registry';
 import { openCase } from './case/CaseHost';
@@ -30,6 +31,7 @@ export function ProjectDetails({ variant = 'side' }: Props) {
   // المشروع المعروض يبقى مرسوماً أثناء حركة الخروج بعد أن يصبح activeId فارغاً
   const [shownId, setShownId] = useState<string | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const open = activeId !== null;
 
   useEffect(() => {
@@ -63,6 +65,11 @@ export function ProjectDetails({ variant = 'side' }: Props) {
       const { activeProject, activeDemo } = useStore.getState();
       // النموذج التفاعلي المفتوح فوق اللوحة يملك لوحة المفاتيح
       if (!activeProject || activeDemo || location.hash.startsWith('#case/')) return;
+      // both variants are aria-modal dialogs behind a full-viewport backdrop: keep Tab inside the panel
+      if (e.key === 'Tab') {
+        if (panel.current) trapTab(e, panel.current);
+        return;
+      }
       const at = projects.findIndex((p) => p.id === activeProject);
       if (e.key === 'Escape') set({ activeProject: null });
       // في واجهة RTL السهم الأيسر يعني «التالي»
@@ -89,13 +96,13 @@ export function ProjectDetails({ variant = 'side' }: Props) {
   return (
     <div className={`${styles.modalRoot} ${variant === 'modal' ? styles.modalCentered : ''} ${open ? '' : styles.modalOut}`}>
       <div className={styles.backdrop} onClick={() => set({ activeProject: null })} />
-      <aside className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="project-title" data-lenis-prevent inert={!open}>
+      <aside ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="project-title" data-lenis-prevent inert={!open}>
         <div className={styles.panelHead}>
           <span className={styles.captionIndex} dir="ltr">
             {String(index + 1).padStart(2, '0')} <i>/ {String(projects.length).padStart(2, '0')}</i>
           </span>
           <button ref={closeButton} className={styles.ghost} onClick={() => set({ activeProject: null })}>
-            إغلاق ✕
+            إغلاق <span aria-hidden="true">✕</span>
           </button>
         </div>
         {/* المفتاح يعيد تشغيل حركة الدخول المتتابعة عند التنقل بين المشاريع */}

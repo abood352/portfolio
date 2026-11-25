@@ -3,6 +3,7 @@ import { contactLinks, profile } from '../../data/profile';
 import { projectKinds, projects, type ProjectKind } from '../../data/projects';
 import { categoryLabels, skills, type SkillCategory } from '../../data/skills';
 import { setSimpleMode, useStore } from '../../store/useStore';
+import { shouldIgnoreGlobalEvent } from '../../lib/overlay';
 import { ProjectCover } from '../ProjectCover';
 import { ThemeToggle } from '../ThemeToggle';
 import { EagleMark } from '../EagleMark';
@@ -95,6 +96,7 @@ export function SimpleSite({ canUse3D }: Props) {
   const reducedMotion = useStore((s) => s.reducedMotion);
   const [filter, setFilter] = useState<ProjectKind | 'all'>('all');
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const active = useActiveSection();
 
   const kinds = useMemo(() => (Object.keys(projectKinds) as ProjectKind[]).filter((k) => projects.some((p) => p.kind === k)), []);
@@ -107,6 +109,19 @@ export function SimpleSite({ canUse3D }: Props) {
       document.documentElement.style.scrollBehavior = '';
     };
   }, [reducedMotion]);
+
+  // Esc closes the mobile menu and hands focus back to its button (unless a modal layer owns the keyboard)
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || shouldIgnoreGlobalEvent(e)) return;
+      e.preventDefault();
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const [first, ...rest] = profile.name.split(' ');
   const email = contactLinks.find((l) => l.id === 'email');
@@ -124,7 +139,7 @@ export function SimpleSite({ canUse3D }: Props) {
           <EagleMark className={styles.brandMark} />
           <span>{profile.name}</span>
         </a>
-        <ul className={`${styles.navLinks} ${menuOpen ? styles.navOpen : ''}`}>
+        <ul id="simple-nav-links" className={`${styles.navLinks} ${menuOpen ? styles.navOpen : ''}`}>
           {sections.map((s) => (
             <li key={s.id}>
               <a href={`#${s.id}`} aria-current={active === s.id ? 'true' : undefined} onClick={() => setMenuOpen(false)}>
@@ -141,7 +156,14 @@ export function SimpleSite({ canUse3D }: Props) {
               <span>تجربة 3D</span>
             </button>
           )}
-          <button className={`${styles.iconButton} ${styles.menuButton}`} onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-label="القائمة">
+          <button
+            ref={menuButton}
+            className={`${styles.iconButton} ${styles.menuButton}`}
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-controls="simple-nav-links"
+            aria-label="القائمة"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={menuOpen ? 'M6 6l12 12M18 6 6 18' : 'M4 8h16M4 16h16'} />
             </svg>

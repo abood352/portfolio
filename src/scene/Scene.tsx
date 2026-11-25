@@ -28,10 +28,21 @@ import { Studio } from './studio/Studio';
 function Precompile() {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
-    trackLoad(gl.compileAsync(scene, camera)).then(() => {
-      requestAnimationFrame(() => useStore.getState().set({ sceneReady: true }));
+    let cancelled = false;
+    const ready = () => {
+      requestAnimationFrame(() => {
+        if (!cancelled) useStore.getState().set({ sceneReady: true });
+      });
+    };
+    // A failed precompile only costs a possible first-frame hitch: enter anyway instead of hanging on the loader.
+    trackLoad(gl.compileAsync(scene, camera)).then(ready, (error: unknown) => {
+      console.warn('[scene] shader precompile failed', error);
+      ready();
     });
     if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera, __store: useStore });
+    return () => {
+      cancelled = true;
+    };
   }, [gl, scene, camera]);
   return null;
 }

@@ -18,7 +18,8 @@
   animation: dockIn var(--duration) var(--ease) both;
 }
 /* in 3D the dock leaves the bottom edge (hero, contact links, caption live there):
-   vertical pill on the inline-start edge (the stage dots sit on the other edge), top row on mobile */
+   a vertical pill on the inline-start edge at every width (the stage dots sit on the other edge).
+   The 3D overlay reserves this strip, so keep it at most 3.5rem wide. */
 .dock3d {
   left: auto;
   inset-inline-start: var(--space-4);
@@ -27,12 +28,13 @@
   translate: 0 -50%;
   flex-direction: column;
   border-radius: var(--radius-lg);
-  max-width: none;
+  max-width: 3.5rem;
 }
 .dock3d .item {
   padding: 0;
 }
 .item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -84,18 +86,101 @@
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent);
   animation: pulse 2s ease-out infinite;
 }
-.dock3d .label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* every item carries an aria-label, so labels the layout has no room for are simply not rendered */
+.dock3d .label,
+.labelShort {
+  display: none;
 }
-.stars {
+/* wraps the star counter (owned by the game module) so it gets the same tooltip as the items */
+.tipWrap {
+  position: relative;
+  display: inline-flex;
+}
+.dock .stars {
   padding-inline: var(--space-2);
   font-size: var(--text-sm);
+}
+.dock3d .stars {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-width: 40px;
+  min-height: 40px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.dock3d .stars:hover {
+  background: var(--ornament-soft);
+}
+
+/* Tooltip: text from data-tip, the accessible name stays on aria-label (the empty alt keeps it out of the a11y tree).
+   Above the item in the bottom dock, beside it (inline-end) in the vertical 3D dock. */
+.item[data-tip]::after,
+.tipWrap[data-tip]::after {
+  content: attr(data-tip);
+  content: attr(data-tip) / '';
+  position: absolute;
+  z-index: 1;
+  /* direction-neutral centering over the item */
+  left: 50%;
+  inset-block-end: calc(100% + var(--space-3));
+  translate: -50% 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-soft);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 140ms var(--ease),
+    visibility 0s 140ms;
+}
+.dock3d .item[data-tip]::after,
+.dock3d .tipWrap[data-tip]::after {
+  left: auto;
+  inset-block: 50% auto;
+  inset-inline-start: 100%;
+  margin-inline-start: var(--space-3);
+  translate: 0 -50%;
+}
+.item[data-tip]:hover::after,
+.item[data-tip]:focus-visible::after,
+.tipWrap[data-tip]:hover::after,
+.tipWrap[data-tip]:focus-within::after {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 120ms, 120ms;
+}
+/* focus-within also matches focus restored after a mouse click; keep the tip for keyboard focus only */
+@supports selector(:has(:focus-visible)) {
+  .tipWrap[data-tip]:focus-within:not(:hover):not(:has(:focus-visible))::after {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* touch: no hover to dismiss a tip, and the labels below carry the meaning instead */
+@media (hover: none) {
+  .item[data-tip]::after,
+  .tipWrap[data-tip]::after {
+    display: none;
+  }
+}
+/* the full availability label is already visible there, so its tip would only repeat it */
+@media (min-width: 761px) {
+  .dock:not(.dock3d) .badge[data-tip]::after {
+    display: none;
+  }
 }
 
 .backdrop {
@@ -123,15 +208,22 @@
 }
 .dialogHead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
 .dialogHead h2 {
   margin: 0;
   font-size: var(--text-lg);
 }
+.dialogHint {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
 .close {
+  flex: none;
   display: grid;
   place-items: center;
   width: 40px;
@@ -248,11 +340,19 @@
   .dialog {
     animation: none;
   }
+  .item[data-tip]::after,
+  .tipWrap[data-tip]::after {
+    transition: none;
+  }
 }
 :root[data-reduce-effects='true'] .dock,
 :root[data-reduce-effects='true'] .dot,
 :root[data-reduce-effects='true'] .dialog {
   animation: none;
+}
+:root[data-reduce-effects='true'] .item[data-tip]::after,
+:root[data-reduce-effects='true'] .tipWrap[data-tip]::after {
+  transition: none;
 }
 
 @media (max-width: 960px) {
@@ -261,32 +361,27 @@
   }
 }
 @media (max-width: 760px) {
-  .dock {
+  /* the 3D dock keeps its vertical, centered position at every width */
+  .dock:not(.dock3d) {
     bottom: max(var(--space-3), env(safe-area-inset-bottom));
+    max-width: calc(100vw - 1rem);
   }
-  /* compact horizontal row at the top-center, just below the 3D header */
-  .dock3d {
-    inset-inline-start: auto;
-    left: 50%;
-    top: calc(3.9rem + env(safe-area-inset-top));
-    bottom: auto;
-    translate: -50% 0;
-    flex-direction: row;
-    border-radius: var(--radius-pill);
-    max-width: calc(100vw - 2rem);
-  }
-  .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+  /* 44px touch targets; labels stay visible in their short form */
   .item {
-    padding: 0;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
     min-width: 44px;
+    min-height: 44px;
+  }
+  .dock .stars {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .labelFull {
+    display: none;
+  }
+  .labelShort {
+    display: inline;
   }
   .dialog {
     padding: var(--space-4);
@@ -296,5 +391,11 @@
   }
   .card {
     padding: var(--space-2);
+  }
+}
+/* very narrow phones: the row no longer fits, so the badge falls back to its dot (aria-label still names it) */
+@media (max-width: 350px) {
+  .labelShort {
+    display: none;
   }
 }

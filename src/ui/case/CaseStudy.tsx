@@ -3,6 +3,8 @@ import '@fontsource/reem-kufi/arabic-600.css';
 import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { projects, projectStatus } from '../../data/projects';
+import { hasOpenDialog } from '../../lib/dialogStack';
+import { trapTab } from '../../lib/focusTrap';
 import { scrollApi, useStore } from '../../store/useStore';
 import { HiddenStar } from '../../game';
 import { closeCase } from './CaseHost';
@@ -44,6 +46,8 @@ export function CaseStudy({ id }: { id: string }) {
   const project = projects.find((p) => p.id === id)!;
   const c = project.caseStudy!;
   const closeRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const zoomBox = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -58,6 +62,14 @@ export function CaseStudy({ id }: { id: string }) {
     document.title = `${project.name} — دراسة حالة | عبدالهادي المحمد`;
     closeRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        // a game/mode dialog on top keeps its own trap
+        if (e.defaultPrevented || hasOpenDialog()) return;
+        // the zoomed preview is its own dialog layer: trap inside it while it is open
+        const scope = (zoomRef.current && zoomBox.current) || rootRef.current;
+        if (scope) trapTab(e, scope);
+        return;
+      }
       if (e.key !== 'Escape') return;
       if (zoomRef.current) setZoom(null);
       else closeCase();
@@ -76,7 +88,7 @@ export function CaseStudy({ id }: { id: string }) {
   const mobile = c.screens.filter((x) => x.device === 'mobile');
 
   return (
-    <div className={s.root} role="dialog" aria-modal="true" aria-label={`${project.name} — دراسة حالة`} data-lenis-prevent>
+    <div ref={rootRef} className={s.root} role="dialog" aria-modal="true" aria-label={`${project.name} — دراسة حالة`} data-lenis-prevent>
       <div className={s.bar}>
         <button ref={closeRef} className={s.back} onClick={closeCase}>
           → العودة إلى المعرض
@@ -335,10 +347,10 @@ export function CaseStudy({ id }: { id: string }) {
       </article>
 
       {zoom && (
-        <div className={s.zoom} onClick={() => setZoom(null)} role="dialog" aria-modal="true" aria-label="معاينة مكبّرة">
+        <div ref={zoomBox} className={s.zoom} onClick={() => setZoom(null)} role="dialog" aria-modal="true" aria-label="معاينة مكبّرة">
           <img src={zoom} alt="" />
           <button className={s.zoomClose} onClick={() => setZoom(null)} autoFocus>
-            إغلاق ✕
+            إغلاق <span aria-hidden="true">✕</span>
           </button>
         </div>
       )}

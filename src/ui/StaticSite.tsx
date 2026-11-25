@@ -73,7 +73,10 @@ export function StaticSite({ visible = false, reason }: Props) {
                     ))}
                   </ul>
                 ) : (
-                  <button onClick={() => set({ activeProject: p.id })}>عرض تفاصيل {p.name}</button>
+                  // مخفي بصرياً: يبقى متاحاً لقارئات الشاشة لكنه خارج ترتيب Tab حتى لا يختفي التركيز خلف المشهد
+                  <button tabIndex={-1} onClick={() => set({ activeProject: p.id })}>
+                    عرض تفاصيل {p.name}
+                  </button>
                 )}
               </article>
             </li>
@@ -100,7 +103,7 @@ export function StaticSite({ visible = false, reason }: Props) {
         <ul className={styles.contact}>
           {contactLinks.map((l) => (
             <li key={l.id}>
-              <a href={l.href} target={l.href.startsWith('mailto:') ? undefined : '_blank'} rel="noreferrer">
+              <a href={l.href} tabIndex={visible ? undefined : -1} target={l.href.startsWith('mailto:') ? undefined : '_blank'} rel="noreferrer">
                 {l.label}: <span dir="ltr">{l.value}</span>
               </a>
             </li>

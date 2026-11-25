@@ -2,10 +2,14 @@ import { useEffect, useRef } from 'react';
 import { scenes } from '../../config/camera';
 import { profile } from '../../data/profile';
 import { StarCounter } from '../../game';
+import { modes } from '../../modes/registry';
 import { scrollApi, setReduceEffects, useStore } from '../../store/useStore';
 import styles from './dock.module.css';
 import { ModeSwitcher } from './ModeSwitcher';
 import type { ViewMode } from '../../modes/ids';
+
+const MODES_LABEL = 'طرق العرض';
+const CONTACT_SHORT_LABEL = 'تواصل';
 
 /** Floating toolbar present in every view mode. */
 export function Dock({ mode }: { mode: ViewMode }) {
@@ -28,6 +32,19 @@ export function Dock({ mode }: { mode: ViewMode }) {
   const dockHidden = useStore((s) => s.dockHidden);
   const hidden = dockHidden || (is3D && (!entered || cleanView)) || activeProject !== null || activeDemo !== null;
 
+  const modeLabel = modes.find((m) => m.id === mode)?.label;
+  const modesTip = modeLabel ? `${MODES_LABEL} — الحالية: ${modeLabel}` : MODES_LABEL;
+  const effectsTip = `تقليل المؤثرات: ${reduceEffects ? 'مفعّل' : 'متوقف'}`;
+
+  // full label from 761px up, short one below; the 3D dock shows the dot only (tooltip + aria-label carry the text)
+  const badgeContent = (
+    <>
+      <span className={styles.dot} aria-hidden="true" />
+      <span className={`${styles.label} ${styles.labelFull}`}>{profile.available}</span>
+      <span className={`${styles.label} ${styles.labelShort}`}>{CONTACT_SHORT_LABEL}</span>
+    </>
+  );
+
   return (
     <>
       {!hidden && (
@@ -36,25 +53,23 @@ export function Dock({ mode }: { mode: ViewMode }) {
             <button
               type="button"
               className={`${styles.item} ${styles.badge}`}
-              aria-label={profile.available}
-              title={profile.available}
+              aria-label={`تواصل — ${profile.available}`}
+              data-tip={profile.available}
               onClick={() => scrollApi.goToScene(Math.max(0, scenes.findIndex((s) => s.id === 'contact')))}
             >
-              <span className={styles.dot} aria-hidden="true" />
-              <span className={styles.label}>{profile.available}</span>
+              {badgeContent}
             </button>
           ) : (
-            <a className={`${styles.item} ${styles.badge}`} href="#contact" aria-label={profile.available} title={profile.available}>
-              <span className={styles.dot} aria-hidden="true" />
-              <span className={styles.label}>{profile.available}</span>
+            <a className={`${styles.item} ${styles.badge}`} href="#contact" aria-label={`تواصل — ${profile.available}`} data-tip={profile.available}>
+              {badgeContent}
             </a>
           )}
           <button
             ref={triggerRef}
             type="button"
             className={styles.item}
-            aria-label="طرق العرض"
-            title="طرق العرض"
+            aria-label={modesTip}
+            data-tip={modesTip}
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={() => useStore.setState({ modeSwitcherOpen: true })}
@@ -65,13 +80,16 @@ export function Dock({ mode }: { mode: ViewMode }) {
               <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
               <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
             </svg>
-            <span className={styles.label}>طرق العرض</span>
+            <span className={styles.label}>
+              {MODES_LABEL}
+              {modeLabel && <span className={styles.labelFull}> · {modeLabel}</span>}
+            </span>
           </button>
           <button
             type="button"
             className={`${styles.item} ${styles.iconOnly}`}
             aria-label="تقليل المؤثرات"
-            title="تقليل المؤثرات"
+            data-tip={effectsTip}
             aria-pressed={reduceEffects}
             onClick={() => setReduceEffects(!reduceEffects)}
           >
@@ -80,7 +98,9 @@ export function Dock({ mode }: { mode: ViewMode }) {
               {reduceEffects && <path d="M4 20L20 4" />}
             </svg>
           </button>
-          <StarCounter className={styles.stars} />
+          <span className={styles.tipWrap} data-tip="لعبة صيد النجوم">
+            <StarCounter className={styles.stars} />
+          </span>
         </div>
       )}
       {open && <ModeSwitcher returnFocusTo={triggerRef} />}

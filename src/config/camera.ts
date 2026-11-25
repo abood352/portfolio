@@ -86,7 +86,7 @@ export const cameraSettings = {
   /** اتساع طفيف لمجال الرؤية في منتصف الانتقال يوحي بالسرعة */
   fovBreath: 2.5,
   /** مدة حركة الافتتاح بالثواني، وإزاحة البداية عن أول عقدة */
-  introDuration: 4.2,
+  introDuration: 3.0,
   introOffset: [0, 1.1, 9] as [number, number, number],
   /** مقدار انزياح النظر مع حركة المؤشر (بالمتر عند الهدف) */
   parallax: 0.2,

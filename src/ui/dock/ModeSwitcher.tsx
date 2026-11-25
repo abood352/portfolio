@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useDialog } from '../../game/useDialog';
 import { isModeAvailable, modes } from '../../modes/registry';
 import { setMode, useStore, type ViewMode } from '../../store/useStore';
@@ -80,6 +80,10 @@ export function ModeSwitcher({ returnFocusTo }: { returnFocusTo: RefObject<HTMLE
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useDialog(dialogRef, close, returnFocusTo);
+  // must stay after useDialog: its effect focuses the first control, this one then moves focus to the current mode
+  useEffect(() => {
+    dialogRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  }, []);
 
   return (
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -89,10 +93,16 @@ export function ModeSwitcher({ returnFocusTo }: { returnFocusTo: RefObject<HTMLE
         role="dialog"
         aria-modal="true"
         aria-labelledby="mode-switcher-title"
+        aria-describedby="mode-switcher-hint"
         data-lenis-prevent
       >
         <header className={styles.dialogHead}>
-          <h2 id="mode-switcher-title">طرق العرض</h2>
+          <div>
+            <h2 id="mode-switcher-title">طرق العرض</h2>
+            <p id="mode-switcher-hint" className={styles.dialogHint}>
+              المحتوى نفسه بست طرق عرض. اختر ما يناسبك، ويمكنك التبديل في أي وقت.
+            </p>
+          </div>
           <button type="button" className={styles.close} aria-label="إغلاق" title="إغلاق" onClick={close}>
             <svg viewBox="0 0 24 24" className={styles.icon} aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
