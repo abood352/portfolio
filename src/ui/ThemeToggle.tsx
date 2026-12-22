@@ -1,6 +1,6 @@
 import { toggleTheme, useStore } from '../store/useStore';
 
-/** زر تبديل الثيم (شمس/قمر). يُستخدم في الوضعين 3D والمبسط. */
+/** زر تبديل الثيم (شمس/قمر). */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useStore((s) => s.theme);
   const dark = theme === 'dark';

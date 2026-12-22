@@ -10,15 +10,5 @@ export default defineConfig({
     sourcemap: false,
     // سياسة الأمان (public/_headers) تسمح بالخطوط من الموقع نفسه فقط، فلا نضمّنها كـ data:
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
-    chunkSizeWarningLimit: 1400,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          three: ['three'],
-          r3f: ['@react-three/fiber', '@react-three/drei'],
-          motion: ['gsap', 'lenis'],
-        },
-      },
-    },
   },
 });

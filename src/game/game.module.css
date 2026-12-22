@@ -531,16 +531,13 @@
 .toastRegion {
   position: fixed;
   inset-inline: 0;
-  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  /* the dock owns the bottom edge, so the toast sits above it */
+  bottom: calc(var(--dock-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px));
   z-index: 400;
   display: flex;
   justify-content: center;
   padding: 0 var(--space-4);
   pointer-events: none;
-}
-/* simple mode: the dock owns the bottom edge, so the toast sits above it */
-:root[data-dock]:not([data-dock='3d']) .toastRegion {
-  bottom: calc(var(--dock-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px));
 }
 .toast {
   display: inline-flex;

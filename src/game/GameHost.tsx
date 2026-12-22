@@ -7,7 +7,7 @@ import { useDialog } from './useDialog';
 import styles from './game.module.css';
 
 const PASSPHRASE = 'ياسمين الشام';
-const SUBJECT = 'وجدت النجوم الثمانية — ياسمين الشام';
+const SUBJECT = 'وجدت النجوم الست — ياسمين الشام';
 
 function Toast() {
   const toast = useGame((s) => s.toast);
@@ -37,7 +37,6 @@ function Toast() {
 
 function Panel() {
   const found = useGame((s) => s.found);
-  const celebrated = useGame((s) => s.celebrated);
   const close = useGame((s) => s.closePanel);
   const reset = useGame((s) => s.reset);
   const openCelebration = useGame((s) => s.openCelebration);
@@ -62,7 +61,7 @@ function Panel() {
   return (
     <div className={styles.layer}>
       <div className={styles.backdrop} onClick={close} />
-      <div ref={ref} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="game-title" data-lenis-prevent>
+      <div ref={ref} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="game-title">
         <div className={styles.head}>
           <h2 id="game-title">صيد النجوم الدمشقية</h2>
           <button type="button" className={styles.ghost} onClick={close} aria-label="إغلاق" title="إغلاق">
@@ -82,7 +81,7 @@ function Panel() {
         <div className={styles.body}>
           {tab === 'stars' ? (
             <div role="tabpanel" id="pane-stars" aria-labelledby="tab-stars">
-              <p className={styles.intro}>ثمانية نجوم دمشقية اختبأت في أرجاء الموقع: في الجولة ثلاثية الأبعاد، وفي الموقع المبسط، وفي نافذة مشروع وفي دراسة حالة. اتبع التلميحات واجمعها كلها.</p>
+              <p className={styles.intro}>ست نجوم دمشقية اختبأت في أرجاء الموقع: في الصفحة الرئيسية، وفي نافذة مشروع وفي دراسة حالة. اتبع التلميحات واجمعها كلها.</p>
               <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={TOTAL_STARS} aria-valuenow={found.length} aria-label="التقدم">
                 <i style={{ '--p': `${(found.length / TOTAL_STARS) * 100}%` } as CSSProperties} />
               </div>
@@ -107,7 +106,7 @@ function Panel() {
                   );
                 })}
               </ol>
-              {complete && celebrated && (
+              {complete && (
                 <button type="button" className={styles.primary} onClick={openCelebration}>
                   عرض الاحتفال وكلمة السر
                 </button>
@@ -163,10 +162,10 @@ function Celebration() {
           <StarIcon key={i} className={styles.piece} />
         ))}
       </div>
-      <div ref={ref} className={`${styles.panel} ${styles.celebrate}`} role="dialog" aria-modal="true" aria-labelledby="celebrate-title" data-lenis-prevent>
+      <div ref={ref} className={`${styles.panel} ${styles.celebrate}`} role="dialog" aria-modal="true" aria-labelledby="celebrate-title">
         <StarIcon className={styles.bigStar} />
         <h2 id="celebrate-title">أنت مستكشف دمشقي حقيقي!</h2>
-        <p>جمعت النجوم الثمانية كلها، وهذا يعني أنك تنظر إلى التفاصيل بالعين التي أصمم بها. شكراً لوقتك وفضولك، ويسعدني أن نصنع شيئاً جميلاً معاً.</p>
+        <p>جمعت النجوم الست كلها، وهذا يعني أنك تنظر إلى التفاصيل بالعين التي أصمم بها. شكراً لوقتك وفضولك، ويسعدني أن نصنع شيئاً جميلاً معاً.</p>
         <p className={styles.secret}>
           كلمة السر: <strong>{PASSPHRASE}</strong>
         </p>

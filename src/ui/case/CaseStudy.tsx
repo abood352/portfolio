@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { projects, projectStatus } from '../../data/projects';
 import { hasOpenDialog } from '../../lib/dialogStack';
 import { trapTab } from '../../lib/focusTrap';
-import { scrollApi, useStore } from '../../store/useStore';
 import { HiddenStar } from '../../game';
 import { closeCase } from './CaseHost';
 import s from './case.module.css';
@@ -40,7 +39,7 @@ function Score({ value, label }: { value: number; label: string }) {
 
 /**
  * دراسة حالة كاملة لمشروع مبني كتطبيق مستقل: المشكلة والمستخدمون، قرارات تجربة المستخدم،
- * نظام التصميم، والتقنيات (الواجهة المبنية + الخادم المقترح) مع مخطط المعمارية.
+ * نظام التصميم، وتقنيات الواجهة.
  */
 export function CaseStudy({ id }: { id: string }) {
   const project = projects.find((p) => p.id === id)!;
@@ -58,12 +57,11 @@ export function CaseStudy({ id }: { id: string }) {
     const previousFocus = document.activeElement as HTMLElement | null;
     const title = document.title;
     root.style.overflow = 'hidden';
-    scrollApi.lock(true);
     document.title = `${project.name} — دراسة حالة | عبدالهادي المحمد`;
     closeRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
-        // a game/mode dialog on top keeps its own trap
+        // a game dialog on top keeps its own trap
         if (e.defaultPrevented || hasOpenDialog()) return;
         // the zoomed preview is its own dialog layer: trap inside it while it is open
         const scope = (zoomRef.current && zoomBox.current) || rootRef.current;
@@ -79,7 +77,6 @@ export function CaseStudy({ id }: { id: string }) {
       window.removeEventListener('keydown', onKey);
       root.style.overflow = previousOverflow;
       document.title = title;
-      if (!useStore.getState().activeProject) scrollApi.lock(false);
       previousFocus?.focus?.();
     };
   }, [project.name]);
@@ -88,7 +85,7 @@ export function CaseStudy({ id }: { id: string }) {
   const mobile = c.screens.filter((x) => x.device === 'mobile');
 
   return (
-    <div ref={rootRef} className={s.root} role="dialog" aria-modal="true" aria-label={`${project.name} — دراسة حالة`} data-lenis-prevent>
+    <div ref={rootRef} className={s.root} role="dialog" aria-modal="true" aria-label={`${project.name} — دراسة حالة`}>
       <div className={s.bar}>
         <button ref={closeRef} className={s.back} onClick={closeCase}>
           → العودة إلى المعرض
@@ -131,14 +128,9 @@ export function CaseStudy({ id }: { id: string }) {
                 جرّب النسخة الحية ↗
               </a>
             )}
-            <a className={s.ghost} href={c.backendRepo ?? GITHUB} target="_blank" rel="noopener" aria-describedby="repo-note">
-              مستودع الخادم <span dir="ltr">GitHub</span>
+            <a className={s.ghost} href={GITHUB} target="_blank" rel="noopener">
+              <span dir="ltr">GitHub</span>
             </a>
-            {!c.backendRepo && (
-              <span id="repo-note" className={s.soon}>
-                قريباً — الخادم قيد البناء وفق العقد الموثّق
-              </span>
-            )}
           </div>
           <dl className={s.metrics}>
             {c.metrics.map((m) => (
@@ -266,10 +258,7 @@ export function CaseStudy({ id }: { id: string }) {
         </Section>
 
         <Section id="stack" index={5} title="التقنيات">
-          <p className={s.lead}>
-            الواجهة مبنية بالكامل وتعمل الآن بخادم محاكى داخل المتصفح. كل طلب يمر عبر طبقة خدمات واحدة، فيتحول المشروع إلى الخادم الحقيقي بتغيير متغير واحد
-            (<code dir="ltr">VITE_USE_MOCK=false</code>).
-          </p>
+          <p className={s.lead}>الواجهة مبنية بالكامل وتعمل الآن داخل المتصفح، من التصميم إلى الحركة والوصولية.</p>
           <div className={s.stack}>
             <div>
               <h3>
@@ -284,37 +273,8 @@ export function CaseStudy({ id }: { id: string }) {
                 ))}
               </ul>
             </div>
-            <div>
-              <h3>
-                الخادم <span className={`${s.tag} ${s.tagPlan}`}>مخطط وموثّق</span>
-              </h3>
-              <ul>
-                {c.backend.map((x) => (
-                  <li key={x.name}>
-                    <b dir="auto">{x.name}</b>
-                    <small>{x.why}</small>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
 
-          <h3>المعمارية</h3>
-          <div className={s.arch} role="img" aria-label={c.architecture.map((l) => `${l.title}: ${l.nodes.join('، ')}`).join(' ← ')}>
-            {c.architecture.map((layer, i) => (
-              <div key={layer.title} className={s.layer} data-built={layer.built || undefined} style={{ '--i': i } as CSSProperties}>
-                <span className={s.layerTitle}>{layer.title}</span>
-                {layer.nodes.map((n) => (
-                  <span key={n} className={s.node} dir="auto">
-                    {n}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-          <p className={s.note}>
-            المخطط التفصيلي (Mermaid)، عقد الـAPI بكل نقطة، ومخطط قاعدة البيانات في <code dir="ltr">{c.docsPath}</code>.
-          </p>
 
           <h3>الأداء</h3>
           <div className={s.scores}>

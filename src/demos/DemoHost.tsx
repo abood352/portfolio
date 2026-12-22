@@ -5,7 +5,7 @@ import { demoFromHash, hasDemo } from './registry';
 const DemoShell = lazy(() => import('./DemoShell').then((m) => ({ default: m.DemoShell })));
 
 /**
- * يفتح النموذج التفاعلي فوق أي وضع (3D أو المبسط). الحالة في المتجر،
+ * يفتح النموذج التفاعلي فوق الصفحة. الحالة في المتجر،
  * والرابط #demo/<id> يتبعها: يفتح النموذج مباشرة، وزر الرجوع في المتصفح يغلقه.
  */
 export function DemoHost() {

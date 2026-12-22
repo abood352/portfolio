@@ -5,11 +5,11 @@ import { categoryLabels, skills } from './skills';
 export const profile = {
   name: 'عبدالهادي المحمد',
   monogram: 'ع',
-  role: 'مصمم واجهات وتجربة مستخدم',
-  roleLatin: 'UI/UX Designer',
+  role: 'مطور واجهات أمامية ومصمم UI/UX',
+  roleLatin: 'Front-end Developer & UI/UX Designer',
   location: 'سوريا',
   tagline: 'أصمم منتجات رقمية واضحة وسهلة الاستخدام، وأعرف كيف تُبنى.',
-  bio: 'مصمم UI/UX بخلفية في هندسة البرمجيات. أصمم الواجهات وتجارب الاستخدام في Figma، وخبرتي في تطوير الواجهات والأنظمة الخلفية تجعل تصاميمي قابلة للتنفيذ من أول مخطط حتى النشر.',
+  bio: 'مطور واجهات أمامية ومصمم UI/UX. أصمم تجارب الاستخدام في Figma ثم أبنيها بنفسي بـReact وTypeScript، فيصل التصميم إلى المتصفح كما رُسم: متجاوباً وسريعاً وسهل الوصول.',
   stats: [
     { value: String(skills.length), label: 'تقنية أساسية' },
     { value: String(projects.length), label: 'مشاريع في المعرض' },

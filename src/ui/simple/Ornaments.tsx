@@ -2,7 +2,7 @@ import { useId, type CSSProperties } from 'react';
 import styles from './simple.module.css';
 
 /**
- * زخارف الوضع المبسط — كلها SVG مرسومة بالكود وتتلوّن بمتغيرات الثيم (currentColor).
+ * زخارف الصفحة — كلها SVG مرسومة بالكود وتتلوّن بمتغيرات الثيم (currentColor).
  * النجمة الثمانية والمشربية والقوس عناصر من الهندسة الدمشقية التقليدية بصياغة معاصرة.
  */
 
@@ -81,14 +81,6 @@ export function Arrow({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M17 17 7 7M7 16V7h9" />
-    </svg>
-  );
-}
-
-export function Cube({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-      <path d="m12 2.8 8 4.6v9.2l-8 4.6-8-4.6V7.4l8-4.6ZM4 7.4l8 4.6 8-4.6M12 12v9.2" />
     </svg>
   );
 }

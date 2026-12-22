@@ -26,14 +26,9 @@ export interface CaseStudy {
   };
   interactions: { title: string; body: string }[];
   frontend: StackItem[];
-  backend: StackItem[];
-  /** مخطط مبسّط: طبقات من اليمين إلى اليسار، تفاصيل Mermaid في docs/architecture.md */
-  architecture: { title: string; nodes: string[]; built?: boolean }[];
   performance: { label: string; mobile: number; desktop: number }[];
   metrics: { label: string; value: string }[];
   screens: { src: string; caption: string; device: 'desktop' | 'mobile' }[];
-  /** مستودع الخادم — يُملأ لاحقاً */
-  backendRepo: string | null;
   docsPath: string;
 }
 
@@ -88,25 +83,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز فيظهر المحتوى قبل JavaScript' },
       { name: 'Intl (Umm al-Qura)', why: 'ريال سعودي، تاريخ هجري وميلادي بلا مكتبات' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22, TypeScript)', why: 'وحدات تطابق أقسام العقد، وحراس للأدوار، وتحقق يُرجع أخطاء الحقول بالصيغة نفسها' },
-      { name: 'PostgreSQL 16', why: 'حجز المخزون بمعاملة واحدة، بحث نصي عربي وإنجليزي، وعروض مجمّعة للوحة' },
-      { name: 'Redis + BullMQ', why: 'حدود الطلبات، كاش التسعير، ومهام الإشعارات والـwebhooks' },
-      { name: 'JWT + Refresh Token', why: 'جلسات آمنة بكوكي httpOnly وتشفير argon2id' },
-      { name: 'Moyasar / Tap', why: 'مدى وفيزا وApple Pay و3-D Secure بحقول مستضافة (PCI SAQ-A)' },
-      { name: 'Tamara / Tabby', why: 'الشراء الآن والدفع لاحقاً' },
-      { name: 'SPL · Aramex · SMSA', why: 'بوالص الشحن والتتبع والعنوان الوطني' },
-      { name: 'ZATCA Fatoora', why: 'الفوترة الإلكترونية (المرحلة الثانية)' },
-      { name: 'Cloudflare R2 + Images', why: 'صور المنتجات الحقيقية بصيغ AVIF/WebP' },
-      { name: 'Unifonic / Taqnyat', why: 'رسائل SMS بمعرّف مرسل سعودي' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['React 19 · Vite', 'طبقة الخدمات', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الحافة', nodes: ['Cloudflare', 'WAF · حدود · كاش'] },
-      { title: 'الخادم', nodes: ['NestJS API', 'BullMQ Workers'] },
-      { title: 'البيانات', nodes: ['PostgreSQL', 'Redis', 'R2'] },
-      { title: 'تكاملات', nodes: ['Moyasar · Tap', 'Tamara · Tabby', 'SPL · Aramex', 'ZATCA', 'SMS'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 91, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -114,8 +90,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '14' },
-      { label: 'نقطة API', value: '35' },
+      { label: 'شاشة', value: '14' },
       { label: 'منتجاً بمتغيراتها', value: '35' },
       { label: 'JS أولي (gzip)', value: '105 KB' },
     ],
@@ -129,8 +104,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/raff/m-home.webp', caption: 'الجوال أولاً', device: 'mobile' },
       { src: '/cases/raff/m-product.webp', caption: 'منتج على الجوال', device: 'mobile' },
       { src: '/cases/raff/m-cart.webp', caption: 'درج السلة والشحن المجاني', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/raff/docs',
   },
   sufra: {
@@ -180,24 +154,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'Web Animations + WebAudio', why: 'الطيران إلى السلة، دبوس الموقع، ونغمة الطلب الجديد' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز، و119 KB فقط JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'REST وبوابة WebSocket في نفس المشروع وبنفس الأنواع' },
-      { name: 'PostgreSQL 16 + PostGIS', why: 'مناطق التوصيل كمضلعات، والمسافات والمسارات' },
-      { name: 'Redis GEO + BullMQ', why: 'مواقع المندوبين الحية، ومؤقتات القبول التلقائي والإرسال والتحصيل' },
-      { name: 'Socket.IO + Redis adapter', why: 'تحديثات الطلب وموقع المندوب لحظياً عبر عدة خوادم' },
-      { name: 'OSRM + MapLibre', why: 'طول المسار والوقت المتوقع، وخرائط حقيقية في الواجهة' },
-      { name: 'Unifonic / Taqnyat', why: 'رمز التحقق برسالة بمعرّف سعودي' },
-      { name: 'Moyasar / Tap', why: 'تفويض عند الطلب وتحصيل عند التسليم، مدى وApple Pay' },
-      { name: 'FCM / APNs', why: 'إشعارات حالة الطلب' },
-      { name: 'ZATCA Fatoora', why: 'فاتورة إلكترونية لكل طلب' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق العميل', 'لوحة المطعم', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST', 'بوابة WebSocket'] },
-      { title: 'البيانات', nodes: ['PostgreSQL + PostGIS', 'Redis GEO'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'إرسال المندوب', 'تحصيل الدفع'] },
-      { title: 'تكاملات', nodes: ['OSRM', 'Moyasar · Tap', 'Unifonic', 'FCM', 'ZATCA'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 96, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -205,8 +161,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '15' },
-      { label: 'نقطة API', value: '30' },
+      { label: 'شاشة', value: '15' },
       { label: 'مطعماً بقوائمها', value: '12' },
       { label: 'JS أولي (gzip)', value: '119 KB' },
     ],
@@ -222,8 +177,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/sufra/m-home.webp', caption: 'الجوال: شريط تبويب سفلي', device: 'mobile' },
       { src: '/cases/sufra/m-restaurant.webp', caption: 'قائمة المطعم', device: 'mobile' },
       { src: '/cases/sufra/m-track.webp', caption: 'التتبع المباشر', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/sufra/docs',
   },
   dar: {
@@ -273,24 +227,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'البحث في الرابط', why: 'رجوع ومشاركة وحفظ البحث بلا حالة إضافية' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز، و111 KB فقط JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'PostgreSQL 16 + PostGIS', why: 'بحث بمنطقة الخريطة وحدود الأحياء ومتوسطات الأسعار' },
-      { name: 'فهرس فريد جزئي', why: 'يمنع حجز وقت الوسيط مرتين حتى تحت الضغط' },
-      { name: 'Redis + BullMQ', why: 'تنبيهات البحث المحفوظ، تذكير المعاينة، فحص التراخيص' },
-      { name: 'OpenSearch (عند النمو)', why: 'بحث جغرافي سريع بعد نحو 100 ألف إعلان' },
-      { name: 'نفاذ عبر مزوّد معتمد', why: 'الدخول بالهوية الوطنية والاسم الموثّق' },
-      { name: 'الهيئة العامة للعقار', why: 'التحقق من ترخيص الإعلان ورخصة فال' },
-      { name: 'MapLibre + مزوّد خرائط', why: 'خرائط حقيقية بنفس خصائص مكوّن الخريطة' },
-      { name: 'FCM / Unifonic', why: 'إشعارات المعاينة وتذكير بالرسائل' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق الباحث', 'لوحة الوسيط', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST'] },
-      { title: 'البيانات', nodes: ['PostgreSQL + PostGIS', 'Redis', 'OpenSearch (لاحقاً)'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'تنبيهات البحث', 'تذكير المعاينة'] },
-      { title: 'تكاملات', nodes: ['نفاذ', 'الهيئة العامة للعقار', 'إيجار', 'FCM · SMS'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 96, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -298,8 +234,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '13' },
-      { label: 'نقطة API', value: '26' },
+      { label: 'شاشة', value: '13' },
       { label: 'عقاراً في 3 مدن', value: '81' },
       { label: 'JS أولي (gzip)', value: '111 KB' },
     ],
@@ -318,8 +253,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/dar/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/dar/m-map.webp', caption: 'الخريطة كاملة بزر واحد', device: 'mobile' },
       { src: '/cases/dar/m-listing.webp', caption: 'صفحة العقار', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/dar/docs',
   },
   nuzul: {
@@ -369,23 +303,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'رسوم SVG إجرائية', why: 'واجهة ومسبح ومجلس وغرفة نوم لكل مكان بلا صور' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز، ونحو 110 KB فقط JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'PostgreSQL 16', why: 'صف لكل ليلة محجوزة بفهرس فريد يمنع الحجز المزدوج من قاعدة البيانات نفسها' },
-      { name: 'Redis + BullMQ', why: 'انتهاء الطلبات بعد 24 ساعة، إصدار رمز الدخول، طلب التقييم، إعادة التأمين' },
-      { name: 'Moyasar', why: 'مدى وApple Pay: تفويض ثم تحصيل عند القبول أو إلغاء' },
-      { name: 'Tabby', why: 'التقسيط على أربع دفعات' },
-      { name: 'Unifonic / Taqnyat', why: 'رمز التحقق برسالة بمعرّف سعودي' },
-      { name: 'واجهة القفل الذكي', why: 'رمز باب لكل حجز صالح طوال الإقامة' },
-      { name: 'ZATCA Fatoora', why: 'فاتورة إلكترونية لكل حجز' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق الضيف', 'لوحة المضيف', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST'] },
-      { title: 'البيانات', nodes: ['PostgreSQL (ليالٍ فريدة)', 'Redis'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'رموز الأبواب', 'انتهاء الطلبات'] },
-      { title: 'تكاملات', nodes: ['Moyasar · Tabby', 'القفل الذكي', 'Unifonic', 'ZATCA'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 96, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -393,8 +310,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '14' },
-      { label: 'نقطة API', value: '26' },
+      { label: 'شاشة', value: '14' },
       { label: 'مكاناً في 5 وجهات', value: '48' },
       { label: 'JS أولي (gzip)', value: '110 KB' },
     ],
@@ -414,8 +330,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/nuzul/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/nuzul/m-unit.webp', caption: 'صفحة المكان وشريط الحجز', device: 'mobile' },
       { src: '/cases/nuzul/m-search.webp', caption: 'نتائج البحث', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/nuzul/docs',
   },
   mawid: {
@@ -465,23 +380,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'ملف .ics بلا مكتبة', why: 'إضافة الموعد لأي تقويم من الجهاز' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز، وأقل من 100 KB JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'PostgreSQL 16', why: 'فهرس فريد جزئي يمنع حجز الوقت مرتين، وقيد استبعاد يمنع تداخل مواعيد الفرد نفسه' },
-      { name: 'Redis + BullMQ', why: 'تذكير قبل 24 ساعة وساعتين، وإغلاق الطابور آخر اليوم' },
-      { name: 'نفيس (NPHIES)', why: 'التحقق من أهلية التأمين وإصدار رقم الموافقة' },
-      { name: 'Moyasar', why: 'مدى وApple Pay' },
-      { name: 'Unifonic / Taqnyat', why: 'رمز التحقق والتذكيرات بالرسائل' },
-      { name: 'FCM / APNs', why: 'إشعارات الحجز والطابور' },
-      { name: 'ZATCA Fatoora', why: 'فاتورة إلكترونية للدفع النقدي والبطاقة' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق المريض', 'لوحة الاستقبال', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST'] },
-      { title: 'البيانات', nodes: ['PostgreSQL (قيود الحجز)', 'Redis'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'تذكيرات الموعد', 'إغلاق الطابور'] },
-      { title: 'تكاملات', nodes: ['نفيس للتأمين', 'Moyasar', 'Unifonic', 'FCM', 'ZATCA'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 96, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -489,8 +387,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '13' },
-      { label: 'نقطة API', value: '27' },
+      { label: 'شاشة', value: '13' },
       { label: 'طبيباً في 3 مدن', value: '36' },
       { label: 'JS أولي (gzip)', value: '99 KB' },
     ],
@@ -509,8 +406,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/mawid/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/mawid/m-doctors.webp', caption: 'نتائج الأطباء', device: 'mobile' },
       { src: '/cases/mawid/m-doctor.webp', caption: 'ملف الطبيب وشريط الحجز', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/mawid/docs',
   },
   qist: {
@@ -560,22 +456,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'جدول يتحول إلى بطاقات', why: 'جداول التاجر تصبح بطاقات على الجوال' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز، ونحو 102 KB JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'PostgreSQL 16', why: 'مبالغ بالهللات، ومحفزات تضمن أن مجموع الدفعات يساوي الطلب، وسجل دفعات لا يُعدَّل' },
-      { name: 'Redis + BullMQ', why: 'مهمة ليلية للدفع التلقائي والتذكير ورسوم التأخير' },
-      { name: 'سمة (SIMAH) + نفاذ', why: 'الأهلية وحدّ الشراء بعد التحقق من الهوية والسجل الائتماني' },
-      { name: 'Moyasar / HyperPay', why: 'ترميز البطاقات وتفويض الخصم المتكرر عبر مدى' },
-      { name: 'ZATCA Fatoora', why: 'فاتورة إلكترونية لكل عملية' },
-      { name: 'FCM / Unifonic', why: 'تذكير قبل الاستحقاق وإشعار التأخير' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق المتسوّق', 'لوحة التاجر', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST'] },
-      { title: 'البيانات', nodes: ['PostgreSQL (سجل دفعات)', 'Redis'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'الدفع التلقائي', 'رسوم التأخير', 'التسويات'] },
-      { title: 'تكاملات', nodes: ['سمة · نفاذ', 'Moyasar · HyperPay', 'ZATCA', 'FCM · SMS'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 96, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -583,8 +463,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '14' },
-      { label: 'نقطة API', value: '26' },
+      { label: 'شاشة', value: '14' },
       { label: 'متجراً شريكاً', value: '12' },
       { label: 'JS أولي (gzip)', value: '102 KB' },
     ],
@@ -605,8 +484,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/qist/home-dark-en.webp', caption: 'الإنجليزية والوضع الداكن', device: 'desktop' },
       { src: '/cases/qist/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/qist/m-store.webp', caption: 'صفحة المتجر', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/qist/docs',
   },
   sada: {
@@ -656,24 +534,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'ملصقات SVG مرسومة', why: 'ملصق لكل نوع فعالية بلا صور' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز والأقسام الثقيلة بعدها، ونحو 103 KB JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'PostgreSQL 16', why: 'فهرس فريد جزئي يمنع بيع المقعد مرتين، ومبالغ بالهللات' },
-      { name: 'Redis', why: 'حجز المقاعد بمهلة والطابور الافتراضي' },
-      { name: 'SSE / WebSocket', why: 'بث تغيّر المقاعد فوراً بدل الاستعلام الدوري' },
-      { name: 'بوابة انتظار على الحافة', why: 'امتصاص ذروة الإطلاق قبل الوصول للخادم' },
-      { name: 'نفاذ / هوية المشجّع', why: 'تسمية التذاكر وحدود الشراء' },
-      { name: 'Moyasar / HyperPay', why: 'مدى وApple Pay' },
-      { name: 'Apple / Google Wallet', why: 'تمرير بباركود موقّع متجدد' },
-      { name: 'ZATCA Fatoora', why: 'فاتورة إلكترونية لكل طلب' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['تطبيق المشجّع', 'لوحة المنظّم وماسح البوابات', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST', 'SSE للمقاعد'] },
-      { title: 'البيانات', nodes: ['PostgreSQL (فهرس المقاعد)', 'Redis (حجوزات وطابور)'] },
-      { title: 'مهام الخلفية', nodes: ['BullMQ', 'انتهاء الحجوزات', 'تسويات المنظّم'] },
-      { title: 'تكاملات', nodes: ['نفاذ', 'Moyasar · HyperPay', 'Wallet', 'ZATCA'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 100, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -681,8 +541,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '14' },
-      { label: 'نقطة API', value: '36' },
+      { label: 'شاشة', value: '14' },
       { label: 'مقعد مولَّد', value: '9,366' },
       { label: 'JS أولي (gzip)', value: '103 KB' },
     ],
@@ -703,8 +562,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/sada/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/sada/m-event.webp', caption: 'صفحة الفعالية', device: 'mobile' },
       { src: '/cases/sada/m-events.webp', caption: 'قائمة الفعاليات', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/sada/docs',
   },
   midad: {
@@ -752,20 +610,6 @@ export const cases: Record<string, CaseStudy> = {
       { name: 'محلّل كتل Markdown خفيف', why: 'قوائم وجداول وكود بزر نسخ بلا حقن HTML' },
       { name: 'Prerender + Hydration', why: 'الشاشة الأولى HTML جاهز ونحو 96 KB JS أولي' },
     ],
-    backend: [
-      { name: 'NestJS (Node 22)', why: 'نفس الأنواع بين الواجهة والخادم' },
-      { name: 'بوابة نماذج لغوية', why: 'ALLaM أو Claude خلف واجهة موحدة وتبديل بلا تغيير الواجهة' },
-      { name: 'SSE', why: 'بث الرموز الحقيقي بدل الحزمة الواحدة في المحاكي' },
-      { name: 'PostgreSQL 16', why: 'محادثات بفروع ومستندات ونسخها' },
-      { name: 'Redis', why: 'حدود الاستخدام اليومية والحصص' },
-      { name: 'مرشّح السلامة', why: 'رفض الطلبات الضارة قبل النموذج' },
-    ],
-    architecture: [
-      { title: 'الواجهة (مبنية)', built: true, nodes: ['محادثة وقوالب ومستندات', 'سجل واستخدام وإعدادات', 'محاكي الخادم ← VITE_USE_MOCK'] },
-      { title: 'الخادم', nodes: ['NestJS REST', 'SSE للبث'] },
-      { title: 'البيانات', nodes: ['PostgreSQL', 'Redis (حصص)'] },
-      { title: 'الذكاء', nodes: ['بوابة النماذج', 'مرشّح السلامة', 'عدّ الرموز'] },
-    ],
     performance: [
       { label: 'الأداء', mobile: 99, desktop: 100 },
       { label: 'الوصولية', mobile: 100, desktop: 100 },
@@ -773,8 +617,7 @@ export const cases: Record<string, CaseStudy> = {
       { label: 'SEO', mobile: 100, desktop: 100 },
     ],
     metrics: [
-      { label: 'شاشة', value: '11' },
-      { label: 'نقطة API', value: '35' },
+      { label: 'شاشة', value: '11' },
       { label: 'قالب جاهز', value: '17' },
       { label: 'JS أولي (gzip)', value: '96 KB' },
     ],
@@ -792,8 +635,7 @@ export const cases: Record<string, CaseStudy> = {
       { src: '/cases/midad/m-home.webp', caption: 'الجوال: الرئيسية', device: 'mobile' },
       { src: '/cases/midad/m-chat.webp', caption: 'المحادثة', device: 'mobile' },
       { src: '/cases/midad/m-templates.webp', caption: 'القوالب', device: 'mobile' },
-    ],
-    backendRepo: null,
+    ],
     docsPath: 'apps/midad/docs',
   },
 

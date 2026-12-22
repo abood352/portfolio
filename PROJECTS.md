@@ -78,8 +78,6 @@ chart text scaling with width; stale chunks after a deploy (now auto-reload once
   re-painting when the 42 KB Arabic body font arrives. Options: subset the font to the used glyphs (≈ −60%),
   or `font-display: optional` for the body face.
 - Backend repo link is a placeholder (`github.com/abood352`) until the API exists.
-- The 3D gallery wall has 6 screens and shows the first 6 projects; new projects appear in the simple site,
-  details panel and screen-reader list. Adding wall slots is a separate change to `src/config/room.ts`.
 
 ## 2 · Sufra — notes
 

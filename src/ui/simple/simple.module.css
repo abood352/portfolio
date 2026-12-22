@@ -1,5 +1,5 @@
 /*
- * الوضع المبسط — Modern Premium Portfolio.
+ * صفحة البورتفوليو — Modern Premium Portfolio.
  * كل الألوان أدوار دلالية من styles/tokens.css، فيعمل الثيمان دون أي قاعدة خاصة هنا
  * إلا حيث يُذكر صراحةً.
  */
@@ -126,10 +126,6 @@
   justify-self: end;
   gap: var(--space-2);
 }
-/* فاصل رفيع بين زر الثيم وزر الوضع */
-.navActions .modeButton {
-  margin-inline-start: var(--space-1);
-}
 .iconButton {
   display: grid;
   place-items: center;
@@ -163,36 +159,6 @@
 }
 .menuButton:hover {
   rotate: none;
-}
-.modeButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0.5rem 1rem;
-  /* زر ثانوي شفاف: لا ينافس زر الدعوة الرئيسي في الافتتاح */
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-strong);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-  transition:
-    background var(--duration) var(--ease),
-    border-color var(--duration) var(--ease),
-    color var(--duration) var(--ease);
-}
-.modeButton:hover {
-  background: var(--ornament-soft);
-  border-color: var(--accent);
-}
-.modeButton svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  transition: rotate 700ms var(--ease);
-}
-.modeButton:hover svg {
-  rotate: 60deg;
 }
 
 /* ───────── Hero ───────── */
@@ -635,7 +601,7 @@
 .site [data-cat='frontend'] {
   --cat: var(--forest-light);
 }
-.site [data-cat='backend'] {
+.site [data-cat='ux'] {
   --cat: var(--umber-light);
 }
 .site [data-cat='design'] {
@@ -1086,11 +1052,6 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
-.draft {
-  padding: 0.1rem 0.7rem;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-pill);
-}
 
 /* ───────── الحركات ───────── */
 @keyframes rise {
@@ -1164,15 +1125,6 @@
   }
   .menuButton {
     display: grid;
-  }
-  .modeButton span {
-    display: none;
-  }
-  .modeButton {
-    width: 2.4rem;
-    height: 2.4rem;
-    padding: 0;
-    justify-content: center;
   }
   /* القائمة تنسدل كبطاقة تحت الشريط */
   .navLinks {
@@ -1257,8 +1209,7 @@
     --gutter: 1.15rem;
   }
   /* مساحات لمس 44px */
-  .iconButton,
-  .modeButton {
+  .iconButton {
     width: 2.75rem;
     height: 2.75rem;
   }

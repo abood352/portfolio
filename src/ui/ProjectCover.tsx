@@ -14,8 +14,7 @@ interface Props {
 }
 
 /**
- * معاينة المشروع: الصورة الحقيقية إن وُجدت في البيانات، وإلا الغلاف الهندسي نفسه
- * المستخدم على شاشات العالم ثلاثي الأبعاد — مصدر واحد للوضعين.
+ * معاينة المشروع: الصورة الحقيقية إن وُجدت في البيانات، وإلا غلاف هندسي بألوان المشروع.
  */
 export function ProjectCover({ project, index, className, bare = false, width = 1280, height = 720 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);

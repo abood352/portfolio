@@ -2,19 +2,14 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { contactLinks, profile } from '../../data/profile';
 import { projectKinds, projects, type ProjectKind } from '../../data/projects';
 import { categoryLabels, skills, type SkillCategory } from '../../data/skills';
-import { setSimpleMode, useStore } from '../../store/useStore';
+import { useStore } from '../../store/useStore';
 import { shouldIgnoreGlobalEvent } from '../../lib/overlay';
 import { ProjectCover } from '../ProjectCover';
 import { ThemeToggle } from '../ThemeToggle';
 import { EagleMark } from '../EagleMark';
 import { HiddenStar } from '../../game';
-import { Arrow, Cube, Lattice, Rosette, Star } from './Ornaments';
+import { Arrow, Lattice, Rosette, Star } from './Ornaments';
 import styles from './simple.module.css';
-
-interface Props {
-  /** هل يمكن العودة إلى العالم ثلاثي الأبعاد على هذا الجهاز؟ */
-  canUse3D: boolean;
-}
 
 const sections = [
   { id: 'about', label: 'من أنا' },
@@ -88,10 +83,9 @@ function SectionHead({ id, index, label, title, children }: { id: string; index:
 }
 
 /**
- * الوضع المبسط: بورتفوليو HTML كامل ومستقل، يقرأ البيانات نفسها التي يقرؤها العالم
- * ثلاثي الأبعاد (data/profile · projects · skills) ويشاركه نظام الثيم ونافذة التفاصيل.
+ * صفحة البورتفوليو: HTML كامل يقرأ بياناته من data/profile · projects · skills.
  */
-export function SimpleSite({ canUse3D }: Props) {
+export function SimpleSite() {
   const set = useStore((s) => s.set);
   const reducedMotion = useStore((s) => s.reducedMotion);
   const [filter, setFilter] = useState<ProjectKind | 'all'>('all');
@@ -150,12 +144,6 @@ export function SimpleSite({ canUse3D }: Props) {
         </ul>
         <div className={styles.navActions}>
           <ThemeToggle className={styles.iconButton} />
-          {canUse3D && (
-            <button className={styles.modeButton} onClick={() => setSimpleMode(false)} title="الانتقال إلى الجولة ثلاثية الأبعاد">
-              <Cube />
-              <span>تجربة 3D</span>
-            </button>
-          )}
           <button
             ref={menuButton}
             className={`${styles.iconButton} ${styles.menuButton}`}
@@ -441,7 +429,6 @@ export function SimpleSite({ canUse3D }: Props) {
             </ul>
             <p className={styles.footerNote}>
               <span dir="ltr">© {new Date().getFullYear()}</span> {profile.name}
-              {!canUse3D && <span className={styles.draft}>العرض ثلاثي الأبعاد غير متاح على هذا الجهاز</span>}
             </p>
           </footer>
         </section>

@@ -64,11 +64,9 @@
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --duration: 420ms;
-  --z-stage: 0;
   --z-overlay: 10;
   --z-modal: 20;
-  --z-loading: 30;
-  /* floating dock: bottom-docked in simple mode; layers above it (toast, page padding) offset by these */
+  /* floating dock: layers above it (toast, page padding) offset by these */
   --dock-h: 3.5rem;
   --dock-gap: 1rem;
 }

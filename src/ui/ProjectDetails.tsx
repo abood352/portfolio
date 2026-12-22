@@ -1,31 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { scenes } from '../config/camera';
 import { projects, projectStatus } from '../data/projects';
 import { hasOpenDialog } from '../lib/dialogStack';
 import { trapTab } from '../lib/focusTrap';
-import { motion, scrollApi, useStore } from '../store/useStore';
+import { useStore } from '../store/useStore';
 import { hasDemo, openDemo } from '../demos/registry';
 import { openCase } from './case/CaseHost';
 import { ProjectCover } from './ProjectCover';
 import { HiddenStar } from '../game';
 import styles from './ui.module.css';
 
-const projectsScene = scenes.findIndex((s) => s.id === 'projects');
 const EXIT_MS = 420;
 
-interface Props {
-  /**
-   * side: لوحة جانبية فوق مشهد 3D (الكاميرا تقترب من الشاشة المختارة).
-   * modal: نافذة وسطية للوضع المبسط.
-   */
-  variant?: 'side' | 'modal';
-}
-
 /**
- * تفاصيل المشروع — مكوّن واحد للوضعين. أثناء فتحه يتوقف التمرير،
+ * تفاصيل المشروع في نافذة وسطية. أثناء فتحه يتوقف التمرير،
  * وعند الإغلاق ينسحب بحركة خروج قبل إزالته.
  */
-export function ProjectDetails({ variant = 'side' }: Props) {
+export function ProjectDetails() {
   const activeId = useStore((s) => s.activeProject);
   const set = useStore((s) => s.set);
   // المشروع المعروض يبقى مرسوماً أثناء حركة الخروج بعد أن يصبح activeId فارغاً
@@ -49,23 +39,14 @@ export function ProjectDetails({ variant = 'side' }: Props) {
   useEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement as HTMLElement | null;
-    if (variant === 'side') {
-      // فتح مشروع من خارج مشهد المشاريع (مثلاً من القائمة النصية) ينقل الجولة إليه أولاً
-      if (useStore.getState().scene !== projectsScene) {
-        motion.skipIntro = true;
-        scrollApi.goToScene(projectsScene);
-      }
-      scrollApi.lock(true);
-    } else {
-      document.documentElement.style.overflow = 'hidden';
-    }
+    document.documentElement.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      // a game/mode dialog on top owns the keyboard
+      // a game dialog on top owns the keyboard
       if (e.defaultPrevented || hasOpenDialog()) return;
       const { activeProject, activeDemo } = useStore.getState();
       // النموذج التفاعلي المفتوح فوق اللوحة يملك لوحة المفاتيح
       if (!activeProject || activeDemo || location.hash.startsWith('#case/')) return;
-      // both variants are aria-modal dialogs behind a full-viewport backdrop: keep Tab inside the panel
+      // an aria-modal dialog behind a full-viewport backdrop: keep Tab inside the panel
       if (e.key === 'Tab') {
         if (panel.current) trapTab(e, panel.current);
         return;
@@ -79,11 +60,10 @@ export function ProjectDetails({ variant = 'side' }: Props) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (variant === 'side') scrollApi.lock(false);
-      else document.documentElement.style.overflow = '';
+      document.documentElement.style.overflow = '';
       previousFocus?.focus?.();
     };
-  }, [open, set, variant]);
+  }, [open, set]);
 
   useEffect(() => {
     if (project && open) closeButton.current?.focus();
@@ -94,9 +74,9 @@ export function ProjectDetails({ variant = 'side' }: Props) {
   const step = (delta: number) => set({ activeProject: projects[(index + delta + projects.length) % projects.length].id });
 
   return (
-    <div className={`${styles.modalRoot} ${variant === 'modal' ? styles.modalCentered : ''} ${open ? '' : styles.modalOut}`}>
+    <div className={`${styles.modalRoot} ${styles.modalCentered} ${open ? '' : styles.modalOut}`}>
       <div className={styles.backdrop} onClick={() => set({ activeProject: null })} />
-      <aside ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="project-title" data-lenis-prevent inert={!open}>
+      <aside ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="project-title" inert={!open}>
         <div className={styles.panelHead}>
           <span className={styles.captionIndex} dir="ltr">
             {String(index + 1).padStart(2, '0')} <i>/ {String(projects.length).padStart(2, '0')}</i>
@@ -125,7 +105,7 @@ export function ProjectDetails({ variant = 'side' }: Props) {
                   النسخة الحية ↗
                 </a>
               )}
-              <span>تطبيق كامل منشور، والخادم موثّق للبناء</span>
+              <span>تطبيق كامل منشور يعمل في المتصفح</span>
             </div>
           )}
           {demoId && (
