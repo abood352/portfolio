@@ -287,6 +287,8 @@
 .free:hover > rect:first-child { fill: var(--ornament-soft); }
 .busy .plate { fill: #fff; }
 .mine > rect:first-child { fill: var(--orange); }
+.past > rect:first-child { fill: var(--bg-alt); }
+.past text { fill: var(--text-muted); }
 .picked > rect:first-child { stroke: var(--accent); stroke-width: 6; }
 .space:focus-visible { outline: none; }
 .space:focus-visible > rect:first-child {
@@ -325,6 +327,7 @@
 .t_free { color: var(--ok); }
 .t_busy { color: var(--bad); }
 .t_mine { color: var(--accent); }
+.t_past { color: var(--text-muted); }
 
 /* timeline */
 .timeline {
@@ -339,7 +342,7 @@
   margin-block-end: 10px;
 }
 .scroller {
-  direction: ltr;
+  direction: rtl;
   overflow-x: auto;
   padding: 4px;
 }

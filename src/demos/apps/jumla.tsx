@@ -246,7 +246,7 @@ function MinMeter({ supplier, sum }: { supplier: Supplier; sum: number }) {
           {done ? 'اكتمل الحد الأدنى' : `باقي ${money(round(supplier.min - sum))} للحد الأدنى`}
         </span>
         <span>
-          <span className={s.num}>{money(sum)}</span> من {money(supplier.min)}
+          {money(sum)} من {money(supplier.min)}
         </span>
       </div>
       <div

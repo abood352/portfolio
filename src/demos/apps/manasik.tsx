@@ -171,7 +171,7 @@ function Ruler({ distance }: { distance: number }) {
         <i style={{ width: `${pos}%` }} />
         <b style={{ insetInlineStart: `${pos}%` }} />
       </span>
-      <span className={`${x.rulerValue} ${s.num}`}>{meters(distance)}</span>
+      <span className={x.rulerValue}>{meters(distance)}</span>
     </div>
   );
 }
@@ -238,7 +238,7 @@ function Packages({ go, href, show }: { go: Go; href: Href; show: (ids: string[]
                     <p className={x.muted}>{p.operator}</p>
                   </div>
                   <div className={x.price}>
-                    <strong className={s.num}>{sar(p.price)}</strong>
+                    <strong>{sar(p.price)}</strong>
                     <span>للفرد قبل الضريبة</span>
                   </div>
                 </div>

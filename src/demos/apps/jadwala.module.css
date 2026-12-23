@@ -308,6 +308,13 @@
 .previewCol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .previewCol .filters { margin: 0; }
 
+/* the native date text follows the browser locale, so a Latin-digit value covers it until the field is focused */
+label > span.dateWrap { position: relative; display: block; color: inherit; font-size: inherit; font-weight: inherit; }
+.dateInput:not([value='']):not(:focus) { color: transparent; }
+.dateText { position: absolute; inset-block: 0; inset-inline-start: 13px; display: flex; align-items: center; color: var(--text-strong); pointer-events: none; }
+.dateInput:disabled + .dateText { color: var(--text-muted); }
+.dateInput:focus + .dateText { display: none; }
+
 /* ───── معاينات الشبكات ───── */
 .pv { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); }
 .pvPro { border-radius: 6px; border-block-start: 4px solid var(--cyan-ink); }
@@ -321,7 +328,7 @@
 .pvActions { display: flex; justify-content: space-between; padding-block-start: 8px; border-block-start: 1px solid var(--border); color: var(--text-muted); font-size: 0.76rem; }
 .pvActions span { display: inline-flex; align-items: center; gap: 5px; }
 .pvTall { position: relative; width: min(100%, 270px); aspect-ratio: 9 / 16; margin-inline: auto; border-radius: 28px; overflow: hidden; border: 6px solid var(--text-strong); box-shadow: var(--shadow); }
-.pvFill { position: absolute; inset: 0; }
+.art.pvFill { position: absolute; inset: 0; }
 .pvOverlay { position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 16px; background: linear-gradient(transparent, rgb(15 10 40 / 0.9) 45%); color: #fff; }
 .pvOverlay p { margin: 4px 0 0; line-height: 1.7; font-size: 0.82rem; overflow-wrap: anywhere; }
 .pvSide { position: absolute; inset-inline-end: 8px; top: 34%; display: grid; gap: 14px; padding: 10px 6px; border-radius: 99px; background: rgb(15 10 40 / 0.6); color: #fff; }
@@ -342,7 +349,7 @@
 .art2 i { width: 64%; height: 80%; bottom: 0; inset-inline-start: 18%; border-radius: 999px 999px 0 0; background: var(--b); }
 .art2 b { width: 34%; height: 50%; bottom: 0; inset-inline-start: 33%; border-radius: 999px 999px 0 0; background: var(--c); }
 .art3 i { inset: 0; background: conic-gradient(var(--b) 25%, transparent 0 50%, var(--b) 0 75%, transparent 0) 0 0 / 50% 50%; }
-.art3 b { inset: 27%; border-radius: 50%; background: var(--c); border: 3px solid var(--a); }
+.art3 b { inset: 0; background: radial-gradient(circle closest-side, var(--c) calc(46% - 3px), var(--a) 0 46%, transparent 0); }
 
 /* ───── الموافقات والطابور والمكتبة ───── */
 .flow { display: flex; gap: 6px; }

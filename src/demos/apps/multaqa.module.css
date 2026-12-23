@@ -38,7 +38,7 @@
   line-height: 1.55;
   -webkit-tap-highlight-color: transparent;
 }
-.theme :is(h1, h2, h3, h4, p, ul, ol) {
+.theme :where(h1, h2, h3, h4, p, ul, ol) {
   margin: 0;
   padding: 0;
 }

@@ -66,6 +66,7 @@ const reminderLabel = (v: number) => reminderOptions.find((o) => o.v === v)?.lab
 
 const HOUR = 52;
 const weekdayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const weekdayShort = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
 /* ───────── dates ───────── */
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -114,6 +115,12 @@ const occurrencesOn = (events: CalEvent[], date: string): Occurrence[] =>
     .filter((ev) => occursOn(ev, date))
     .sort((a, b) => a.start - b.start || a.end - b.end)
     .map((ev) => ({ ev, date, key: `${ev.id}@${date}` }));
+
+/* first occurrence on or after `from`; 400 days covers every repeat rule */
+function nextOccurrence(ev: CalEvent, from: string) {
+  const start = from > ev.date ? from : ev.date;
+  return Array.from({ length: 400 }, (_, i) => addDays(start, i)).find((day) => occursOn(ev, day));
+}
 
 /* overlapping events share the column in side-by-side lanes */
 function layout(list: Occurrence[]) {
@@ -195,6 +202,22 @@ function TimeGrid({ days, events, today, minute, onCreate, eventHref, openEvent,
     const at = showNow ? n.getHours() * 60 + n.getMinutes() - 90 : 7 * 60;
     if (scroller.current) scroller.current.scrollTop = Math.max(0, (at / 60) * HOUR);
   }, [showNow]);
+
+  /* narrow screens show three days at a time: keep today in the middle one */
+  const firstDay = days[0];
+  useEffect(() => {
+    const align = () => {
+      const box = scroller.current;
+      if (!box) return;
+      box.scrollLeft = 0;
+      const column = box.querySelector(`.${x.columnToday}`)?.getBoundingClientRect();
+      const hours = box.querySelector(`.${x.hours}`)?.getBoundingClientRect();
+      if (column && hours) box.scrollLeft = column.right - (hours.left - column.width);
+    };
+    align();
+    window.addEventListener('resize', align);
+    return () => window.removeEventListener('resize', align);
+  }, [firstDay, showNow]);
 
   const minuteAt = (e: ReactPointerEvent<HTMLDivElement>) => {
     const top = e.currentTarget.getBoundingClientRect().top;
@@ -283,7 +306,7 @@ function TimeGrid({ days, events, today, minute, onCreate, eventHref, openEvent,
                   key={o.key}
                   to={eventHref(o.key)}
                   go={() => openEvent(o.key)}
-                  className={`${x.block} ${x[o.ev.cal]} ${short ? x.blockShort : ''}`}
+                  className={`${x.block} ${x[o.ev.cal]} ${short ? x.blockShort : ''} ${lanes > 1 ? x.blockShared : ''}`}
                   style={{
                     top: (o.ev.start / 60) * HOUR,
                     height: Math.max(24, ((o.ev.end - o.ev.start) / 60) * HOUR - 2),
@@ -590,7 +613,7 @@ export default function Taqwim() {
       setEvents((list) => list.map((e) => (e.id === id ? next : e)));
       if (page === 'event') {
         const at = param.split('@')[1];
-        const stay = at && isIso(at) && occursOn(next, at) ? at : Array.from({ length: 62 }, (_, i) => addDays(next.date, i)).find((day) => occursOn(next, day));
+        const stay = at && isIso(at) && occursOn(next, at) ? at : nextOccurrence(next, today);
         go('event', stay ? `${id}@${stay}` : id);
       }
       showToast('حُفظت التعديلات');
@@ -693,10 +716,10 @@ export default function Taqwim() {
       <>
         {toolbar(gDate(monthAnchor, { month: 'long', year: 'numeric' }), hijriRange(monthAnchor, last), 'month', shiftMonth(monthAnchor, -1).slice(0, 7), nextMonth.slice(0, 7), today.slice(0, 7), 'الشهر')}
         <div className={x.month}>
-          {weekdayNames.map((n) => (
+          {weekdayNames.map((n, i) => (
             <div key={n} className={x.monthHead} aria-hidden="true">
               <span>{n}</span>
-              <abbr>{n === 'الأحد' ? 'أحد' : n.slice(2, 5)}</abbr>
+              <abbr>{weekdayShort[i]}</abbr>
             </div>
           ))}
           {Array.from({ length: count }, (_, i) => addDays(first, i)).map((d) => {
@@ -780,7 +803,7 @@ export default function Taqwim() {
   } else {
     const [id, at] = param.split('@');
     const ev = events.find((e) => e.id === id);
-    const date = ev && at && isIso(at) && occursOn(ev, at) ? at : ev?.date;
+    const date = ev && (at && isIso(at) && occursOn(ev, at) ? at : (nextOccurrence(ev, today) ?? ev.date));
     if (!ev || !date || (at && date !== at)) content = notFound;
     else {
       const cal = calById(ev.cal);

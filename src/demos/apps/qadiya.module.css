@@ -257,6 +257,11 @@
   padding: 10px 0;
   border-bottom: 1px dashed var(--border-strong);
 }
+.deads li > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 .count {
   width: 58px;
   height: 58px;
@@ -359,7 +364,7 @@
   border-inline-end: 3px double var(--brass);
 }
 .fileNo b {
-  direction: ltr;
+  direction: rtl;
   color: var(--text-strong);
 }
 .fileMain {
@@ -407,7 +412,7 @@
 }
 .docket {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 190px;
+  grid-template-columns: 170px minmax(0, 1fr) 190px;
   background: var(--ink);
   color: #fff;
   border-radius: var(--radius-lg);
@@ -424,7 +429,8 @@
   border-inline-end: 3px double var(--brass);
 }
 .docketNo b {
-  direction: ltr;
+  direction: rtl;
+  white-space: nowrap;
   font-size: 1.35rem;
 }
 .theme .docketNo small,
@@ -731,5 +737,14 @@
     border-bottom: 3px double var(--brass);
   }
   .lines li { flex-wrap: wrap; }
+  .theme .tabRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tabRow .tabs { flex-wrap: nowrap; }
+  .tabRow .tabs button {
+    flex: 1;
+    padding-inline: 8px;
+  }
   .theme ol.stages { font-size: 0.7rem; }
 }

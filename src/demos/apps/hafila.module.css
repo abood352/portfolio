@@ -140,6 +140,11 @@
   gap: 14px;
   padding: 16px 16px 28px;
 }
+/* Reem Kufi collapses into blobs on these longer page titles. */
+.theme .page h1 {
+  font-family: var(--app-font);
+  font-weight: 700;
+}
 .near {
   display: flex;
   align-items: center;
@@ -397,6 +402,27 @@
   padding: 0;
   font-weight: 700;
   color: var(--text-strong);
+}
+.theme .dateBox {
+  position: relative;
+  display: flex;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--text-strong);
+}
+.theme .dateMasked input {
+  color: transparent;
+}
+.dateMasked input::-webkit-datetime-edit {
+  opacity: 0;
+}
+.dateValue {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
 }
 .pick {
   display: flex;

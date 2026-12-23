@@ -2,7 +2,7 @@ import '@fontsource/ibm-plex-sans-arabic/400.css';
 import '@fontsource/ibm-plex-sans-arabic/500.css';
 import '@fontsource/ibm-plex-sans-arabic/700.css';
 import '@fontsource/reem-kufi/600.css';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Empty, gDate, sar, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
 import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
@@ -165,6 +165,18 @@ const nav: { id: Page; label: string; icon: IconName }[] = [
 type Update = (id: string, fn: (c: Case) => Case) => void;
 type Show = (text: string, tone?: 'ok' | 'err') => void;
 
+// Arabic number agreement: 3-10 take the plural, 11-99 the accusative singular.
+const dayWord = (n: number) => (n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : n % 100 >= 11 ? 'يوما' : 'يوم');
+
+// Text inputs keep Latin digits; typed Arabic digits are converted.
+const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/٫/g, '.');
+const typedNumber = (v: string) => latin(v).replace(/[^\d.]/g, '');
+const typedDate = (v: string) => {
+  const n = latin(v).replace(/\D/g, '').slice(0, 8);
+  return [n.slice(0, 4), n.slice(4, 6), n.slice(6)].filter(Boolean).join('-');
+};
+const isDate = (v: string) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+
 function MiniChain({ stage, dead }: { stage: number; dead: boolean }) {
   return (
     <span className={x.mini} role="img" aria-label={dead ? 'السلسلة متوقفة بسبب الرفض' : `اكتملت ${stage} من 6 مستندات`}>
@@ -176,8 +188,18 @@ function MiniChain({ stage, dead }: { stage: number; dead: boolean }) {
 }
 
 function Chain({ c, stage, view, onView }: { c: Case; stage: number; view: number; onView: (i: number) => void }) {
+  const box = useRef<HTMLElement>(null);
+  // Center the current step on narrow screens without scrolling the page vertically.
+  useEffect(() => {
+    const nav = box.current;
+    const now = nav?.querySelector('[data-s="now"]');
+    if (!nav || !now) return;
+    const a = now.getBoundingClientRect();
+    const b = nav.getBoundingClientRect();
+    nav.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2) });
+  }, [c.id, stage]);
   return (
-    <nav className={x.chain} aria-label="سلسلة المستندات">
+    <nav ref={box} className={x.chain} aria-label="سلسلة المستندات">
       <ol>
         {steps.map((st, i) => {
           const state = c.rejected && i === 0 ? 'bad' : i < stage ? 'done' : i === stage ? 'now' : 'todo';
@@ -290,7 +312,7 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
   const errors = {
     title: title.trim().length < 4 ? 'اكتب عنوانا من 4 أحرف على الأقل' : '',
     requester: requester.trim() ? '' : 'اكتب اسم مقدم الطلب',
-    need: need && daysBetween(todayIso(), need) >= 0 ? '' : 'اختر تاريخا من اليوم فصاعدا',
+    need: isDate(need) && daysBetween(todayIso(), need) >= 0 ? '' : 'اختر تاريخا من اليوم فصاعدا',
     lines: lines.some(badLine) ? 'أكمل اسم كل بند وكمية وسعر تقديري أكبر من صفر' : '',
   };
   const patch = (id: string, k: keyof Draft, v: string) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)));
@@ -329,7 +351,7 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
             </label>
             <label className={s.field}>
               <span>مطلوب قبل</span>
-              <input className={s.input} type="date" value={need} min={todayIso()} onChange={(e) => setNeed(e.target.value)} aria-invalid={tried && !!errors.need} />
+              <input className={`${s.input} ${x.date}`} type="text" inputMode="numeric" dir="ltr" placeholder="YYYY-MM-DD" value={need} onChange={(e) => setNeed(typedDate(e.target.value))} aria-invalid={tried && !!errors.need} />
               {err(errors.need)}
             </label>
           </div>
@@ -347,11 +369,11 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
                 </label>
                 <label className={s.field}>
                   <span>الكمية</span>
-                  <input className={s.input} type="number" min="1" inputMode="numeric" value={l.qty} onChange={(e) => patch(l.id, 'qty', e.target.value)} />
+                  <input className={s.input} type="text" inputMode="numeric" value={l.qty} onChange={(e) => patch(l.id, 'qty', typedNumber(e.target.value))} />
                 </label>
                 <label className={s.field}>
                   <span>سعر تقديري للوحدة</span>
-                  <input className={s.input} type="number" min="1" inputMode="decimal" value={l.est} onChange={(e) => patch(l.id, 'est', e.target.value)} />
+                  <input className={s.input} type="text" inputMode="decimal" value={l.est} onChange={(e) => patch(l.id, 'est', typedNumber(e.target.value))} />
                 </label>
                 <button type="button" className={x.iconBtn} aria-label={`حذف البند ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((o) => o.id !== l.id))}>
                   <Icon name="trash" />
@@ -453,7 +475,7 @@ function RfqDoc({ c, limits, live, update, show }: StageProps) {
       </>
     );
   }
-  const dueOk = !!due && daysBetween(todayIso(), due) >= 1;
+  const dueOk = isDate(due) && daysBetween(todayIso(), due) >= 1;
   const send = () =>
     run(() => {
       update(c.id, (o) => ({ ...o, rfq: { date: todayIso(), due, suppliers: picked }, quotes: picked.map((id) => makeQuote(o, id)) }));
@@ -473,7 +495,7 @@ function RfqDoc({ c, limits, live, update, show }: StageProps) {
       </fieldset>
       <label className={`${s.field} ${x.narrow}`}>
         <span>آخر موعد للرد</span>
-        <input className={s.input} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        <input className={`${s.input} ${x.date}`} type="text" inputMode="numeric" dir="ltr" placeholder="YYYY-MM-DD" value={due} onChange={(e) => setDue(typedDate(e.target.value))} />
         {!dueOk && <small className={x.error}>اختر موعدا بعد اليوم</small>}
       </label>
       <div className={x.actions}>
@@ -531,9 +553,9 @@ function CompareDoc({ c, live, update, show }: StageProps) {
             })}
             <tr>
               <th scope="row">مدة التوريد</th>
-              {quotes.map((q) => <td key={q.supplier} data-best={q.days === fast}><span className={s.num}>{q.days}</span> يوما{q.days === fast && <small>الأسرع</small>}</td>)}
+              {quotes.map((q) => <td key={q.supplier} data-best={q.days === fast}><span className={s.num}>{q.days}</span> {dayWord(q.days)}{q.days === fast && <small>الأسرع</small>}</td>)}
             </tr>
-            <tr><th scope="row">مهلة السداد</th>{quotes.map((q) => <td key={q.supplier}><span className={s.num}>{q.terms}</span> يوما</td>)}</tr>
+            <tr><th scope="row">مهلة السداد</th>{quotes.map((q) => <td key={q.supplier}><span className={s.num}>{q.terms}</span> {dayWord(q.terms)}</td>)}</tr>
           </tbody>
           <tfoot>
             <tr>
@@ -599,7 +621,7 @@ function OrderDoc({ c, limits, live, update, show }: StageProps) {
         <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{sar(sub * 0.15, 2)}</dd></div>
         <div><dt>الإجمالي</dt><dd>{sar(sub * 1.15, 2)}</dd></div>
       </dl>
-      <p className={x.hint}>التوريد خلال <span className={s.num}>{q.days}</span> يوما{c.po ? ` من ${gDate(c.po.date)}` : ''}، والسداد خلال <span className={s.num}>{q.terms}</span> يوما من المطابقة.</p>
+      <p className={x.hint}>التوريد خلال <span className={s.num}>{q.days}</span> {dayWord(q.days)}{c.po ? ` من ${gDate(c.po.date)}` : ''}، والسداد خلال <span className={s.num}>{q.terms}</span> {dayWord(q.terms)} من المطابقة.</p>
       {live && !c.po && (
         <>
           {extra.length > 0 && <p className={x.alert}>قيمة الأمر تجاوزت حد الاعتماد السابق. يلزم توقيع: {extra.map((r) => roles[r].title).join(' و')}</p>}
@@ -659,11 +681,11 @@ function ReceiptDoc({ c, live, update, show }: StageProps) {
               <>
                 <label className={s.field}>
                   <span>المستلم</span>
-                  <input className={s.input} type="number" min="0" max={l.qty} value={rec[l.id]} onChange={(e) => setRec((v) => ({ ...v, [l.id]: e.target.value }))} />
+                  <input className={s.input} type="text" inputMode="decimal" value={rec[l.id]} onChange={(e) => setRec((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />
                 </label>
                 <label className={s.field}>
                   <span>المرفوض منه</span>
-                  <input className={s.input} type="number" min="0" value={rej[l.id]} onChange={(e) => setRej((v) => ({ ...v, [l.id]: e.target.value }))} />
+                  <input className={s.input} type="text" inputMode="decimal" value={rej[l.id]} onChange={(e) => setRej((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />
                 </label>
                 {lineError(l) && <small className={x.error}>{lineError(l)}</small>}
               </>
@@ -748,11 +770,11 @@ function MatchDoc({ c, live, update, show }: StageProps) {
                   <div className={x.inv}>
                     <label>
                       <span>الكمية</span>
-                      <input className={s.input} type="number" min="0" value={qty[r.l.id]} onChange={(e) => setQty((v) => ({ ...v, [r.l.id]: e.target.value }))} />
+                      <input className={s.input} type="text" inputMode="decimal" value={qty[r.l.id]} onChange={(e) => setQty((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
                     </label>
                     <label>
                       <span>السعر</span>
-                      <input className={s.input} type="number" min="1" value={price[r.l.id]} onChange={(e) => setPrice((v) => ({ ...v, [r.l.id]: e.target.value }))} />
+                      <input className={s.input} type="text" inputMode="decimal" value={price[r.l.id]} onChange={(e) => setPrice((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
                     </label>
                   </div>
                 )}
@@ -898,7 +920,7 @@ function LimitsPage({ limits, cases, onSave }: { limits: Limits; cases: Case[]; 
                 <strong>{roles[k].title}</strong>
                 <label className={s.field}>
                   <span>عندما يزيد المبلغ على (ر.س)</span>
-                  <input className={s.input} type="number" min="1" step="1000" value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} />
+                  <input className={s.input} type="text" inputMode="decimal" value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: typedNumber(e.target.value) }))} />
                 </label>
               </li>
             ))}

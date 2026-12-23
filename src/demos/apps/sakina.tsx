@@ -391,7 +391,7 @@ function Breathe({ logs, onLog }: { logs: BreathLog[]; onLog: (seconds: number, 
             }}
           >
             <strong>{t.name}</strong>
-            <small dir="ltr">{t.pattern.filter(Boolean).join(' - ')}</small>
+            <small>{t.pattern.filter(Boolean).join(' - ')}</small>
           </button>
         ))}
       </fieldset>
@@ -764,7 +764,7 @@ function Trends({ checkins, logs, href, go }: { checkins: Checkins; logs: Breath
               ))}
               {days.map((d, i) => {
                 const c = checkins[d];
-                const cx = 25 + i * 50;
+                const cx = 325 - i * 50;
                 return (
                   <g key={d}>
                     {c ? (

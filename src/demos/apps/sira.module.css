@@ -167,6 +167,8 @@
 }
 .thumb {
   display: block;
+  color: inherit;
+  text-decoration: none;
   padding: 18px 26px 0;
   background: var(--bg-alt);
   border-radius: var(--radius-lg);
@@ -544,7 +546,8 @@
   background: var(--ink);
   color: #fff;
 }
-.theme .band h2 {
+.theme .band h2,
+.theme .band .docHead p {
   color: #fff;
 }
 .band .entries > li {
@@ -610,7 +613,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 20px;
 }
-.templates li {
+.templates > li {
   display: flex;
   flex-direction: column;
   padding: 14px;
@@ -618,16 +621,16 @@
   border: 2px solid transparent;
   min-width: 0;
 }
-.templates li.picked {
+.templates > li.picked {
   border-color: var(--accent);
   background: var(--surface);
 }
-.templates p {
+.templates > li > p {
   color: var(--text-muted);
   margin-block: 0 12px;
   flex: 1;
 }
-.templates h2 {
+.templates > li > h2 {
   margin-block: 14px 4px;
 }
 .proofPaper {

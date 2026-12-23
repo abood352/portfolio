@@ -176,11 +176,12 @@
 }
 .masthead {
   position: absolute;
-  inset-block-end: 40px;
-  inset-inline-end: 0;
+  /* Insets follow this element's vertical-rl + rtl flow: inline-start is the bottom, block-end is the left. */
+  inset-inline-start: 40px;
+  inset-block-end: 0;
   writing-mode: vertical-rl;
   font-family: var(--display);
-  font-size: 6.5rem;
+  font-size: clamp(3rem, 5vw, 4.5rem);
   line-height: 1;
   color: var(--tan);
   opacity: 0.55;
@@ -453,6 +454,9 @@
   border-block-start: 1px solid var(--border);
 }
 .group legend {
+  /* Floating stops the legend from being drawn on top of the fieldset border. */
+  float: inline-start;
+  width: 100%;
   padding: 0;
   font-weight: 600;
 }

@@ -173,17 +173,17 @@ function Head({ title, sub, back }: { title: string; sub?: string; back?: { to: 
 function Ledger({ q, country, rate }: { q: { amount: number; fee: number; vat: number; total: number; receive: number }; country: CountryId; rate: number }) {
   return (
     <dl className={x.ledger}>
-      <div><dt>المبلغ المحوّل</dt><dd className={s.num}>{sar(q.amount, 2)}</dd></div>
-      <div><dt>رسوم الخدمة</dt><dd className={s.num}>{sar(q.fee, 2)}</dd></div>
-      <div><dt>ضريبة القيمة المضافة 15% على الرسوم</dt><dd className={s.num}>{sar(q.vat, 2)}</dd></div>
-      <div className={x.ledgerTotal}><dt>إجمالي ما تدفعه</dt><dd className={s.num}>{sar(q.total, 2)}</dd></div>
+      <div><dt>المبلغ المحوّل</dt><dd>{sar(q.amount, 2)}</dd></div>
+      <div><dt>رسوم الخدمة</dt><dd>{sar(q.fee, 2)}</dd></div>
+      <div><dt>ضريبة القيمة المضافة 15% على الرسوم</dt><dd>{sar(q.vat, 2)}</dd></div>
+      <div className={x.ledgerTotal}><dt>إجمالي ما تدفعه</dt><dd>{sar(q.total, 2)}</dd></div>
       <div>
         <dt>سعر الصرف التجريبي</dt>
         <dd>
           <span className={s.num}>{fmt(rate, rateDigits(country))}</span> {COUNTRIES[country].currency} للريال
         </dd>
       </div>
-      <div className={x.ledgerGet}><dt>يصل المستفيد</dt><dd className={s.num}>{foreign(q.receive, country)}</dd></div>
+      <div className={x.ledgerGet}><dt>يصل المستفيد</dt><dd>{foreign(q.receive, country)}</dd></div>
     </dl>
   );
 }
@@ -485,8 +485,8 @@ function TrackList({ transfers, go, href }: { transfers: Transfer[]; go: Go; hre
                       <span className={`${x.status} ${st.cls}`}><Icon name={st.icon} size={14} /> {st.label}</span>
                     </span>
                     <span className={x.rowSide}>
-                      <b className={s.num}>{sar(t.amount)}</b>
-                      <small className={s.num}>{foreign(t.receive, t.country)}</small>
+                      <b>{sar(t.amount)}</b>
+                      <small>{foreign(t.receive, t.country)}</small>
                     </span>
                     <Icon name="chevL" size={18} />
                   </Link>
@@ -518,9 +518,9 @@ function TrackDetail(props: { t: Transfer; go: Go; href: Href; onPatch: (p: Part
       <div className={x.body}>
         <div className={x.receipt}>
           <span className={`${x.status} ${st.cls}`}><Icon name={st.icon} size={14} /> {st.label}</span>
-          <p className={`${x.big} ${s.num}`}>{foreign(t.receive, t.country)}</p>
+          <p className={x.big}>{foreign(t.receive, t.country)}</p>
           <p>
-            دفعت <span className={s.num}>{sar(t.amount + t.fee + t.vat, 2)}</span> شاملاً الرسوم
+            دفعت {sar(t.amount + t.fee + t.vat, 2)} شاملاً الرسوم
           </p>
         </div>
 

@@ -757,7 +757,7 @@ function Points({ bookings, go, href }: { bookings: Booking[]; go: Go; href: Hre
           <path className={x.walletLine} d={ARCH} />
         </svg>
         <div>
-          <strong className={s.num}>{p.balance}</strong>
+          <strong><span className={s.num}>{p.balance}</span></strong>
           <span>نقطة متاحة</span>
           <p>مستواك {level.name}. {next ? `تبقى ${next.at - p.earned} نقطة لمستوى ${next.name}.` : 'أنتِ في أعلى مستوى.'}</p>
         </div>
@@ -857,13 +857,13 @@ export default function Zina() {
     setBookings((list) => list.map((b) => (b.id === id ? { ...b, rating: stars } : b)));
     notify('شكراً، تم حفظ تقييمك');
   };
-  const missing = (title: string, back: Page, label: string) => (
+  const missing = (title: string, back: Page, label: string, { head = title, icon = 'alert' as 'alert' | 'calendar', hint = 'ربما تغيّر الرابط أو أعيدت البيانات.' } = {}) => (
     <div className={x.page}>
-      <header className={x.head}><h1>{title}</h1></header>
+      <header className={x.head}><h1>{head}</h1></header>
       <Empty
-        icon="alert"
+        icon={icon}
         title={title}
-        hint="ربما تغيّر الرابط أو أعيدت البيانات."
+        hint={hint}
         action={
           <Link to={href(back)} go={() => go(back)} className={`${s.btn} ${s.btnPrimary}`}>{label}</Link>
         }
@@ -883,7 +883,7 @@ export default function Zina() {
       draft && serviceById.has(draft.serviceId) && (!draft.editing || bookings.some((b) => b.id === draft.editing && !b.cancelled && b.stage === 0)) ? (
         <Book draft={draft} setDraft={setDraft} contact={contact} setContact={setContact} bookings={bookings} go={go} href={href} onConfirm={confirm} onSpecialist={setViewing} />
       ) : (
-        missing('لم تختاري خدمة بعد', 'home', 'اختاري خدمة')
+        missing('لم تختاري خدمة بعد', 'home', 'اختاري خدمة', { head: TITLES.book, icon: 'calendar', hint: 'اختاري خدمة من القائمة لإكمال الحجز.' })
       );
   } else if (page === 'bookings' && param) {
     const booking = bookings.find((b) => b.id === param);

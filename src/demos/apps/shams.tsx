@@ -390,11 +390,22 @@ function Live({ points, minute, setMinute, running, setRunning, loads, alerts, t
 }
 
 /* ───────── منحنى اليوم وجدولة الأحمال ───────── */
+const NARROW = '(max-width: 600px)';
+
 function DayChart({ points, minute }: { points: Point[]; minute: number }) {
-  const W = 720;
-  const H = 260;
+  // A smaller viewBox on phones keeps the whole day in view with readable labels.
+  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
+  useEffect(() => {
+    const query = matchMedia(NARROW);
+    const sync = () => setNarrow(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  const W = narrow ? 340 : 720;
+  const H = narrow ? 220 : 260;
+  const end = 16; // room for the "24:00" label
   const max = Math.ceil(Math.max(...points.map((p) => Math.max(p.solar, p.load))));
-  const X = (t: number) => 34 + (t / 1440) * (W - 44);
+  const X = (t: number) => 34 + (t / 1440) * (W - 34 - end);
   const Y = (v: number) => H - 26 - (v / max) * (H - 40);
   const line = (key: 'solar' | 'load') => points.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join('');
   return (
@@ -402,7 +413,7 @@ function DayChart({ points, minute }: { points: Point[]; minute: number }) {
       <svg viewBox={`0 0 ${W} ${H}`} className={x.chart} role="img" aria-label="منحنى إنتاج الألواح مقابل استهلاك البيت على مدار اليوم">
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={34} x2={W - 10} y1={Y(max * f)} y2={Y(max * f)} className={x.gridLine} />
+            <line x1={34} x2={W - end} y1={Y(max * f)} y2={Y(max * f)} className={x.gridLine} />
             <text x={28} y={Y(max * f) + 4} textAnchor="end">{fmt(max * f, max * f % 1 ? 1 : 0)}</text>
           </g>
         ))}
@@ -685,6 +696,7 @@ function PanelDetail({ panel, panels, sun, visit, setVisit, complete, show }: Pa
 function VisitForm({ ids, setVisit, show }: { ids: string[]; setVisit: (v: Visit) => void; show: Show }) {
   const min = addDays(todayIso(), 1);
   const max = addDays(todayIso(), 30);
+  const days = Array.from({ length: 30 }, (_, i) => addDays(todayIso(), i + 1));
   const [date, setDate] = useState(min);
   const [slot, setSlot] = useState(SLOTS[0]);
   const [mobile, setMobile] = useState('');
@@ -711,7 +723,11 @@ function VisitForm({ ids, setVisit, show }: { ids: string[]; setVisit: (v: Visit
         تنظيف <span className={s.num}>{ids.length}</span> ألواح متأثرة بالغبار في زيارة واحدة.
       </p>
       <Field label="يوم الزيارة" error={errors.date}>
-        <input className={s.input} type="date" min={min} max={max} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date} />
+        <select className={s.input} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date}>
+          {days.map((d) => (
+            <option key={d} value={d}>{gDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}</option>
+          ))}
+        </select>
       </Field>
       <Field label="الفترة">
         <select className={s.input} value={slot} onChange={(e) => setSlot(e.target.value)}>
@@ -757,6 +773,9 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 /* ───────── التوفير ───────── */
 const MONTHS = [0.72, 0.8, 0.9, 0.98, 1.06, 1.1, 1.07, 1.05, 1, 0.92, 0.8, 0.7];
 const SYSTEM_COST = 38000;
+
+/** Arabic keyboards may type Eastern digits and separators; keep the field in Latin digits. */
+const latinDecimal = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[٫،,]/g, '.');
 
 function Savings({ points, tariff, setTariff, show }: { points: Point[]; tariff: Tariff; setTariff: (t: Tariff) => void; show: Show }) {
   const [buy, setBuy] = useState(String(tariff.buy));
@@ -835,10 +854,10 @@ function Savings({ points, tariff, setTariff, show }: { points: Point[]; tariff:
           <h2>التعرفة المستخدمة</h2>
           <p className={x.muted}>قيم افتراضية للتجربة، عدّلها لترى الفرق.</p>
           <Field label="سعر الشراء لكل ك.و.س (ر.س)">
-            <input className={s.input} type="number" step="0.01" dir="ltr" value={buy} onChange={(e) => setBuy(e.target.value)} />
+            <input className={s.input} inputMode="decimal" dir="ltr" value={buy} onChange={(e) => setBuy(latinDecimal(e.target.value))} />
           </Field>
           <Field label="رصيد التصدير لكل ك.و.س (ر.س)" error={error}>
-            <input className={s.input} type="number" step="0.01" dir="ltr" value={sell} onChange={(e) => setSell(e.target.value)} />
+            <input className={s.input} inputMode="decimal" dir="ltr" value={sell} onChange={(e) => setSell(latinDecimal(e.target.value))} />
           </Field>
           <button type="submit" className={s.btnPrimary} disabled={pending || !dirty}>{pending ? 'جارٍ الحساب…' : 'حدّث التعرفة'}</button>
         </form>

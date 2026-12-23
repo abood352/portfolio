@@ -400,8 +400,12 @@
   color: var(--bad);
   font-weight: 700;
 }
-.endsSoon span {
+.endsSoon span span {
   font-weight: 400;
+}
+.money {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
 }
 .copyBtn {
   display: flex;

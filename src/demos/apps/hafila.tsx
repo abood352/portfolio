@@ -345,7 +345,7 @@ function Live({ run, m, playing, absent, alertAt, setRun, toggle, restart, setAl
                 : run === 'am'
                   ? ended
                     ? 'في المدرسة'
-                    : 'ينتظر في الموقف'
+                    : `${c.girl ? 'تنتظر' : 'ينتظر'} في الموقف`
                   : passed
                     ? 'في المنزل'
                     : 'في المدرسة';
@@ -453,6 +453,8 @@ function AbsencePage({ list, onAdd, onAskCancel }: AbsenceProps) {
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
+  // The native date field follows the browser locale, so Latin digits are drawn over it until the user types.
+  const [typing, setTyping] = useState(false);
 
   const clash = kids.find((k) => list.some((a) => a.child === k && a.date === date && overlaps(a.scope, scope)));
   const errors = {
@@ -505,7 +507,14 @@ function AbsencePage({ list, onAdd, onAskCancel }: AbsenceProps) {
         </fieldset>
         <label className={s.field}>
           <span>يوم الغياب</span>
-          <input className={s.input} type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!errors.date} />
+          <span className={`${x.dateBox} ${date && !typing ? x.dateMasked : ''}`}>
+            <input className={s.input} type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} onKeyDown={() => setTyping(true)} onBlur={() => setTyping(false)} aria-invalid={tried && !!errors.date} />
+            {date && !typing && (
+              <span className={x.dateValue} aria-hidden="true">
+                <bdi dir="ltr">{date.split('-').reverse().join('/')}</bdi>
+              </span>
+            )}
+          </span>
         </label>
         {tried && errors.date && <p className={x.error} role="alert">{errors.date}</p>}
         <fieldset>

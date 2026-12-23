@@ -270,7 +270,15 @@ function GoalForm({ goal, saveGoal }: { goal: Goal; saveGoal: (g: Goal) => void 
       </label>
       <label className={s.field}>
         <span>موعد اختبارك</span>
-        <input className={s.input} type="date" value={date} min={addDays(todayIso(), 1)} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!dateError} />
+        {/* The native date text follows the browser locale, so Latin digits are drawn over it until the field is focused */}
+        <span className={x.dateBox}>
+          <input className={`${s.input} ${date ? x.dateInput : ''}`} type="date" value={date} min={addDays(todayIso(), 1)} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!dateError} />
+          {date && (
+            <span className={x.dateText} aria-hidden="true">
+              <bdi dir="ltr">{date.split('-').reverse().join('/')}</bdi>
+            </span>
+          )}
+        </span>
         {tried && dateError && <small className={x.error}>{dateError}</small>}
       </label>
       <button type="submit" className={s.btn} disabled={pending}>

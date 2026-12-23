@@ -313,6 +313,9 @@
   font: inherit;
   cursor: pointer;
 }
+/* fill an incomplete last row so the line colour does not show as a blank tile */
+.grid .slot:last-child:nth-child(3n + 1) { grid-column: span 3; }
+.grid:has(> .slot:last-child:nth-child(3n + 2))::after { content: ''; background: var(--turf); }
 .slot b { font-size: 14px; font-weight: 700; }
 .slot small { font-size: 11px; }
 .slot:disabled { cursor: not-allowed; }

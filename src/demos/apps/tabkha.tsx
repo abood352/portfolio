@@ -243,7 +243,8 @@ function qtyLabel(q: number, unit: string) {
   const r = Math.max(0.25, Math.round(q * 4) / 4);
   const whole = Math.floor(r);
   const frac = FRACTIONS[String(r - whole)] ?? '';
-  return `${whole || ''}${frac} ${unit}`;
+  // isolate the number so a mixed value like 1½ keeps its order inside RTL text
+  return `\u2066${whole || ''}${frac}\u2069 ${unit}`;
 }
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 const minutesLabel = (m: number) => arCount(m, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
@@ -521,7 +522,7 @@ function RecipeView({
       </div>
       <section className={x.panel}>
         <div className={x.panelHead}><h2>المقادير</h2><Stepper value={serves} set={setServes} label="عدد الأشخاص" /></div>
-        <ul className={x.ings}>{r.items.map(([k, q]) => ( <li key={k}><span>{ING[k].name}{pantry.includes(k) && <small>متوفر في مطبخك</small>}</span><b className={s.num}>{qtyLabel(q * factor, ING[k].unit)}</b></li> ))}</ul>
+        <ul className={x.ings}>{r.items.map(([k, q]) => ( <li key={k}><span>{ING[k].name}{pantry.includes(k) && <small>متوفر في مطبخك</small>}</span><b>{qtyLabel(q * factor, ING[k].unit)}</b></li> ))}</ul>
       </section>
       <h2 className={x.sectionTitle}>الخطوات</h2>
       <ol className={x.steps}>{r.steps.map((step, i) => ( <li key={step.text} className={x.step}><span className={x.stepNo}>{i + 1}</span><p>{step.text}</p><TimerChip recipe={r} index={i} timers={timers} /></li> ))}</ol>
@@ -702,7 +703,7 @@ function Shop({ needs, pantry, checked, href, go, onCheck, onAdd, onDrop, onStoc
             <ul className={x.checks}>
               {rows.map((n) => (
                 <li key={n.key}>
-                  <label><input type="checkbox" checked={checked.includes(n.key)} onChange={() => onCheck(n.key)} /><span><strong>{n.name}</strong><small>{n.from}</small></span>{n.amount && <b className={s.num}>{n.amount}</b>}</label>
+                  <label><input type="checkbox" checked={checked.includes(n.key)} onChange={() => onCheck(n.key)} /><span><strong>{n.name}</strong><small>{n.from}</small></span>{n.amount && <b>{n.amount}</b>}</label>
                   {n.extra && (
                     <button type="button" className={x.iconBtn} onClick={() => onDrop(n.key)} aria-label={`احذف ${n.name}`}><Icon name="x" size={18} /></button>
                   )}

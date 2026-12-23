@@ -84,17 +84,17 @@ const templates: Template[] = [
     make: () => ({
       name: 'دعم متجر نسمة للعطور',
       nodes: [
-        node('message', 'welcome', 'الترحيب', 'أهلاً بك في متجر نسمة. أنا مجيب، مساعدك الآلي.', 390, 24, { next: 'menu' }),
-        node('question', 'menu', 'القائمة الرئيسية', 'كيف أقدر أخدمك اليوم؟', 390, 184, { options: opts(['تتبع طلبي', 'track'], ['إرجاع منتج', 'when'], ['موظف', 'hours']) }),
-        node('message', 'track', 'حالة الطلب', 'طلبك خرج للتوصيل ويصل خلال يومين إلى الرياض.', 80, 350, { next: 'helped' }),
-        node('question', 'helped', 'هل أفادك الرد؟', 'هل وصلتك المعلومة التي تحتاجها؟', 80, 510, { options: opts(['نعم', 'bye'], ['لا', 'hours']) }),
-        node('message', 'bye', 'الختام', 'يسعدنا خدمتك. يومك سعيد.', 80, 680),
-        node('question', 'when', 'مدة الاستلام', 'متى استلمت الطلب؟', 390, 350, { options: opts(['خلال 7 أيام', 'returns'], ['قبل ذلك', 'policy']) }),
-        node('handoff', 'returns', 'فريق المرتجعات', 'أحولك الآن لفريق المرتجعات لترتيب الاستلام.', 390, 510, { team: 'المرتجعات' }),
-        node('message', 'policy', 'انتهاء المهلة', 'انتهت مهلة الإرجاع وهي 7 أيام من الاستلام.', 390, 680),
-        node('condition', 'hours', 'أوقات العمل', 'التحقق من أوقات العمل', 700, 350, { field: 'hours', next: 'agent', no: 'later' }),
-        node('handoff', 'agent', 'خدمة العملاء', 'لحظات وينضم إليك أحد موظفينا.', 700, 510),
-        node('message', 'later', 'خارج الدوام', 'فريقنا متاح من 9 صباحاً إلى 6 مساءً. اكتب لنا غداً.', 700, 680),
+        node('message', 'welcome', 'الترحيب', 'أهلاً بك في متجر نسمة. أنا مجيب، مساعدك الآلي.', 388, 24, { next: 'menu' }),
+        node('question', 'menu', 'القائمة الرئيسية', 'كيف أقدر أخدمك اليوم؟', 388, 184, { options: opts(['تتبع طلبي', 'track'], ['إرجاع منتج', 'when'], ['موظف', 'hours']) }),
+        node('message', 'track', 'حالة الطلب', 'طلبك خرج للتوصيل ويصل خلال يومين إلى الرياض.', 760, 350, { next: 'helped' }),
+        node('question', 'helped', 'هل أفادك الرد؟', 'هل وصلتك المعلومة التي تحتاجها؟', 760, 510, { options: opts(['نعم', 'bye'], ['لا', 'hours']) }),
+        node('message', 'bye', 'الختام', 'يسعدنا خدمتك. يومك سعيد.', 760, 680),
+        node('question', 'when', 'مدة الاستلام', 'متى استلمت الطلب؟', 388, 350, { options: opts(['خلال 7 أيام', 'returns'], ['قبل ذلك', 'policy']) }),
+        node('handoff', 'returns', 'فريق المرتجعات', 'أحولك الآن لفريق المرتجعات لترتيب الاستلام.', 512, 510, { team: 'المرتجعات' }),
+        node('message', 'policy', 'انتهاء المهلة', 'انتهت مهلة الإرجاع وهي 7 أيام من الاستلام.', 264, 510),
+        node('condition', 'hours', 'أوقات العمل', 'التحقق من أوقات العمل', 124, 680, { field: 'hours', next: 'agent', no: 'later' }),
+        node('handoff', 'agent', 'خدمة العملاء', 'لحظات وينضم إليك أحد موظفينا.', 264, 840),
+        node('message', 'later', 'خارج الدوام', 'فريقنا متاح من 9 صباحاً إلى 6 مساءً. اكتب لنا غداً.', 16, 840),
       ],
     }),
   },
@@ -108,9 +108,9 @@ const templates: Template[] = [
       nodes: [
         node('message', 'welcome', 'الترحيب', 'حياك الله في صالون رواق.', 390, 24, { next: 'service' }),
         node('question', 'service', 'اختيار الخدمة', 'أي خدمة تريد حجزها؟', 390, 184, { options: opts(['قص شعر', 'time'], ['عناية بالبشرة', 'time'], ['الأسعار', 'prices']) }),
-        node('question', 'time', 'الوقت المناسب', 'أي فترة تناسبك؟', 250, 350, { options: opts(['صباحاً', 'book'], ['مساءً', 'book']) }),
-        node('message', 'prices', 'الأسعار', 'قص الشعر 60 ر.س، العناية بالبشرة 180 ر.س شاملة الضريبة.', 600, 350, { next: 'service' }),
-        node('handoff', 'book', 'تأكيد الحجز', 'سيؤكد لك موظف الحجوزات الموعد.', 250, 520, { team: 'الحجوزات' }),
+        node('question', 'time', 'الوقت المناسب', 'أي فترة تناسبك؟', 530, 350, { options: opts(['صباحاً', 'book'], ['مساءً', 'book']) }),
+        node('message', 'prices', 'الأسعار', 'قص الشعر 60 ر.س، العناية بالبشرة 180 ر.س شاملة الضريبة.', 180, 350, { next: 'service' }),
+        node('handoff', 'book', 'تأكيد الحجز', 'سيؤكد لك موظف الحجوزات الموعد.', 530, 520, { team: 'الحجوزات' }),
       ],
     }),
   },
@@ -124,8 +124,8 @@ const templates: Template[] = [
       nodes: [
         node('question', 'guests', 'عدد الضيوف', 'أهلاً بك في مطعم السدرة. كم عدد الضيوف؟', 390, 24, { options: opts(['2 إلى 5', 'size'], ['6 فأكثر', 'size']) }),
         node('condition', 'size', 'مجموعة كبيرة؟', 'التحقق من اختيار العميل', 390, 200, { field: 'choice', value: '6 فأكثر', next: 'events', no: 'done' }),
-        node('handoff', 'events', 'منسق المناسبات', 'سيتواصل معك منسق المناسبات لترتيب القاعة.', 210, 370, { team: 'المبيعات' }),
-        node('message', 'done', 'تم الحجز', 'سجلنا طلبك، وستصلك رسالة التأكيد.', 570, 370),
+        node('handoff', 'events', 'منسق المناسبات', 'سيتواصل معك منسق المناسبات لترتيب القاعة.', 570, 370, { team: 'المبيعات' }),
+        node('message', 'done', 'تم الحجز', 'سجلنا طلبك، وستصلك رسالة التأكيد.', 210, 370),
       ],
     }),
   },
@@ -139,8 +139,8 @@ const templates: Template[] = [
       nodes: [
         node('question', 'type', 'نوع العقار', 'أهلاً بك. ماذا تبحث عنه؟', 390, 24, { options: opts(['شقة', 'city'], ['فيلا', 'city']) }),
         node('question', 'city', 'المدينة', 'في أي مدينة؟', 390, 200, { options: opts(['الرياض', 'sales'], ['جدة', 'sales'], ['غير ذلك', 'sorry']) }),
-        node('handoff', 'sales', 'مستشار المبيعات', 'سيتابع معك مستشار المبيعات خلال اليوم.', 230, 380, { team: 'المبيعات' }),
-        node('message', 'sorry', 'خارج التغطية', 'نعمل حالياً في الرياض وجدة فقط.', 560, 380),
+        node('handoff', 'sales', 'مستشار المبيعات', 'سيتابع معك مستشار المبيعات خلال اليوم.', 550, 380, { team: 'المبيعات' }),
+        node('message', 'sorry', 'خارج التغطية', 'نعمل حالياً في الرياض وجدة فقط.', 220, 380),
       ],
     }),
   },
@@ -239,6 +239,20 @@ function statsFor(flow: Flow, liveData: Live) {
 const NW = 220;
 const NH = 108;
 
+// first branch leaves from the right, matching the reading direction
+const portX = (n: FlowNode, i: number, total: number) => n.x + (NW * (total - i)) / (total + 1);
+
+function wirePath(nodes: FlowNode[], n: FlowNode, t: FlowNode, sx: number) {
+  const sy = n.y + NH;
+  const tx = t.x + NW / 2;
+  const ty = t.y - 3;
+  const lane = sy + 56;
+  const curve = (end: number, bend: number) => `M${sx} ${sy} C${sx} ${sy + bend} ${tx} ${end - bend} ${tx} ${end}`;
+  // a skip-level wire turns in the first gap and drops straight down, when that column is free
+  const drop = ty - sy > NH + 56 && !nodes.some((q) => q !== t && q !== n && tx > q.x - 12 && tx < q.x + NW + 12 && q.y < ty && q.y + NH > lane);
+  return drop ? `${curve(lane, 36)} V${ty}` : curve(ty, Math.max(48, Math.abs(ty - sy) / 2));
+}
+
 function Canvas({
   flow,
   selected,
@@ -299,15 +313,12 @@ function Canvas({
             return out.map((o, i) => {
               const t = nodes.find((q) => q.id === o.to);
               if (!t) return null;
-              const sx = n.x + (NW * (i + 1)) / (out.length + 1);
+              const sx = portX(n, i, out.length);
               const sy = n.y + NH;
-              const tx = t.x + NW / 2;
-              const ty = t.y - 3;
-              const bend = Math.max(48, Math.abs(ty - sy) / 2);
               const on = lit.has(n.id) && lit.has(t.id);
               return (
                 <g key={`${n.id}-${i}`} className={on ? x.wireOn : x.wire}>
-                  <path d={`M${sx} ${sy} C${sx} ${sy + bend} ${tx} ${ty - bend} ${tx} ${ty}`} markerEnd="url(#mujib-arrow)" />
+                  <path d={wirePath(nodes, n, t, sx)} markerEnd="url(#mujib-arrow)" />
                   <circle cx={sx} cy={sy} r="4" />
                   {o.label && (<text x={sx} y={sy + 20} textAnchor="middle">{o.label}</text>)}
                 </g>
@@ -821,17 +832,21 @@ export default function Mujib() {
         <ul className={x.templates}>
           {found.map((t) => {
             const f = t.make();
+            const left = Math.min(...f.nodes.map((n) => n.x)) - 20;
+            const top = Math.min(...f.nodes.map((n) => n.y)) - 20;
+            const wide = Math.max(...f.nodes.map((n) => n.x + NW)) + 20 - left;
+            const tall = Math.max(...f.nodes.map((n) => n.y + NH)) + 20 - top;
             return (
               <li key={t.id} className={x.template}>
-                <svg viewBox="0 0 900 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`شكل المسار: ${f.nodes.length} عقد`}>
+                <svg viewBox={`${left} ${top} ${wide} ${tall}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`شكل المسار: ${f.nodes.length} عقد`}>
                   {f.nodes.flatMap((n) =>
-                    outputs(n).map((o, i) => {
+                    outputs(n).map((o, i, out) => {
                       const to = f.nodes.find((q) => q.id === o.to);
-                      return to ? <line key={`${n.id}${i}`} x1={n.x + NW / 2} y1={n.y + 50} x2={to.x + NW / 2} y2={to.y + 50} /> : null;
+                      return to ? <path key={`${n.id}${i}`} d={to.y > n.y ? wirePath(f.nodes, n, to, portX(n, i, out.length)) : `M${n.x + NW / 2} ${n.y + NH / 2} L${to.x + NW / 2} ${to.y + NH / 2}`} /> : null;
                     }),
                   )}
                   {f.nodes.map((n) => (
-                    <rect key={n.id} className={x[n.type]} x={n.x} y={n.y} width={NW} height="90" rx="22" />
+                    <rect key={n.id} className={x[n.type]} x={n.x} y={n.y} width={NW} height={NH} rx="22" />
                   ))}
                 </svg>
                 <div className={s.spread}><h2>{t.title}</h2><Tag t="info">{t.tag}</Tag></div>
@@ -942,7 +957,7 @@ export default function Mujib() {
         </div>
       </header>
       <main className={x.main}>
-        <h1 className={page === 'build' ? x.flowTitle : x.pageTitle}>{page === 'build' || page === 'test' ? flow.name || 'مسار بلا اسم' : page === 'analytics' ? 'أين يغادر العملاء؟' : page === 'templates' ? 'ابدأ من قالب' : 'صندوق التحويلات'}</h1>
+        <h1 className={page === 'build' || page === 'test' ? x.flowTitle : x.pageTitle}>{page === 'build' || page === 'test' ? flow.name || 'مسار بلا اسم' : page === 'analytics' ? 'أين يغادر العملاء؟' : page === 'templates' ? 'ابدأ من قالب' : 'صندوق التحويلات'}</h1>
         {page === 'build' && renderBuild()}
         {page === 'test' && <Tester flow={flow} onCount={count} onHandoff={addHandoff} href={href('inbox', handoffs[0]?.id)} go={() => go('inbox', handoffs[0]?.id)} />}
         {page === 'analytics' && renderAnalytics()}

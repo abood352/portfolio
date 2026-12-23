@@ -208,6 +208,10 @@ function Weaving({ id, weave, hex }: { id: string; weave: Weave; hex: string }) 
     </pattern>
   );
 }
+const isDark = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 128;
+};
 const CUFF_END = 'M34 214 58 220 54 236 30 230Z';
 const CUFF_WIDE = 'M37 202 61 208 54 237 29 231Z';
 
@@ -237,7 +241,7 @@ function Garment({ cut, fabric, color, view = 'full', length = 148, label }: { c
     <svg viewBox="0 0 240 400" className={x.garment} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <defs><Weaving id={id} weave={f.weave} hex={hex} /></defs>
       <g className={`${x.zoom} ${cut.gold ? x.goldStitch : ''}`} style={{ transform }}>
-        <g className={x.cloth}>
+        <g className={`${x.cloth} ${isDark(hex) ? x.darkCloth : ''}`}>
           <Sleeve cuff={cut.cuff} fill={fill} />
           <g transform="translate(240 0) scale(-1 1)"><Sleeve cuff={cut.cuff} fill={fill} /></g>
           <path d={`M70 54 104 42Q120 50 136 42L170 54 160 120 ${184} ${hem}Q120 ${hem + 12} 56 ${hem}L80 120Z`} fill={fill} />

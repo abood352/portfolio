@@ -240,6 +240,7 @@
   color: var(--text-muted);
   font-size: 0.88rem;
 }
+.keep { white-space: nowrap; }
 .trace {
   display: block;
   width: 100%;

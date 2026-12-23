@@ -702,6 +702,8 @@ function Saved({ ctx, alerts, toggleAlert, removeAlert, openAlert }: {
 }
 
 /* ───────── profile ───────── */
+// Accepts Arabic-Indic keyboard input but always stores and shows Latin digits.
+const toNumber = (v: string) => Number(v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/\D/g, ''));
 function ProfileForm({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
   const [draft, setDraft] = useState(profile);
   const [tried, setTried] = useState(false);
@@ -769,12 +771,12 @@ function ProfileForm({ profile, save }: { profile: Profile; save: (p: Profile) =
           <div className={x.pair}>
             <label className={s.field}>
               <span>سنوات الخبرة</span>
-              <input className={s.input} type="number" min={0} max={40} value={draft.years} onChange={(e) => set({ years: Number(e.target.value) })} />
+              <input className={s.input} type="text" inputMode="numeric" maxLength={2} value={draft.years} onChange={(e) => set({ years: toNumber(e.target.value) })} />
               {err('years')}
             </label>
             <label className={s.field}>
               <span>الراتب المتوقع (ر.س)</span>
-              <input className={s.input} type="number" min={0} step={500} value={draft.salary} onChange={(e) => set({ salary: Number(e.target.value) })} />
+              <input className={s.input} type="text" inputMode="numeric" maxLength={6} value={draft.salary} onChange={(e) => set({ salary: toNumber(e.target.value) })} />
               {err('salary')}
             </label>
           </div>

@@ -562,8 +562,13 @@
   border-style: dashed;
   background: var(--bg);
   color: var(--text-muted);
-  text-decoration: line-through;
   cursor: not-allowed;
+}
+.slots button:disabled span {
+  text-decoration: line-through;
+}
+.slots small {
+  font-size: 0.8rem;
 }
 .tickets {
   display: flex;

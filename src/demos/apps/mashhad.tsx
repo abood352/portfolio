@@ -129,6 +129,9 @@ const SEED_PROFILES: Profile[] = [
   { id: 'kids', name: 'الصغار', kids: true, hue: 40 },
 ];
 
+/** الحرف الأول من الاسم دون «ال» التعريف، حتى لا يظهر الألف وحده */
+const initial = (name: string) => name.replace(/^ال(?=.{3})/, '')[0];
+
 /** مفتاح الحلقة: `<show>.<season>.<episode>` */
 interface Watch {
   pos: number;
@@ -276,7 +279,7 @@ function Profiles({
           <li key={p.id}>
             <button type="button" className={x.face} onClick={() => onPick(p)} style={{ '--h': p.hue } as CSSProperties}>
               <span className={x.avatarBig} aria-hidden="true">
-                {p.name[0]}
+                {initial(p.name)}
               </span>
               <strong>{p.name}</strong>
               <small>{p.kids ? 'محتوى للأطفال فقط' : 'كل المحتوى'}</small>
@@ -661,23 +664,25 @@ function Player({ ep, start, save, nav }: { ep: Episode; start: number; save: (p
           <span className={s.num}>{clock(duration)}</span>
         </div>
         <div className={x.buttons}>
-          <button type="button" className={x.iconBtn} onClick={() => seek(pos - 10)} aria-label="رجوع 10 ثوانٍ">
-            <span className={s.num}>-10</span>
-          </button>
-          <button
-            type="button"
-            className={`${x.iconBtn} ${x.mainBtn}`}
-            onClick={() => {
-              if (ended) setPos(0);
-              setPlaying(ended ? true : !playing);
-            }}
-            aria-label={running ? 'إيقاف مؤقت' : 'تشغيل'}
-          >
-            <Icon name={running ? 'pause' : 'play'} size={24} />
-          </button>
-          <button type="button" className={x.iconBtn} onClick={() => seek(pos + 10)} aria-label="تقديم 10 ثوانٍ">
-            <span className={s.num}>+10</span>
-          </button>
+          <div className={x.transport} dir="ltr">
+            <button type="button" className={x.iconBtn} onClick={() => seek(pos - 10)} aria-label="رجوع 10 ثوانٍ">
+              <span className={s.num}>-10</span>
+            </button>
+            <button
+              type="button"
+              className={`${x.iconBtn} ${x.mainBtn}`}
+              onClick={() => {
+                if (ended) setPos(0);
+                setPlaying(ended ? true : !playing);
+              }}
+              aria-label={running ? 'إيقاف مؤقت' : 'تشغيل'}
+            >
+              <Icon name={running ? 'pause' : 'play'} size={24} />
+            </button>
+            <button type="button" className={x.iconBtn} onClick={() => seek(pos + 10)} aria-label="تقديم 10 ثوانٍ">
+              <span className={s.num}>+10</span>
+            </button>
+          </div>
           <span className={x.spacer} />
           <button type="button" className={x.chip} aria-pressed={subs} onClick={() => setSubs((v) => !v)}>
             <Icon name="message" /> {subs ? 'الترجمة تعمل' : 'الترجمة متوقفة'}
@@ -947,7 +952,7 @@ export default function Mashhad() {
           </label>
           <Link to={href('profiles')} go={() => go('profiles')} className={x.who}>
             <span className={x.avatar} style={{ '--h': profile.hue } as CSSProperties} aria-hidden="true">
-              {profile.name[0]}
+              {initial(profile.name)}
             </span>
             <span className={x.whoName}>{profile.name}</span>
             <span className={x.srOnly}>تبديل الملف</span>

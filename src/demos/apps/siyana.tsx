@@ -3,7 +3,7 @@ import '@fontsource/cairo/600.css';
 import '@fontsource/cairo/700.css';
 import '@fontsource/reem-kufi/700.css';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { Empty, gDate, timeLabel, usePending } from '../gulf';
+import { arCount, Empty, gDate, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
 import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
 import { Dialog, Link, s, Toast } from '../ui';
@@ -139,7 +139,7 @@ function span(ms: number) {
   const h = Math.floor((total % 86400) / 3600);
   const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
   const sec = String(total % 60).padStart(2, '0');
-  return d > 0 ? `${d}ي ${h}:${m}:${sec}` : `${h}:${m}:${sec}`;
+  return { days: d > 0 ? arCount(d, 'يوم واحد', 'يومان', 'أيام', 'يوماً') : '', clock: `${h}:${m}:${sec}` };
 }
 
 function sla(o: Order, now: number) {
@@ -163,7 +163,10 @@ function SlaChip({ order, now, big }: { order: Order; now: number; big?: boolean
       </span>
       <span className={x.chipText}>
         <small>{v.label}</small>
-        <b className={s.num}>{v.time}</b>
+        <b>
+          {v.time.days && `${v.time.days} `}
+          <bdi dir="ltr">{v.time.clock}</bdi>
+        </b>
       </span>
     </span>
   );
@@ -255,13 +258,15 @@ function Board({ orders, now, go, href, onNew, onAssign }: { orders: Order[]; no
     .slice(0, 3);
   const shown = orders.filter((o) => (pr === 'all' || o.priority === pr) && `${o.id} ${o.title} ${assetOf(o.asset)?.name} ${techName(o.tech)}`.toLowerCase().includes(q.trim().toLowerCase()));
   const late = orders.filter((o) => o.status !== 'done' && dueAt(o) < now).length;
+  const openCount = orders.filter((o) => o.status !== 'done').length;
   return (
     <>
       <div className={x.head}>
         <div>
           <h1>أوامر العمل</h1>
           <p>
-            <span className={s.num}>{orders.filter((o) => o.status !== 'done').length}</span> أوامر مفتوحة، منها <span className={s.num}>{late}</span> تجاوزت المهلة
+            {openCount === 0 ? 'لا أوامر مفتوحة' : arCount(openCount, 'أمر مفتوح واحد', 'أمران مفتوحان', 'أوامر مفتوحة', 'أمراً مفتوحاً')}
+            {late > 0 && `، منها ${arCount(late, 'أمر واحد تجاوز المهلة', 'أمران تجاوزا المهلة', 'أوامر تجاوزت المهلة', 'أمراً تجاوز المهلة')}`}
           </p>
         </div>
         <button type="button" className={s.btnPrimary} onClick={onNew}>
@@ -735,7 +740,7 @@ function Assets({ id, orders, plans, stock, now, go, href, onReport }: { id: str
               </div>
               <p className={`${x.state} ${open ? x.stateBad : ''}`}>
                 <Icon name={open ? 'alert' : 'check'} size={18} />
-                {open ? `عليه ${open} من الأوامر المفتوحة` : 'لا أعطال مفتوحة'}
+                {open ? `عليه ${arCount(open, 'أمر مفتوح واحد', 'أمران مفتوحان', 'أوامر مفتوحة', 'أمراً مفتوحاً')}` : 'لا أعطال مفتوحة'}
               </p>
               {plans.filter((p) => p.asset === chosen.id).map((p) => (
                 <p key={p.id} className={x.who}>
@@ -803,7 +808,7 @@ function Tech({ orders, now, stock, act, go, href }: { orders: Order[]; now: num
         <div className={x.phoneHead}>
           <strong>{techName(me)}</strong>
           <small>
-            <span className={s.num}>{mine.length}</span> مهام مفتوحة، <span className={s.num}>{doneCount}</span> منجزة
+            {mine.length === 0 ? 'لا مهام مفتوحة' : arCount(mine.length, 'مهمة واحدة مفتوحة', 'مهمتان مفتوحتان', 'مهام مفتوحة', 'مهمة مفتوحة')}، <span className={s.num}>{doneCount}</span> منجزة
           </small>
         </div>
         {mine.length === 0 && <Empty icon="check" title="لا مهام مفتوحة" hint="أسند أمراً إلى هذا الفني من لوحة الأوامر." />}

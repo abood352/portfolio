@@ -7,7 +7,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import x from './jiwar.module.css';
 import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
 import { Dialog, Link, Toast, s } from '../ui';
 
 const PAGES = ['home', 'passes', 'book', 'fees', 'requests'] as const;
@@ -103,6 +103,14 @@ const POLLS = [
 
 /* ───────── helpers ───────── */
 const nowMinutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
+/** calendar dates in the device's time zone, matching how localMs() reads them */
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const todayIso = () => isoDate(new Date());
+function addDays(iso: string, days: number) {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
+}
 const localMs = (iso: string, minutes: number) => new Date(`${iso}T00:00:00`).getTime() + minutes * 60_000;
 const passEnd = (p: Pass) => localMs(p.date, p.from + p.hours * 60);
 

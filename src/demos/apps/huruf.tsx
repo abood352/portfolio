@@ -4,7 +4,7 @@ import '@fontsource/baloo-bhaijaan-2/700.css';
 import '@fontsource/baloo-bhaijaan-2/800.css';
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import x from './huruf.module.css';
-import { PhoneStage, TabBar, gDate, usePending } from '../gulf';
+import { PhoneStage, TabBar, arCount, gDate, usePending } from '../gulf';
 import { Icon } from '../icons';
 import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
 import { Dialog, Link, Toast, s } from '../ui';
@@ -81,11 +81,13 @@ const eye = (cx: number, cy: number) => <circle cx={cx} cy={cy} r="3.2" fill={IN
 const ART: Record<string, ReactNode> = {
   alef: (
     <>
-      <ellipse cx="38" cy="28" rx="9" ry="24" fill="#fff" transform="rotate(-12 38 28)" />
-      <ellipse cx="62" cy="28" rx="9" ry="24" fill="#fff" transform="rotate(12 62 28)" />
+      <g fill="#fff" stroke="#7b95a8" strokeWidth="2.5">
+        <ellipse cx="38" cy="28" rx="9" ry="24" transform="rotate(-12 38 28)" />
+        <ellipse cx="62" cy="28" rx="9" ry="24" transform="rotate(12 62 28)" />
+      </g>
       <ellipse cx="38" cy="28" rx="4" ry="16" fill="#ffb3b8" transform="rotate(-12 38 28)" />
       <ellipse cx="62" cy="28" rx="4" ry="16" fill="#ffb3b8" transform="rotate(12 62 28)" />
-      <circle cx="50" cy="65" r="28" fill="#fff" />
+      <circle cx="50" cy="65" r="28" fill="#fff" stroke="#7b95a8" strokeWidth="2.5" />
       {eye(40, 60)}
       {eye(60, 60)}
       <path d="M46 71h8l-4 5Z" fill="#ff7b86" />
@@ -441,12 +443,18 @@ interface Nav {
 }
 type Add = (e: Omit<Entry, 'id' | 'date'>) => void;
 
+/** Star total with Arabic agreement; 1 and 2 are words without a digit. */
+function StarCount({ n, num: Num = 'span' }: { n: number; num?: 'span' | 'b' }) {
+  const text = arCount(n, 'نجمة واحدة', 'نجمتان', 'نجوم', 'نجمة');
+  if (n === 1 || n === 2) return <span>{text}</span>;
+  return <><Num className={s.num}>{n}</Num> <span>{text.slice(String(n).length + 1)}</span></>;
+}
+
 function Score({ total, nav }: { total: number; nav: Nav }) {
   return (
     <Link to={nav.href('stickers')} go={() => nav.go('stickers')} className={x.score}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} /></svg>
-      <b className={s.num}>{total}</b>
-      <span>نجمة</span>
+      <StarCount n={total} num="b" />
     </Link>
   );
 }
@@ -663,7 +671,7 @@ function Stickers({ total, scene, setScene, nav }: { total: number; scene: strin
 
   return (
     <div className={x.page}>
-      <header className={x.head}><div><h1>ملصقاتي</h1><p>جمعت <span className={s.num}>{total}</span> نجمة</p></div></header>
+      <header className={x.head}><div><h1>ملصقاتي</h1><p>جمعت <StarCount n={total} /></p></div></header>
 
       <div className={x.scene} role="group" aria-label="لوحتي">
         {placed.length === 0 && <p>لوحتك فارغة. المس ملصقاً مفتوحاً لتلصقه هنا.</p>}

@@ -264,8 +264,8 @@
   text-align: center;
   line-height: 1.4;
   /* perforated edge */
-  -webkit-mask: radial-gradient(5px, transparent 97%, #000) -6px -6px / 12px 12px round;
-  mask: radial-gradient(5px, transparent 97%, #000) -6px -6px / 12px 12px round;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, radial-gradient(5px, transparent 97%, #000) -6px -6px / 12px 12px round;
+  mask: linear-gradient(#000 0 0) content-box, radial-gradient(5px, transparent 97%, #000) -6px -6px / 12px 12px round;
 }
 .stamp small {
   font-size: 0.7rem;
@@ -328,7 +328,7 @@
   align-items: center;
   gap: 5px;
 }
-.meet {
+.theme .meet {
   display: flex;
   gap: 10px;
   padding: 12px;

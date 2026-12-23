@@ -653,7 +653,7 @@ function Profile({ member, card, go, href, remove }: { member: Member; card: Car
             </div>
             <div>
               <dt>مكافآت صُرفت</dt>
-              <dd className={s.num}>{redeemed}</dd>
+              <dd><span className={s.num}>{redeemed}</span></dd>
             </div>
             <div>
               <dt>عضو منذ</dt>
@@ -793,11 +793,11 @@ function Campaigns({ list, setList, show }: { list: Campaign[]; setList: (l: Cam
           <div className={x.pair}>
             <label className={s.field}>
               <span>تبدأ</span>
-              <input className={s.input} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+              <input className={s.input} type="date" lang="en-GB" value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
             <label className={s.field}>
               <span>تنتهي</span>
-              <input className={s.input} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <input className={s.input} type="date" lang="en-GB" value={end} onChange={(e) => setEnd(e.target.value)} />
             </label>
           </div>
           {errs.end && <em className={x.err}>{errs.end}</em>}

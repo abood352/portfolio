@@ -718,11 +718,15 @@ function Stats({ branch, go, href }: { branch: Branch; go: Go; href: Href }) {
           </div>
           <div>
             <dt>خدمات مكتملة</dt>
-            <dd className={s.num}>{count('done')}</dd>
+            <dd>
+              <span className={s.num}>{count('done')}</span>
+            </dd>
           </div>
           <div>
             <dt>لم يحضروا</dt>
-            <dd className={s.num}>{count('noshow')}</dd>
+            <dd>
+              <span className={s.num}>{count('noshow')}</span>
+            </dd>
           </div>
         </dl>
       </section>

@@ -314,6 +314,26 @@
   color: var(--bad);
   font-weight: 600;
 }
+.goalForm .dateBox {
+  position: relative;
+  display: flex;
+  font-size: inherit;
+  color: var(--text-strong);
+  font-weight: inherit;
+}
+.dateText {
+  display: none;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  align-items: center;
+  pointer-events: none;
+}
+/* Only where the native text can be hidden, otherwise the two would overlap */
+@supports selector(::-webkit-datetime-edit) {
+  .dateInput:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+  .dateInput:not(:focus) + .dateText { display: flex; }
+}
 .history li + li { border-block-start: 1px solid var(--border); }
 .history { background: var(--surface); border-radius: var(--radius-md); }
 .history a {

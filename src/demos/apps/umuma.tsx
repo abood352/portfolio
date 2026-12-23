@@ -2,7 +2,7 @@ import '@fontsource/baloo-bhaijaan-2/400.css';
 import '@fontsource/baloo-bhaijaan-2/600.css';
 import '@fontsource/baloo-bhaijaan-2/700.css';
 import '@fontsource/el-messiri/700.css';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import x from './umuma.module.css';
 import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, hijri, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
@@ -387,6 +387,32 @@ function Week({ week, current, href, go }: { week: number; current: number; href
   );
 }
 
+/** Native date/time picker with the value drawn over it in Latin digits (the native text follows the browser locale). */
+function PickerField({ value, ...props }: InputHTMLAttributes<HTMLInputElement> & { type: 'date' | 'time'; value: string }) {
+  const shown = !value
+    ? props.type === 'date' ? 'اختاري التاريخ' : 'حددي الوقت'
+    : props.type === 'date'
+      ? gDate(value, { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : timeLabel(Number(value.slice(0, 2)) * 60 + Number(value.slice(3)));
+  return (
+    <div className={x.picker}>
+      <input
+        {...props}
+        className={`${s.input} ${x.pickerInput}`}
+        value={value}
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker();
+          } catch {
+            /* unsupported: the native control still works */
+          }
+        }}
+      />
+      <span className={x.pickerValue} aria-hidden="true">{shown}</span>
+    </div>
+  );
+}
+
 /* ───────── care ───────── */
 function ApptForm({ onSave }: { onSave: (a: Appt) => void }) {
   const [title, setTitle] = useState('');
@@ -423,12 +449,12 @@ function ApptForm({ onSave }: { onSave: (a: Appt) => void }) {
       <div className={x.duo}>
         <label className={s.field}>
           <span>التاريخ</span>
-          <input className={s.input} type="date" min={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!errors.date} />
+          <PickerField type="date" min={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!errors.date} />
           {err('date')}
         </label>
         <label className={s.field}>
           <span>الوقت</span>
-          <input className={s.input} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-invalid={tried && !!errors.time} />
+          <PickerField type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-invalid={tried && !!errors.time} />
           {err('time')}
         </label>
       </div>
@@ -787,7 +813,7 @@ function Setup({ due, onSave }: { due: string; onSave: (due: string) => void }) 
       <form className={`${x.card} ${x.form}`} onSubmit={submit} noValidate>
         <label className={s.field}>
           <span>{mode === 'due' ? 'الموعد المتوقع للولادة' : 'أول يوم من آخر دورة'}</span>
-          <input className={s.input} type="date" min={min} max={max} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!error} />
+          <PickerField type="date" min={min} max={max} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!error} />
           {error && <em className={x.error}>{error}</em>}
         </label>
         {valid && (

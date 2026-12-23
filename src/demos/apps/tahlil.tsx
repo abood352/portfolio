@@ -90,7 +90,7 @@ interface Pack {
 const PACKS: Pack[] = [
   { id: 'yearly', name: 'الفحص السنوي', price: 320, tests: ['cbc', 'glucose', 'lipid', 'kidney', 'liver'], about: 'نظرة عامة مرة في السنة.' },
   { id: 'energy', name: 'باقة التعب والخمول', price: 330, tests: ['cbc', 'vitd', 'b12', 'iron', 'thyroid'], about: 'فيتامينات وحديد ودرقية.' },
-  { id: 'sugar', name: 'متابعة السكر', price: 190, tests: ['glucose', 'a1c', 'kidney'], about: 'للمتابعة الدورية.' },
+  { id: 'sugar', name: 'متابعة السكر', price: 150, tests: ['glucose', 'a1c', 'kidney'], about: 'للمتابعة الدورية.' },
 ];
 
 const testById = new Map(TESTS.map((t) => [t.id, t]));
@@ -328,7 +328,7 @@ function TestsPage({ cart, toggle, open, visit, href, go }: { cart: string[]; to
                   <li key={p.id} className={x.pack}>
                     <div className={x.packTop}><Tubes tests={inside} /><div><h2>{p.name}</h2><p>{p.about}</p></div></div>
                     <p className={x.inside}>{inside.map((i) => i.name).join('، ')}</p>
-                    <div className={x.foot}><span><strong>{money(p.price)}</strong><small>توفير {money(save)}</small></span>{addButton(p.id)}</div>
+                    <div className={x.foot}><span><strong>{money(p.price)}</strong>{save > 0 && <small>توفير {money(save)}</small>}</span>{addButton(p.id)}</div>
                   </li>
                 );
               })

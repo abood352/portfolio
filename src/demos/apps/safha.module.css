@@ -314,6 +314,13 @@
   color: inherit;
   font-family: var(--p-head);
 }
+/* Reem Kufi merges its letters at small sizes, so card headings stay on the app font. */
+.pSection :is(.pFeature, .pPlan) h3 {
+  font-family: var(--app-font);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
 .pHero {
   display: flex;
   flex-direction: column;
@@ -458,7 +465,6 @@
   background: none;
 }
 .range {
-  direction: ltr;
   width: 100%;
   min-height: 32px;
   accent-color: var(--accent);

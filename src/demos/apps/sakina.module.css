@@ -656,7 +656,7 @@
 }
 .factors li {
   display: grid;
-  grid-template-columns: 6em 1fr auto;
+  grid-template-columns: 6em 1fr 6em;
   align-items: center;
   gap: 10px;
   padding-block: 7px;

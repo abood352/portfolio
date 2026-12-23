@@ -59,9 +59,8 @@
   line-height: 1.35;
 }
 .theme h1 {
-  font-family: var(--display);
   font-size: 1.7rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 .theme h2 {
   font-size: 1.05rem;
@@ -275,8 +274,8 @@
 }
 .ticketMark {
   color: var(--sand);
-  font-family: var(--display);
   font-size: 1.05rem;
+  font-weight: 800;
 }
 .ticketName {
   margin-top: 8px;

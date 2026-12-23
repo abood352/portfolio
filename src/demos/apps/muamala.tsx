@@ -515,7 +515,7 @@ function Appointment({ preset, bookings, onBook, onCancel }: AppointmentProps) {
           {SLOTS.map((m) => (
             <button key={m} type="button" disabled={taken(m)} aria-pressed={minute === m} onClick={() => setMinute(m)}>
               {minute === m && <Icon name="check" size={15} />}
-              {timeLabel(m)}
+              <span>{timeLabel(m)}</span>
               {taken(m) && <small>محجوز</small>}
             </button>
           ))}
@@ -637,7 +637,7 @@ function Tracking({ request, doc, onAdvance, onCancel, href, go }: TrackingProps
         }
       >
         <dl className={x.facts}>
-          <div><dt>الوثيقة</dt><dd className={s.num}>{doc?.number}</dd></div>
+          <div><dt>الوثيقة</dt><dd><span className={s.num}>{doc?.number}</span></dd></div>
           <div><dt>مقدّم الطلب</dt><dd>{request.submittedBy}</dd></div>
           <div><dt>المبلغ المدفوع تجريبياً</dt><dd>{sar(request.total, 2)}</dd></div>
           <div><dt>نوع المعالجة</dt><dd>{request.express ? 'مستعجلة' : 'عادية'}</dd></div>

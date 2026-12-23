@@ -70,6 +70,7 @@ const TEMPLATES: Template[] = [
 
 const TIMES = Array.from({ length: 38 }, (_, i) => 300 + i * 30);
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const WEEKDAY_INITIALS = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 const dayNames = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
 const weekNames = (n: number) => arCount(n, 'أسبوع واحد', 'أسبوعان', 'أسابيع', 'أسبوعاً');
 const targetLabel = (t: number) => (t >= 7 ? 'كل يوم' : `${arCount(t, 'مرة', 'مرتان', 'مرات', 'مرة')} في الأسبوع`);
@@ -517,9 +518,9 @@ function Detail({ habit, data, onEdit, onDelete }: { habit: Habit; data: Data; o
           </button>
         </div>
         <div className={x.cal}>
-          {WEEKDAYS.map((w) => (
+          {WEEKDAYS.map((w, i) => (
             <span key={w} aria-hidden="true">
-              {w.replace('ال', '').slice(0, 1)}
+              {WEEKDAY_INITIALS[i]}
             </span>
           ))}
           {Array.from({ length: lead }, (_, i) => (

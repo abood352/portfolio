@@ -533,7 +533,10 @@ function Travel({ passes, owners, balance, onBuy, onCancel, onRecharge }: { pass
         </label>
         <label className={s.field}>
           <span>تاريخ بدء الباقة</span>
-          <input type="date" className={s.input} value={start} min={today} aria-invalid={!!error} onChange={(e) => { setStart(e.target.value); setError(''); }} />
+          <span className={x.date}>
+            <input type="date" className={s.input} value={start} min={today} aria-invalid={!!error} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => { setStart(e.target.value); setError(''); }} />
+            <span aria-hidden="true">{start ? gDate(start, { day: 'numeric', month: 'long', year: 'numeric' }) : 'اختر التاريخ'}</span>
+          </span>
         </label>
         {error && <p className={x.error} role="alert">{error}</p>}
         {short ? (

@@ -460,7 +460,7 @@ function CarPage({ car: c, href, go, drives, onBook, compare, saved, toggleCompa
             <div><dt>الناقل</dt><dd>{c.gear}</dd></div>
             <div><dt>اللون</dt><dd>{c.paintName}</dd></div>
             <div><dt>المدينة</dt><dd>{c.city}</dd></div>
-            <div><dt>الملاك السابقون</dt><dd className={s.num}>{c.owners}</dd></div>
+            <div><dt>الملاك السابقون</dt><dd><span className={s.num}>{c.owners}</span></dd></div>
           </dl>
           <div className={s.row}>
             <button type="button" className={s.btnPrimary} onClick={onBook}>احجز تجربة قيادة</button>

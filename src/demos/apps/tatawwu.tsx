@@ -163,6 +163,7 @@ const dateOf = (day: number) => addDays(todayIso(), day);
 const isWeekend = (iso: string) => [5, 6].includes(new Date(`${iso}T00:00:00`).getDay());
 const hoursLabel = (h: number) => arCount(h, 'ساعة واحدة', 'ساعتان', 'ساعات', 'ساعة');
 const shiftsLabel = (n: number) => arCount(n, 'وردية واحدة', 'ورديتان', 'ورديات', 'وردية');
+const seatsLabel = (n: number) => arCount(n, 'مقعد واحد متاح', 'مقعدان متاحان', 'مقاعد متاحة', 'مقعداً متاحاً');
 const span = (start: number, hours: number) => `${timeLabel(start)} إلى ${timeLabel(start + hours * 60)}`;
 const dayName = (iso: string) => (iso === todayIso() ? 'اليوم' : gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' }));
 const sumHours = (log: Entry[]) => log.reduce((a, e) => a + e.hours, 0);
@@ -357,7 +358,7 @@ function Explore({ filters, setFilters, bookings, log, goal, href, go }: { filte
                         <Icon name={FIELDS[o.field].icon} size={13} />
                         {FIELDS[o.field].label}
                       </span>
-                      {mine ? <em className={x.booked}>محجوزة لك</em> : <em>{first ? `${spotsLeft(o, first, bookings)} مقعد متاح` : 'اكتملت المقاعد'}</em>}
+                      {mine ? <em className={x.booked}>محجوزة لك</em> : <em>{first ? seatsLabel(spotsLeft(o, first, bookings)) : 'اكتملت المقاعد'}</em>}
                     </span>
                   </span>
                 </Link>

@@ -92,6 +92,31 @@
 .theme input {
   min-height: 46px;
 }
+/* outranks the shared .field > span label style */
+label > span.date {
+  position: relative;
+  display: grid;
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--text-strong);
+}
+/* Only where the native text can be hidden, otherwise the two would overlap */
+.date input + span {
+  display: none;
+}
+@supports selector(::-webkit-datetime-edit) {
+  .date input:not([data-typing])::-webkit-datetime-edit {
+    opacity: 0;
+  }
+  .date input:not([data-typing]) + span {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 16px;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+  }
+}
 
 /* ───── side note beside the device ───── */
 .aside {

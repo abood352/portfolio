@@ -413,7 +413,7 @@ function Audience({ segments, setSegments, seg, used, go, href, show }: {
                         </select>
                       ) : (
                         <span className={x.unitInput}>
-                          <input className={s.input} type="number" min="0" inputMode="numeric" aria-label={`قيمة القاعدة ${i + 1} (${f.unit})`} aria-invalid={!ruleValid(r)} value={r.value} onChange={(e) => patchRule(r.id, { value: e.target.value })} />
+                          <input className={s.input} type="text" inputMode="numeric" aria-label={`قيمة القاعدة ${i + 1} (${f.unit})`} aria-invalid={!ruleValid(r)} value={r.value} onChange={(e) => patchRule(r.id, { value: e.target.value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)) })} />
                           <small>{f.unit}</small>
                         </span>
                       )}
@@ -842,13 +842,13 @@ function Funnel({ stages, active, onPick }: { stages: Stage[]; active: number; o
             <button type="button" aria-pressed={active === i} onClick={() => onPick(i)}>
               <span className={x.fLabel}>
                 <strong>{st.label}</strong>
-                <b className={s.num}>{fmt(st.count)}</b>
+                <b><span className={s.num}>{fmt(st.count)}</span></b>
               </span>
               <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
                 <polygon points={`${50 - top / 2},0 ${50 + top / 2},0 ${50 + bottom / 2},40 ${50 - bottom / 2},40`} fill={shades[stages.length === 4 && i > 1 ? i + 1 : i]} />
               </svg>
               <span className={x.fSide}>
-                <b className={s.num}>{pct(st.count, total).toFixed(1)}%</b>
+                <b><span className={s.num}>{pct(st.count, total).toFixed(1)}%</span></b>
                 <small>{i ? `تسرّب ${fmt(lost)}` : 'نقطة البداية'}</small>
               </span>
             </button>

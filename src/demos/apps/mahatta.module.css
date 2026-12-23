@@ -214,6 +214,21 @@
   background: var(--surface);
   color: var(--teal);
 }
+.date {
+  position: relative;
+  display: block;
+}
+.date input { color: transparent; }
+.date input::-webkit-datetime-edit { opacity: 0; }
+.date span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  display: flex;
+  align-items: center;
+  color: var(--text-strong);
+  pointer-events: none;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -684,6 +684,14 @@
     padding: 4px;
     border-radius: var(--radius-md);
     font-size: 0.78rem;
+    position: relative;
+  }
+  /* out of flow, on the icon corner, so the tab keeps the height of its siblings */
+  .count {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: calc(50% - 30px);
+    line-height: 18px;
   }
   .punch,
   .leaveLayout {

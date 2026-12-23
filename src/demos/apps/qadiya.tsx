@@ -673,7 +673,7 @@ function CaseFile(ctx: Ctx & { c: Case }) {
           ))}
         </ol>
       </header>
-      <div className={s.spread}>
+      <div className={`${s.spread} ${x.tabRow}`}>
         <div className={x.tabs} role="group" aria-label="أقسام الملف">
           {tabs.map(([id, label]) => (
             <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>

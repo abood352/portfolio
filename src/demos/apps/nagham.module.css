@@ -59,6 +59,8 @@
   color: inherit;
   text-decoration: none;
 }
+/* The button class comes from the shared demo module, so match it by name. */
+.theme a[class*='btnPrimary'] { color: var(--accent-contrast); }
 .theme a:focus-visible,
 .theme button:focus-visible,
 .theme input:focus-visible {

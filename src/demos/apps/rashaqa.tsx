@@ -245,8 +245,9 @@ function Plate({ got, target, kcal, caption }: { got: Grams; target: Grams; kcal
           <line key={p.id} x1="100" y1="100" x2={polar(p.a0, 79).split(' ')[0]} y2={polar(p.a0, 79).split(' ')[1]} className={x.divider} />
         ))}
         <circle cx="100" cy="100" r="34" className={x.plateHub} />
-        <text x="100" y="101" className={x.hubNum}>{fmt(gotKcal)}</text>
-        <text x="100" y="117" className={x.hubSub} direction="rtl">من {fmt(kcal)} سعرة</text>
+        <text x="100" y="98" className={x.hubNum}>{fmt(gotKcal)}</text>
+        <text x="100" y="111" className={x.hubSub} direction="rtl">من {fmt(kcal)}</text>
+        <text x="100" y="122" className={x.hubSub} direction="rtl">سعرة</text>
       </svg>
       <figcaption>
         {MACROS.map((mc) => (

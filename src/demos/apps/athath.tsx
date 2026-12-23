@@ -207,6 +207,9 @@ function Art({ p, color, label }: { p: Product; color: string; label?: string })
               <path key={px} d={`M${px} 166h10l-3 22h-4z`} fill="#5b412c" />
             ))}
             <rect x={l + 16} y={48} width={w - 32} height={90} rx={18} fill={color} />
+            {/* seat base: fills the notches between the rounded seat cushions */}
+            <rect x={l + 20} y={130} width={w - 40} height={14} fill={color} />
+            <rect x={l + 20} y={130} width={w - 40} height={14} {...shade(0.1)} />
             {Array.from({ length: seats }, (_, i) => (
               <g key={i}>
                 <rect x={l + 31 + i * sw} y={56} width={sw - 2} height={66} rx={16} fill={color} />

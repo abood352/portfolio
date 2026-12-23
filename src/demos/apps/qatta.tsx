@@ -25,6 +25,7 @@ interface Person {
   id: string;
   name: string;
   color: string;
+  female?: boolean;
 }
 type Kind = 'trip' | 'flat' | 'gather';
 interface Group {
@@ -89,6 +90,8 @@ const MODES: { id: Mode; label: string }[] = [
 const METHODS = ['تحويل بنكي', 'نقداً', 'محفظة رقمية'];
 const COLORS = ['#00695c', '#8a3b12', '#3b4a9c', '#7b2d6e', '#2f6b2a', '#9c2f45', '#245a78', '#5d4a1f'];
 
+const WOMEN = ['reem', 'noura', 'lama'];
+
 const equalShares = (amount: number, ids: string[]): Record<string, number> => {
   const base = Math.floor(amount / ids.length);
   const rest = amount - base * ids.length;
@@ -99,7 +102,7 @@ function seed(): Data {
   const t = todayIso();
   const names = ['أنت', 'فيصل الحربي', 'ريم القحطاني', 'سلطان العتيبي', 'نورة الدوسري', 'ماجد الشهري', 'لمى الزهراني'];
   const ids = [ME, 'faisal', 'reem', 'sultan', 'noura', 'majed', 'lama'];
-  const people = ids.map((id, i) => ({ id, name: names[i], color: COLORS[i] }));
+  const people = ids.map((id, i) => ({ id, name: names[i], color: COLORS[i], female: WOMEN.includes(id) }));
   const groups: Group[] = [
     { id: 'abha', name: 'طلعة أبها', kind: 'trip', members: [ME, 'faisal', 'sultan', 'majed', 'reem'] },
     { id: 'flat', name: 'شقة الملقا', kind: 'flat', members: [ME, 'faisal', 'sultan'] },
@@ -164,12 +167,15 @@ function simplify(net: Record<string, number>): Transfer[] {
 
 const personOf = (data: Data, id: string): Person => data.people.find((p) => p.id === id) ?? { id, name: 'عضو', color: COLORS[0] };
 const first = (p: Person) => p.name.split(' ')[0];
+// data persisted before the gender field existed falls back to the seed ids
+const isFemale = (p: Person) => p.female ?? WOMEN.includes(p.id);
+const paysVerb = (p: Person) => (isFemale(p) ? 'تدفع' : 'يدفع');
 const sentence = (data: Data, t: Transfer) =>
   t.from === ME
     ? `أنت تدفع إلى ${first(personOf(data, t.to))}`
     : t.to === ME
-      ? `${first(personOf(data, t.from))} يدفع لك`
-      : `${first(personOf(data, t.from))} يدفع إلى ${first(personOf(data, t.to))}`;
+      ? `${first(personOf(data, t.from))} ${paysVerb(personOf(data, t.from))} لك`
+      : `${first(personOf(data, t.from))} ${paysVerb(personOf(data, t.from))} إلى ${first(personOf(data, t.to))}`;
 
 const toHalalas = (v: string) => {
   const n = Number(v.trim().replace(',', '.'));
@@ -198,7 +204,7 @@ function Balance({ value }: { value: number }) {
   return (
     <span className={`${x.bal} ${value > 0 ? x.plus : x.minus}`}>
       <small>{value > 0 ? 'لك' : 'عليك'}</small>
-      <b className={s.num}>{money(Math.abs(value))}</b>
+      <b className={x.money}>{money(Math.abs(value))}</b>
     </span>
   );
 }
@@ -328,16 +334,16 @@ function Home({ data, nav, onNew }: { data: Data; nav: Nav; onNew: () => void })
         <p className={x.brandName}>قَطّة</p>
         <h1>
           {owedToMe - iOwe >= 0 ? 'صافي اللي لك' : 'صافي اللي عليك'}
-          <strong className={s.num}>{money(Math.abs(owedToMe - iOwe))}</strong>
+          <strong className={x.money}>{money(Math.abs(owedToMe - iOwe))}</strong>
         </h1>
         <dl className={x.split}>
           <div>
             <dt>لك عند الربع</dt>
-            <dd className={s.num}>{money(owedToMe)}</dd>
+            <dd className={x.money}>{money(owedToMe)}</dd>
           </div>
           <div>
             <dt>عليك لهم</dt>
-            <dd className={s.num}>{money(iOwe)}</dd>
+            <dd className={x.money}>{money(iOwe)}</dd>
           </div>
         </dl>
       </header>
@@ -397,10 +403,10 @@ function ExpenseRow({ data, e, nav }: { data: Data; e: Expense; nav: Nav }) {
         <span className={x.rowMain}>
           <strong>{e.title}</strong>
           <small>
-            دفعها {e.payer === ME ? 'أنت' : first(personOf(data, e.payer))} في {gDate(e.date)}
+            {e.payer === ME || isFemale(personOf(data, e.payer)) ? 'دفعتها' : 'دفعها'} {e.payer === ME ? 'أنت' : first(personOf(data, e.payer))} في {gDate(e.date)}
           </small>
         </span>
-        <b className={s.num}>{money(e.amount)}</b>
+        <b className={x.money}>{money(e.amount)}</b>
       </Link>
     </li>
   );
@@ -436,7 +442,7 @@ function GroupPage({ data, group, nav, onSettle }: { data: Data; group: Group; n
               <Face person={personOf(data, t.from)} />
               <span className={x.rowMain}>
                 <span>{sentence(data, t)}</span>
-                <b className={s.num}>{money(t.amount)}</b>
+                <b className={x.money}>{money(t.amount)}</b>
               </span>
               <button type="button" className={x.settle} onClick={() => onSettle(t)}>تسوية</button>
             </li>
@@ -483,8 +489,8 @@ function ExpensePage({ data, e, group, nav, onDelete }: { data: Data; e: Expense
     <>
       <TopBar title={e.title} sub={`${CATS[e.cat].label}، ${gDate(e.date, { day: 'numeric', month: 'long', year: 'numeric' })}`} back={{ to: nav.href('group', group.id), go: () => nav.go('group', group.id) }} backLabel={group.name} />
       <div className={x.receipt}>
-        <p>دفعها {e.payer === ME ? 'أنت' : personOf(data, e.payer).name}</p>
-        <strong className={s.num}>{money(e.amount)}</strong>
+        <p>{e.payer === ME || isFemale(personOf(data, e.payer)) ? 'دفعتها' : 'دفعها'} {e.payer === ME ? 'أنت' : personOf(data, e.payer).name}</p>
+        <strong className={x.money}>{money(e.amount)}</strong>
         <p>التقسيم {MODES.find((m) => m.id === e.mode)?.label}</p>
         <ul>
           {Object.entries(e.shares).map(([id, v]) => (
@@ -494,7 +500,7 @@ function ExpensePage({ data, e, group, nav, onDelete }: { data: Data; e: Expense
               <span className={x.shareBar}>
                 <i style={{ transform: `scaleX(${e.amount ? v / e.amount : 0})` }} />
               </span>
-              <b className={s.num}>{money(v)}</b>
+              <b className={x.money}>{money(v)}</b>
             </li>
           ))}
         </ul>
@@ -622,7 +628,13 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
           </label>
           <label className={s.field}>
             <span>التاريخ</span>
-            <input className={s.input} type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+            <span className={x.dateBox}>
+              <span className={`${s.input} ${x.dateShow}`} aria-hidden="true">
+                {date ? gDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'اختر التاريخ'}
+                <Icon name="calendar" size={18} />
+              </span>
+              <input className={x.dateNative} type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} />
+            </span>
           </label>
         </div>
         {tried && !date && <p className={x.error} role="alert">اختر تاريخ المصروف.</p>}
@@ -655,7 +667,7 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
                       aria-label={`${mode === 'percent' ? 'نسبة' : 'مبلغ'} ${person.name}`}
                     />
                   )}
-                  <b className={s.num}>{on ? money(shares[m] ?? 0) : 'غير مشارك'}</b>
+                  <b className={x.money}>{on ? money(shares[m] ?? 0) : 'غير مشارك'}</b>
                 </li>
               );
             })}
@@ -690,7 +702,7 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
       type: 'expense' as const,
       at: e.at,
       date: e.date,
-      text: `${e.payer === ME ? 'دفعت' : `${first(personOf(data, e.payer))} دفع`} ${e.title}`,
+      text: `${e.payer === ME ? 'دفعت' : `${first(personOf(data, e.payer))} ${isFemale(personOf(data, e.payer)) ? 'دفعت' : 'دفع'}`} ${e.title}`,
       group: groupName(e.group),
       amount: e.amount,
       who: e.payer,
@@ -752,7 +764,7 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
                         {i.group}
                         {i.payment ? `، ${i.payment.method}` : ''}
                       </small>
-                      <b className={s.num}>{money(i.amount)}</b>
+                      <b className={x.money}>{money(i.amount)}</b>
                     </span>
                     {i.payment ? (
                       <button type="button" className={x.ghost} onClick={() => onUndo(i.payment!)}>إلغاء</button>

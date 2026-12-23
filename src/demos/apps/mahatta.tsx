@@ -269,6 +269,16 @@ function Missing({ title, href, go }: { title: string; href: Href; go: Go }) {
   );
 }
 
+// the native date field prints digits in the browser locale, so a Latin-digit label covers its text
+function DateInput({ value, min, max, onChange }: { value: string; min: string; max: string; onChange: (v: string) => void }) {
+  return (
+    <span className={x.date}>
+      <input className={s.input} type="date" min={min} max={max} value={value} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => onChange(e.target.value)} />
+      <span aria-hidden="true">{gDate(value, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+    </span>
+  );
+}
+
 /* ───────── search ───────── */
 function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query) => void; go: Go }) {
   const [error, setError] = useState('');
@@ -323,7 +333,7 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
         </div>
         <label className={s.field}>
           <span>تاريخ السفر</span>
-          <input className={s.input} type="date" min={today} max={addDays(today, 60)} value={date} onChange={(e) => set({ date: e.target.value })} />
+          <DateInput min={today} max={addDays(today, 60)} value={date} onChange={(v) => set({ date: v })} />
         </label>
         <div className={x.chips} role="group" aria-label="تواريخ سريعة">
           {[0, 1, 2, 3].map((n) => {
@@ -727,7 +737,7 @@ function ChangeSheet({ booking, trip, bookings, onClose, onApply }: { booking: B
       <div className={x.sheetBody}>
         <label className={s.field}>
           <span>التاريخ الجديد</span>
-          <input className={s.input} type="date" min={todayIso()} max={addDays(todayIso(), 60)} value={date} onChange={(e) => { setDate(e.target.value || trip.date); setPick(null); }} />
+          <DateInput min={todayIso()} max={addDays(todayIso(), 60)} value={date} onChange={(v) => { setDate(v || trip.date); setPick(null); }} />
         </label>
         {options.length === 0 && <p className={x.note}>لا رحلات أخرى في هذا اليوم، اختر تاريخاً مختلفاً.</p>}
         <div className={x.options} role="group" aria-label="المواعيد المتاحة">

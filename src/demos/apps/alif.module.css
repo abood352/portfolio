@@ -39,14 +39,8 @@
   font-size: 0.95rem;
   line-height: 1.5;
 }
-.theme h1,
-.theme h2,
-.theme h3,
-.theme p,
-.theme ul,
-.theme dl,
-.theme dd,
-.theme fieldset {
+/* :where keeps the reset weaker than component classes such as .note and .total */
+:where(.theme) :where(h1, h2, h3, p, ul, dl, dd, fieldset) {
   margin: 0;
   padding: 0;
 }
@@ -304,15 +298,15 @@
 .feed {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-}
-.feed {
   flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 10px;
 }
+/* small basis so the time, meal and actions share one line on phones */
 .feed > div {
-  flex: 1 1 120px;
+  flex: 1 1 48px;
+  min-width: 0;
 }
 .feed strong {
   display: block;
@@ -323,7 +317,7 @@
 }
 .feedTime {
   flex: none;
-  min-width: 62px;
+  min-width: 50px;
   font-weight: 700;
   font-size: 0.82rem;
   color: var(--accent);
@@ -694,6 +688,7 @@
   color: var(--text-strong);
 }
 .idOwner {
+  margin-block-start: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--ornament-soft);

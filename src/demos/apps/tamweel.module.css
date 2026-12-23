@@ -193,7 +193,6 @@
   color: var(--text-strong);
 }
 .theme input[type='range'] {
-  direction: ltr;
   width: 100%;
   accent-color: var(--pine);
   cursor: pointer;
@@ -272,10 +271,17 @@
   font-weight: 700;
   color: var(--sun);
 }
+.chart,
+.scrubber {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+/* the month slider follows the time axis, which runs left to right */
+.theme .scrubber input[type='range'] { direction: ltr; }
 .chart {
   display: block;
   direction: ltr;
-  width: 100%;
   height: auto;
   touch-action: pan-y;
   cursor: crosshair;
@@ -722,6 +728,16 @@
   }
 }
 @media (max-width: 500px) {
+  .header nav {
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .theme .header nav a {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: 0.85rem;
+  }
   .chartCard,
   .panel,
   .verdict {

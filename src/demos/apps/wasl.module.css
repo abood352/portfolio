@@ -499,11 +499,9 @@
 .composeBar > span { flex: 1; min-width: 0; }
 
 .hint {
-  overflow: hidden;
   color: var(--text-muted);
   font-size: 0.72rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
 }
 
 .send {

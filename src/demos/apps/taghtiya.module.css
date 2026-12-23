@@ -314,12 +314,13 @@
 .shieldWord {
   fill: var(--text-strong);
   stroke: #fff;
-  stroke-width: 4;
+  stroke-width: 3;
   paint-order: stroke;
   text-anchor: middle;
   font-weight: 700;
 }
 .shieldPct { font-size: 34px; }
+.shieldPctCompact { font-size: 46px; }
 .shieldWord { font-size: 17px; }
 
 /* ───── offer ───── */

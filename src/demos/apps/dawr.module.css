@@ -374,6 +374,10 @@
   background: linear-gradient(135deg, var(--yellow) 50%, transparent 50%) 0 0 / 14px 10px,
     linear-gradient(225deg, var(--yellow) 50%, transparent 50%) 0 0 / 14px 10px;
 }
+.ticket .huge {
+  font-size: 5.5rem;
+  white-space: nowrap;
+}
 .ticketService {
   font-size: 1.3rem;
   font-weight: 700;

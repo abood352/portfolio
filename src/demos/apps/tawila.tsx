@@ -2,7 +2,7 @@ import '@fontsource/tajawal/400.css';
 import '@fontsource/tajawal/500.css';
 import '@fontsource/tajawal/700.css';
 import '@fontsource/el-messiri/700.css';
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { arCount, Empty, gDate, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
 import { todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
@@ -237,8 +237,25 @@ function TableShape({ t, night, selected, target, dim, onPick }: { t: TableDef; 
 }
 
 function FloorPlan({ night, selected, party, onPick }: { night: Night; selected: string; party: Party | null; onPick: (id: string) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ over: false, end: false });
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const rest = el.scrollWidth - el.clientWidth;
+    const over = rest > 4;
+    const end = rest - el.scrollLeft <= 4;
+    setEdge((e) => (e.over === over && e.end === end ? e : { over, end }));
+  };
+  useEffect(() => {
+    const observer = new ResizeObserver(measure);
+    if (scroller.current) observer.observe(scroller.current);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className={x.planScroll}>
+    <>
+    <div className={x.planWrap}>
+    <div className={x.planScroll} ref={scroller} onScroll={measure}>
       <svg className={x.plan} viewBox="0 0 900 550" role="group" aria-label="مخطط الصالة الحي">
         <defs><pattern id="tw-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="9" className={x.hatch} /></pattern></defs>
         <rect x={8} y={8} width={580} height={534} rx={18} className={x.floorHall} />
@@ -262,6 +279,10 @@ function FloorPlan({ night, selected, party, onPick }: { night: Night; selected:
         })}
       </svg>
     </div>
+    {edge.over && !edge.end && <i className={x.planFade} aria-hidden="true" />}
+    </div>
+    {edge.over && <p className={x.planHint}>اسحب المخطط لرؤية بقية الطاولات والجلسة الخارجية</p>}
+    </>
   );
 }
 
@@ -358,12 +379,21 @@ function ResForm({ night, onClose, onSave }: { night: Night; onClose: () => void
 /* ───────── الخط الزمني ───────── */
 function Timeline({ night, href, go }: { night: Night; href: (id: string) => string; go: (id: string) => void }) {
   const pct = (m: number) => `${((m - OPEN) / (CLOSE - OPEN)) * 100}%`;
+  const scroller = useRef<HTMLDivElement>(null);
+  // Open on the last hour and what comes next, not on the start of the evening.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const track = el?.querySelector<HTMLElement>(`.${x.track}`);
+    if (!el || !track) return;
+    const from = Math.max(0, Math.min(night.clock, CLOSE) - 60 - OPEN) / (CLOSE - OPEN);
+    el.scrollLeft = -from * track.offsetWidth; // RTL scroll offsets are negative
+  }, []);
   return (
-    <div className={x.tlScroll}>
+    <div className={x.tlScroll} ref={scroller}>
       <div className={x.timeline}>
         <div className={x.hours}>
           {[18, 19, 20, 21, 22, 23].map((h) => (
-            <span key={h} style={{ left: pct(h * 60) }}>{timeLabel(h * 60)}</span>
+            <span key={h} style={{ insetInlineStart: pct(h * 60) }}>{timeLabel(h * 60)}</span>
           ))}
         </div>
         {tables.map((t) => (
@@ -378,13 +408,13 @@ function Timeline({ night, href, go }: { night: Night; href: (id: string) => str
                     to={href(r.id)}
                     go={() => go(r.id)}
                     className={`${x.block} ${x[`b_${isLate(r, night.clock) ? 'late' : r.status}`]}`}
-                    style={{ left: pct(r.time), width: `${(Math.min(limitFor(r.size), CLOSE - r.time) / (CLOSE - OPEN)) * 100}%` }}
+                    style={{ insetInlineStart: pct(r.time), width: `${(Math.min(limitFor(r.size), CLOSE - r.time) / (CLOSE - OPEN)) * 100}%` }}
                   >
                     <span>{r.name.split(' ')[0]} · {r.size}</span>
                     <span className={x.srOnly}>{timeLabel(r.time)}، {isLate(r, night.clock) ? 'متأخر' : statusName[r.status]}</span>
                   </Link>
                 ))}
-              {night.clock <= CLOSE && <i className={x.now} style={{ left: pct(night.clock) }} />}
+              {night.clock <= CLOSE && <i className={x.now} style={{ insetInlineStart: pct(night.clock) }} />}
             </div>
           </div>
         ))}

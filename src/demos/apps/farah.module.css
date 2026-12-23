@@ -568,8 +568,14 @@
 .groups > b { text-align: center; font-size: 0.85rem; }
 .groupRow { display: contents; }
 .groupRow input { min-height: 44px; padding: 0 6px; text-align: center; }
+/* The native date text follows the browser locale; show Latin digits over it until the user types. */
+label > span.date { position: relative; display: grid; font: inherit; color: inherit; }
+.date input:not([data-typing])::-webkit-datetime-edit { opacity: 0; }
+.date input + span { position: absolute; inset-block: 0; inset-inline-start: 12px; display: flex; align-items: center; pointer-events: none; color: var(--text-strong); }
+.date input[data-typing] + span { display: none; }
+
 .range { display: flex; flex-direction: column; gap: 4px; }
-.range input { direction: ltr; width: 100%; min-height: 44px; accent-color: var(--accent); }
+.range input { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .result {
   display: grid;
   grid-template-columns: 1fr 1fr;

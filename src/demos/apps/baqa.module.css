@@ -42,7 +42,7 @@
   line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
-.theme h1, .theme h2, .theme p, .theme ul, .theme ol, .theme dl, .theme dd, .theme figure, .theme blockquote { margin: 0; padding: 0; }
+:where(.theme) h1, :where(.theme) h2, :where(.theme) p, :where(.theme) ul, :where(.theme) ol, :where(.theme) dl, :where(.theme) dd, :where(.theme) figure, :where(.theme) blockquote { margin: 0; padding: 0; }
 .theme ul, .theme ol { list-style: none; }
 .theme button { font-family: inherit; }
 .theme button:focus-visible, .theme a:focus-visible, .theme input:focus-visible, .theme select:focus-visible, .theme textarea:focus-visible { outline: 3px solid var(--plum); outline-offset: 2px; }

@@ -394,7 +394,7 @@ button.step { cursor: pointer; }
   background: var(--bg-alt);
   font-size: 0.875rem;
 }
-.gauge { position: relative; direction: ltr; height: 90px; }
+.gauge { position: relative; height: 90px; }
 .gaugeLine, .gaugeZone {
   position: absolute;
   top: 40px;
@@ -410,14 +410,13 @@ button.step { cursor: pointer; }
   align-items: center;
   width: 0;
   white-space: nowrap;
-  direction: rtl;
   font-size: 0.8rem;
+  line-height: 20px;
   font-weight: 700;
 }
-.markCut { top: 8px; }
+.markCut { top: 13px; flex-direction: column-reverse; }
 .markCut i, .markMe i { width: 3px; height: 26px; background: var(--accent); }
-.markCut { flex-direction: column; }
-.markMe { top: 34px; flex-direction: column-reverse; color: var(--leaf-ink); }
+.markMe { top: 33px; color: var(--leaf-ink); }
 .markMe i { background: var(--leaf-ink); }
 .facts, .review { margin: 0; }
 .facts div, .review div {

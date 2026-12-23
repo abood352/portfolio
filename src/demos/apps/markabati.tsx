@@ -483,6 +483,9 @@ function Renew({ type, vehicle, unpaid, onDone, goDoc, goViolations }: {
 }
 
 /* ───────── chart ───────── */
+/** "d/m" for the LTR chart axis; the Arabic formatter adds RTL marks that scramble it. */
+const dayMonth = (iso: string) => gDate(iso, { day: 'numeric', month: 'numeric' }).replace(/\u200f/g, '');
+
 function RateChart({ points }: { points: { id: string; date: string; rate: number }[] }) {
   if (points.length < 2) return <p className={x.hint}>سجل تعبئتين أو أكثر لرسم منحنى الاستهلاك.</p>;
   const rates = points.map((p) => p.rate);
@@ -504,7 +507,7 @@ function RateChart({ points }: { points: { id: string; date: string; rate: numbe
       {points.map((p, i) => (
         <g key={p.id}>
           <circle cx={px(i)} cy={py(p.rate)} r="4" className={x.dot}><title>{`${gDate(p.date)}: ${p.rate.toFixed(1)}`}</title></circle>
-          {(i === 0 || i === points.length - 1) && <text x={px(i)} y="130" textAnchor="middle">{gDate(p.date, { day: 'numeric', month: 'numeric' })}</text>}
+          {(i === 0 || i === points.length - 1) && <text x={px(i)} y="130" textAnchor="middle">{dayMonth(p.date)}</text>}
         </g>
       ))}
     </svg>

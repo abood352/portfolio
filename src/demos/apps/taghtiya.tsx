@@ -177,6 +177,8 @@ function Shield({ cover, count, size = 150 }: { cover: Cover; count: number; siz
   const H = 168;
   const baseH = (base / 100) * H;
   const bandH = (step / 100) * H;
+  // below this size the caption is unreadable, so only the percentage is drawn, larger
+  const compact = size < 120;
   return (
     <svg className={x.shield} width={size} height={size * 1.125} viewBox="0 0 160 180" role="img" aria-label={`اكتمال التغطية ${pct} بالمئة، ${count} من ${total} إضافات`}>
       <clipPath id={clip}><path d={SHIELD} /></clipPath>
@@ -188,8 +190,8 @@ function Shield({ cover, count, size = 150 }: { cover: Cover; count: number; siz
         ))}
       </g>
       <path d={SHIELD} className={x.shieldLine} />
-      <text x="80" y="88" className={x.shieldPct} direction="ltr">{pct}%</text>
-      <text x="80" y="110" className={x.shieldWord}>تغطيتك</text>
+      <text x="80" y={compact ? 100 : 88} className={`${x.shieldPct} ${compact ? x.shieldPctCompact : ''}`} direction="ltr">{pct}%</text>
+      {!compact && <text x="80" y="110" className={x.shieldWord}>تغطيتك</text>}
     </svg>
   );
 }

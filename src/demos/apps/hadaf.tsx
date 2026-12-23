@@ -346,7 +346,7 @@ function VenuePage({ venue, nav, bookings, date, setDate, onPick }: { venue: Ven
           <section key={period} aria-label={period}>
             <h2 className={x.h2}>
               {period}
-              <small className={s.num}>{money(period === 'صباحاً' ? venue.day : venue.night)} للساعة</small>
+              <small>{money(period === 'صباحاً' ? venue.day : venue.night)} للساعة</small>
             </h2>
             <div className={x.grid}>
               {states
@@ -552,12 +552,12 @@ function BookingPage({ booking, nav, team, onUpdate, onRemove, onAdd, say }: { b
       <div className={x.pad}>
         <h2 className={x.h2}>
           القطّة
-          <small>{unpaid.length ? `${arCount(unpaid.length, 'لاعب واحد', 'لاعبان', 'لاعبين', 'لاعباً')} لم يدفع` : 'اكتمل الدفع'}</small>
+          <small>{unpaid.length ? arCount(unpaid.length, 'لاعب واحد لم يدفع', 'لاعبان لم يدفعا', 'لاعبين لم يدفعوا', 'لاعباً لم يدفعوا') :'اكتمل الدفع'}</small>
         </h2>
         <ul className={x.roster}>
           {booking.players.map((p, i) => (
             <li key={p.id}>
-              <span className={x.who}><strong>{p.name}</strong><small className={s.num}>{money(sh[i])}</small></span>
+              <span className={x.who}><strong>{p.name}</strong><small>{money(sh[i])}</small></span>
               {p.id === ME ? (
                 <span className={x.paidTag}>
                   <Icon name="check" size={14} /> دفعت
@@ -675,7 +675,7 @@ function Matches({ nav, bookings, joined, onJoin }: { nav: Nav; bookings: Bookin
                 <div className={x.gameBottom}>
                   <span>
                     <b>{money(fee)}</b> للاعب
-                    <small>{left > 0 ? `${arCount(left, 'مقعد واحد', 'مقعدان', 'مقاعد', 'مقعداً')} متبقٍ` : 'اكتمل العدد'}</small>
+                    <small>{left > 0 ? arCount(left, 'مقعد واحد متبقٍ', 'مقعدان متبقيان', 'مقاعد متبقية', 'مقعداً متبقياً') :'اكتمل العدد'}</small>
                   </span>
                   <button type="button" className={inIt ? s.btn : s.btnPrimary} aria-pressed={inIt} disabled={!inIt && left <= 0} onClick={() => onJoin(m.id)}>{inIt ? 'انسحب' : 'انضم'}</button>
                 </div>

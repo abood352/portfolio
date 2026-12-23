@@ -623,17 +623,27 @@ function Search({ notes, nav, tag }: { notes: Note[]; nav: Nav; tag: string }) {
     .filter((n) => !needle || `${n.title} ${plain(n)}`.toLowerCase().includes(needle))
     .sort(byRecent);
 
+  // Cut at a word boundary so a snippet never ends mid-word.
+  const clip = (text: string, max: number) => {
+    if (text.length <= max) return text;
+    const space = text.lastIndexOf(' ', max);
+    return `${text.slice(0, space < 0 ? max : space)}…`;
+  };
+
   const snippet = (n: Note) => {
     const text = plain(n);
     const at = needle ? text.toLowerCase().indexOf(needle) : -1;
-    if (at < 0) return <>{text.slice(0, 110) || 'صفحة فارغة'}</>;
-    const from = Math.max(0, at - 40);
+    if (at < 0) return <>{clip(text, 110) || 'صفحة فارغة'}</>;
+    const near = Math.max(0, at - 40);
+    const space = near > 0 ? text.indexOf(' ', near - 1) : -1;
+    const from = space >= 0 && space < at ? space + 1 : near;
+    const end = at + needle.length;
     return (
       <>
         {from > 0 && '…'}
         {text.slice(from, at)}
-        <mark>{text.slice(at, at + needle.length)}</mark>
-        {text.slice(at + needle.length, at + 70)}
+        <mark>{text.slice(at, end)}</mark>
+        {clip(text.slice(end), 70)}
       </>
     );
   };

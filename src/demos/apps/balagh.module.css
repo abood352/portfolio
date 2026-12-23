@@ -82,11 +82,11 @@
   background: var(--teal);
   color: #fff;
 }
-.top h1 { font-family: var(--display); font-size: 1.9rem; line-height: 1.2; color: #fff; }
+.top h1 { font-family: var(--display); font-size: 1.9rem; line-height: 1.2; word-spacing: 0.28em; color: #fff; }
 .top p { font-size: 0.85rem; color: #d5ece7; }
 .head { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 4px; }
 .head h1,
-.detailHead h1 { font-family: var(--display); font-size: 1.6rem; line-height: 1.35; color: var(--text-strong); }
+.detailHead h1 { font-family: var(--display); font-size: 1.6rem; line-height: 1.35; word-spacing: 0.28em; color: var(--text-strong); }
 .h2 { font-size: 1.08rem; font-weight: 800; color: var(--text-strong); }
 .cta {
   display: inline-flex;
@@ -584,7 +584,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--border-strong);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .stars button.starOn,

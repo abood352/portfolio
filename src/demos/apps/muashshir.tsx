@@ -254,8 +254,11 @@ function LiveView({ tick, running, toggle, tests, links, goals, href, go }: {
               <span>زائر نشط على المتجر</span>
             </h1>
             <p>
-              {running ? 'يتحدث كل ثانية، والبيانات محاكاة.' : 'العرض متوقف مؤقتاً عند آخر قراءة.'} أهداف محققة في آخر دقيقة:{' '}
-              <bdi className={s.num}>{goalHits.length}</bdi>
+              {running ? 'يتحدث كل ثانية، والبيانات محاكاة.' : 'العرض متوقف مؤقتاً عند آخر قراءة.'}{' '}
+              <span className={x.keep}>
+                أهداف محققة في آخر دقيقة:{' '}
+                <bdi className={s.num}>{goalHits.length}</bdi>
+              </span>
             </p>
           </div>
           <button type="button" className={s.btn} onClick={toggle} aria-pressed={!running}>

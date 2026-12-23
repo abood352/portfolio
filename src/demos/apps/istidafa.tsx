@@ -708,7 +708,7 @@ function Dns({ domain, domains, servers, records, setRecords, ask, say, go, href
       </form>
       <div className={x.chips} role="group" aria-label="تصفية حسب النوع">
         {(['all', 'A', 'AAAA', 'CNAME', 'MX', 'TXT'] as const).map((t) => (
-          <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>
+          <button key={t} className={t === 'all' ? x.all : undefined} aria-pressed={filter === t} onClick={() => setFilter(t)}>
             {t === 'all' ? 'الكل' : t}
           </button>
         ))}
@@ -758,6 +758,15 @@ function Dns({ domain, domains, servers, records, setRecords, ask, say, go, href
 }
 
 /* ───────── domains ───────── */
+const arPlural = new Intl.PluralRules('ar');
+const DAYS_LEFT: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'يوم متبقٍ',
+  one: 'يوم متبقٍ',
+  two: 'يومان متبقيان',
+  few: 'أيام متبقية',
+  many: 'يوما متبقيا',
+  other: 'يوم متبقٍ',
+};
 function Domains({ domains, setDomains, setInvoices, ask, say, go, href }: Nav & { domains: Domain[]; setDomains: Set<Domain[]>; setInvoices: Set<Invoice[]>; ask: (a: Ask) => void; say: Say }) {
   const sorted = [...domains].sort((a, b) => a.expires.localeCompare(b.expires));
   const renew = (d: Domain) =>
@@ -787,7 +796,7 @@ function Domains({ domains, setDomains, setInvoices, ask, say, go, href }: Nav &
               <li key={d.name} className={urgency}>
                 <div className={x.days}>
                   <b className={s.num}>{left}</b>
-                  <small>يوما متبقيا</small>
+                  <small>{DAYS_LEFT[arPlural.select(left)]}</small>
                 </div>
                 <div className={s.grow}>
                   <h2 dir="ltr">{d.name}</h2>

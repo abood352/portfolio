@@ -312,7 +312,7 @@ function Search({ filters, set, lessons, href, go }: { filters: Filters; set: (f
                 <Face tutor={t} />
                 <span className={x.tutorMain}>
                   <b>{t.name}</b>
-                  <small>{t.subjects.join(' و ')} في {t.city}</small>
+                  <small>{t.subjects.join(' و')} في {t.city}</small>
                   <span className={x.tutorMeta}>
                     <Stars value={t.rating} />
                     <span>{sar(t.price)} للساعة</span></span></span>

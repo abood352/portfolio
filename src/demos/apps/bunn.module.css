@@ -341,6 +341,7 @@
 .custom {
   display: flex;
   flex-direction: column;
+  min-height: 100%;
 }
 .stageTop {
   padding: 12px 16px 16px;
@@ -464,6 +465,7 @@
 .buy {
   position: sticky;
   inset-block-end: 0;
+  margin-block-start: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -637,6 +639,8 @@
 /* ── card ── */
 .punch {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 14px;
   padding: 18px 16px;
   border-radius: var(--radius-md);
@@ -646,11 +650,12 @@
 }
 .stamps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .stamps li {
   display: grid;
+  min-width: 0;
   place-items: center;
   aspect-ratio: 1;
   border: 2px dashed #6b4a40;

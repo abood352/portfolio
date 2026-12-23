@@ -246,6 +246,21 @@ function Timeline({ items, plan, href, go, onToggle }: ListProps) {
   );
 }
 
+/** timelines split under a heading per day */
+function DayGroups({ items, ...list }: ListProps) {
+  return DAY_NAMES.map((name, d) => {
+    const inDay = items.filter((k) => k.day === d);
+    return (
+      inDay.length > 0 && (
+        <section key={name}>
+          <h3 className={x.dayTitle}>{name}</h3>
+          <Timeline items={inDay} {...list} />
+        </section>
+      )
+    );
+  });
+}
+
 function DayTabs({ day, onPick }: { day: number; onPick: (d: number) => void }) {
   return (
     <div className={x.days} role="group" aria-label="أيام الملتقى">
@@ -692,8 +707,8 @@ export default function Multaqa() {
             <p>{speaker.bio}</p>
             {undoBar}
           </div>
-          <h2 className={x.dayTitle}>جلساته في الملتقى</h2>
-          <Timeline items={SESSIONS.filter((k) => k.speakers.includes(speaker.id))} plan={plan} href={href} go={go} onToggle={toggle} />
+          <h2 className={x.dayTitle}>الجلسات في الملتقى</h2>
+          <DayGroups items={SESSIONS.filter((k) => k.speakers.includes(speaker.id))} plan={plan} href={href} go={go} onToggle={toggle} />
         </>
       );
     } else {
@@ -757,7 +772,7 @@ export default function Multaqa() {
               <g key={r.id} className={r.id === current.id ? x.roomOn : x.room} onClick={() => go('map', r.id)}>
                 <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={r.id === 'court' ? 34 : 10} />
                 <text x={r.x + r.w / 2} y={r.y + r.h / 2 + 4} textAnchor="middle" direction="rtl">
-                  {r.name.replace('قاعة ', '').replace('معمل ', '').replace('ساحة ', '')}
+                  {r.name.replace(/^(قاعة|معمل|ساحة) /, '')}
                 </text>
               </g>
             ))}
@@ -784,17 +799,7 @@ export default function Multaqa() {
           {here.length === 0 ? (
             <Empty icon="users" title="لا جلسات مجدولة هنا" hint="الساحة مخصصة للتعارف وتبادل البطاقات." />
           ) : (
-            DAY_NAMES.map((name, d) => {
-              const items = here.filter((k) => k.day === d);
-              return (
-                items.length > 0 && (
-                  <section key={name}>
-                    <h3 className={x.dayTitle}>{name}</h3>
-                    <Timeline items={items} plan={plan} href={href} go={go} onToggle={toggle} />
-                  </section>
-                )
-              );
-            })
+            <DayGroups items={here} plan={plan} href={href} go={go} onToggle={toggle} />
           )}
         </>
       );

@@ -340,6 +340,7 @@
 .ings li:last-child { border-bottom: 0; }
 .ings small { color: var(--ok); }
 .ings b {
+  font-variant-numeric: tabular-nums;
   color: var(--text-strong);
   white-space: nowrap;
 }
@@ -680,6 +681,7 @@
   color: var(--text-strong);
 }
 .checks b {
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text-strong);
 }

@@ -35,13 +35,7 @@
   line-height: 1.7;
 }
 .theme :focus-visible { outline: 3px solid #7b5cff; outline-offset: 2px; }
-.theme h1,
-.theme h2,
-.theme p,
-.theme ul,
-.theme ol,
-.theme dl,
-.theme dd { margin: 0; padding: 0; }
+.theme :where(h1, h2, p, ul, ol, dl, dd) { margin: 0; padding: 0; }
 .theme ul,
 .theme ol { list-style: none; }
 .theme h1 {
@@ -583,6 +577,7 @@
 .campaigns li {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 14px;
   padding: 16px;
   border: 1px solid var(--border);

@@ -515,6 +515,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.chips .all {
+  font-family: inherit;
+  font-size: 0.9rem;
+}
 .records {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

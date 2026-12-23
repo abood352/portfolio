@@ -184,8 +184,10 @@ function Ticket({ coupon, href, go, fav, copied, tearing, vote, showStore = true
         <p className={x.terms}>{coupon.terms}</p>
         <p className={`${x.ends} ${days <= SOON_DAYS ? x.endsSoon : ''}`}>
           <Icon name="clock" size={14} />
-          {endsLabel(days)}
-          {!dead && <span>، آخر يوم {gDate(addDays(todayIso(), days))}</span>}
+          <span>
+            {endsLabel(days)}
+            {!dead && <span>، آخر يوم {gDate(addDays(todayIso(), days))}</span>}
+          </span>
         </p>
         <button type="button" className={x.copyBtn} disabled={dead} onClick={() => onCopy(coupon)}>
           <span className={x.code} dir="ltr">
@@ -337,7 +339,7 @@ function Deals({ common, balance }: { common: TicketCommon; balance: number }) {
           <h1>قسيمة</h1>
           <Link to={href('wallet')} go={() => go('wallet')} className={x.pill}>
             <Icon name="wallet" size={16} />
-            <span className={s.num}>{money(balance)}</span>
+            <span className={x.money}>{money(balance)}</span>
           </Link>
         </div>
         <p>اقطع القسيمة، انسخ رمزها، واسترد جزءاً مما دفعت.</p>
@@ -373,7 +375,7 @@ function Deals({ common, balance }: { common: TicketCommon; balance: number }) {
         <div className={x.chips} role="group" aria-label="التصنيف">
           <button type="button" className={x.chipWarn} aria-pressed={soonOnly} onClick={() => setSoonOnly((v) => !v)}>
             <Icon name="clock" size={15} />
-            توشك على الانتهاء (<span className={s.num}>{soonCount}</span>)
+            <span>توشك على الانتهاء (<span className={s.num}>{soonCount}</span>)</span>
           </button>
           {CATS.map((c) => (
             <button type="button" key={c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
@@ -518,13 +520,13 @@ function Wallet({ earns, payouts, balance, pendingSum, href, go, onConfirm, onCa
       </header>
       <div className={x.purse}>
         <span>متاح للسحب</span>
-        <strong className={s.num}>{money(balance)}</strong>
+        <strong className={x.money}>{money(balance)}</strong>
         <div className={x.meter} role="progressbar" aria-label="التقدم نحو الحد الأدنى للسحب" aria-valuemin={0} aria-valuemax={MIN_WITHDRAW} aria-valuenow={Math.min(MIN_WITHDRAW, balance)}>
           <i style={{ transform: `scaleX(${Math.min(1, balance / MIN_WITHDRAW)})` }} />
         </div>
         <p>{left > 0 ? `بقي ${money(left)} لبلوغ الحد الأدنى ${money(MIN_WITHDRAW)}.` : `بلغت الحد الأدنى للسحب ${money(MIN_WITHDRAW)}.`}</p>
         <p>
-          معلّق بانتظار تأكيد المتاجر: <b className={s.num}>{money(pendingSum)}</b>
+          معلّق بانتظار تأكيد المتاجر: <b className={x.money}>{money(pendingSum)}</b>
         </p>
         <Link to={href('withdraw')} go={() => go('withdraw')} className={x.purseBtn}>
           طلب سحب
@@ -553,7 +555,7 @@ function Wallet({ earns, payouts, balance, pendingSum, href, go, onConfirm, onCa
                   </small>
                 </span>
                 <span className={x.amount}>
-                  <b className={s.num}>{money(e.cashback)}</b>
+                  <b className={x.money}>{money(e.cashback)}</b>
                   <em className={e.status === 'confirmed' ? x.ok : x.wait}>
                     <Icon name={e.status === 'confirmed' ? 'check' : 'clock'} size={13} />
                     {e.status === 'confirmed' ? 'مؤكد' : 'معلّق'}
@@ -581,7 +583,7 @@ function Wallet({ earns, payouts, balance, pendingSum, href, go, onConfirm, onCa
                 <Icon name="send" size={20} />
               </span>
               <span>
-                <strong className={s.num}>{money(p.amount)}</strong>
+                <strong className={x.money}>{money(p.amount)}</strong>
                 <small>
                   إلى {p.name}، {gDate(p.date)}
                 </small>
@@ -643,7 +645,7 @@ function Withdraw({ balance, href, go, onSubmit }: { balance: number; href: Href
       <header className={x.head}>
         <h1>طلب سحب</h1>
         <p>
-          رصيدك المتاح <b className={s.num}>{money(balance)}</b>، والحد الأدنى {money(MIN_WITHDRAW)}.
+          رصيدك المتاح <b className={x.money}>{money(balance)}</b>، والحد الأدنى {money(MIN_WITHDRAW)}.
         </p>
       </header>
       {low ? (

@@ -566,8 +566,8 @@ function ProgramPage({ program: p, score, prefs, togglePref, href, go }: Shared 
           <div className={x.gauge} role="img" aria-label={`حد القبول ${p.cutoff}${score !== null ? `، ونسبتك ${fmt(score, 2)}` : ''}`}>
             <span className={x.gaugeLine} />
             <span className={x.gaugeZone} style={{ insetInlineStart: 0, width: `${p.cutoff}%` }} />
-            <span className={x.markCut} style={{ left: `${p.cutoff}%` }}><i />الحد {p.cutoff}</span>
-            {score !== null && <span className={x.markMe} style={{ left: `${score}%` }}><i />أنت {fmt(score, 1)}</span>}
+            <span className={x.markCut} style={{ insetInlineStart: `${p.cutoff}%` }}><i />الحد {p.cutoff}</span>
+            {score !== null && <span className={x.markMe} style={{ insetInlineStart: `${score}%` }}><i />أنت {fmt(score, 1)}</span>}
           </div>
           {score !== null ? (
             <ChanceChip score={score} cutoff={p.cutoff} />

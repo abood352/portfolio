@@ -432,10 +432,10 @@ function PropertyView({
       )}
 
       <dl className={x.facts}>
-        <div><dt>عائد سنوي افتراضي</dt><dd className={s.num}>{p.yieldPct}%</dd></div>
+        <div><dt>عائد سنوي افتراضي</dt><dd><span className={s.num}>{p.yieldPct}%</span></dd></div>
         <div><dt>مدة الاستثمار</dt><dd>{yearsText(p.years)}</dd></div>
-        <div><dt>الإشغال</dt><dd className={s.num}>{p.occupancy}%</dd></div>
-        <div><dt>المستثمرون</dt><dd className={s.num}>{fmt(p.investors)}</dd></div>
+        <div><dt>الإشغال</dt><dd><span className={s.num}>{p.occupancy}%</span></dd></div>
+        <div><dt>المستثمرون</dt><dd><span className={s.num}>{fmt(p.investors)}</span></dd></div>
         <div><dt>التوزيع</dt><dd>{p.every === 1 ? 'شهري' : p.every === 3 ? 'ربع سنوي' : 'نصف سنوي'}</dd></div>
         <div><dt>سعر الحصة</dt><dd>{sar(p.price)}</dd></div>
       </dl>

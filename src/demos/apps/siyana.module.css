@@ -185,7 +185,7 @@
   font-size: 0.72rem;
   font-weight: 700;
 }
-.chipText b { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.chipText b { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 .chipBig .ring {
   width: 54px;
   height: 54px;
@@ -242,7 +242,6 @@
 }
 .search {
   display: flex;
-  flex: 1 1 220px;
   align-items: center;
   gap: 8px;
   padding: 0 12px;
@@ -258,6 +257,7 @@
   font: inherit;
   color: var(--text-strong);
 }
+.filters .search { flex: 1 1 220px; }
 .search:focus-within { border-color: var(--navy); }
 .theme .auto { width: auto; flex: 0 1 200px; }
 
@@ -699,6 +699,8 @@
   .main { padding: 14px 12px 84px; }
   .two,
   .tree2 { grid-template-columns: minmax(0, 1fr); }
+  /* one column: the selected asset comes before the tree */
+  .tree2 > :not(nav) { order: -1; }
   .colSwitch {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

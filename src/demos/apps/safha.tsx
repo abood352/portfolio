@@ -770,7 +770,11 @@ function Publish({ page, all, update, href, go, say }: { page: Landing; all: Lan
           <button type="button" className={`${s.btnPrimary} ${x.publishBtn}`} disabled={!!blockers || publishing || pending || upToDate} onClick={() => advance(0)}>
             {publishing ? 'ننشر الصفحة…' : upToDate ? 'النسخة المنشورة محدثة' : page.publishedAt ? 'انشر التعديلات' : 'انشر الصفحة'}
           </button>
-          {!!blockers && <p className={x.error}>بقي <span className={s.num}>{blockers}</span> من الفحوص المطلوبة قبل النشر.</p>}
+          {!!blockers && (
+            <p className={x.error}>
+              {blockers === 1 ? 'بقي فحص مطلوب واحد' : blockers === 2 ? 'بقي فحصان مطلوبان' : <>بقيت <span className={s.num}>{blockers}</span> فحوص مطلوبة</>} قبل النشر.
+            </p>
+          )}
           {page.publishedAt && !publishing && (
             <div className={x.liveBox}>
               <strong>آخر نشر {gDate(page.publishedAt)}</strong>

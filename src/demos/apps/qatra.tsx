@@ -30,7 +30,7 @@ const SIZES: Size[] = [
 const sizeOf = (id: SizeId) => SIZES.find((z) => z.id === id) ?? SIZES[0];
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const SHORT_DAYS = ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
+const SHORT_DAYS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const SLOTS = ['8 ص إلى 12 ظ', '4 م إلى 8 م'];
 const EXTRA_FEE = 5;
 const LITERS_PER_PERSON = 3;
@@ -603,7 +603,7 @@ function PlanPage({ data, update, show, href, go }: Ctx) {
         </dl>
       </section>
 
-      <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={!changed || !times || pending}>
+      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.cta}`} disabled={!changed || !times || pending}>
         {pending ? 'جارٍ الحفظ' : changed ? 'حفظ الخطة' : 'الخطة محفوظة'}
       </button>
       {changed && (
@@ -770,7 +770,7 @@ function Track({ data, update, show, href, go }: Ctx) {
             </Link>
           </p>
         )}
-        <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!arrived || short || pending} onClick={receive}>
+        <button type="button" className={`${s.btn} ${s.btnPrimary} ${x.cta}`} disabled={!arrived || short || pending} onClick={receive}>
           {pending ? 'جارٍ التأكيد' : arrived ? 'تأكيد الاستلام' : 'يُفعّل عند وصول المندوب'}
         </button>
       </section>

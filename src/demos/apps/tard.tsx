@@ -528,8 +528,10 @@ function Shipments({ list, route }: { list: Shipment[]; route: Route }) {
                       </Link>
                     </td>
                     <td data-label="المستلم">
-                      {sh.to.name}
-                      <small>{sh.to.city}</small>
+                      <span>
+                        {sh.to.name}{' '}
+                        <small>{sh.to.city}</small>
+                      </span>
                     </td>
                     <td data-label="الناقل">{carrierOf(sh.carrier).name}</td>
                     <td data-label="التحصيل">{sh.cod ? money(sh.cod) : 'مدفوع مسبقاً'}</td>

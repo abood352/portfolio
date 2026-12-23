@@ -109,6 +109,9 @@ const fits = (h: Hall, w: Wedding) => h.men >= w.men && h.women >= w.women;
 const vendorCost = (v: Vendor, guests: number) => (v.perGuest ? v.price * guests : v.price);
 const days = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
 
+// Native number fields follow the browser locale (Eastern Arabic digits), so these are text fields.
+const digits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/\D/g, '');
+
 function Frame({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div className={`${x.frame} ${className}`}>
@@ -191,15 +194,18 @@ function HallsPage({ wedding, booking, go, href, setWedding }: Shared & { setWed
         <div className={x.searchBar}>
           <label className={s.field}>
             <span>موعد الفرح</span>
-            <input className={s.input} type="date" min={todayIso()} value={wedding.date} onChange={(e) => e.target.value && setWedding({ ...wedding, date: e.target.value })} />
+            <span className={x.date}>
+              <input className={s.input} type="date" min={todayIso()} value={wedding.date} onClick={(e) => e.currentTarget.showPicker?.()} onKeyDown={(e) => e.key !== 'Tab' && (e.currentTarget.dataset.typing = '')} onBlur={(e) => delete e.currentTarget.dataset.typing} onChange={(e) => e.target.value && setWedding({ ...wedding, date: e.target.value })} />
+              <span aria-hidden="true"><bdi dir="ltr">{wedding.date.split('-').reverse().join('/')}</bdi></span>
+            </span>
           </label>
           <label className={s.field}>
             <span>ضيوف قسم الرجال</span>
-            <input className={s.input} type="number" min={0} inputMode="numeric" value={wedding.men || ''} onChange={(e) => setWedding({ ...wedding, men: num(e.target.value) })} />
+            <input className={s.input} type="text" inputMode="numeric" value={wedding.men || ''} onChange={(e) => setWedding({ ...wedding, men: num(digits(e.target.value)) })} />
           </label>
           <label className={s.field}>
             <span>ضيوف قسم النساء</span>
-            <input className={s.input} type="number" min={0} inputMode="numeric" value={wedding.women || ''} onChange={(e) => setWedding({ ...wedding, women: num(e.target.value) })} />
+            <input className={s.input} type="text" inputMode="numeric" value={wedding.women || ''} onChange={(e) => setWedding({ ...wedding, women: num(digits(e.target.value)) })} />
           </label>
           <label className={s.field}>
             <span>المدينة</span>
@@ -564,7 +570,7 @@ function BudgetPage({ total, setTotal, lines, onAdd, onPaid, onRemove }: { total
         </div>
         <label className={s.field}>
           <span>سقف الميزانية</span>
-          <input className={s.input} type="number" min={0} step={1000} value={total || ''} onChange={(e) => setTotal(Math.max(0, Number(e.target.value) || 0))} />
+          <input className={s.input} type="text" inputMode="numeric" value={total || ''} onChange={(e) => setTotal(Number(digits(e.target.value)))} />
         </label>
       </Frame>
       <ul className={x.cats}>
@@ -620,7 +626,7 @@ function BudgetPage({ total, setTotal, lines, onAdd, onPaid, onRemove }: { total
             </label>
             <label className={s.field}>
               <span>المبلغ بالريال</span>
-              <input className={s.input} type="number" min={1} inputMode="numeric" value={amount} aria-invalid={tried && !!errAmount} onChange={(e) => setAmount(e.target.value)} />
+              <input className={s.input} type="text" inputMode="numeric" value={amount} aria-invalid={tried && !!errAmount} onChange={(e) => setAmount(digits(e.target.value))} />
               {tried && errAmount && <small className={x.err}>{errAmount}</small>}
             </label>
             <label className={s.field}>
@@ -657,7 +663,7 @@ function Estimator({ est, setEst, onApply }: { est: Estimate; setEst: (e: Estima
           <div key={g.id} className={x.groupRow}>
             <span>{g.label}</span>
             {(['men', 'women'] as const).map((k) => (
-              <input key={k} className={s.input} type="number" min={0} inputMode="numeric" aria-label={`دعوات ${g.label}، ${k === 'men' ? 'رجال' : 'نساء'}`} value={g[k] || ''} onChange={(e) => setGroup(g.id, k, e.target.value)} />
+              <input key={k} className={s.input} type="text" inputMode="numeric" aria-label={`دعوات ${g.label}، ${k === 'men' ? 'رجال' : 'نساء'}`} value={g[k] || ''} onChange={(e) => setGroup(g.id, k, digits(e.target.value))} />
             ))}
           </div>
         ))}

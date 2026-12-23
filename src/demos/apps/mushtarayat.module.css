@@ -396,7 +396,9 @@
   padding-block: 10px;
   border-bottom: 1px solid var(--border);
 }
-.plain a { color: var(--navy); font-weight: 500; }
+.plain a { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: start; text-decoration: none; color: var(--navy); font-weight: 500; }
+
+.date { text-align: end; }
 
 /* comparison matrix */
 .matrix { width: 100%; border-collapse: collapse; }

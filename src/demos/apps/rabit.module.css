@@ -183,6 +183,31 @@
   font-weight: 700;
 }
 
+/* ───── حقل التاريخ ───── */
+.date {
+  position: relative;
+  display: block;
+}
+.date span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  display: flex;
+  align-items: center;
+  color: var(--text-strong);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+.date input {
+  color: transparent;
+}
+.typing input {
+  color: var(--text-strong);
+}
+.typing span {
+  visibility: hidden;
+}
+
 /* ───── بطاقات الروابط ───── */
 .cards {
   display: flex;
@@ -325,6 +350,13 @@
 }
 .switch[aria-checked='true'] i::before {
   transform: translateX(-18px);
+}
+
+@media (max-width: 520px) {
+  /* the click count takes its own row, so toggle, edit and delete stay together */
+  .cardFoot .statLink {
+    flex-basis: 100%;
+  }
 }
 
 /* ───── المعاينة ───── */

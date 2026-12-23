@@ -317,7 +317,7 @@
 }
 .dayName {
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   color: var(--text-muted);
 }
 .cell {
@@ -408,6 +408,14 @@
   gap: 10px;
 }
 .extraRow > button { flex: 1; }
+
+/* pale and readable instead of the shared faded look */
+.theme .cta:disabled {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--text-muted);
+}
 
 /* ───── forms and plan ───── */
 .form {
@@ -507,7 +515,7 @@
 }
 .weekdays .chip {
   padding: 0;
-  font-size: 0.76rem;
+  font-size: 0.66rem;
 }
 .summary {
   display: flex;
@@ -528,7 +536,7 @@
   display: block;
   height: 100%;
   background: var(--water);
-  transform-origin: left;
+  transform-origin: right;
   transition: transform 300ms ease;
 }
 .summary dl > div {

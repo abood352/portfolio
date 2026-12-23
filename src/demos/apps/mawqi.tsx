@@ -114,6 +114,9 @@ function activityState(a: Activity): { key: 'late' | 'ontrack' | 'done' | 'next'
   return { key: 'ontrack', label: 'على المسار', t: 'ok' };
 }
 
+// Text inputs keep Latin digits; type="number" localizes them under lang="ar".
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace('٫', '.');
+
 const rooms = [
   { id: 'hall', name: 'الصالة', x: 20, y: 20, w: 340, h: 260 },
   { id: 'kitchen', name: 'المطبخ', x: 360, y: 20, w: 220, h: 170 },
@@ -163,9 +166,9 @@ const seedSnags = (): Snag[] => {
   return [
     mk(1, 'تشقق شعري في لياسة الجدار الشمالي', 'hall', 150, 75, 'لياسة', false, 'open', 3),
     mk(2, 'علبة كهرباء غير مستوية مع الجدار', 'hall', 270, 200, 'كهرباء', false, 'doing', 1),
-    mk(3, 'تسريب عند وصلة الصرف', 'bath', 700, 120, 'سباكة', true, 'open', -1),
-    mk(4, 'بلاطتان مكسورتان قرب العتبة', 'kitchen', 440, 150, 'بلاط', false, 'closed', -2),
-    mk(5, 'درابزين الشرفة غير مثبت', 'balcony', 700, 420, 'سلامة', true, 'open', 0),
+    mk(3, 'تسريب عند وصلة الصرف', 'bath', 690, 82, 'سباكة', true, 'open', -1),
+    mk(4, 'بلاطتان مكسورتان قرب العتبة', 'kitchen', 395, 185, 'بلاط', false, 'closed', -2),
+    mk(5, 'درابزين الشرفة غير مثبت', 'balcony', 700, 475, 'سلامة', true, 'open', 0),
     mk(6, 'إطار الباب مخدوش', 'master', 250, 320, 'نجارة', false, 'doing', 5),
   ];
 };
@@ -418,12 +421,12 @@ function Today({ draft, setDraft, reports, setReports, snags, materials, activit
             <div className={s.formGrid}>
               <label className={s.field}>
                 <span>الحرارة (مئوية)</span>
-                <input className={s.input} type="number" inputMode="numeric" value={draft.temp} onChange={(e) => patch({ temp: e.target.value })} aria-invalid={!!errors.temp} />
+                <input className={s.input} type="text" inputMode="numeric" value={draft.temp} onChange={(e) => patch({ temp: latinDigits(e.target.value) })} aria-invalid={!!errors.temp} />
                 {errors.temp && <em className={x.error}>{errors.temp}</em>}
               </label>
               <label className={s.field}>
                 <span>سرعة الرياح (كم في الساعة)</span>
-                <input className={s.input} type="number" inputMode="numeric" value={draft.wind} onChange={(e) => patch({ wind: e.target.value })} aria-invalid={!!errors.wind} />
+                <input className={s.input} type="text" inputMode="numeric" value={draft.wind} onChange={(e) => patch({ wind: latinDigits(e.target.value) })} aria-invalid={!!errors.wind} />
                 {errors.wind && <em className={x.error}>{errors.wind}</em>}
               </label>
             </div>

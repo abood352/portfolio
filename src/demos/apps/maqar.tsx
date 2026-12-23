@@ -177,8 +177,8 @@ function Bars({ code }: { code: string }) {
   );
 }
 
-type Status = 'free' | 'busy' | 'mine';
-const STATUS_LABEL: Record<Status, string> = { free: 'متاح', busy: 'محجوز', mine: 'حجزك' };
+type Status = 'free' | 'busy' | 'mine' | 'past';
+const STATUS_LABEL: Record<Status, string> = { free: 'متاح', busy: 'محجوز', mine: 'حجزك', past: 'مضى' };
 
 function FloorMap({ hour, selected, statusOf, onPick }: { hour: number; selected: string; statusOf: (id: string) => Status; onPick: (id: string) => void }) {
   const key = (e: KeyboardEvent, id: string) => {
@@ -290,7 +290,8 @@ export default function Maqar() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const today = todayIso();
+  /* local calendar day, to match nowHour and startsAt (todayIso is UTC) */
+  const today = new Date(now - new Date(now).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const nowHour = new Date(now).getHours();
   const firstDate = nowHour >= CLOSE - 1 ? addDays(today, 1) : today;
 
@@ -338,6 +339,11 @@ export default function Maqar() {
     if (active.some((b) => b.spaceId === id && b.date === date && h >= b.start && h < b.start + b.hours)) return 'mine';
     if (date === today && h === nowHour && walkIns.includes(id)) return 'busy';
     return othersBusy(id, date, h) ? 'busy' : 'free';
+  };
+  /* plan, list and counter: a free seat at a time that already passed is not bookable */
+  const shownAt = (id: string): Status => {
+    const st = statusAt(id, start);
+    return st === 'free' && isPast(start) ? 'past' : st;
   };
   const fits = (id: string, from: number, len: number) =>
     from + len <= CLOSE && Array.from({ length: len }, (_, i) => from + i).every((h) => !isPast(h) && statusAt(id, h) === 'free');
@@ -434,7 +440,9 @@ export default function Maqar() {
     });
   };
 
-  const freeNow = SPACES.filter((p) => statusAt(p.id, start) === 'free' && !isPast(start)).length;
+  const freeNow = SPACES.filter((p) => shownAt(p.id) === 'free').length;
+
+  const dayOption = (d: string) => `${d === today ? 'اليوم، ' : ''}${gDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}`;
 
   const mapPage = () => {
     if (param && !spaceOf(param))
@@ -467,7 +475,7 @@ export default function Maqar() {
               <span>اليوم</span>
               <select className={s.input} value={date} onChange={(e) => setDate(e.target.value)}>
                 {Array.from({ length: 10 }, (_, i) => addDays(firstDate, i)).map((d) => (
-                  <option key={d} value={d}>{d === today ? 'اليوم، ' : ''}{gDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}</option>
+                  <option key={d} value={d}>{dayOption(d)}</option>
                 ))}
               </select>
             </label>
@@ -502,11 +510,11 @@ export default function Maqar() {
           </div>
 
           {view === 'map' ? (
-            <FloorMap hour={start} selected={space.id} statusOf={(id) => statusAt(id, start)} onPick={choose} />
+            <FloorMap hour={start} selected={space.id} statusOf={shownAt} onPick={choose} />
           ) : (
             <ul className={x.list}>
               {SPACES.map((p) => {
-                const st = statusAt(p.id, start);
+                const st = shownAt(p.id);
                 return (
                   <li key={p.id}>
                     <button type="button" aria-pressed={space.id === p.id} onClick={() => choose(p.id)}>
@@ -716,7 +724,11 @@ export default function Maqar() {
           </label>
           <label className={s.field}>
             <span>يوم الزيارة</span>
-            <input className={s.input} type="date" min={firstDate} max={addDays(today, 14)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-invalid={!!errors.date} />
+            <select className={s.input} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-invalid={!!errors.date}>
+              {Array.from({ length: 15 }, (_, i) => addDays(today, i)).filter((d) => d >= firstDate).map((d) => (
+                <option key={d} value={d}>{dayOption(d)}</option>
+              ))}
+            </select>
             {errors.date && <em className={x.error}>{errors.date}</em>}
           </label>
           <label className={s.field}>

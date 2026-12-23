@@ -16,7 +16,7 @@ const pages = ['chat', 'thread', 'inbox', 'search', 'people'] as const;
 type Page = (typeof pages)[number];
 
 type Status = 'online' | 'away' | 'off';
-interface Person { id: string; name: string; role: string; city: string; phone: string; status: Status; }
+interface Person { id: string; name: string; role: string; city: string; phone: string; status: Status; female?: boolean; }
 interface Channel { id: string; name: string; topic: string; private: boolean; members: string[]; }
 type ReactionKey = 'thumb' | 'heart' | 'check' | 'eye';
 interface Message {
@@ -37,13 +37,13 @@ const ME = 'me';
 const MAX_LEN = 500;
 
 const people: Person[] = [
-  { id: ME, name: 'ريم العتيبي', role: 'مصممة المنتج', city: 'الرياض', phone: '0551204478', status: 'online' },
+  { id: ME, name: 'ريم العتيبي', role: 'مصممة المنتج', city: 'الرياض', phone: '0551204478', status: 'online', female: true },
   { id: 'p-fahad', name: 'فهد القحطاني', role: 'قائد الفريق', city: 'الرياض', phone: '0503318902', status: 'online' },
-  { id: 'p-noura', name: 'نورة الشمري', role: 'مطورة الواجهات', city: 'حائل', phone: '0567741203', status: 'online' },
+  { id: 'p-noura', name: 'نورة الشمري', role: 'مطورة الواجهات', city: 'حائل', phone: '0567741203', status: 'online', female: true },
   { id: 'p-majed', name: 'ماجد الحربي', role: 'مطور الخوادم', city: 'المدينة المنورة', phone: '0542286619', status: 'away' },
-  { id: 'p-sara', name: 'سارة الدوسري', role: 'ضمان الجودة', city: 'الدمام', phone: '0589930147', status: 'online' },
+  { id: 'p-sara', name: 'سارة الدوسري', role: 'ضمان الجودة', city: 'الدمام', phone: '0589930147', status: 'online', female: true },
   { id: 'p-turki', name: 'تركي الزهراني', role: 'التسويق', city: 'جدة', phone: '0531167425', status: 'off' },
-  { id: 'p-lama', name: 'لمى الغامدي', role: 'دعم العملاء', city: 'أبها', phone: '0556602381', status: 'away' },
+  { id: 'p-lama', name: 'لمى الغامدي', role: 'دعم العملاء', city: 'أبها', phone: '0556602381', status: 'away', female: true },
 ];
 const personById = new Map(people.map((p) => [p.id, p]));
 const firstName = (id: string) => personById.get(id)?.name.split(' ')[0] ?? '';
@@ -51,6 +51,8 @@ const fullName = (id: string) => personById.get(id)?.name ?? 'عضو سابق';
 const teammates = people.filter((p) => p.id !== ME);
 
 const statusLabel: Record<Status, string> = { online: 'متصل', away: 'بالخارج', off: 'غير متصل' };
+const femaleStatusLabel: Record<Status, string> = { online: 'متصلة', away: 'بالخارج', off: 'غير متصلة' };
+const statusText = (p: Person) => (p.female ? femaleStatusLabel : statusLabel)[p.status];
 
 const seedChannels: Channel[] = [
   { id: 'c-general', name: 'العام', topic: 'إعلانات الفريق وما يهم الجميع', private: false, members: people.map((p) => p.id) },
@@ -139,8 +141,10 @@ function RichText({ text, query = '' }: { text: string; query?: string }) {
   );
 }
 
-function StatusMark({ status }: { status: Status }) {
-  return <span className={`${x.status} ${x[status]}`} role="img" aria-label={statusLabel[status]} title={statusLabel[status]} />;
+function StatusMark({ person }: { person?: Person }) {
+  const status = person?.status ?? 'off';
+  const label = person ? statusText(person) : statusLabel.off;
+  return <span className={`${x.status} ${x[status]}`} role="img" aria-label={label} title={label} />;
 }
 
 interface Nav {
@@ -206,7 +210,7 @@ function ConvList({ channels, messages, read, current, nav, onNewChannel }: {
               dmId(p.id),
               p.name,
               <span className={x.hash}>
-                <StatusMark status={p.status} />
+                <StatusMark person={p} />
               </span>,
             ),
           )}
@@ -595,8 +599,8 @@ function PeoplePage({ nav }: { nav: Nav }) {
                   {p.role}، {p.city}
                 </span>
                 <span className={x.presence}>
-                  <StatusMark status={p.status} />
-                  {statusLabel[p.status]}
+                  <StatusMark person={p} />
+                  {statusText(p)}
                   <span className={s.num} dir="ltr">
                     {p.phone}
                   </span>
@@ -843,10 +847,10 @@ export default function Wasl() {
           <header className={x.head}>
             <div className={s.grow}>
               <ConvTitle>
-                {channel ? <span className={x.hash}>{channel.private ? <Icon name="lock" size={15} /> : '#'}</span> : partner && <StatusMark status={partner.status} />}
+                {channel ? <span className={x.hash}>{channel.private ? <Icon name="lock" size={15} /> : '#'}</span> : partner && <StatusMark person={partner} />}
                 {title}
               </ConvTitle>
-              <p>{channel ? channel.topic : partner && `${partner.role}، ${statusLabel[partner.status]}`}</p>
+              <p>{channel ? channel.topic : partner && `${partner.role}، ${statusText(partner)}`}</p>
             </div>
             <button type="button" className={x.headBtn} aria-pressed={panel === 'pins'} onClick={() => setPanel(panel === 'pins' ? null : 'pins')}>
               <Icon name="pin" size={16} />
@@ -906,7 +910,7 @@ export default function Wasl() {
                   <ul className={x.members}>
                     {members.map((id) => (
                       <li key={id}>
-                        <StatusMark status={personById.get(id)?.status ?? 'off'} />
+                        <StatusMark person={personById.get(id)} />
                         <span>{fullName(id)}</span>
                         <small>{id === ME ? 'أنت' : personById.get(id)?.role}</small>
                       </li>

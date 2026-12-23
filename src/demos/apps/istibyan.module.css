@@ -574,6 +574,7 @@
   font-size: 0.8rem;
 }
 .trend > div { direction: ltr; }
+.trend > div span { direction: rtl; }
 .trend svg {
   display: block;
   width: 100%;

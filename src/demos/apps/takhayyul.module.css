@@ -487,7 +487,8 @@
   background: #fff;
   color: #c0266d;
 }
-.fav[aria-pressed='true'] svg {
+.fav[aria-pressed='true'] svg,
+.favAction[aria-pressed='true'] svg {
   fill: currentColor;
 }
 

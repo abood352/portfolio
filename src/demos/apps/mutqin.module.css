@@ -486,6 +486,7 @@
 }
 .actions > * {
   flex: 1;
+  min-width: max-content;
   min-height: 44px;
 }
 

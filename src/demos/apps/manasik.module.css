@@ -191,6 +191,7 @@
 .price strong {
   font-size: 1.15rem;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 .price span {
   font-size: 0.72rem;
@@ -231,6 +232,7 @@
 }
 .rulerValue {
   color: var(--sand-ink);
+  font-variant-numeric: tabular-nums;
 }
 .facts {
   display: grid;

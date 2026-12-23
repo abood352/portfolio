@@ -434,7 +434,7 @@ function DrinkScreen({ drink, favs, onFav, onAdd, back }: { drink: Drink; favs: 
             <Stepper value={opts.shots} min={1} max={4} onChange={(n) => set('shots', n)} label="الشوتات">
               {shotsLabel(opts.shots)}
             </Stepper>
-            <small className={x.muted}>يشمل السعر {shotsLabel(drink.shots)}، والإضافي 4 ر.س</small>
+            <small className={x.muted}>يشمل السعر {arCount(drink.shots, 'شوتاً واحداً', 'شوتين', 'شوتات', 'شوتاً')}، والإضافي بـ4 ر.س</small>
           </div>
         </fieldset>
         <Choices label="الحلاوة" value={opts.sweet} onPick={(v) => set('sweet', v)} options={SWEETS.map((n) => ({ id: n, label: n ? `${n}%` : 'بدون' }))} />

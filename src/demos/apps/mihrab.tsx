@@ -262,7 +262,18 @@ function Chips<T extends string>({ label, options, value, onPick }: { label: str
   );
 }
 
-const amountText = (need: Need, n: number) => (need.unit === 'ر.س' ? sar(n) : `${fmt(n)} ${need.unit}`);
+/** Counted forms per unit: one, two, few (3-10), accusative (11-99). Hundreds and zero keep the singular. */
+const UNIT_FORMS: Record<string, [string, string, string, string]> = {
+  كرتون: ['كرتون واحد', 'كرتونان', 'كراتين', 'كرتوناً'],
+  متر: ['متر واحد', 'متران', 'أمتار', 'متراً'],
+  متطوع: ['متطوع واحد', 'متطوعان', 'متطوعين', 'متطوعاً'],
+};
+const amountText = (need: Need, n: number) => {
+  if (need.unit === 'ر.س') return sar(n);
+  const [one, two, few, acc] = UNIT_FORMS[need.unit];
+  const tail = n % 100;
+  return n === 1 ? one : n === 2 ? two : `${fmt(n)} ${tail >= 11 ? acc : tail >= 3 ? few : need.unit}`;
+};
 const lessonDate = (l: Lesson) => addDays(todayIso(), l.day);
 const dayName = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 

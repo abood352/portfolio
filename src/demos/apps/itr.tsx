@@ -175,7 +175,7 @@ function PerfumeCard({ p, href, go }: { p: Perfume; href: Href; go: Go }) {
         <Bottle color={FAMILIES[p.family].color} label={`قارورة ${p.name}`} className={x.mini} />
         <strong>{p.name}</strong>
         <small>{FAMILIES[p.family].name}، {p.top[0]} و{p.heart[0]}</small>
-        <span className={s.num}>{sar(p.price50)}</span>
+        <span className={x.price}>{sar(p.price50)}</span>
       </Link>
     </li>
   );
@@ -340,7 +340,7 @@ function Product({ p, href, go, onAdd }: { p: Perfume; href: Href; go: Go; onAdd
             {([50, 100] as const).map((v) => (
               <button key={v} type="button" aria-pressed={size === v} onClick={() => setSize(v)}>
                 <strong><span className={s.num}>{v}</span> مل</strong>
-                <span className={s.num}>{sar(v === 50 ? p.price50 : p.price100)}</span>
+                <span className={x.price}>{sar(v === 50 ? p.price50 : p.price100)}</span>
               </button>
             ))}
           </div>
@@ -391,7 +391,7 @@ function Samples({ onAdd }: { onAdd: (ids: string[]) => void }) {
   return (
     <section className={x.section}>
       <h1>اختر خمس عينات</h1>
-      <p className={x.lead}>خمس عبوات بحجم 2 مل بسعر <span className={s.num}>{sar(SET_PRICE)}</span>، تكفي كل واحدة لنحو عشرين رشة.</p>
+      <p className={x.lead}>خمس عبوات بحجم 2 مل بسعر <span className={x.price}>{sar(SET_PRICE)}</span>، تكفي كل واحدة لنحو عشرين رشة.</p>
       <div className={x.tray}>
         <ol aria-label="خانات الطقم">
           {Array.from({ length: 5 }, (_, i) => {
@@ -502,7 +502,7 @@ function Checkout({ total, onPlace }: { total: number; onPlace: (name: string, c
         ))}
       </fieldset>
       <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>
-        {pending ? 'جارٍ تأكيد الطلب' : <>أكّد الطلب بمبلغ <span className={s.num}>{sar(total)}</span></>}
+        {pending ? 'جارٍ تأكيد الطلب' : <>أكّد الطلب بمبلغ <span className={x.price}>{sar(total)}</span></>}
       </button>
     </form>
   );
@@ -528,8 +528,8 @@ function CartPage({ cart, setCart, orders, order, href, go, onPlace }: {
             <h1>تم تأكيد طلبك</h1>
             <p>شكراً {o.name}. طلبك رقم <bdi className={s.num}>{o.id}</bdi> إلى {o.city} بتاريخ {gDate(o.date)}.</p>
             <ul>
-              {o.lines.map((l) => <li key={l.key}><span>{lineTitle(l)} × <span className={s.num}>{l.qty}</span></span><span className={s.num}>{sar(linePrice(l) * l.qty)}</span></li>)}
-              <li><strong>الإجمالي</strong><strong className={s.num}>{sar(o.total)}</strong></li>
+              {o.lines.map((l) => <li key={l.key}><span>{lineTitle(l)} × <span className={s.num}>{l.qty}</span></span><span className={x.price}>{sar(linePrice(l) * l.qty)}</span></li>)}
+              <li><strong>الإجمالي</strong><strong className={x.price}>{sar(o.total)}</strong></li>
             </ul>
           </>
         ) : (
@@ -586,7 +586,7 @@ function CartPage({ cart, setCart, orders, order, href, go, onPlace }: {
                     <div className={x.lineText}>
                       <strong>{lineTitle(l)}</strong>
                       {l.kind === 'set' && <small>{l.ids.map((i) => byId(i)?.name).join('، ')}</small>}
-                      <span className={s.num}>{sar(linePrice(l) * l.qty)}</span>
+                      <span className={x.price}>{sar(linePrice(l) * l.qty)}</span>
                     </div>
                     <div className={x.qty}>
                       <button type="button" onClick={() => setQty(l.key, l.qty - 1)} disabled={l.qty <= 1} aria-label={`أنقص كمية ${lineTitle(l)}`}><Icon name="minus" size={16} /></button>
@@ -599,12 +599,12 @@ function CartPage({ cart, setCart, orders, order, href, go, onPlace }: {
               })}
             </ul>
             <dl className={x.totals}>
-              <div><dt>المنتجات</dt><dd className={s.num}>{sar(subtotal)}</dd></div>
-              <div><dt>التوصيل</dt><dd>{shipping ? <span className={s.num}>{sar(shipping)}</span> : 'مجاني'}</dd></div>
-              <div><dt>منها ضريبة القيمة المضافة 15%</dt><dd className={s.num}>{sar((total * 15) / 115, 2)}</dd></div>
-              <div className={x.grand}><dt>الإجمالي</dt><dd className={s.num}>{sar(total)}</dd></div>
+              <div><dt>المنتجات</dt><dd className={x.price}>{sar(subtotal)}</dd></div>
+              <div><dt>التوصيل</dt><dd>{shipping ? <span className={x.price}>{sar(shipping)}</span> : 'مجاني'}</dd></div>
+              <div><dt>منها ضريبة القيمة المضافة 15%</dt><dd className={x.price}>{sar((total * 15) / 115, 2)}</dd></div>
+              <div className={x.grand}><dt>الإجمالي</dt><dd className={x.price}>{sar(total)}</dd></div>
             </dl>
-            {shipping > 0 && <p className={x.note}>أضف بقيمة <span className={s.num}>{sar(FREE_SHIPPING - subtotal)}</span> ليصبح التوصيل مجانياً.</p>}
+            {shipping > 0 && <p className={x.note}>أضف بقيمة <span className={x.price}>{sar(FREE_SHIPPING - subtotal)}</span> ليصبح التوصيل مجانياً.</p>}
           </div>
           <Checkout total={total} onPlace={(n, c) => onPlace(n, c, total)} />
         </div>
@@ -618,7 +618,7 @@ function CartPage({ cart, setCart, orders, order, href, go, onPlace }: {
                 <Link to={href('cart', o.id)} go={() => go('cart', o.id)}>
                   <bdi className={s.num}>{o.id}</bdi>
                   <span>{gDate(o.date)}</span>
-                  <span className={s.num}>{sar(o.total)}</span>
+                  <span className={x.price}>{sar(o.total)}</span>
                 </Link>
               </li>
             ))}

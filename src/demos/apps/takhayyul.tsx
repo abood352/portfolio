@@ -667,7 +667,7 @@ function Detail({ art, family, balance, job, onUpscale, onVary, onCancel, onFav,
                 <Icon name={art.upscaled ? 'check' : 'zap'} size={18} />
                 {art.upscaled ? 'كُبّرت الدقة' : `كبّر الدقة مقابل ${points(UPSCALE_COST)}`}
               </button>
-              <button type="button" className={s.btn} aria-pressed={art.fav} onClick={() => onFav(art.id)}>
+              <button type="button" className={`${s.btn} ${x.favAction}`} aria-pressed={art.fav} onClick={() => onFav(art.id)}>
                 <Icon name="heart" size={18} />
                 {art.fav ? 'في المفضلة' : 'أضف للمفضلة'}
               </button>

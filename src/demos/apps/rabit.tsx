@@ -154,11 +154,38 @@ function Preview({ links, profile, look, live, onClick }: { links: LinkItem[]; p
       <div className={r.previewTools}>
         <label className={s.field}>
           <span>شاهد الصفحة كما ستظهر بتاريخ</span>
-          <input type="date" className={s.input} value={day} onChange={(e) => setDay(e.target.value || t0)} />
+          <DateInput value={day} onChange={(v) => setDay(v || t0)} />
         </label>
         <p>{day === t0 ? `اضغط أي رابط لتسجيل نقرة. نقرات اليوم من المعاينة: ${fmt(today)}` : 'النقرات لا تُحتسب إلا في معاينة اليوم.'}</p>
       </div>
     </section>
+  );
+}
+
+/* ───────── حقل التاريخ ───────── */
+/** الحقل الأصلي يتبع لغة المتصفح في الأرقام، فنعرض فوقه التاريخ بأرقام لاتينية ونُظهر خاناته عند الكتابة فقط. */
+function DateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [typing, setTyping] = useState(false);
+  return (
+    <bdi className={`${r.date} ${typing ? r.typing : ''}`}>
+      <input
+        type="date"
+        className={s.input}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => !['Tab', 'Shift', 'Enter', ' ', 'Escape'].includes(e.key) && setTyping(true)}
+        onBlur={() => setTyping(false)}
+        onClick={(e) => {
+          setTyping(false);
+          try {
+            e.currentTarget.showPicker?.();
+          } catch {
+            /* المتصفح يمنع فتح المنتقي هنا، ويبقى زر التقويم الأصلي. */
+          }
+        }}
+      />
+      <span aria-hidden="true">{value ? gDate(value, { day: 'numeric', month: 'long', year: 'numeric' }) : 'اختر تاريخاً'}</span>
+    </bdi>
   );
 }
 
@@ -207,11 +234,11 @@ function LinkForm({ initial, onSave, onClose }: { initial?: LinkItem; onSave: (l
           <div className={s.formGrid}>
             <label className={s.field}>
               <span>يظهر من</span>
-              <input type="date" className={s.input} value={form.from} onChange={(e) => set({ from: e.target.value })} />
+              <DateInput value={form.from} onChange={(from) => set({ from })} />
             </label>
             <label className={s.field}>
               <span>حتى نهاية يوم</span>
-              <input type="date" className={s.input} value={form.to} onChange={(e) => set({ to: e.target.value })} />
+              <DateInput value={form.to} onChange={(to) => set({ to })} />
             </label>
           </div>
           {errors.to && <em className={r.error}>{errors.to}</em>}

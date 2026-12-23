@@ -41,13 +41,8 @@
   line-height: 1.6;
   -webkit-tap-highlight-color: transparent;
 }
-.theme h1,
-.theme h2,
-.theme p,
-.theme ul,
-.theme dl,
-.theme dd,
-.theme fieldset {
+/* :where() keeps this reset weaker than any later class rule that sets spacing. */
+.theme :where(h1, h2, p, ul, dl, dd, fieldset) {
   margin: 0;
   padding: 0;
 }
@@ -247,7 +242,8 @@
   border-radius: 14px 14px 14px 4px;
   background: var(--indigo);
   color: #ffffff;
-  font-family: var(--display);
+  font-family: var(--app-font);
+  font-weight: 700;
   font-size: 1.3rem;
 }
 .face[data-tone='1'] {

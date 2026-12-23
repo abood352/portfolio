@@ -768,7 +768,7 @@ function conflictsOf(data: Data, leave: Leave) {
     .forEach((o) => {
       const p = person(o.emp);
       if (o.emp === leave.emp) list.push('يتقاطع مع طلب آخر للموظف نفسه');
-      else if (p?.role === role) list.push(`${p?.name} من الدور نفسه لديه إجازة ${o.status === 'approved' ? 'معتمدة' : 'مطلوبة'} في الفترة نفسها`);
+      else if (p?.role === role) list.push(`توجد إجازة ${o.status === 'approved' ? 'معتمدة' : 'مطلوبة'} ل${p?.name} (الدور نفسه) في الفترة نفسها`);
     });
   range(leave.from, daysBetween(leave.from, leave.to) + 1).forEach((d) => {
     const k = data.shiftOf(leave.emp, d);

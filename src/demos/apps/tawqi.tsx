@@ -79,7 +79,7 @@ const stamp = (iso: string) => {
 };
 const nowLog = (text: string): LogItem => ({ id: uid(), at: new Date().toISOString(), text });
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-const place = (type: FieldType, px: number, py: number) => ({ x: clamp(Math.round(px), 2, 98 - FIELD[type].w), y: clamp(Math.round(py), 3, 91) });
+const place = (type: FieldType, px: number, py: number) => ({ x: clamp(Math.round(px), 2, 98 - FIELD[type].w), y: clamp(Math.round(py), 3, 87) });
 const turnOf = (d: Doc) => (d.status === 'sent' ? d.signers.find((p) => !p.signedAt) : undefined);
 const signerNames = (d: Doc) => d.signers.filter((p) => p.signedAt).length;
 
@@ -91,11 +91,11 @@ const seedDocs = (): Doc[] => [
       { id: 'b', name: 'نورة القحطاني', phone: '0509876132' },
     ],
     fields: [
-      { id: 'f1', type: 'sign', signer: 'a', x: 6, y: 70, value: { kind: 'type', v: 'ماجد العتيبي' } },
-      { id: 'f2', type: 'date', signer: 'a', x: 8, y: 81, value: { kind: 'text', v: addDays(todayIso(), -1) } },
-      { id: 'f3', type: 'sign', signer: 'b', x: 58, y: 70 },
-      { id: 'f4', type: 'name', signer: 'b', x: 58, y: 81 },
-      { id: 'f5', type: 'date', signer: 'b', x: 60, y: 90 },
+      { id: 'f1', type: 'sign', signer: 'a', x: 6, y: 73, value: { kind: 'type', v: 'ماجد العتيبي' } },
+      { id: 'f2', type: 'date', signer: 'a', x: 8, y: 84, value: { kind: 'text', v: addDays(todayIso(), -1) } },
+      { id: 'f3', type: 'sign', signer: 'b', x: 58, y: 62 },
+      { id: 'f4', type: 'name', signer: 'b', x: 58, y: 73 },
+      { id: 'f5', type: 'date', signer: 'b', x: 60, y: 84 },
     ],
     log: [
       { id: 'l1', at: at(-2, '09:05'), text: 'أنشئ المستند من قالب إيجار مكتب' },
@@ -198,7 +198,7 @@ function Paper({ doc, selected, active, placing, onPlace, onMove, onPick }: Pape
       }}
     >
       <div className={x.paperText}>
-        <p className={x.paperMeta}>{`مستند رقم ${doc.id.replace('doc-', '')}، ${gDate(doc.created)}`}</p>
+        <p className={x.paperMeta}>{doc.id.startsWith('tpl-') ? 'قالب' : `مستند رقم ${doc.id.replace('doc-', '')}، ${gDate(doc.created)}`}</p>
         <h2>{body.heading}</h2>
         <ol>
           {body.clauses.map((c) => (
@@ -446,7 +446,7 @@ function Prepare({ doc, patch, href, go, say, onSaveTemplate }: EditorProps) {
     const index = doc.signers.findIndex((p) => p.id === signer?.id);
     const col = index % 2 ? 56 : 8;
     let y = 62 + Math.floor(index / 2) * 14;
-    while (y < 91 && doc.fields.some((f) => Math.abs(f.y - y) < 8 && Math.abs(f.x - col) < 25)) y += 9;
+    while (y < 87 && doc.fields.some((f) => Math.abs(f.y - y) < 8 && Math.abs(f.x - col) < 25)) y += 9;
     add(type, col, y);
   };
   const moveField = (id: string, px: number, py: number) =>

@@ -327,6 +327,27 @@ a.card:active {
   flex-direction: column;
   gap: 12px;
 }
+.picker {
+  position: relative;
+}
+.pickerInput,
+.pickerInput::-webkit-date-and-time-value {
+  color: transparent;
+}
+.pickerInput::-webkit-datetime-edit {
+  opacity: 0;
+}
+.pickerValue {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  display: flex;
+  align-items: center;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .error {
   color: var(--danger);
   font-style: normal;

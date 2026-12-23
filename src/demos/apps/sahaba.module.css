@@ -341,6 +341,8 @@ span.twist { cursor: default; }
 }
 
 .rows li { flex-wrap: wrap; justify-content: space-between; padding-inline-end: 6px; }
+.rows .entry { flex: 1 1 220px; }
+.rows .actions { margin-inline-start: auto; }
 .theme li.picked { border-color: var(--accent); background: var(--ornament-soft); }
 
 .entry {
@@ -740,6 +742,7 @@ span.twist { cursor: default; }
 }
 
 @media (max-width: 599px) {
+  .nav a { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
   .list .when,
   .list .sharedMark { display: none; }
   .wall { grid-template-columns: repeat(10, minmax(0, 1fr)); }

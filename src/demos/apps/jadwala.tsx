@@ -2,7 +2,7 @@ import '@fontsource/readex-pro/300.css';
 import '@fontsource/readex-pro/400.css';
 import '@fontsource/readex-pro/600.css';
 import '@fontsource/reem-kufi/700.css';
-import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState, type FormEvent, type InputHTMLAttributes, type PointerEvent as ReactPointerEvent } from 'react';
 import { arCount, Empty, gDate, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
 import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
@@ -352,6 +352,15 @@ function Calendar({ posts, media, nav, move }: { posts: Post[]; media: Media[]; 
 }
 
 /* ───────── المحرر والمعاينات ───────── */
+function DateField({ value, ...props }: InputHTMLAttributes<HTMLInputElement> & { value: string }) {
+  return (
+    <span className={x.dateWrap}>
+      <input {...props} type="date" className={`${s.input} ${x.dateInput}`} value={value} />
+      {value && <span className={x.dateText} aria-hidden="true">{gDate(value, { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
+    </span>
+  );
+}
+
 function Preview({ net, draft, media }: { net: NetId; draft: Draft; media: Media | undefined }) {
   const text = draft.text.trim() || 'اكتب نص المنشور ليظهر هنا.';
   const head = (
@@ -485,7 +494,7 @@ function Compose({ initial, editing, media, onSave, nav }: { initial: Draft; edi
           <div className={s.formGrid}>
             <label className={s.field}>
               <span>التاريخ</span>
-              <input type="date" className={s.input} value={draft.date} min={today} onChange={(e) => set({ date: e.target.value })} />
+              <DateField value={draft.date} min={today} onChange={(e) => set({ date: e.target.value })} />
             </label>
             <label className={s.field}>
               <span>الوقت</span>
@@ -584,7 +593,7 @@ function PostPage({ post, media, nav, update, move, remove }: { post: Post; medi
           <div className={s.formGrid}>
             <label className={s.field}>
               <span>تاريخ النشر</span>
-              <input type="date" className={s.input} value={post.date} min={todayIso()} disabled={locked} onChange={(e) => e.target.value && move(post.id, e.target.value)} />
+              <DateField value={post.date} min={todayIso()} disabled={locked} onChange={(e) => e.target.value && move(post.id, e.target.value)} />
             </label>
             <label className={s.field}>
               <span>الوقت</span>

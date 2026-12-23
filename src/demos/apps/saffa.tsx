@@ -408,7 +408,7 @@ export default function Saffa() {
           <h1 className={x.title}>الدفع</h1>
           <section className={x.balance}>
             <span>رصيد المحفظة</span>
-            <strong className={s.num}>{money(balance)}</strong>
+            <strong>{money(balance)}</strong>
             <button type="button" className={x.yellow} onClick={() => setSheet({ kind: 'topup' })}>
               <Icon name="plus" size={18} /> شحن الرصيد
             </button>

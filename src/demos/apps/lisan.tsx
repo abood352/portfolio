@@ -139,7 +139,8 @@ function answerOf(e: Exercise) {
   return e.pairs.map(([en, ar]) => `${en} = ${ar}`).join('، ');
 }
 function promptOf(e: Exercise) {
-  if (e.kind === 'choice') return e.en ? `${e.ask} (${e.en})` : e.ask;
+  // isolate the English sentence so its punctuation keeps its side inside Arabic text
+  if (e.kind === 'choice') return e.en ? `${e.ask} (\u2066${e.en}\u2069)` : e.ask;
   if (e.kind === 'arrange') return `رتّب: ${e.ar}`;
   return 'طابق الكلمات بمعانيها';
 }
@@ -702,11 +703,13 @@ export default function Lisan() {
             {week.map((d, i) => {
               const v = xpOn(log, d);
               const h = (v / peak) * 90;
+              // Arabic reading order: the oldest day sits on the right
+              const left = (6 - i) * 40;
               return (
                 <g key={d}>
-                  <rect x={i * 40 + 8} y={110 - h} width="24" height={h} rx="6" className={v >= goal ? x.barMet : x.barPart} />
-                  <text x={i * 40 + 20} y={104 - h} className={x.chartNum}>{v}</text>
-                  <text x={i * 40 + 20} y="126" className={x.chartDay}>{gDate(d, { weekday: 'narrow' })}</text>
+                  <rect x={left + 8} y={110 - h} width="24" height={h} rx="6" className={v >= goal ? x.barMet : x.barPart} />
+                  <text x={left + 20} y={104 - h} className={x.chartNum}>{v}</text>
+                  <text x={left + 20} y="126" className={x.chartDay}>{gDate(d, { weekday: 'narrow' })}</text>
                 </g>
               );
             })}

@@ -631,7 +631,6 @@ li[data-out] .mName { text-decoration: line-through; }
   display: flex;
   gap: 6px;
   height: 240px;
-  direction: ltr;
 }
 .days > div {
   display: flex;
@@ -655,6 +654,7 @@ li[data-out] .mName { text-decoration: line-through; }
   background: var(--accent);
 }
 .days > div[data-today] .col i { background: var(--sun); }
+.days small { font-size: 0.75rem; }
 .days > div[data-today] small { font-weight: 700; }
 .back {
   display: inline-flex;

@@ -109,10 +109,10 @@ const nowMinutes = () => {
 const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay();
 const keyOf = (m: Med, iso: string, t: number) => `${m.id}|${iso}|${t}`;
 const periodOf = (t: number) => PERIODS.reduce((a, p, i) => (t >= p.from ? i : a), 0);
-const toTime = (v: string) => {
-  const [h, m] = v.split(':').map(Number);
-  return h * 60 + m;
-};
+/** quarter-hour choices for the time picker, so its digits don't follow the browser locale */
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => i * 15);
+/** Arabic keyboards type Eastern digits; keep fields and parsing in Latin ones */
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf));
 
 function seedLogs(): Logs {
   const logs: Logs = {};
@@ -169,7 +169,15 @@ function daysLeft(m: Med) {
 }
 const isLow = (m: Med) => daysLeft(m) <= 10;
 const daysText = (n: number) => (n === 0 ? 'أقل من يوم' : arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً'));
-const doseText = (m: Med) => `${m.per} ${m.unit}`;
+/** noun that follows a number shown on its own */
+const dayWord = (n: number) => (n === 2 ? 'يومان' : n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : n % 100 >= 11 ? 'يوماً' : 'يوم');
+const UNIT_FORMS: Record<string, [string, string, string, string]> = {
+  حبة: ['حبة واحدة', 'حبتان', 'حبات', 'حبة'],
+  كبسولة: ['كبسولة واحدة', 'كبسولتان', 'كبسولات', 'كبسولة'],
+  'قرص مضغ': ['قرص مضغ واحد', 'قرصا مضغ', 'أقراص مضغ', 'قرص مضغ'],
+};
+const unitCount = (n: number, unit: string) => arCount(n, ...(UNIT_FORMS[unit] ?? UNIT_FORMS['حبة']));
+const doseText = (m: Med) => unitCount(m.per, m.unit);
 const scheduleText = (days: number[]) => (days.length === 7 ? 'كل يوم' : days.map((d) => DAYS[d]).join('، '));
 
 /** share of past-due doses that were taken; null when nothing was due */
@@ -273,7 +281,7 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
       ? { ...initial, per: String(initial.per), stock: String(initial.stock) }
       : { name: '', per: '1', unit: UNITS[0], times: [480], days: ALL_DAYS, shape: 'round', color: 'blue', stock: '30', note: '' },
   );
-  const [time, setTime] = useState('20:00');
+  const [time, setTime] = useState(20 * 60);
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const per = Number(d.per);
@@ -287,9 +295,7 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
   };
   const set = (patch: Partial<Draft>) => setD((old) => ({ ...old, ...patch }));
   const addTime = () => {
-    if (!time) return;
-    const t = toTime(time);
-    if (!d.times.includes(t)) set({ times: [...d.times, t].sort((a, b) => a - b) });
+    if (!d.times.includes(time)) set({ times: [...d.times, time].sort((a, b) => a - b) });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -314,7 +320,7 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
       <div className={x.two}>
         <label className={s.field}>
           <span>الجرعة في المرة</span>
-          <input className={s.input} type="number" inputMode="numeric" min={1} max={10} value={d.per} onChange={(e) => set({ per: e.target.value })} aria-invalid={tried && !!errors.per} />
+          <input className={s.input} type="text" inputMode="numeric" maxLength={2} value={d.per} onChange={(e) => set({ per: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.per} />
           {err(errors.per)}
         </label>
         <label className={s.field}>
@@ -337,8 +343,12 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
           ))}
         </div>
         <div className={x.addTime}>
-          <input className={s.input} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="وقت جديد" />
-          <button type="button" className={s.btn} onClick={addTime} disabled={!time}>أضف الوقت</button>
+          <select className={s.input} value={time} onChange={(e) => setTime(Number(e.target.value))} aria-label="وقت جديد">
+            {TIME_OPTIONS.map((t) => (
+              <option key={t} value={t}>{timeLabel(t)}</option>
+            ))}
+          </select>
+          <button type="button" className={s.btn} onClick={addTime}>أضف الوقت</button>
         </div>
         {err(errors.times)}
       </fieldset>
@@ -378,7 +388,7 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
       </fieldset>
       <label className={s.field}>
         <span>المخزون الحالي (عدد الحبات)</span>
-        <input className={s.input} type="number" inputMode="numeric" min={0} max={999} value={d.stock} onChange={(e) => set({ stock: e.target.value })} aria-invalid={tried && !!errors.stock} />
+        <input className={s.input} type="text" inputMode="numeric" maxLength={3} value={d.stock} onChange={(e) => set({ stock: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.stock} />
         {err(errors.stock)}
       </label>
       <label className={s.field}>
@@ -660,7 +670,7 @@ export default function Jura() {
                 </span>
                 <span className={`${x.count} ${isLow(m) ? x.countLow : ''}`}>
                   <b className={s.num}>{daysLeft(m)}</b>
-                  <small>{isLow(m) ? 'يوم، أعد الشراء' : 'يوماً'}</small>
+                  <small>{isLow(m) ? `${dayWord(daysLeft(m))}، أعد الشراء` : dayWord(daysLeft(m))}</small>
                 </span>
               </Link>
             </li>
@@ -685,7 +695,13 @@ export default function Jura() {
         </section>
         <section className={x.panel}>
           <h2>العد التنازلي لإعادة الشراء</h2>
-          <p className={x.bigNum}><b className={s.num}>{current.stock}</b> حبة متبقية، تكفي {daysText(left)}</p>
+          <p className={x.bigNum}>{current.stock === 1 || current.stock === 2 ? (
+            <b>{current.stock === 1 ? 'حبة واحدة متبقية' : 'حبتان متبقيتان'}</b>
+          ) : (
+            <>
+              <b className={s.num}>{current.stock}</b> {current.stock % 100 >= 3 && current.stock % 100 <= 10 ? 'حبات' : 'حبة'} متبقية
+            </>
+          )}، تكفي {daysText(left)}</p>
           <div className={x.meter} role="img" aria-label={`المخزون يكفي ${daysText(left)} من أصل 30`} dir="ltr">
             {Array.from({ length: 30 }, (_, i) => (
               <i key={i} className={i < left ? (isLow(current) ? x.segLow : x.segOn) : ''} />
@@ -890,7 +906,7 @@ export default function Jura() {
                 onAdd={(n) => {
                   adjust(refillMed.id, n);
                   close();
-                  show(`أضيفت ${n} حبة إلى المخزون`);
+                  show(`أضيف إلى المخزون: ${unitCount(n, 'حبة')}`);
                 }}
               />
             </Sheet>
@@ -943,7 +959,7 @@ function RefillForm({ onAdd }: { onAdd: (n: number) => void }) {
     >
       <label className={s.field}>
         <span>عدد الحبات الجديدة</span>
-        <input className={s.input} type="number" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={tried && bad} />
+        <input className={s.input} type="text" inputMode="numeric" maxLength={3} value={value} onChange={(e) => setValue(latinDigits(e.target.value))} aria-invalid={tried && bad} />
         {tried && bad && (
           <small className={x.error} role="alert">أدخل عدداً من 1 إلى 500</small>
         )}

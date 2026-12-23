@@ -376,6 +376,27 @@
 }
 
 /* ───── controls ───── */
+/* the native date field prints digits in the browser locale, so a Latin-digit label covers its text */
+.date {
+  position: relative;
+  display: block;
+}
+.date input {
+  width: 100%;
+  color: transparent;
+}
+.date input::-webkit-datetime-edit {
+  opacity: 0;
+}
+.date span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 13px;
+  display: flex;
+  align-items: center;
+  color: var(--text);
+  pointer-events: none;
+}
 .slider {
   display: flex;
   flex-direction: column;
@@ -402,13 +423,13 @@
   margin: 0;
   background: transparent;
   appearance: none;
-  direction: ltr;
+  direction: rtl;
   cursor: pointer;
 }
 .slider input::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--bg-alt) var(--fill));
+  background: linear-gradient(to left, var(--accent) var(--fill), var(--bg-alt) var(--fill));
 }
 .slider input::-webkit-slider-thumb {
   appearance: none;

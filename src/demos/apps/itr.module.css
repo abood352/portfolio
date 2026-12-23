@@ -57,6 +57,13 @@
 .theme button { font-family: inherit; min-height: 44px; }
 .theme a[class] { text-decoration: none; }
 
+/* "420 ر.س": the amount is read first, then the currency */
+.price {
+  direction: rtl;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
 /* header */
 .header {
   display: flex;
@@ -82,6 +89,7 @@
 }
 .header nav a,
 .cartLink {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;

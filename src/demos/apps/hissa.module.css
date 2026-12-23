@@ -317,7 +317,6 @@
 .range {
   width: 100%;
   min-height: 44px;
-  direction: ltr;
   accent-color: var(--navy);
 }
 .segment {
@@ -528,7 +527,6 @@
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 6px;
-  direction: ltr;
 }
 .months button {
   display: flex;

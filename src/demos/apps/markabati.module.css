@@ -283,6 +283,12 @@
   width: 100%;
   max-width: 110px;
 }
+/* The card gauges render at about 0.78x, so the caption needs more SVG units to stay near 12px. */
+.ring .gaugeSmall {
+  font-size: 16px;
+  font-weight: 600;
+  transform: translateY(2px);
+}
 .status {
   display: inline-flex;
   align-items: center;

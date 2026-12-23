@@ -667,6 +667,36 @@
   }
 }
 
+@media (max-width: 600px) {
+  .top nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    overflow: visible;
+    padding: 0;
+  }
+  .top nav a {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 2px;
+    border-radius: var(--radius-md);
+    font-size: 0.7rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+  .top nav b {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 8px;
+  }
+  .chart {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 480px) {
   .theme .cells {
     gap: 5px;

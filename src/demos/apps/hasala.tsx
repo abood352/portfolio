@@ -298,7 +298,7 @@ function CircleView({
         ) : (
           <>
             <div className={x.collect}>
-              <div className={s.spread}><h2>تحصيل الشهر {circle.done + 1}</h2><span className={s.num}>{paidCount} من {n}</span></div>
+              <div className={s.spread}><h2>تحصيل الشهر {circle.done + 1}</h2><span>{paidCount} من {n}</span></div>
               <div className={x.meter} role="progressbar" aria-label="نسبة التحصيل" aria-valuemin={0} aria-valuemax={n} aria-valuenow={paidCount}>
                 <i style={{ transform: `scaleX(${paidCount / n})` }} />
               </div>
@@ -445,7 +445,11 @@ function Create({ onCreate }: { onCreate: (c: Circle) => void }) {
             </div>
             <label className={s.field}>
               <span>تاريخ أول تسليم</span>
-              <input className={s.input} type="date" value={draft.start} min={todayIso()} aria-invalid={!!errors.start} onChange={(e) => patch({ start: e.target.value })} />
+              {/* The native date text follows the browser locale; show Latin digits over it until the user types. */}
+              <span className={x.date}>
+                <input className={s.input} type="date" value={draft.start} min={todayIso()} aria-invalid={!!errors.start} onKeyDown={(e) => e.key !== 'Tab' && (e.currentTarget.dataset.typing = '')} onBlur={(e) => delete e.currentTarget.dataset.typing} onChange={(e) => patch({ start: e.target.value })} />
+                {draft.start && <span aria-hidden="true">{longDate(draft.start)}</span>}
+              </span>
               {errors.start && <em className={x.error}>{errors.start}</em>}
             </label>
             <p className={x.sum}>يستلم كل عضو <b>{Number.isFinite(amount) && amount > 0 ? sar(amount * draft.seats) : sar(0)}</b> مرة واحدة</p>
@@ -455,7 +459,7 @@ function Create({ onCreate }: { onCreate: (c: Circle) => void }) {
 
         {step === 1 && (
           <>
-            <div className={s.spread}><h2>الأعضاء</h2><span className={s.num}>{draft.members.length} من {draft.seats}</span></div>
+            <div className={s.spread}><h2>الأعضاء</h2><span>{draft.members.length} من {draft.seats}</span></div>
             <ul className={x.people}>
               {draft.members.map((m) => (
                 <li key={m.id}>
