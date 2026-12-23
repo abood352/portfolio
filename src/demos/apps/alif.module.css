@@ -1,0 +1,736 @@
+/*
+ * أليف: رعاية الحيوانات الأليفة. التوقيع: بطاقات حيوانات مرسومة، لكل نوع مشهد ملوّن
+ * بنافذة مقوّسة ولوحة اسم عريضة، على خلفية كريمية دافئة.
+ */
+.theme {
+  --app-font: 'Baloo Bhaijaan 2', 'Segoe UI', sans-serif;
+  --display: 'Lalezar', 'Baloo Bhaijaan 2', sans-serif;
+  --brand: #ef6c00;
+  --ink: #3a1f0b;
+  --bg: #fff3e0;
+  --bg-alt: #fbe6c6;
+  --surface: #fffaf2;
+  --surface-solid: #fffaf2;
+  --border: #f1d9b5;
+  --border-strong: #d9b37d;
+  --text: #4d3220;
+  --text-strong: #3a1f0b;
+  --text-muted: #76563c;
+  --accent: #a94a00;
+  --accent-hover: #8c3d00;
+  --accent-contrast: #ffffff;
+  --ornament-soft: #ffe3bd;
+  --danger: #b02a2a;
+  --ok: #216b3a;
+  --warn: #855200;
+  --bad: #b02a2a;
+  --info: #24618a;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 28px;
+  --btn-radius: 999px;
+  --shadow: 0 22px 50px rgb(122 62 8 / 0.22);
+  --scrim: rgb(58 31 11 / 0.48);
+  color-scheme: light;
+  min-height: 100%;
+  background: var(--bg-alt);
+  color: var(--text);
+  font-family: var(--app-font);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.theme h1,
+.theme h2,
+.theme h3,
+.theme p,
+.theme ul,
+.theme dl,
+.theme dd,
+.theme fieldset {
+  margin: 0;
+  padding: 0;
+}
+.theme ul {
+  list-style: none;
+}
+.theme h1,
+.theme h2,
+.theme h3 {
+  color: var(--text-strong);
+  line-height: 1.3;
+}
+.theme h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2.1rem;
+}
+.theme h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.theme h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.theme small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.theme button {
+  font-family: inherit;
+}
+.theme button:not(:disabled) {
+  cursor: pointer;
+}
+.theme a:focus-visible,
+.theme button:focus-visible,
+.theme input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ───── layout ───── */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px 28px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head p {
+  color: var(--text-muted);
+}
+.back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.count {
+  font-weight: 700;
+  color: var(--accent);
+}
+.error,
+.theme small.error {
+  color: var(--bad);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* ───── species scenes ───── */
+.cat {
+  --scene: #ffc77d;
+  --hill: #f3a552;
+}
+.dog {
+  --scene: #b9dccd;
+  --hill: #83bfa6;
+}
+.bird {
+  --scene: #c3d7f4;
+  --hill: #93b3e3;
+}
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.portrait {
+  display: inline-block;
+  flex: none;
+  background: var(--scene);
+  border-radius: 50%;
+}
+.portraitSm {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+}
+.portraitLg {
+  width: 112px;
+  height: 112px;
+  padding: 8px;
+}
+
+/* ───── illustrated pet cards ───── */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.petCard {
+  display: block;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 0 6px 0 var(--ink);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 180ms ease;
+}
+.petCard:active {
+  transform: translateY(4px);
+}
+.scene,
+.hero,
+.preview,
+.idArt {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 55% at 20% 108%, var(--hill) 60%, transparent 61%),
+    radial-gradient(100% 45% at 90% 108%, var(--hill) 60%, transparent 61%),
+    radial-gradient(circle at 84% 24%, #fff7e6 0 17px, transparent 18px),
+    var(--scene);
+}
+.scene {
+  height: 156px;
+  border-radius: 100px 100px 14px 14px;
+  padding-block-start: 14px;
+}
+.scene svg {
+  width: 138px;
+  height: 138px;
+  transition: transform 260ms ease;
+}
+.petCard:hover .scene svg {
+  transform: translateY(-6px) rotate(-3deg);
+}
+.plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 4px;
+  text-align: center;
+}
+.petName {
+  font-family: var(--display);
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--text-strong);
+}
+.plateStatus {
+  margin-block-start: 4px;
+}
+.addCard {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* ───── visits, vaccines, feeds ───── */
+.visit,
+.vaccine,
+.feed {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+.visitTop {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.visit p,
+.vaccine p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.visit .when {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.visitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+.theme .visitActions > * {
+  flex: 1;
+  min-height: 44px;
+  justify-content: center;
+}
+.booked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--info);
+  font-weight: 600;
+}
+.feed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.feed {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.feed > div {
+  flex: 1 1 120px;
+}
+.feed strong {
+  display: block;
+  color: var(--text-strong);
+}
+.fed {
+  background: var(--ornament-soft);
+}
+.feedTime {
+  flex: none;
+  min-width: 62px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+.fedBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+}
+.fedBtn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.iconBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+}
+.iconBtn small {
+  font-size: 0.68rem;
+}
+
+/* ───── profile ───── */
+.hero {
+  height: 190px;
+  border-radius: 120px 120px var(--radius-md) var(--radius-md);
+  border: 2px solid var(--ink);
+  padding-block-start: 16px;
+}
+.hero svg {
+  width: 168px;
+  height: 168px;
+}
+.note {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ornament-soft);
+}
+.weightNow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+.weightNow strong {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.9rem;
+  color: var(--text-strong);
+}
+.weightNow span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.chart {
+  direction: ltr;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gridLine {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+.area {
+  fill: var(--brand);
+  opacity: 0.14;
+}
+.line {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 8px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.axis span {
+  direction: rtl;
+}
+
+/* ───── pickers and forms ───── */
+.picker {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 52px;
+  padding-block: 4px;
+  padding-inline: 4px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.pick[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+}
+.seg {
+  display: flex;
+}
+.theme .seg button {
+  flex: 1;
+  min-height: 44px;
+}
+.theme .seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+.chips button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+  font-weight: 700;
+}
+.swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+}
+.preview {
+  height: 130px;
+  border-radius: var(--radius-md);
+}
+.preview svg {
+  width: 118px;
+  height: 118px;
+}
+.fieldset {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fieldset legend {
+  font-weight: 700;
+  color: var(--text-strong);
+  padding-block-end: 6px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+}
+.option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px;
+}
+.days button {
+  flex: none;
+  width: 60px;
+  padding: 8px 0;
+  border-radius: 30px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+.days b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.5rem;
+}
+.days button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.days button[aria-pressed='true'] small {
+  color: var(--accent-contrast);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.slots button {
+  min-height: 48px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.slots button:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.slots button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.total {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.total div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.total .totalSum {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-top: 2px dashed var(--border-strong);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.theme .cta {
+  min-height: 52px;
+  justify-content: center;
+  font-size: 1.05rem;
+}
+
+/* ───── booking ticket ───── */
+.ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 0 6px 0 var(--ink);
+  animation: pop 360ms ease both;
+}
+.ticketWhen {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+/* ───── id card ───── */
+.idCard {
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink);
+  background: var(--surface);
+  overflow: hidden;
+  animation: pop 360ms ease both;
+}
+.idTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 16px;
+  background: var(--ink);
+  color: #fff3e0;
+}
+.idBrand {
+  font-family: var(--display);
+  font-size: 1.4rem;
+}
+.idChip {
+  direction: ltr;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.idArt {
+  height: 160px;
+}
+.idArt svg {
+  width: 146px;
+  height: 146px;
+}
+.idBody {
+  padding: 12px 16px 16px;
+}
+.idBody h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-block: 8px 12px;
+}
+.facts dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.facts dd {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.idOwner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ornament-soft);
+  text-align: center;
+}
+.idOwner b {
+  display: block;
+  font-size: 1.2rem;
+  color: var(--text-strong);
+}
+
+/* ───── desktop aside ───── */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text);
+}
+.asideArt {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.asideArt svg {
+  width: 84px;
+  height: 84px;
+}
+.asideName {
+  font-family: var(--display);
+  font-size: 4rem;
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}

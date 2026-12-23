@@ -19,6 +19,7 @@ export const demoIds = [
   'shams', 'qatra', 'hasala', 'mudarris', 'tard', 'hadaf', 'tawzif', 'takhayyul', 'adad', 'ghaseel',
   'bawaba', 'mutqin', 'mandoob', 'tashira', 'dawam', 'safha', 'shariha', 'luhum', 'nisab', 'huruf',
   'lamaa', 'multaqa', 'mushtarayat', 'muashshir', 'siyana', 'bunn', 'tamweel', 'lisan', 'warsha',
+  'mujib',
 ] as const;
 export type DemoId = (typeof demoIds)[number];
 

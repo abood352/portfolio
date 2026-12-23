@@ -1,0 +1,1059 @@
+{
+ "mazad": {
+  "phone": true,
+  "pages": [
+   "hall",
+   "lot/dallah"
+  ],
+  "colors": [
+   "#7a1f2b",
+   "#e0a526"
+  ]
+ },
+ "tawila": {
+  "phone": false,
+  "pages": [
+   "floor/t6"
+  ],
+  "colors": [
+   "#263238",
+   "#ff7043"
+  ]
+ },
+ "tabib": {
+  "phone": true,
+  "pages": [
+   "home/derm",
+   "doctor/d1"
+  ],
+  "colors": [
+   "#00796b",
+   "#b2dfdb"
+  ]
+ },
+ "ikhtibar": {
+  "phone": false,
+  "pages": [
+   "home"
+  ],
+  "colors": [
+   "#1e3a8a",
+   "#f59e0b"
+  ]
+ },
+ "maarid": {
+  "phone": false,
+  "pages": [
+   "browse"
+  ],
+  "colors": [
+   "#0f172a",
+   "#e11d48"
+  ]
+ },
+ "balagh": {
+  "phone": true,
+  "pages": [
+   "nearby",
+   "new"
+  ],
+  "colors": [
+   "#00695c",
+   "#ffa000"
+  ]
+ },
+ "khabar": {
+  "phone": true,
+  "pages": [
+   "feed",
+   "article/shade-walk"
+  ],
+  "colors": [
+   "#b91c1c",
+   "#111827"
+  ]
+ },
+ "mufakkira": {
+  "phone": false,
+  "pages": [
+   "desk"
+  ],
+  "colors": [
+   "#faf7f0",
+   "#d97706"
+  ]
+ },
+ "mubawwab": {
+  "phone": true,
+  "pages": [
+   "home",
+   "ad/sedan-21"
+  ],
+  "colors": [
+   "#1f6f8b",
+   "#ffb347"
+  ]
+ },
+ "qaima": {
+  "phone": false,
+  "pages": [
+   "menu/hot"
+  ],
+  "colors": [
+   "#1b5e20",
+   "#fbc02d"
+  ]
+ },
+ "tahlil": {
+  "phone": true,
+  "pages": [
+   "tests",
+   "book"
+  ],
+  "colors": [
+   "#5e35b1",
+   "#ede7f6"
+  ]
+ },
+ "hafila": {
+  "phone": true,
+  "pages": [
+   "live",
+   "events"
+  ],
+  "colors": [
+   "#f9a825",
+   "#263238"
+  ]
+ },
+ "mahatta": {
+  "phone": true,
+  "pages": [
+   "search",
+   "trips/2026-12-25"
+  ],
+  "colors": [
+   "#00695c",
+   "#ffd54f"
+  ]
+ },
+ "muamala": {
+  "phone": false,
+  "pages": [
+   "services"
+  ],
+  "colors": [
+   "#14532d",
+   "#b5903c"
+  ]
+ },
+ "mashhad": {
+  "phone": false,
+  "pages": [
+   "profiles"
+  ],
+  "colors": [
+   "#0b0f19",
+   "#7c3aed"
+  ]
+ },
+ "sahaba": {
+  "phone": false,
+  "pages": [
+   "files/work"
+  ],
+  "colors": [
+   "#eff6ff",
+   "#2563eb"
+  ]
+ },
+ "azya": {
+  "phone": false,
+  "pages": [
+   "home"
+  ],
+  "colors": [
+   "#1c1c1c",
+   "#c9a27e"
+  ]
+ },
+ "kaaka": {
+  "phone": true,
+  "pages": [
+   "design",
+   "boxes"
+  ],
+  "colors": [
+   "#d81b60",
+   "#fff0f5"
+  ]
+ },
+ "sakina": {
+  "phone": true,
+  "pages": [
+   "today",
+   "breathe"
+  ],
+  "colors": [
+   "#4a6fa5",
+   "#f4d9c6"
+  ]
+ },
+ "iltihaq": {
+  "phone": false,
+  "pages": [
+   "programs"
+  ],
+  "colors": [
+   "#0c4a6e",
+   "#22c55e"
+  ]
+ },
+ "shahn": {
+  "phone": true,
+  "pages": [
+   "stations",
+   "station/st-nakheel"
+  ],
+  "colors": [
+   "#0b132b",
+   "#00e5a0"
+  ]
+ },
+ "mihrab": {
+  "phone": true,
+  "pages": [
+   "times",
+   "counter"
+  ],
+  "colors": [
+   "#0f3b2e",
+   "#c9a24b"
+  ]
+ },
+ "nagham": {
+  "phone": true,
+  "pages": [
+   "now",
+   "library"
+  ],
+  "colors": [
+   "#121212",
+   "#ff4d6d"
+  ]
+ },
+ "taqwim": {
+  "phone": false,
+  "pages": [
+   "week/2026-12-24"
+  ],
+  "colors": [
+   "#ffffff",
+   "#0ea5e9"
+  ]
+ },
+ "itr": {
+  "phone": false,
+  "pages": [
+   "home"
+  ],
+  "colors": [
+   "#2b1d3a",
+   "#d4af7a"
+  ]
+ },
+ "hirfa": {
+  "phone": false,
+  "pages": [
+   "market"
+  ],
+  "colors": [
+   "#92400e",
+   "#fde68a"
+  ]
+ },
+ "umuma": {
+  "phone": true,
+  "pages": [
+   "home",
+   "week/24"
+  ],
+  "colors": [
+   "#e57399",
+   "#fff5f7"
+  ]
+ },
+ "mawqi": {
+  "phone": false,
+  "pages": [
+   "today"
+  ],
+  "colors": [
+   "#263238",
+   "#ffb300"
+  ]
+ },
+ "satha": {
+  "phone": true,
+  "pages": [
+   "home",
+   "request/tow"
+  ],
+  "colors": [
+   "#212121",
+   "#ffeb3b"
+  ]
+ },
+ "tatawwu": {
+  "phone": true,
+  "pages": [
+   "explore",
+   "opp/wadi"
+  ],
+  "colors": [
+   "#0d9488",
+   "#f59e0b"
+  ]
+ },
+ "rabit": {
+  "phone": false,
+  "pages": [
+   "links"
+  ],
+  "colors": [
+   "#111111",
+   "#a3e635"
+  ]
+ },
+ "aada": {
+  "phone": true,
+  "pages": [
+   "today",
+   "habit/water"
+  ],
+  "colors": [
+   "#14b8a6",
+   "#fef08a"
+  ]
+ },
+ "wasfa": {
+  "phone": true,
+  "pages": [
+   "home",
+   "shop"
+  ],
+  "colors": [
+   "#0f8a7e",
+   "#e8f6f3"
+  ]
+ },
+ "qatta": {
+  "phone": true,
+  "pages": [
+   "home",
+   "group/abha"
+  ],
+  "colors": [
+   "#00695c",
+   "#ffab40"
+  ]
+ },
+ "jura": {
+  "phone": true,
+  "pages": [
+   "today",
+   "box"
+  ],
+  "colors": [
+   "#1565c0",
+   "#ffca28"
+  ]
+ },
+ "athath": {
+  "phone": false,
+  "pages": [
+   "shop"
+  ],
+  "colors": [
+   "#3e4a3d",
+   "#d9c6a5"
+  ]
+ },
+ "markabati": {
+  "phone": true,
+  "pages": [
+   "home",
+   "doc/registration"
+  ],
+  "colors": [
+   "#1e3a5f",
+   "#f4a261"
+  ]
+ },
+ "istibyan": {
+  "phone": false,
+  "pages": [
+   "surveys"
+  ],
+  "colors": [
+   "#4f46e5",
+   "#f472b6"
+  ]
+ },
+ "hamla": {
+  "phone": false,
+  "pages": [
+   "campaigns"
+  ],
+  "colors": [
+   "#1e293b",
+   "#f97316"
+  ]
+ },
+ "istidafa": {
+  "phone": false,
+  "pages": [
+   "servers/srv-1"
+  ],
+  "colors": [
+   "#0b0f14",
+   "#3b82f6"
+  ]
+ },
+ "baqa": {
+  "phone": true,
+  "pages": [
+   "build",
+   "card"
+  ],
+  "colors": [
+   "#c2185b",
+   "#fde4ec"
+  ]
+ },
+ "masroof": {
+  "phone": true,
+  "pages": [
+   "envelopes/grocery",
+   "add/dining"
+  ],
+  "colors": [
+   "#283593",
+   "#80cbc4"
+  ]
+ },
+ "rashaqa": {
+  "phone": true,
+  "pages": [
+   "today",
+   "menu/<delivery day iso"
+  ],
+  "colors": [
+   "#558b2f",
+   "#ff7043"
+  ]
+ },
+ "jiwar": {
+  "phone": true,
+  "pages": [
+   "home/water",
+   "passes/p-fahad"
+  ],
+  "colors": [
+   "#2f5d50",
+   "#e9c46a"
+  ]
+ },
+ "manasik": {
+  "phone": true,
+  "pages": [
+   "packages",
+   "book/sakina"
+  ],
+  "colors": [
+   "#1b4332",
+   "#d4a373"
+  ]
+ },
+ "dawr": {
+  "phone": false,
+  "pages": [
+   "kiosk"
+  ],
+  "colors": [
+   "#0d47a1",
+   "#ffeb3b"
+  ]
+ },
+ "tabkha": {
+  "phone": true,
+  "pages": [
+   "home",
+   "recipe/kabsa"
+  ],
+  "colors": [
+   "#c2410c",
+   "#fef3c7"
+  ]
+ },
+ "sira": {
+  "phone": false,
+  "pages": [
+   "cvs"
+  ],
+  "colors": [
+   "#0f172a",
+   "#2563eb"
+  ]
+ },
+ "qasima": {
+  "phone": true,
+  "pages": [
+   "deals",
+   "store/sidra"
+  ],
+  "colors": [
+   "#e65100",
+   "#fff3e0"
+  ]
+ },
+ "hawala": {
+  "phone": true,
+  "pages": [
+   "send",
+   "review"
+  ],
+  "colors": [
+   "#1a237e",
+   "#00c853"
+  ]
+ },
+ "ibtisama": {
+  "phone": false,
+  "pages": [
+   "patients"
+  ],
+  "colors": [
+   "#0288d1",
+   "#e1f5fe"
+  ]
+ },
+ "maqar": {
+  "phone": false,
+  "pages": [
+   "map/R1"
+  ],
+  "colors": [
+   "#111827",
+   "#f97316"
+  ]
+ },
+ "jawla": {
+  "phone": true,
+  "pages": [
+   "discover",
+   "experience/stone-valley"
+  ],
+  "colors": [
+   "#e76f51",
+   "#264653"
+  ]
+ },
+ "qadiya": {
+  "phone": false,
+  "pages": [
+   "agenda"
+  ],
+  "colors": [
+   "#1c2331",
+   "#b08d57"
+  ]
+ },
+ "wasl": {
+  "phone": false,
+  "pages": [
+   "chat/c-general (or d-p-fahad)"
+  ],
+  "colors": [
+   "#1e1b4b",
+   "#f0abfc"
+  ]
+ },
+ "zina": {
+  "phone": true,
+  "pages": [
+   "home",
+   "service/bride-night"
+  ],
+  "colors": [
+   "#831843",
+   "#fbcfe8"
+  ]
+ },
+ "wala": {
+  "phone": false,
+  "pages": [
+   "design"
+  ],
+  "colors": [
+   "#4527a0",
+   "#ffd54f"
+  ]
+ },
+ "hissa": {
+  "phone": true,
+  "pages": [
+   "market",
+   "property/rimal"
+  ],
+  "colors": [
+   "#1b3a4b",
+   "#c9a227"
+  ]
+ },
+ "alif": {
+  "phone": true,
+  "pages": [
+   "home",
+   "pet/mishmish"
+  ],
+  "colors": [
+   "#ef6c00",
+   "#fff3e0"
+  ]
+ },
+ "saffa": {
+  "phone": true,
+  "pages": [
+   "map",
+   "lot/nakheel"
+  ],
+  "colors": [
+   "#1565c0",
+   "#ffd600"
+  ]
+ },
+ "farah": {
+  "phone": false,
+  "pages": [
+   "halls"
+  ],
+  "colors": [
+   "#7b2d43",
+   "#e8c7a0"
+  ]
+ },
+ "tawqi": {
+  "phone": false,
+  "pages": [
+   "documents"
+  ],
+  "colors": [
+   "#0f172a",
+   "#22c55e"
+  ]
+ },
+ "jadwala": {
+  "phone": false,
+  "pages": [
+   "calendar"
+  ],
+  "colors": [
+   "#7c3aed",
+   "#22d3ee"
+  ]
+ },
+ "tafsil": {
+  "phone": true,
+  "pages": [
+   "design",
+   "fabrics"
+  ],
+  "colors": [
+   "#1f2937",
+   "#d6b370"
+  ]
+ },
+ "jumla": {
+  "phone": true,
+  "pages": [
+   "market",
+   "supplier/waha"
+  ],
+  "colors": [
+   "#2e7d32",
+   "#f9a825"
+  ]
+ },
+ "taghtiya": {
+  "phone": true,
+  "pages": [
+   "start",
+   "quotes"
+  ],
+  "colors": [
+   "#0b3d91",
+   "#00bfa5"
+  ]
+ },
+ "fasila": {
+  "phone": true,
+  "pages": [
+   "requests",
+   "request/req-311"
+  ],
+  "colors": [
+   "#b71c1c",
+   "#ffebee"
+  ]
+ },
+ "naqla": {
+  "phone": true,
+  "pages": [
+   "inventory",
+   "quote"
+  ],
+  "colors": [
+   "#ef6c00",
+   "#37474f"
+  ]
+ },
+ "maqad": {
+  "phone": true,
+  "pages": [
+   "now",
+   "film/qafila"
+  ],
+  "colors": [
+   "#0b0b0f",
+   "#f5c518"
+  ]
+ },
+ "wazifa": {
+  "phone": true,
+  "pages": [
+   "feed",
+   "job/j-101"
+  ],
+  "colors": [
+   "#1d4ed8",
+   "#fbbf24"
+  ]
+ },
+ "mujib": {
+  "phone": false,
+  "pages": [
+   "build/menu"
+  ],
+  "colors": [
+   "#064e3b",
+   "#34d399"
+  ]
+ },
+ "shams": {
+  "phone": false,
+  "pages": [
+   "live"
+  ],
+  "colors": [
+   "#0c1222",
+   "#fbbf24"
+  ]
+ },
+ "qatra": {
+  "phone": true,
+  "pages": [
+   "home",
+   "calendar/2026-12-24"
+  ],
+  "colors": [
+   "#0277bd",
+   "#e1f5fe"
+  ]
+ },
+ "hasala": {
+  "phone": true,
+  "pages": [
+   "circles",
+   "circle/family"
+  ],
+  "colors": [
+   "#6a1b9a",
+   "#ffd740"
+  ]
+ },
+ "mudarris": {
+  "phone": true,
+  "pages": [
+   "search",
+   "tutor/nouf"
+  ],
+  "colors": [
+   "#3949ab",
+   "#ffb74d"
+  ]
+ },
+ "tard": {
+  "phone": false,
+  "pages": [
+   "new"
+  ],
+  "colors": [
+   "#311b92",
+   "#ffab00"
+  ]
+ },
+ "hadaf": {
+  "phone": true,
+  "pages": [
+   "home",
+   "venue/nakheel"
+  ],
+  "colors": [
+   "#1b5e20",
+   "#c6ff00"
+  ]
+ },
+ "tawzif": {
+  "phone": false,
+  "pages": [
+   "pipeline/fe"
+  ],
+  "colors": [
+   "#0f766e",
+   "#f59e0b"
+  ]
+ },
+ "takhayyul": {
+  "phone": false,
+  "pages": [
+   "studio"
+  ],
+  "colors": [
+   "#0a0a0f",
+   "#8b5cf6"
+  ]
+ },
+ "adad": {
+  "phone": true,
+  "pages": [
+   "home",
+   "usage"
+  ],
+  "colors": [
+   "#0369a1",
+   "#f59e0b"
+  ]
+ },
+ "ghaseel": {
+  "phone": true,
+  "pages": [
+   "home",
+   "new"
+  ],
+  "colors": [
+   "#00838f",
+   "#fff8e1"
+  ]
+ },
+ "bawaba": {
+  "phone": false,
+  "pages": [
+   "txns/tx-7420"
+  ],
+  "colors": [
+   "#0f2c4c",
+   "#19c37d"
+  ]
+ },
+ "mutqin": {
+  "phone": true,
+  "pages": [
+   "today",
+   "map"
+  ],
+  "colors": [
+   "#14532d",
+   "#c8a951"
+  ]
+ },
+ "mandoob": {
+  "phone": true,
+  "pages": [
+   "home",
+   "trip"
+  ],
+  "colors": [
+   "#111111",
+   "#00e676"
+  ]
+ },
+ "tashira": {
+  "phone": false,
+  "pages": [
+   "home/sanawbar"
+  ],
+  "colors": [
+   "#1a237e",
+   "#26a69a"
+  ]
+ },
+ "dawam": {
+  "phone": false,
+  "pages": [
+   "punch"
+  ],
+  "colors": [
+   "#1e40af",
+   "#34d399"
+  ]
+ },
+ "safha": {
+  "phone": false,
+  "pages": [
+   "pages"
+  ],
+  "colors": [
+   "#18181b",
+   "#f43f5e"
+  ]
+ },
+ "shariha": {
+  "phone": true,
+  "pages": [
+   "home",
+   "plan"
+  ],
+  "colors": [
+   "#6d28d9",
+   "#a3e635"
+  ]
+ },
+ "luhum": {
+  "phone": true,
+  "pages": [
+   "cut",
+   "split"
+  ],
+  "colors": [
+   "#8d1c1c",
+   "#f5e6d3"
+  ]
+ },
+ "nisab": {
+  "phone": true,
+  "pages": [
+   "scale",
+   "assets/metals"
+  ],
+  "colors": [
+   "#1e5631",
+   "#d4b157"
+  ]
+ },
+ "huruf": {
+  "phone": true,
+  "pages": [
+   "letters",
+   "letter/ba"
+  ],
+  "colors": [
+   "#ff7043",
+   "#4fc3f7"
+  ]
+ },
+ "lamaa": {
+  "phone": true,
+  "pages": [
+   "home",
+   "book"
+  ],
+  "colors": [
+   "#0288d1",
+   "#b3e5fc"
+  ]
+ },
+ "multaqa": {
+  "phone": true,
+  "pages": [
+   "agenda",
+   "session/rtl"
+  ],
+  "colors": [
+   "#311b92",
+   "#00e5ff"
+  ]
+ },
+ "mushtarayat": {
+  "phone": false,
+  "pages": [
+   "requests"
+  ],
+  "colors": [
+   "#0c4a6e",
+   "#eab308"
+  ]
+ },
+ "muashshir": {
+  "phone": false,
+  "pages": [
+   "live"
+  ],
+  "colors": [
+   "#0b1220",
+   "#22c55e"
+  ]
+ },
+ "siyana": {
+  "phone": false,
+  "pages": [
+   "orders"
+  ],
+  "colors": [
+   "#0f3460",
+   "#f59e0b"
+  ]
+ },
+ "bunn": {
+  "phone": true,
+  "pages": [
+   "menu",
+   "drink/latte"
+  ],
+  "colors": [
+   "#4e342e",
+   "#d7b98e"
+  ]
+ },
+ "tamweel": {
+  "phone": false,
+  "pages": [
+   "calc"
+  ],
+  "colors": [
+   "#14532d",
+   "#facc15"
+  ]
+ },
+ "lisan": {
+  "phone": true,
+  "pages": [
+   "path",
+   "lesson/intro-1"
+  ],
+  "colors": [
+   "#43a047",
+   "#ffeb3b"
+  ]
+ },
+ "warsha": {
+  "phone": false,
+  "pages": [
+   "board"
+  ],
+  "colors": [
+   "#212121",
+   "#ffc107"
+  ]
+ }
+}

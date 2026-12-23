@@ -1,0 +1,969 @@
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/tajawal/800.css';
+import '@fontsource/el-messiri/700.css';
+import { useEffect, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import x from './bunn.module.css';
+import { Empty, PhoneStage, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast, s } from '../ui';
+
+const PAGES = ['menu', 'drink', 'basket', 'order', 'card'] as const;
+type Page = (typeof PAGES)[number];
+
+const STAMPS_FOR_FREE = 8;
+const MAX_QTY = 9;
+const APP = 'بُنّ';
+
+/* ───────── menu ───────── */
+type Kind = 'milk' | 'black' | 'cold';
+type Size = 's' | 'm' | 'l';
+type Milk = 'none' | 'full' | 'skim' | 'oat' | 'almond';
+type Temp = 'hot' | 'iced';
+
+interface Drink {
+  id: string;
+  name: string;
+  note: string;
+  kind: Kind;
+  price: number;
+  /** shots included in the price */
+  shots: number;
+  milk: 'required' | 'optional' | 'never';
+  temps: Temp[];
+  /** share of the cup taken by foam when served hot */
+  foam: number;
+  sweet: number;
+  syrup: { name: string; color: string };
+  base?: string;
+}
+
+const SUGAR = { name: 'محلّي', color: '#c98a2e' };
+
+const DRINKS: Drink[] = [
+  { id: 'latte', name: 'لاتيه', note: 'إسبريسو وحليب مبخّر بطبقة رغوة خفيفة', kind: 'milk', price: 16, shots: 2, milk: 'required', temps: ['hot', 'iced'], foam: 0.1, sweet: 0, syrup: SUGAR },
+  { id: 'flat', name: 'فلات وايت', note: 'حليب ناعم ونكهة بُنّ أوضح', kind: 'milk', price: 17, shots: 2, milk: 'required', temps: ['hot'], foam: 0.05, sweet: 0, syrup: SUGAR },
+  { id: 'cappuccino', name: 'كابتشينو', note: 'ثلث إسبريسو وثلث حليب ورغوة كثيفة', kind: 'milk', price: 16, shots: 1, milk: 'required', temps: ['hot'], foam: 0.3, sweet: 0, syrup: SUGAR },
+  { id: 'spanish', name: 'سبانش لاتيه', note: 'حليب مكثف في القاع يقلّب قبل الشرب', kind: 'milk', price: 19, shots: 2, milk: 'required', temps: ['iced', 'hot'], foam: 0.07, sweet: 50, syrup: { name: 'حليب مكثف', color: '#f0d49a' } },
+  { id: 'mocha', name: 'موكا', note: 'شوكولاتة داكنة مع الإسبريسو والحليب', kind: 'milk', price: 20, shots: 2, milk: 'required', temps: ['hot', 'iced'], foam: 0.1, sweet: 50, syrup: { name: 'شوكولاتة', color: '#3a1d14' } },
+  { id: 'americano', name: 'أمريكانو', note: 'إسبريسو مع ماء، بلا إضافات', kind: 'black', price: 13, shots: 2, milk: 'optional', temps: ['hot', 'iced'], foam: 0.03, sweet: 0, syrup: SUGAR },
+  { id: 'saffron', name: 'لاتيه الزعفران والهيل', note: 'خلطة المحل بخيوط زعفران وهيل مطحون', kind: 'milk', price: 22, shots: 1, milk: 'required', temps: ['hot', 'iced'], foam: 0.12, sweet: 25, syrup: { name: 'شراب الزعفران', color: '#e8901c' } },
+  { id: 'coldbrew', name: 'كولد برو', note: 'منقوع بارد ثماني عشرة ساعة', kind: 'cold', price: 18, shots: 2, milk: 'optional', temps: ['iced'], foam: 0, sweet: 0, syrup: SUGAR, base: 'منقوع بارد' },
+];
+
+const drinkById = new Map(DRINKS.map((d) => [d.id, d]));
+
+const KINDS: { id: Kind | 'all'; label: string }[] = [
+  { id: 'all', label: 'الكل' },
+  { id: 'milk', label: 'بالحليب' },
+  { id: 'black', label: 'سوداء' },
+  { id: 'cold', label: 'مقطّرة باردة' },
+];
+
+const SIZES: { id: Size; label: string; ml: number; add: number; scale: number }[] = [
+  { id: 's', label: 'صغير', ml: 240, add: 0, scale: 0.82 },
+  { id: 'm', label: 'وسط', ml: 350, add: 3, scale: 0.91 },
+  { id: 'l', label: 'كبير', ml: 470, add: 5, scale: 1 },
+];
+
+const MILKS: { id: Milk; label: string; add: number; color: string }[] = [
+  { id: 'none', label: 'بدون حليب', add: 0, color: '#8a5a3c' },
+  { id: 'full', label: 'كامل الدسم', add: 0, color: '#d9b48a' },
+  { id: 'skim', label: 'قليل الدسم', add: 0, color: '#cfae8c' },
+  { id: 'oat', label: 'شوفان', add: 4, color: '#c9a273' },
+  { id: 'almond', label: 'لوز', add: 4, color: '#d2ab85' },
+];
+
+const SWEETS = [0, 25, 50, 75, 100];
+
+interface Opts {
+  size: Size;
+  milk: Milk;
+  shots: number;
+  sweet: number;
+  temp: Temp;
+}
+interface Line {
+  key: string;
+  drink: string;
+  opts: Opts;
+  qty: number;
+}
+interface Fav {
+  id: string;
+  drink: string;
+  opts: Opts;
+}
+interface Order {
+  no: string;
+  lines: Line[];
+  mode: 'pickup' | 'car';
+  /** clock minutes after midnight when the drinks are due */
+  due: number;
+  total: number;
+  left: number;
+  full: number;
+  paused: boolean;
+  free: boolean;
+  car?: { bay: string; desc: string };
+}
+interface Past {
+  no: string;
+  date: string;
+  lines: Line[];
+  total: number;
+}
+
+const defaults = (d: Drink): Opts => ({
+  size: 'm',
+  milk: d.milk === 'required' ? 'full' : 'none',
+  shots: d.shots,
+  sweet: d.sweet,
+  temp: d.temps[0],
+});
+
+const sizeOf = (id: Size) => SIZES.find((z) => z.id === id) ?? SIZES[1];
+const milkOf = (id: Milk) => MILKS.find((m) => m.id === id) ?? MILKS[0];
+const unitPrice = (d: Drink, o: Opts) => d.price + sizeOf(o.size).add + milkOf(o.milk).add + Math.max(0, o.shots - d.shots) * 4;
+const priceOfLine = (l: Line) => {
+  const d = drinkById.get(l.drink);
+  return d ? unitPrice(d, l.opts) * l.qty : 0;
+};
+const cupsIn = (lines: Line[]) => lines.reduce((a, l) => a + l.qty, 0);
+const sumOf = (lines: Line[]) => lines.reduce((a, l) => a + priceOfLine(l), 0);
+const sameOpts = (a: Opts, b: Opts) => a.size === b.size && a.milk === b.milk && a.shots === b.shots && a.sweet === b.sweet && a.temp === b.temp;
+const cupsLabel = (n: number) => arCount(n, 'كوب واحد', 'كوبان', 'أكواب', 'كوباً');
+const shotsLabel = (n: number) => arCount(n, 'شوت واحد', 'شوتان', 'شوتات', 'شوتاً');
+const namesOf = (lines: Line[]) => lines.map((l) => `${drinkById.get(l.drink)?.name ?? ''}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join('، ');
+
+function describe(o: Opts) {
+  return [
+    sizeOf(o.size).label,
+    o.temp === 'iced' ? 'مثلج' : 'ساخن',
+    o.milk === 'none' ? 'بدون حليب' : `حليب ${milkOf(o.milk).label}`,
+    shotsLabel(o.shots),
+    o.sweet ? `حلاوة ${o.sweet}%` : 'بدون سكر',
+  ].join('، ');
+}
+
+function addLine(lines: Line[], drink: string, opts: Opts, qty: number): Line[] {
+  const found = lines.find((l) => l.drink === drink && sameOpts(l.opts, opts));
+  if (found) return lines.map((l) => (l === found ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l));
+  return [...lines, { key: uid(), drink, opts, qty }];
+}
+
+/* ───────── the layered cup ───────── */
+interface Layer {
+  id: string;
+  label: string;
+  ml: number;
+  color: string;
+}
+
+/** bottom to top */
+function layersOf(d: Drink, o: Opts): Layer[] {
+  const cap = sizeOf(o.size).ml;
+  const syrup = Math.round(((o.sweet / 100) * 36 * cap) / 350);
+  const coffee = Math.min(o.shots * 32, Math.round(cap * 0.5));
+  const foam = Math.round(cap * (o.temp === 'iced' ? Math.min(d.foam, 0.07) : d.foam));
+  const rest = Math.max(0, Math.round(cap * 0.92) - syrup - coffee - foam);
+  const milk = milkOf(o.milk);
+  const liquid: Layer =
+    o.milk === 'none'
+      ? { id: 'liquid', label: d.base ?? (o.temp === 'iced' ? 'ماء بارد' : 'ماء ساخن'), ml: rest, color: milk.color }
+      : { id: 'liquid', label: `حليب ${milk.label}`, ml: rest, color: milk.color };
+  return [
+    { id: 'syrup', label: d.syrup.name, ml: syrup, color: d.syrup.color },
+    { id: 'coffee', label: d.id === 'coldbrew' ? 'مركّز القهوة' : 'إسبريسو', ml: coffee, color: '#5a2f1c' },
+    liquid,
+    { id: 'foam', label: 'رغوة', ml: foam, color: '#f6e7cf' },
+  ];
+}
+
+const CUP_PATH = 'M22 20 H138 L124 196 Q123 208 111 208 H49 Q37 208 36 196 Z';
+const INNER_TOP = 24;
+const INNER_BOTTOM = 206;
+
+function Cup({ drink, opts, mini }: { drink: Drink; opts: Opts; mini?: boolean }) {
+  const clip = useId();
+  const cap = sizeOf(opts.size).ml;
+  const height = INNER_BOTTOM - INNER_TOP;
+  const layers = layersOf(drink, opts);
+  let floor = INNER_BOTTOM;
+  const bands = layers.map((l) => {
+    const h = (l.ml / cap) * height;
+    floor -= h;
+    return { ...l, y: floor, h };
+  });
+  const scale = mini ? 1 : sizeOf(opts.size).scale;
+  const label = `كوب ${drink.name}: ${layers.filter((l) => l.ml > 0).map((l) => `${l.label} ${l.ml} مل`).join('، ')}`;
+  return (
+    <svg className={mini ? x.miniCup : x.cup} viewBox="0 0 160 220" role={mini ? undefined : 'img'} aria-label={mini ? undefined : label} aria-hidden={mini ? true : undefined}>
+      <g className={x.cupScale} style={{ transform: `translate(80px, 210px) scale(${scale}) translate(-80px, -210px)` }}>
+        {!mini && opts.temp === 'hot' && (
+          <g className={x.steam} aria-hidden="true">
+            <path d="M60 16 q-8 -8 0 -16" />
+            <path d="M80 14 q8 -10 0 -20" />
+            <path d="M100 16 q-8 -8 0 -16" />
+          </g>
+        )}
+        {opts.temp === 'iced' && <path className={x.straw} d="M96 150 L118 0" />}
+        <clipPath id={clip}>
+          <path d={CUP_PATH} />
+        </clipPath>
+        <path className={x.glass} d={CUP_PATH} />
+        <g clipPath={`url(#${clip})`}>
+          {bands.map((b) => (
+            <rect key={b.id} className={x.band} x="14" y="0" width="132" height="1" fill={b.color} style={{ transform: `translate(0px, ${b.y}px) scale(1, ${b.h})` }} />
+          ))}
+          {opts.temp === 'iced' && (
+            <g className={x.ice}>
+              <rect x="48" y="52" width="30" height="30" rx="7" transform="rotate(-14 63 67)" />
+              <rect x="84" y="70" width="28" height="28" rx="7" transform="rotate(18 98 84)" />
+              <rect x="56" y="98" width="27" height="27" rx="7" transform="rotate(9 70 111)" />
+            </g>
+          )}
+          <path className={x.shine} d="M38 30 L48 196" />
+        </g>
+        <path className={x.rim} d={CUP_PATH} />
+      </g>
+    </svg>
+  );
+}
+
+function Legend({ drink, opts }: { drink: Drink; opts: Opts }) {
+  const layers = layersOf(drink, opts).filter((l) => l.ml > 0).reverse();
+  return (
+    <ul className={x.legend} aria-label="طبقات الكوب من الأعلى">
+      {layers.map((l) => (
+        <li key={l.id}>
+          <i style={{ background: l.color }} aria-hidden="true" />
+          <span>{l.label}</span>
+          <small>
+            <bdi className={s.num}>{l.ml}</bdi> مل
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ───────── small pieces ───────── */
+function Choices<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: { id: T; label: string; sub?: string }[]; onPick: (v: T) => void }) {
+  return (
+    <fieldset className={x.group}>
+      <legend>{label}</legend>
+      <div className={x.choices}>
+        {options.map((o) => (
+          <button key={o.id} type="button" className={x.choice} aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+            <span>{o.label}</span>
+            {o.sub && <small>{o.sub}</small>}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Stepper({ value, min, max, onChange, label, children }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string; children: ReactNode }) {
+  return (
+    <div className={x.stepper} role="group" aria-label={label}>
+      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`إنقاص ${label}`}>
+        <Icon name="minus" size={18} />
+      </button>
+      <output aria-live="polite">{children}</output>
+      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`زيادة ${label}`}>
+        <Icon name="plus" size={18} />
+      </button>
+    </div>
+  );
+}
+
+function Bean() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <ellipse cx="16" cy="16" rx="10" ry="13" transform="rotate(35 16 16)" fill="currentColor" />
+      <path d="M22 7 C13 11 20 20 10 25" fill="none" stroke="#f7ead3" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function StampCard({ stamps }: { stamps: number }) {
+  const rewards = Math.floor(stamps / STAMPS_FOR_FREE);
+  const filled = stamps % STAMPS_FOR_FREE;
+  return (
+    <div className={x.punch}>
+      <div className={s.spread}>
+        <strong>بطاقة الأختام</strong>
+        <span>{rewards > 0 ? `لديك ${arCount(rewards, 'كوب مجاني', 'كوبان مجانيان', 'أكواب مجانية', 'كوباً مجانياً')}` : `باقي ${cupsLabel(STAMPS_FOR_FREE - filled)} على المجاني`}</span>
+      </div>
+      <ol className={x.stamps} aria-label={`${filled} من ${STAMPS_FOR_FREE} أختام`}>
+        {Array.from({ length: STAMPS_FOR_FREE }, (_, i) => (
+          <li key={i} className={i < filled ? x.stamped : undefined} aria-hidden="true">
+            {i < filled ? <Bean /> : <span className={s.num}>{i + 1}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/* ───────── screens ───────── */
+function MenuScreen({ favs, order, reorder, href, go }: { favs: Fav[]; order: Order | null; reorder: (f: Fav) => void; href: (p: Page, q?: string) => string; go: (p: Page, q?: string) => void }) {
+  const [kind, setKind] = useState<Kind | 'all'>('all');
+  const [query, setQuery] = useState('');
+  const list = DRINKS.filter((d) => (kind === 'all' || d.kind === kind) && `${d.name} ${d.note}`.includes(query.trim()));
+  const usual = favs[0];
+  const usualDrink = usual && drinkById.get(usual.drink);
+  return (
+    <div className={x.page}>
+      <header className={x.hero}>
+        <p className={x.branch}>فرع حي الياسمين، الرياض</p>
+        <h1>صباح الخير يا سلمان</h1>
+        {usual && usualDrink ? (
+          <div className={x.usual}>
+            <Cup drink={usualDrink} opts={usual.opts} mini />
+            <div className={s.grow}>
+              <strong>مشروبك المعتاد: {usualDrink.name}</strong>
+              <small>{describe(usual.opts)}</small>
+            </div>
+            <button type="button" className={x.again} onClick={() => reorder(usual)}>
+              اطلبه <span className={s.num}>{unitPrice(usualDrink, usual.opts)}</span> ر.س
+            </button>
+          </div>
+        ) : (
+          <p className={x.heroHint}>احفظ مشروباً في المفضلة لتطلبه بلمسة واحدة.</p>
+        )}
+      </header>
+
+      {order && (
+        <Link to={href('order')} go={() => go('order')} className={x.live}>
+          <Icon name="clock" size={20} />
+          <span className={s.grow}>{order.left > 0 ? `طلبك ${order.no} قيد التحضير` : `طلبك ${order.no} جاهز للاستلام`}</span>
+          <Icon name="chevL" size={18} />
+        </Link>
+      )}
+
+      <div className={x.search}>
+        <Icon name="search" size={18} />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في القائمة" aria-label="ابحث في القائمة" />
+      </div>
+      <div className={x.chips} role="group" aria-label="تصنيف القائمة">
+        {KINDS.map((k) => (
+          <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+
+      {list.length === 0 ? (
+        <Empty
+          icon="search"
+          title="لا يوجد مشروب بهذا الاسم"
+          hint="جرّب كلمة أقصر أو اعرض القائمة كاملة."
+          action={
+            <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => { setQuery(''); setKind('all'); }}>
+              مسح البحث
+            </button>
+          }
+        />
+      ) : (
+        <ul className={x.menu}>
+          {list.map((d) => (
+            <li key={d.id}>
+              <Link to={href('drink', d.id)} go={() => go('drink', d.id)} className={x.item}>
+                <Cup drink={d} opts={defaults(d)} mini />
+                <span className={x.itemText}>
+                  <strong>{d.name}</strong>
+                  <small>{d.note}</small>
+                </span>
+                <span className={x.price}>
+                  <span className={s.num}>{d.price + sizeOf('m').add}</span> ر.س
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DrinkScreen({ drink, favs, onFav, onAdd, back }: { drink: Drink; favs: Fav[]; onFav: (opts: Opts) => void; onAdd: (opts: Opts, qty: number) => void; back: ReactNode }) {
+  const [opts, setOpts] = useState<Opts>(() => defaults(drink));
+  const [qty, setQty] = useState(1);
+  const set = <K extends keyof Opts>(k: K, v: Opts[K]) => setOpts((o) => ({ ...o, [k]: v }));
+  const saved = favs.some((f) => f.drink === drink.id && sameOpts(f.opts, opts));
+  const total = unitPrice(drink, opts) * qty;
+  return (
+    <div className={x.custom}>
+      <div className={x.stageTop}>
+        <div className={x.bar}>
+          {back}
+          <button type="button" className={x.fav} aria-pressed={saved} onClick={() => onFav(opts)}>
+            <Icon name={saved ? 'check' : 'heart'} size={18} />
+            {saved ? 'في المفضلة' : 'احفظ المزيج'}
+          </button>
+        </div>
+        <h1>{drink.name}</h1>
+        <p>{drink.note}</p>
+        <div className={x.show}>
+          <Cup drink={drink} opts={opts} />
+          <Legend drink={drink} opts={opts} />
+        </div>
+      </div>
+
+      <div className={x.options}>
+        <Choices label="الحجم" value={opts.size} onPick={(v) => set('size', v)} options={SIZES.map((z) => ({ id: z.id, label: z.label, sub: `${z.ml} مل${z.add ? `، +${z.add} ر.س` : ''}` }))} />
+        {drink.temps.length > 1 && (
+          <Choices label="الحرارة" value={opts.temp} onPick={(v) => set('temp', v)} options={[{ id: 'hot', label: 'ساخن' }, { id: 'iced', label: 'مثلج' }]} />
+        )}
+        {drink.milk !== 'never' && (
+          <Choices
+            label="الحليب"
+            value={opts.milk}
+            onPick={(v) => set('milk', v)}
+            options={MILKS.filter((m) => drink.milk === 'optional' || m.id !== 'none').map((m) => ({ id: m.id, label: m.label, sub: m.add ? `+${m.add} ر.س` : undefined }))}
+          />
+        )}
+        <fieldset className={x.group}>
+          <legend>الشوتات</legend>
+          <div className={s.spread}>
+            <Stepper value={opts.shots} min={1} max={4} onChange={(n) => set('shots', n)} label="الشوتات">
+              {shotsLabel(opts.shots)}
+            </Stepper>
+            <small className={x.muted}>يشمل السعر {shotsLabel(drink.shots)}، والإضافي 4 ر.س</small>
+          </div>
+        </fieldset>
+        <Choices label="الحلاوة" value={opts.sweet} onPick={(v) => set('sweet', v)} options={SWEETS.map((n) => ({ id: n, label: n ? `${n}%` : 'بدون' }))} />
+      </div>
+
+      <div className={x.buy}>
+        <Stepper value={qty} min={1} max={MAX_QTY} onChange={setQty} label="الكمية">
+          <span className={s.num}>{qty}</span>
+        </Stepper>
+        <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.grow}`} onClick={() => onAdd(opts, qty)}>
+          أضف للسلة، <span className={s.num}>{total}</span> ر.س
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const BAYS = ['1', '2', '3', '4', '5', '6'];
+const WAITS = [8, 15, 30, 45];
+
+interface Checkout {
+  mode: 'pickup' | 'car';
+  wait: number;
+  bay: string;
+  desc: string;
+  phone: string;
+  free: boolean;
+}
+
+function BasketScreen({
+  basket,
+  setQty,
+  stamps,
+  busy,
+  now,
+  place,
+  menuLink,
+  orderLink,
+  saved,
+  saveCar,
+}: {
+  basket: Line[];
+  setQty: (key: string, qty: number) => void;
+  stamps: number;
+  busy: boolean;
+  now: number;
+  place: (c: Checkout, total: number) => void;
+  menuLink: ReactNode;
+  orderLink: ReactNode;
+  saved: { desc: string; phone: string };
+  saveCar: (car: { desc: string; phone: string }) => void;
+}) {
+  const [form, setForm] = useState<Checkout>(() => ({ mode: 'pickup', wait: WAITS[0], bay: '', desc: saved.desc, phone: saved.phone, free: false }));
+  const [tried, setTried] = useState(false);
+  const [pending, run] = usePending();
+  const set = <K extends keyof Checkout>(k: K, v: Checkout[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const canFree = stamps >= STAMPS_FOR_FREE;
+  const cheapest = basket.reduce((a, l) => {
+    const unit = priceOfLine(l) / l.qty;
+    return a === 0 || unit < a ? unit : a;
+  }, 0);
+  const sub = sumOf(basket);
+  const discount = form.free && canFree ? cheapest : 0;
+  const total = sub - discount;
+
+  const errors = {
+    bay: form.mode === 'car' && !form.bay ? 'اختر رقم الموقف الذي تقف فيه.' : '',
+    desc: form.mode === 'car' && form.desc.trim().length < 4 ? 'اكتب نوع السيارة ولونها، مثل: سيدان بيضاء.' : '',
+    phone: form.mode === 'car' && !/^05\d{8}$/.test(form.phone.trim()) ? 'رقم الجوال 10 أرقام ويبدأ بـ 05.' : '',
+  };
+  const valid = !errors.bay && !errors.desc && !errors.phone;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (!valid || busy) return;
+    run(() => {
+      if (form.mode === 'car') saveCar({ desc: form.desc.trim(), phone: form.phone.trim() });
+      place({ ...form, free: form.free && canFree }, total);
+    }, 900);
+  };
+
+  if (basket.length === 0) {
+    return (
+      <div className={x.page}>
+        <h1 className={x.title}>السلة</h1>
+        <Empty icon="bag" title="سلتك فارغة" hint="اختر مشروباً وعدّله على ذوقك." action={menuLink} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={x.page}>
+      <h1 className={x.title}>السلة</h1>
+      <ul className={x.lines}>
+        {basket.map((l) => {
+          const d = drinkById.get(l.drink);
+          if (!d) return null;
+          return (
+            <li key={l.key}>
+              <Cup drink={d} opts={l.opts} mini />
+              <div className={s.grow}>
+                <strong>{d.name}</strong>
+                <small>{describe(l.opts)}</small>
+                <div className={s.spread}>
+                  <Stepper value={l.qty} min={0} max={MAX_QTY} onChange={(n) => setQty(l.key, n)} label={`كمية ${d.name}`}>
+                    <span className={s.num}>{l.qty}</span>
+                  </Stepper>
+                  <b>{sar(priceOfLine(l))}</b>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <form className={x.form} onSubmit={submit} noValidate>
+        <Choices label="طريقة الاستلام" value={form.mode} onPick={(v) => set('mode', v)} options={[{ id: 'pickup', label: 'من الكاونتر' }, { id: 'car', label: 'إلى السيارة' }]} />
+        <Choices label="متى يجهز" value={form.wait} onPick={(v) => set('wait', v)} options={WAITS.map((w, i) => ({ id: w, label: i === 0 ? 'بأسرع وقت' : timeLabel(now + w), sub: `بعد ${w} دقيقة` }))} />
+
+        {form.mode === 'car' && (
+          <>
+            <Choices label="رقم الموقف أمام الفرع" value={form.bay} onPick={(v) => set('bay', v)} options={BAYS.map((b) => ({ id: b, label: b }))} />
+            {tried && errors.bay && <p className={x.error} role="alert">{errors.bay}</p>}
+            <label className={s.field}>
+              <span>وصف السيارة</span>
+              <input className={s.input} value={form.desc} onChange={(e) => set('desc', e.target.value)} aria-invalid={tried && !!errors.desc} />
+              {tried && errors.desc && <span className={x.error} role="alert">{errors.desc}</span>}
+            </label>
+            <label className={s.field}>
+              <span>رقم الجوال</span>
+              <input className={s.input} inputMode="numeric" dir="ltr" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="05XXXXXXXX" aria-invalid={tried && !!errors.phone} />
+              {tried && errors.phone && <span className={x.error} role="alert">{errors.phone}</span>}
+            </label>
+          </>
+        )}
+
+        {canFree && (
+          <label className={x.freeRow}>
+            <input type="checkbox" checked={form.free} onChange={(e) => set('free', e.target.checked)} />
+            <span>استخدم {STAMPS_FOR_FREE} أختام واحصل على أقل كوب سعراً مجاناً</span>
+          </label>
+        )}
+
+        <dl className={x.receipt}>
+          <div>
+            <dt>{cupsLabel(cupsIn(basket))}</dt>
+            <dd>{sar(sub)}</dd>
+          </div>
+          {discount > 0 && (
+            <div>
+              <dt>الكوب المجاني</dt>
+              <dd>خصم {sar(discount)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>منها ضريبة القيمة المضافة 15%</dt>
+            <dd>{sar((total * 15) / 115, 2)}</dd>
+          </div>
+          <div className={x.grand}>
+            <dt>الإجمالي</dt>
+            <dd>{sar(total)}</dd>
+          </div>
+        </dl>
+
+        {busy && (
+          <p className={x.notice}>
+            لديك طلب جارٍ. استلمه أولاً ثم أرسل طلباً جديداً. {orderLink}
+          </p>
+        )}
+        <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.wide}`} disabled={pending || busy}>
+          {pending ? 'نرسل طلبك...' : `أرسل الطلب، ${sar(total)}`}
+        </button>
+        <p className={x.muted}>الدفع عند الاستلام.</p>
+      </form>
+    </div>
+  );
+}
+
+function OrderScreen({ order, past, togglePause, collect, cancel, repeat, menuLink }: { order: Order | null; past: Past[]; togglePause: () => void; collect: () => void; cancel: () => void; repeat: (lines: Line[]) => void; menuLink: ReactNode }) {
+  const history = (
+    <section className={x.history}>
+      <h2>طلبات سابقة</h2>
+      {past.length === 0 ? (
+        <Empty icon="receipt" title="لا توجد طلبات سابقة" hint="تظهر هنا طلباتك بعد استلامها." />
+      ) : (
+        <ul>
+          {past.map((p) => (
+            <li key={p.no}>
+              <div className={s.grow}>
+                <strong>{namesOf(p.lines)}</strong>
+                <small>
+                  {gDate(p.date)}، <bdi>{sar(p.total)}</bdi>
+                </small>
+              </div>
+              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => repeat(p.lines)}>
+                أعد الطلب
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  if (!order) {
+    return (
+      <div className={x.page}>
+        <h1 className={x.title}>طلبي</h1>
+        <Empty icon="clock" title="لا يوجد طلب جارٍ" hint="اطلب من القائمة وتابع العد التنازلي هنا." action={menuLink} />
+        {history}
+      </div>
+    );
+  }
+
+  const ready = order.left <= 0;
+  const progress = 1 - Math.max(0, order.left) / order.full;
+  const step = ready ? 2 : progress > 0.15 ? 1 : 0;
+  const mm = Math.floor(Math.max(0, order.left) / 60);
+  const ss = String(Math.max(0, order.left) % 60).padStart(2, '0');
+  const first = order.lines[0];
+  const drink = drinkById.get(first?.drink ?? '');
+  const steps = ['استلمنا الطلب', 'الباريستا يحضّره', order.mode === 'car' ? 'في الطريق إلى سيارتك' : 'جاهز على الكاونتر'];
+  const R = 104;
+  const C = 2 * Math.PI * R;
+
+  return (
+    <div className={x.page}>
+      <h1 className={x.title}>{ready ? 'طلبك جاهز' : 'نحضّر طلبك'}</h1>
+      <div className={`${x.clock} ${ready ? x.ready : ''}`}>
+        <svg viewBox="0 0 240 240" className={x.ring} aria-hidden="true">
+          <circle cx="120" cy="120" r={R} />
+          <circle cx="120" cy="120" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - progress)} transform="rotate(-90 120 120)" />
+        </svg>
+        <div className={x.clockCup}>{drink && first && <Cup drink={drink} opts={first.opts} mini />}</div>
+        <p className={x.count} role="timer" aria-label={ready ? 'جاهز' : `باقي ${mm} دقيقة و${ss} ثانية`}>
+          {ready ? 'جاهز' : <bdi dir="ltr">{mm}:{ss}</bdi>}
+        </p>
+      </div>
+      <p className={x.due}>
+        الطلب {order.no}، موعده {timeLabel(order.due)}
+        {order.car && `، الموقف ${order.car.bay} (${order.car.desc})`}
+      </p>
+
+      <ol className={x.steps}>
+        {steps.map((label, i) => (
+          <li key={label} className={i <= step ? x.on : undefined} aria-current={i === step ? 'step' : undefined}>
+            <span aria-hidden="true">{i < step || ready ? <Icon name="check" size={16} /> : i + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
+
+      <p className={x.summary}>
+        {namesOf(order.lines)}. المطلوب عند الاستلام <strong>{sar(order.total)}</strong>
+      </p>
+
+      {ready ? (
+        <button type="button" className={`${s.btn} ${s.btnPrimary} ${x.wide}`} onClick={collect}>
+          استلمت طلبي
+        </button>
+      ) : (
+        <div className={x.actions}>
+          <button type="button" className={s.btn} onClick={togglePause} aria-pressed={order.paused}>
+            <Icon name={order.paused ? 'play' : 'pause'} size={18} />
+            {order.paused ? 'استئناف العد' : 'إيقاف العد'}
+          </button>
+          {step === 0 && (
+            <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={cancel}>
+              إلغاء الطلب
+            </button>
+          )}
+        </div>
+      )}
+      {!ready && <p className={x.muted}>العد في هذا النموذج مسرّع، فيجهز الطلب خلال أقل من دقيقة.</p>}
+      {history}
+    </div>
+  );
+}
+
+function CardScreen({ stamps, favs, reorder, remove, menuLink }: { stamps: number; favs: Fav[]; reorder: (f: Fav) => void; remove: (f: Fav) => void; menuLink: ReactNode }) {
+  return (
+    <div className={x.page}>
+      <h1 className={x.title}>بطاقتي</h1>
+      <StampCard stamps={stamps} />
+      <p className={x.muted}>ختم لكل كوب مدفوع تستلمه. كل {STAMPS_FOR_FREE} أختام بكوب مجاني تختاره في السلة.</p>
+
+      <section className={x.favs}>
+        <h2>المفضلة</h2>
+        {favs.length === 0 ? (
+          <Empty icon="heart" title="لا توجد مشروبات محفوظة" hint="عدّل مشروباً ثم اضغط «احفظ المزيج»." action={menuLink} />
+        ) : (
+          <ul>
+            {favs.map((f) => {
+              const d = drinkById.get(f.drink);
+              if (!d) return null;
+              return (
+                <li key={f.id} style={{ '--tint': d.syrup.color } as CSSProperties}>
+                  <Cup drink={d} opts={f.opts} mini />
+                  <div className={s.grow}>
+                    <strong>{d.name}</strong>
+                    <small>{describe(f.opts)}</small>
+                    <div className={s.row}>
+                      <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.sm}`} onClick={() => reorder(f)}>
+                        اطلبه، {sar(unitPrice(d, f.opts))}
+                      </button>
+                      <button type="button" className={x.iconBtn} onClick={() => remove(f)} aria-label={`حذف ${d.name} من المفضلة`}>
+                        <Icon name="trash" size={18} />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* ───────── app ───────── */
+const seedFavs = (): Fav[] => [
+  { id: 'f1', drink: 'spanish', opts: { size: 'm', milk: 'full', shots: 2, sweet: 50, temp: 'iced' } },
+  { id: 'f2', drink: 'flat', opts: { size: 's', milk: 'oat', shots: 2, sweet: 0, temp: 'hot' } },
+];
+
+const seedPast = (): Past[] => [
+  { no: 'B-318', date: addDays(todayIso(), -2), total: 41, lines: [{ key: 'p1', drink: 'spanish', qty: 1, opts: { size: 'm', milk: 'full', shots: 2, sweet: 50, temp: 'iced' } }, { key: 'p2', drink: 'americano', qty: 1, opts: { size: 'l', milk: 'none', shots: 3, sweet: 0, temp: 'hot' } }] },
+  { no: 'B-297', date: addDays(todayIso(), -6), total: 25, lines: [{ key: 'p3', drink: 'saffron', qty: 1, opts: { size: 'm', milk: 'full', shots: 1, sweet: 25, temp: 'hot' } }] },
+];
+
+const clockMinutes = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+
+type Confirm = { kind: 'line'; key: string } | { kind: 'fav'; fav: Fav } | { kind: 'cancel' };
+
+export default function Bunn() {
+  const { page, param, go, href } = useRoute<Page>('bunn', PAGES, 'menu');
+  const [basket, setBasket] = usePersisted<Line[]>('bunn:basket', []);
+  const [order, setOrder] = usePersisted<Order | null>('bunn:order', null);
+  const [past, setPast] = usePersisted<Past[]>('bunn:past', seedPast);
+  const [favs, setFavs] = usePersisted<Fav[]>('bunn:favs', seedFavs);
+  const [stamps, setStamps] = usePersisted<number>('bunn:stamps', 6);
+  // kept here: the basket screen unmounts on submit, before it could persist
+  const [car, setCar] = usePersisted('bunn:car', { desc: '', phone: '' });
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [toast, show] = useToast();
+  const drink = page === 'drink' ? drinkById.get(param) : undefined;
+
+  const titles: Record<Page, string> = { menu: 'القائمة', drink: drink?.name ?? 'مشروب', basket: 'السلة', order: 'طلبي', card: 'بطاقتي' };
+  useTitle(`${titles[page]} — ${APP}`);
+
+  const running = !!order && !order.paused && order.left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => {
+      // the demo clock runs fast: every order finishes in about 40 real seconds
+      setOrder((o) => (o ? { ...o, left: Math.max(0, o.left - Math.ceil(o.full / 40)) } : o));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [running, setOrder]);
+
+  const add = (id: string, opts: Opts, qty: number) => {
+    setBasket((b) => addLine(b, id, opts, qty));
+    show(`أضفنا ${drinkById.get(id)?.name} إلى السلة`);
+  };
+  const reorder = (f: Fav) => {
+    add(f.drink, f.opts, 1);
+    go('basket');
+  };
+  const repeat = (lines: Line[]) => {
+    setBasket((b) => lines.reduce((acc, l) => addLine(acc, l.drink, l.opts, l.qty), b));
+    show('أضفنا الطلب السابق إلى السلة');
+    go('basket');
+  };
+  const toggleFav = (id: string, opts: Opts) => {
+    const found = favs.find((f) => f.drink === id && sameOpts(f.opts, opts));
+    setFavs((list) => (found ? list.filter((f) => f.id !== found.id) : [{ id: uid(), drink: id, opts }, ...list]));
+    show(found ? 'أزلناه من المفضلة' : 'حفظنا المزيج في المفضلة');
+  };
+  const setQty = (key: string, qty: number) => {
+    if (qty <= 0) setConfirm({ kind: 'line', key });
+    else setBasket((b) => b.map((l) => (l.key === key ? { ...l, qty } : l)));
+  };
+  const place = (c: Checkout, total: number) => {
+    const full = c.wait * 60;
+    setOrder({
+      // past is capped, so number from the highest one to keep history keys unique
+      no: `B-${Math.max(318, ...past.map((p) => Number(p.no.slice(2)))) + 1}`,
+      lines: basket,
+      mode: c.mode,
+      due: (clockMinutes() + c.wait) % 1440,
+      total,
+      left: full,
+      full,
+      paused: false,
+      free: c.free,
+      car: c.mode === 'car' ? { bay: c.bay, desc: c.desc.trim() } : undefined,
+    });
+    if (c.free) setStamps((n) => n - STAMPS_FOR_FREE);
+    setBasket([]);
+    go('order');
+  };
+  const collect = () => {
+    if (!order) return;
+    const earned = cupsIn(order.lines) - (order.free ? 1 : 0);
+    setStamps((n) => n + earned);
+    setPast((p) => [{ no: order.no, date: todayIso(), lines: order.lines, total: order.total }, ...p].slice(0, 6));
+    setOrder(null);
+    show(earned > 0 ? `بالعافية. أضفنا ${arCount(earned, 'ختماً واحداً', 'ختمين', 'أختام', 'ختماً')} إلى بطاقتك` : 'بالعافية');
+    go('card');
+  };
+  const doConfirm = () => {
+    if (!confirm) return;
+    if (confirm.kind === 'line') setBasket((b) => b.filter((l) => l.key !== confirm.key));
+    if (confirm.kind === 'fav') setFavs((list) => list.filter((f) => f.id !== confirm.fav.id));
+    if (confirm.kind === 'cancel' && order) {
+      if (order.free) setStamps((n) => n + STAMPS_FOR_FREE);
+      setBasket((b) => order.lines.reduce((acc, l) => addLine(acc, l.drink, l.opts, l.qty), b));
+      setOrder(null);
+      show('ألغينا الطلب وأعدنا المشروبات إلى السلة');
+      go('basket');
+    }
+    setConfirm(null);
+  };
+
+  const menuLink = (
+    <Link to={href('menu')} go={() => go('menu')} className={`${s.btn} ${s.btnPrimary} ${s.sm}`}>
+      تصفّح القائمة
+    </Link>
+  );
+  const backLink = (
+    <Link to={href('menu')} go={() => go('menu')} className={x.back}>
+      <Icon name="arrowR" size={18} />
+      القائمة
+    </Link>
+  );
+  const texts: Record<Confirm['kind'], { title: string; body: string; yes: string }> = {
+    line: { title: 'حذف المشروب', body: 'سيزال هذا المشروب من السلة.', yes: 'احذفه' },
+    fav: { title: 'حذف من المفضلة', body: 'لن يظهر هذا المزيج في مفضلتك.', yes: 'احذفه' },
+    cancel: { title: 'إلغاء الطلب', body: 'لم يبدأ التحضير بعد. ستعود المشروبات إلى السلة.', yes: 'ألغِ الطلب' },
+  };
+
+  return (
+    <PhoneStage
+      className={x.theme}
+      scrollKey={`${page}/${param}`}
+      aside={
+        <div className={x.aside}>
+          <p className={x.wordmark}>{APP}</p>
+          <p>اطلب قهوتك من الطريق، وشاهد كوبك يتكوّن طبقة فوق طبقة، ثم استلمه من الكاونتر أو من مقعد سيارتك.</p>
+        </div>
+      }
+      tabs={
+        <TabBar<Page>
+          current={page === 'drink' ? 'menu' : page}
+          href={(p) => href(p)}
+          go={(p) => go(p)}
+          items={[
+            { id: 'menu', label: 'القائمة', icon: 'home' },
+            { id: 'basket', label: 'السلة', icon: 'bag', count: cupsIn(basket) },
+            { id: 'order', label: 'طلبي', icon: 'clock', count: order ? 1 : 0 },
+            { id: 'card', label: 'بطاقتي', icon: 'gift' },
+          ]}
+        />
+      }
+      overlay={
+        <>
+          {confirm && (
+            <Dialog title={texts[confirm.kind].title} onClose={() => setConfirm(null)}>
+              <p>{texts[confirm.kind].body}</p>
+              <div className={x.actions}>
+                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>
+                  تراجع
+                </button>
+                <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={doConfirm}>
+                  {texts[confirm.kind].yes}
+                </button>
+              </div>
+            </Dialog>
+          )}
+          <Toast toast={toast} />
+        </>
+      }
+    >
+      {page === 'menu' && <MenuScreen favs={favs} order={order} reorder={reorder} href={href} go={go} />}
+      {page === 'drink' &&
+        (drink ? (
+          <DrinkScreen key={drink.id} drink={drink} favs={favs} onFav={(o) => toggleFav(drink.id, o)} onAdd={(o, q) => { add(drink.id, o, q); go('basket'); }} back={backLink} />
+        ) : (
+          <div className={x.page}>
+            <h1 className={x.title}>مشروب غير موجود</h1>
+            <Empty icon="search" title="هذا المشروب ليس في القائمة" hint="ربما تغيّر الرابط." action={menuLink} />
+          </div>
+        ))}
+      {page === 'basket' && (
+        <BasketScreen
+          basket={basket}
+          setQty={setQty}
+          stamps={stamps}
+          busy={!!order}
+          now={clockMinutes()}
+          place={place}
+          saved={car}
+          saveCar={setCar}
+          menuLink={menuLink}
+          orderLink={
+            <Link to={href('order')} go={() => go('order')}>
+              تابع الطلب
+            </Link>
+          }
+        />
+      )}
+      {page === 'order' && (
+        <OrderScreen
+          order={order}
+          past={past}
+          togglePause={() => setOrder((o) => (o ? { ...o, paused: !o.paused } : o))}
+          collect={collect}
+          cancel={() => setConfirm({ kind: 'cancel' })}
+          repeat={repeat}
+          menuLink={menuLink}
+        />
+      )}
+      {page === 'card' && <CardScreen stamps={stamps} favs={favs} reorder={reorder} remove={(fav) => setConfirm({ kind: 'fav', fav })} menuLink={menuLink} />}
+    </PhoneStage>
+  );
+}

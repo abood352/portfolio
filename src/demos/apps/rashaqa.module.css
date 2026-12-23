@@ -1,0 +1,645 @@
+/*
+ * رشاقة: اشتراك وجبات. الفكرة: طبق أبيض على مفرش مريمي، تقسيماته هي
+ * العناصر الغذائية وتمتلئ مع كل وجبة.
+ */
+.theme {
+  --app-font: 'Cairo', 'Segoe UI', sans-serif;
+  --display: 'El Messiri', 'Cairo', serif;
+  --olive: #558b2f;
+  --coral: #ff7043;
+  --bg: #f2f6ec;
+  --bg-alt: #e6eedc;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --border: #d9e4cc;
+  --border-strong: #b7c9a3;
+  --text: #33452a;
+  --text-strong: #1b2d12;
+  --text-muted: #56684a;
+  --accent: #41701f;
+  --accent-hover: #345b17;
+  --accent-contrast: #ffffff;
+  --ornament-soft: #e3f0d5;
+  --danger: #b03a1c;
+  --ok: #3b6b1c;
+  --warn: #855600;
+  --bad: #b03a1c;
+  --info: #1f6580;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --btn-radius: 999px;
+  --shadow: 0 22px 50px rgb(45 74 22 / 0.18);
+  --scrim: rgb(27 45 18 / 0.45);
+  color-scheme: light;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--app-font);
+  font-size: 0.93rem;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme h1,
+.theme h2,
+.theme p,
+.theme ul,
+.theme dl,
+.theme dd,
+.theme figure,
+.theme fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.theme ul {
+  list-style: none;
+}
+.theme h1,
+.theme h2 {
+  font-family: var(--display);
+  color: var(--text-strong);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.theme h1 {
+  font-size: 1.75rem;
+}
+.theme h2 {
+  font-size: 1.15rem;
+}
+.theme button {
+  font-family: inherit;
+}
+.theme button:focus-visible,
+.theme a:focus-visible,
+.theme label:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.brand strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 3rem;
+  color: var(--accent);
+}
+.brand p {
+  max-width: 28ch;
+  color: var(--text-muted);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 16px 28px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.head p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.pill {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ornament-soft);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+a.pill {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.error {
+  color: var(--danger);
+  font-style: normal;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ───── plate ───── */
+.plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.plate svg {
+  width: min(100%, 280px);
+  height: auto;
+  direction: ltr;
+  filter: drop-shadow(0 14px 18px rgb(45 74 22 / 0.18));
+}
+.plateRim {
+  fill: #ffffff;
+  stroke: var(--border);
+}
+.rimTrack,
+.rimFill {
+  fill: none;
+  stroke-width: 6;
+}
+.rimTrack {
+  stroke: var(--bg-alt);
+}
+.rimFill {
+  stroke: var(--olive);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.45s ease;
+}
+.food {
+  transform-origin: 100px 100px;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.divider {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.plateHub {
+  fill: #ffffff;
+  stroke: var(--border);
+}
+.hubNum {
+  text-anchor: middle;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  fill: var(--text-strong);
+}
+.hubSub {
+  text-anchor: middle;
+  font-size: 9px;
+  fill: var(--text-muted);
+}
+.plate figcaption {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  text-align: center;
+}
+.plate figcaption > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.plate figcaption i {
+  width: 26px;
+  height: 5px;
+  border-radius: 9px;
+}
+.plate figcaption b {
+  color: var(--text-strong);
+}
+.rings {
+  width: 38px;
+  height: 38px;
+  fill: none;
+  stroke-width: 3.4;
+  direction: ltr;
+}
+
+/* ───── lists & cards ───── */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.rowDone {
+  background: var(--ornament-soft);
+  border-color: var(--border-strong);
+}
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+}
+.rowMain small {
+  color: var(--text-muted);
+}
+.rowMain b {
+  color: var(--text-strong);
+}
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--border-strong);
+  cursor: pointer;
+}
+.check[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.macroLine {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.macroLine > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.macroLine i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* ───── menu ───── */
+.week {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.weekDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--text-strong);
+  background: var(--surface);
+  border: 2px solid transparent;
+  font-size: 0.75rem;
+}
+.weekDay[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+.chips button small {
+  font-size: 0.68rem;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #ffe2d9;
+  color: #9c3515;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.options li {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.options li.picked {
+  border-color: var(--accent);
+}
+.options button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-strong);
+  text-align: start;
+  cursor: pointer;
+}
+.pickState {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.more {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-block-start: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions button,
+.card > button,
+.sheetBody > button {
+  min-height: 46px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ingredients li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--bg-alt);
+}
+
+/* ───── calendar ───── */
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calHead {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cell:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.deliver {
+  background: var(--ornament-soft);
+  color: #2e5213;
+}
+.skipped {
+  background: #ffe2d9;
+  color: #8f2f10;
+}
+.frozen {
+  background: repeating-linear-gradient(45deg, #dcebf2 0 6px, #eef6f9 6px 12px);
+  color: #16506a;
+}
+.rest {
+  background: transparent;
+  color: var(--text-muted);
+}
+.outside {
+  background: transparent;
+  color: var(--text-muted);
+  border-style: dashed;
+  border-color: var(--border);
+}
+.cell.now {
+  border: 2px solid var(--text-strong);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.8rem;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.windows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.windows label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.windows label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+  font-weight: 700;
+}
+.windows input,
+.switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.input {
+  min-height: 46px;
+}
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.stepper output {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  color: var(--text-strong);
+}
+
+/* ───── plan ───── */
+.goals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.goals button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.goals button small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.goals button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--ornament-soft);
+}
+.seg {
+  display: flex;
+}
+.seg button {
+  flex: 1;
+  min-height: 44px;
+}
+.seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.jar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.jar i {
+  width: 14px;
+  height: 22px;
+  border-radius: 4px 4px 9px 9px;
+  border: 2px solid var(--border-strong);
+}
+.jar i.full {
+  background: var(--olive);
+  border-color: var(--olive);
+}
+.bill {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bill > div,
+.bill > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bill .total {
+  padding-block-start: 8px;
+  border-block-start: 2px dashed var(--border-strong);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}

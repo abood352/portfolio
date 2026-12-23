@@ -1,0 +1,685 @@
+/* Saffa: road-sign blue, curb-paint yellow, asphalt. One light look. */
+.theme {
+  --app-font: 'Rubik', system-ui, sans-serif;
+  --bg: #eef2f8;
+  --bg-alt: #dfe6f1;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --border: #cfd9e8;
+  --border-strong: #a9b9d2;
+  --text: #20314d;
+  --text-strong: #0b1a33;
+  --text-muted: #4d5d78;
+  --accent: #1565c0;
+  --accent-hover: #0f4f99;
+  --accent-contrast: #ffffff;
+  --ornament-soft: #fff3b0;
+  --danger: #b3261e;
+  --ok: #176b3a;
+  --warn: #7a5600;
+  --bad: #b3261e;
+  --info: #1565c0;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 22px;
+  --btn-radius: 10px;
+  --shadow: 0 10px 30px rgb(11 26 51 / 0.14);
+  --scrim: rgb(11 26 51 / 0.55);
+  --yellow: #ffd600;
+  --asphalt: #2b3546;
+  color-scheme: light;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--app-font);
+}
+
+.theme h1,
+.theme h2,
+.theme p,
+.theme ul,
+.theme dl,
+.theme dd {
+  margin: 0;
+  padding: 0;
+}
+.theme ul {
+  list-style: none;
+}
+.theme a {
+  text-decoration: none;
+}
+.theme a:focus-visible,
+.theme button:focus-visible,
+.theme input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px 28px;
+}
+.title {
+  font-family: 'Reem Kufi', var(--app-font);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-strong);
+}
+.h2 {
+  margin-block-end: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.theme .h2 {
+  margin-block-end: 10px;
+}
+.muted {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tall {
+  min-height: 44px;
+}
+.cta {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+.actions > * {
+  flex: 1 1 130px;
+}
+.error {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.area {
+  min-height: 76px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
+/* ───── aside ───── */
+.brand {
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sign {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 4px solid #fff;
+  border-radius: 14px;
+  background: var(--accent);
+  box-shadow: var(--shadow);
+  color: #fff;
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+.brandName {
+  font-family: 'Reem Kufi', var(--app-font);
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+/* ───── strips ───── */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--yellow);
+  color: #0b1a33;
+}
+.strip small {
+  display: block;
+}
+.hold {
+  position: relative;
+  padding: 18px 14px 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.hold::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 6px;
+  background: repeating-linear-gradient(135deg, var(--yellow) 0 12px, var(--asphalt) 12px 24px);
+}
+.hold p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.note {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ornament-soft);
+  color: var(--text-strong);
+}
+
+/* ───── map ───── */
+.map {
+  position: relative;
+  height: 300px;
+  flex: none;
+  direction: ltr;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.city {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ground {
+  fill: #e4eaf3;
+}
+.block {
+  fill: #d2dbea;
+}
+.park {
+  fill: #c5e0c8;
+}
+.road {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 20;
+}
+.lane {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 2;
+  stroke-dasharray: 10 8;
+}
+.walk {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+}
+.halo {
+  fill: rgb(21 101 192 / 0.2);
+}
+.me {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 3;
+}
+.marker {
+  position: absolute;
+  min-width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 8px;
+  translate: -50% -50%;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: var(--accent);
+  box-shadow: 0 4px 10px rgb(11 26 51 / 0.3);
+  color: #fff;
+  font-weight: 700;
+  transition: transform 160ms ease;
+}
+.marker:active {
+  transform: scale(0.92);
+}
+.marker em {
+  min-width: 20px;
+  padding-inline: 4px;
+  border-radius: 5px;
+  background: var(--yellow);
+  color: #0b1a33;
+  font-style: normal;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.marker i {
+  font-style: normal;
+}
+.markerFull {
+  background: var(--asphalt);
+}
+.markerStatic {
+  background: var(--yellow);
+  color: #0b1a33;
+}
+
+/* ───── filters ───── */
+.filters,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chips {
+  justify-content: flex-start;
+  margin-block-start: -8px;
+}
+.theme .seg button {
+  min-height: 44px;
+}
+.segWide {
+  display: flex;
+}
+.segWide button {
+  flex: 1;
+}
+.toggle {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ───── lists ───── */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.theme .list {
+  margin-block-end: 8px;
+}
+.lotRow,
+.receipt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lotRow b,
+.receipt b {
+  display: block;
+  color: var(--text-strong);
+}
+.lotRow small,
+.receipt small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.count {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+}
+.lotRow .count b {
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+.lotRow .count small {
+  color: inherit;
+  font-size: 0.68rem;
+}
+.countLow {
+  background: var(--yellow);
+  color: #0b1a33;
+}
+.countFull {
+  background: var(--asphalt);
+}
+.price {
+  font-weight: 700;
+  color: var(--text-strong);
+  text-align: end;
+}
+
+/* ───── lot ───── */
+.back {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: -10px;
+  color: var(--accent);
+  font-weight: 500;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  border-block-end: 1px dashed var(--border-strong);
+}
+.facts dt {
+  color: var(--text-muted);
+}
+.facts dd {
+  font-weight: 700;
+  color: var(--text-strong);
+  text-align: end;
+}
+.zone {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--yellow);
+  color: #0b1a33;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.asphalt {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  padding: 14px 8px;
+  border-radius: var(--radius-md);
+  background: var(--asphalt);
+}
+.bays {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 8px;
+}
+.bay {
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  border-inline: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.bay:disabled {
+  cursor: default;
+}
+.bay[aria-pressed='true'] {
+  background: var(--yellow);
+  color: #0b1a33;
+  font-weight: 700;
+}
+.theme .bay:focus-visible {
+  outline: 3px solid var(--yellow);
+}
+.bayBusy {
+  color: #aab6ca;
+}
+.bayMine {
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+/* ───── timer dial (signature) ───── */
+.dial {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  flex: none;
+  align-self: center;
+  direction: ltr;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 18px 40px rgb(21 101 192 / 0.35);
+  color: #fff;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tick,
+.tickOn {
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.tickOn {
+  stroke: #fff;
+}
+.track {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.22);
+  stroke-width: 16;
+}
+.progress {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 16;
+  transition: stroke-dashoffset 500ms ease;
+}
+.dialText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  direction: rtl;
+}
+.dialText strong {
+  font-size: clamp(2.2rem, 12vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.dialText em {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b1a33;
+  font-style: normal;
+  font-size: 0.75rem;
+}
+.dialOver {
+  background: var(--danger);
+  box-shadow: 0 18px 40px rgb(179 38 30 / 0.35);
+}
+.dialPaused .progress {
+  stroke: #fff;
+}
+
+.cost {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cost > div {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-align: center;
+}
+.cost dt {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.cost dd {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.extend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.yellow {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: var(--yellow);
+  color: #0b1a33;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.yellow:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.yellow:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ───── car ───── */
+.found {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--asphalt);
+  color: #fff;
+}
+.found strong {
+  padding-inline: 14px;
+  border-inline: 4px solid var(--yellow);
+  color: var(--yellow);
+  font-size: 2.6rem;
+}
+.found p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.found b {
+  font-size: 1.05rem;
+}
+
+/* ───── wallet ───── */
+.balance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--accent);
+  color: #fff;
+}
+.balance strong {
+  font-size: 2.2rem;
+}
+.balance button {
+  padding-inline: 18px;
+}
+.method {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.method label {
+  flex: 1;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.method input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.method small {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ornament-soft);
+  color: var(--text-strong);
+}
+.iconBtn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+.amounts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.amounts button {
+  min-height: 52px;
+}

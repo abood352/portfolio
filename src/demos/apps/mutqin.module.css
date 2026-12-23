@@ -1,0 +1,686 @@
+.theme {
+  --app-font: 'Tajawal', system-ui, sans-serif;
+  --display: 'Noto Naskh Arabic', serif;
+  --bg: #f3f6f1;
+  --bg-alt: #e6ede4;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --border: #d5ded2;
+  --border-strong: #a9b8a6;
+  --text: #24352a;
+  --text-strong: #0f2a1a;
+  --text-muted: #536558;
+  --accent: #14532d;
+  --accent-hover: #0f4023;
+  --accent-contrast: #ffffff;
+  --gold: #c8a951;
+  --gold-ink: #6f591b;
+  --ornament-soft: #f4ecd4;
+  --danger: #a5291f;
+  --ok: #14532d;
+  --warn: #6f591b;
+  --bad: #a5291f;
+  --info: #1d5670;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --btn-radius: 999px;
+  --shadow: 0 8px 24px rgb(20 83 45 / 0.1);
+  --scrim: rgb(9 30 18 / 0.5);
+  color-scheme: light;
+  min-height: 100%;
+  background: var(--bg-alt);
+  color: var(--text);
+  font-family: var(--app-font);
+}
+
+.theme h1,
+.theme h2,
+.theme h3,
+.theme p,
+.theme ul,
+.theme ol,
+.theme dl,
+.theme dd {
+  margin: 0;
+  padding: 0;
+}
+.theme ul,
+.theme ol {
+  list-style: none;
+}
+.theme a:focus-visible,
+.theme button:focus-visible,
+.theme input:focus-visible,
+.theme select:focus-visible {
+  outline: 3px solid var(--gold-ink);
+  outline-offset: 2px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 16px 32px;
+}
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ───── header ───── */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head h1 {
+  font-family: var(--display);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text-strong);
+}
+.head p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+/* ───── streak ───── */
+.streak {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-sm);
+  border-bottom: 4px solid var(--gold);
+  background: var(--accent);
+  color: #fff;
+}
+.streakNum {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.streakNum > span {
+  font-family: var(--display);
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ecd58e;
+}
+.streakNum small {
+  font-size: 16px;
+}
+.beads {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+}
+.beads li {
+  width: 16px;
+  aspect-ratio: 1;
+  border: 1.5px solid rgb(255 255 255 / 0.5);
+  border-radius: 50%;
+}
+.beads .beadOn {
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.beads .beadToday {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.streakNote {
+  font-size: 13px;
+  color: #dbeadf;
+}
+
+/* ───── blocks and tasks ───── */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.block h2 {
+  font-family: var(--display);
+  font-size: 19px;
+  color: var(--text-strong);
+}
+.task {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.task h3 {
+  font-size: 16px;
+  color: var(--text-strong);
+}
+.task p {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-block-end: 6px;
+}
+.taskDone {
+  border-color: var(--accent);
+  background: #eaf3ec;
+}
+.taskIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ornament-soft);
+  color: var(--gold-ink);
+}
+.taskDone .taskIcon {
+  background: var(--accent);
+  color: #fff;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--btn-radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  transition: transform 160ms ease;
+}
+.cta:active {
+  transform: scale(0.97);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--btn-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px var(--app-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chips button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ───── lists ───── */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.item strong,
+.item small {
+  display: block;
+}
+.item strong {
+  color: var(--text-strong);
+  font-size: 15px;
+}
+.item small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.medal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--gold);
+  border-radius: 50%;
+  color: var(--gold-ink);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 14px;
+}
+.grade {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--btn-radius);
+  font-size: 12px;
+  font-weight: 700;
+}
+.g4 {
+  background: #14532d;
+  color: #fff;
+}
+.g3 {
+  background: #d3e8d9;
+  color: #0f4023;
+}
+.g2 {
+  background: #f4ecd4;
+  color: #5c4a14;
+}
+.g1 {
+  background: #fbe5e2;
+  color: #8e2119;
+}
+
+/* ───── strength ticks ───── */
+.ticks {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.ticks i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.ticks .tickOn {
+  background: currentColor;
+}
+
+/* ───── juz map ───── */
+.map {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50% 50% 8px 8px / 36% 36% 8px 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  text-decoration: none;
+  transition: transform 160ms ease;
+}
+.cell:active {
+  transform: scale(0.95);
+}
+.theme .cell:focus-visible {
+  outline-offset: 1px;
+}
+/* shading by strength: each level sets the fill and the ink that sits on it */
+.l0 {
+  --shade: transparent;
+  --ink: var(--text-muted);
+}
+.l1 {
+  --shade: #e9dcae;
+  --ink: #3b2f08;
+}
+.l2 {
+  --shade: #bcd9ab;
+  --ink: #12300f;
+}
+.l3 {
+  --shade: #82b893;
+  --ink: #06180d;
+}
+.l4 {
+  --shade: #14532d;
+  --ink: #ffffff;
+}
+/* a partly filled part keeps a light shade so its number stays readable */
+.cell.partial {
+  --shade: #bcd9ab;
+  --ink: #0f2a1a;
+}
+.fill {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  background: var(--shade);
+}
+.cell .cellNum,
+.cell .ticks {
+  position: relative;
+  color: var(--ink);
+}
+.cellNum {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.flag,
+.flagInline {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #1d1600;
+  font-size: 12px;
+  font-weight: 700;
+}
+.flag {
+  position: absolute;
+  top: 7px;
+  inset-inline-start: 4px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend > span > i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--shade);
+}
+
+/* ───── juz detail ───── */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.arch {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 110px;
+  height: 148px;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  border-radius: 55px 55px 10px 10px;
+  background: var(--surface);
+}
+.arch .cellNum {
+  position: relative;
+  padding: 0 8px;
+  border-radius: var(--btn-radius);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+.summary dl {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary dt {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.summary dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions > * {
+  flex: 1;
+  min-height: 44px;
+}
+
+/* ───── record form ───── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.form select,
+.form input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.error {
+  color: var(--danger);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.counters {
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.counters legend {
+  padding: 0 6px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+.counter + .counter {
+  border-top: 1px solid var(--border);
+}
+.counter small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.counter button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 150ms ease;
+}
+.counter button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.counter button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.counter .plus {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.counter output {
+  min-width: 30px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.verdict strong {
+  font-family: var(--display);
+  font-size: 24px;
+}
+.save {
+  min-height: 48px;
+}
+
+/* ───── circle ───── */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--btn-radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 16px var(--app-font);
+}
+.theme .search input:focus-visible {
+  outline: none;
+}
+.student {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.attend {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 76px;
+  min-height: 44px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--btn-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: 700 13px var(--app-font);
+  cursor: pointer;
+}
+.attend[aria-pressed='true'] {
+  border: 1px solid var(--accent);
+  background: #d3e8d9;
+  color: #0f4023;
+}
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ───── desktop brand panel ───── */
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text-muted);
+  line-height: 1.8;
+}
+.brandMark {
+  width: 56px;
+  height: 72px;
+  border-radius: 28px 28px 8px 8px;
+  border: 3px solid var(--gold);
+  background: linear-gradient(to top, var(--accent) 65%, var(--surface) 65%);
+}
+.brandName {
+  font-family: var(--display);
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+@media (max-width: 380px) {
+  .map {
+    gap: 6px;
+  }
+  .beads li {
+    width: 14px;
+  }
+}
