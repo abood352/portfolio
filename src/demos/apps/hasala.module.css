@@ -247,6 +247,8 @@
   aspect-ratio: 1;
   margin-inline: auto;
   container-type: inline-size;
+  /* the rotated square disc would otherwise widen the scroll area */
+  overflow: clip;
 }
 .pointer {
   position: absolute;

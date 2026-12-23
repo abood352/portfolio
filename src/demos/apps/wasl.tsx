@@ -859,8 +859,8 @@ export default function Wasl() {
               <span className={x.srOnly}>الأعضاء</span>
             </button>
           </header>
-          <Stream key={convId} list={top} all={inConv} unreadAfter={entry.after} nav={nav} actions={actions} typing={typing && !typing.parent ? firstName(typing.by) : ''} />
-          <Composer key={convId} label={`اكتب رسالة إلى ${title}`} members={members} onSend={(t) => send(t)} />
+          <Stream key={`stream-${convId}`} list={top} all={inConv} unreadAfter={entry.after} nav={nav} actions={actions} typing={typing && !typing.parent ? firstName(typing.by) : ''} />
+          <Composer key={`composer-${convId}`} label={`اكتب رسالة إلى ${title}`} members={members} onSend={(t) => send(t)} />
         </section>
 
         {page === 'thread' && threadRoot ? (
