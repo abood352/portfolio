@@ -25,6 +25,17 @@ const delay = (i: number) => ({ '--i': i }) as CSSProperties;
 /** توزيع غير متماثل لبطاقات المشاريع على شبكة من 12 عموداً */
 const spans = [7, 5, 5, 7, 6, 6];
 
+/** عدد البطاقات المعروضة أولاً، ومقدار الزيادة مع كل «عرض المزيد» */
+const PAGE_SIZE = 12;
+
+/** تمييز العدد بالعربية: مشروع، مشروعين، مشاريع (3–10)، مشروعاً (11–99) */
+function projectNoun(n: number) {
+  if (n === 2) return 'مشروعين';
+  const rest = n % 100;
+  if (rest >= 3 && rest <= 10) return 'مشاريع';
+  return rest >= 11 ? 'مشروعاً' : 'مشروع';
+}
+
 /**
  * يُظهر العناصر الموسومة بـdata-reveal عند دخولها مجال الرؤية (مرة واحدة).
  * `watch` يعيد المسح عند تغيّر المحتوى (مثل تبديل فلتر المشاريع).
@@ -89,13 +100,31 @@ export function SimpleSite() {
   const set = useStore((s) => s.set);
   const reducedMotion = useStore((s) => s.reducedMotion);
   const [filter, setFilter] = useState<ProjectKind | 'all'>('all');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  /** أول بطاقة جديدة تنتظر التركيز بعد «عرض المزيد» */
+  const pendingFocus = useRef<{ index: number; preventScroll: boolean } | null>(null);
+  const grid = useRef<HTMLUListElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const active = useActiveSection();
 
   const kinds = useMemo(() => (Object.keys(projectKinds) as ProjectKind[]).filter((k) => projects.some((p) => p.kind === k)), []);
   const shown = useMemo(() => projects.map((p, i) => ({ project: p, index: i })).filter(({ project }) => filter === 'all' || project.kind === filter), [filter]);
-  const root = useReveal(filter);
+  const visible = shown.slice(0, limit);
+  // يعيد المسح عند تغيّر الفلتر أو عدد البطاقات، وإلا بقيت البطاقات الجديدة مخفية
+  const root = useReveal(`${filter}:${limit}`);
+
+  const chooseFilter = (next: ProjectKind | 'all') => {
+    setFilter(next);
+    setLimit(PAGE_SIZE);
+  };
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    grid.current?.children[target.index]?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: target.preventScroll });
+  }, [limit]);
 
   useEffect(() => {
     document.documentElement.style.scrollBehavior = reducedMotion ? '' : 'smooth';
@@ -276,18 +305,18 @@ export function SimpleSite() {
         <section className={`${styles.section} ${styles.sectionAlt}`} id="projects" aria-labelledby="projects-title">
           <SectionHead id="projects-title" index={2} label="المشاريع" title="أعمال مختارة">
             <div className={styles.filters} role="group" aria-label="تصفية المشاريع حسب النوع" data-reveal style={delay(2)}>
-              <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              <button aria-pressed={filter === 'all'} onClick={() => chooseFilter('all')}>
                 الكل <span dir="ltr">{projects.length}</span>
               </button>
               {kinds.map((k) => (
-                <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                <button key={k} aria-pressed={filter === k} onClick={() => chooseFilter(k)}>
                   {projectKinds[k]} <span dir="ltr">{projects.filter((p) => p.kind === k).length}</span>
                 </button>
               ))}
             </div>
           </SectionHead>
-          <ul className={styles.projectGrid}>
-            {shown.map(({ project, index }, i) => (
+          <ul className={styles.projectGrid} ref={grid}>
+            {visible.map(({ project, index }, i) => (
               <li key={project.id} style={{ '--span': spans[i % spans.length], ...delay(i % 2) } as CSSProperties} data-reveal>
                 <article className={styles.card}>
                   <div className={styles.cardCover}>
@@ -326,6 +355,24 @@ export function SimpleSite() {
               </li>
             ))}
           </ul>
+          <div className={styles.more}>
+            <p aria-live="polite">
+              يُعرض {visible.length} من {shown.length} {projectNoun(shown.length)}
+            </p>
+            {visible.length < shown.length && (
+              <button
+                type="button"
+                className={`${styles.ctaGhost} ${styles.moreButton}`}
+                onClick={(e) => {
+                  // النقر بالمؤشر لا يقفز بالصفحة؛ لوحة المفاتيح (detail = 0) تمرّر إلى البطاقة
+                  pendingFocus.current = { index: visible.length, preventScroll: e.detail > 0 };
+                  setLimit((n) => n + PAGE_SIZE);
+                }}
+              >
+                عرض المزيد
+              </button>
+            )}
+          </div>
         </section>
 
         {/* ───────── المهارات ───────── */}

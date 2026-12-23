@@ -1,0 +1,750 @@
+/*
+ * أملاك: إدارة عمائر وعقود إيجار. التوقيع: شارع من واجهات نجدية، كل نافذة فيها وحدة.
+ * طين محروق ورمل وأخضر نخيل. المسيري للعناوين وتجول للمتن.
+ */
+.theme {
+  --app-font: 'Tajawal', 'Segoe UI', sans-serif;
+  --head: 'El Messiri', 'Tajawal', serif;
+  --terracotta: #a6512f;
+  --sand: #f3e9dc;
+  --palm: #3f5a3c;
+  --bg: #f3e9dc;
+  --bg-alt: #ecdfcd;
+  --surface: #fffaf3;
+  --surface-solid: #fffaf3;
+  --border: #e0cdb4;
+  --border-strong: #bfa283;
+  --text: #463427;
+  --text-strong: #2c1f15;
+  --text-muted: #6e5847;
+  --accent: #a6512f;
+  --accent-hover: #8a4127;
+  --accent-contrast: #fffaf3;
+  --ornament-soft: #e7d6bf;
+  --danger: #a3261b;
+  --ok: #2f5a2b;
+  --warn: #835205;
+  --bad: #a3261b;
+  --info: #34566b;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --btn-radius: 6px;
+  --shadow: 0 18px 44px rgb(72 40 20 / 0.22);
+  --scrim: rgb(44 31 21 / 0.45);
+  color-scheme: light;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--app-font);
+  font-size: 0.98rem;
+}
+.theme a:focus-visible,
+.theme button:focus-visible,
+.theme select:focus-visible,
+.theme input:focus-visible {
+  outline: 3px solid var(--palm);
+  outline-offset: 2px;
+}
+
+/* ───── الرأس ───── */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-height: 64px;
+  padding: 0 24px;
+  background: var(--palm);
+  color: var(--sand);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--sand);
+  font-family: var(--head);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.theme .brand:focus-visible,
+.theme .nav a:focus-visible {
+  outline-color: var(--sand);
+}
+.nav {
+  display: flex;
+  align-self: stretch;
+  gap: 4px;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: #e6e8d8;
+  font-weight: 500;
+  text-decoration: none;
+  border-block-end: 4px solid transparent;
+  border-block-start: 4px solid transparent;
+}
+.nav a:hover {
+  background: rgb(255 250 243 / 0.1);
+}
+.nav a[aria-current='page'] {
+  color: #fffaf3;
+  font-weight: 700;
+  border-block-end-color: var(--sand);
+}
+.today {
+  margin: 0;
+  margin-inline-start: auto;
+  display: flex;
+  flex-direction: column;
+  text-align: end;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* ───── الصفحة ───── */
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 24px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  animation: rise 260ms ease both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+  }
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.head p {
+  margin: 0;
+  color: var(--text-muted);
+}
+.title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: clamp(1.6rem, 4vw, 2.3rem);
+  color: var(--text-strong);
+  line-height: 1.35;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+.touch {
+  min-height: 44px;
+}
+.iconBtn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-style: normal;
+  font-size: 0.86rem;
+}
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--palm);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-weight: 700;
+}
+.date {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.45;
+}
+.date small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* ───── مفتاح الألوان ───── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.legend button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+}
+.legend button[aria-pressed='true'] {
+  background: var(--text-strong);
+  border-color: var(--text-strong);
+  color: var(--surface);
+}
+.swatch {
+  width: 18px;
+  height: 22px;
+  border: 2px solid #6b3a22;
+}
+.occupied {
+  background: linear-gradient(#f3e9dc, #f3e9dc) center / 2px 100% no-repeat, var(--palm);
+}
+.vacant {
+  background: var(--surface);
+  border-style: dashed;
+}
+.late {
+  background: repeating-linear-gradient(45deg, #a6512f 0 4px, #f6d8c4 4px 6px);
+}
+.maint {
+  background: radial-gradient(circle, #3a2a1f 1.5px, transparent 2px) 0 0 / 7px 7px, #e0a83a;
+}
+
+/* ───── الشارع ───── */
+.street {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px 24px;
+}
+.lot {
+  flex: 1 1 280px;
+  max-width: 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.facade {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sign {
+  align-self: stretch;
+  padding: 10px 8px 0;
+  border-block-start: 8px solid #8c7560;
+  text-align: center;
+}
+.sign h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.25rem;
+  color: var(--text-strong);
+}
+.sign p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+.win {
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+.hit {
+  stroke: transparent;
+  stroke-width: 3;
+}
+.win:hover .hit {
+  stroke: #6b3a22;
+}
+.win:focus {
+  outline: none;
+}
+.win:focus-visible .hit {
+  stroke: #2c1f15;
+  stroke-width: 4;
+}
+.dim {
+  opacity: 0.2;
+}
+.fresh .hit {
+  stroke: var(--palm);
+  stroke-width: 4;
+  animation: blink 500ms ease 4 alternate;
+}
+@keyframes blink {
+  from {
+    opacity: 0.2;
+  }
+}
+.glyph {
+  font-size: 16px;
+  font-weight: 700;
+  fill: #2c1f15;
+}
+.plate {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #2c1f15;
+}
+
+/* ───── ألواح وقوائم ───── */
+.panel {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.2rem;
+  color: var(--text-strong);
+}
+.panel > a {
+  align-self: flex-start;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.facts dd[class] {
+  text-align: end;
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.payRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.payRow:last-child {
+  border-bottom: 0;
+}
+.payRow > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+}
+.payRow small,
+.contracts small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.rowTitle {
+  display: inline-block;
+  align-self: flex-start;
+  padding-block: 4px;
+  color: var(--text-strong);
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+.amount {
+  color: var(--text-strong);
+  font-size: 1.05rem;
+}
+.chart {
+  width: 100%;
+  max-width: 380px;
+  direction: ltr;
+}
+.chart text {
+  font-size: 10px;
+  fill: var(--text);
+}
+
+/* ───── المعالج ───── */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.steps b {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+}
+.steps li[aria-current='step'] {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.steps li[aria-current='step'] b {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  color: #fffaf3;
+}
+.steps .done b {
+  background: var(--palm);
+  border-color: var(--palm);
+  color: #fffaf3;
+}
+.wizard {
+  max-width: 760px;
+}
+.schedule {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-inline-start: 3px solid var(--terracotta);
+}
+.schedule li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  padding-inline-start: 18px;
+  border-bottom: 1px dashed var(--border);
+}
+.schedule li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -8px;
+  top: 14px;
+  width: 13px;
+  height: 13px;
+  background: var(--terracotta);
+  transform: rotate(45deg);
+}
+.total {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.1rem;
+}
+
+/* ───── العقود ───── */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.filters button {
+  min-height: 44px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+.search input {
+  min-height: 44px;
+}
+.contracts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contracts li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-block-start: 6px solid var(--terracotta);
+  border-radius: var(--radius-md);
+}
+.contracts li > div:first-child > div {
+  display: flex;
+  flex-direction: column;
+}
+.term {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ornament-soft);
+  overflow: hidden;
+}
+.term i {
+  display: block;
+  height: 100%;
+  background: var(--palm);
+}
+.termEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+.termEnds span:last-child {
+  text-align: end;
+}
+
+/* ───── التحصيل ───── */
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meter p {
+  margin: 0;
+}
+.meter strong {
+  font-family: var(--head);
+  font-size: 1.5rem;
+  color: var(--text-strong);
+}
+.overdueSum strong {
+  color: var(--danger);
+}
+.rent {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 16px;
+}
+.rent h2 small {
+  display: block;
+  font-family: var(--app-font);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.weekday {
+  overflow: hidden;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.day {
+  position: relative;
+  min-height: 56px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  line-height: 1.2;
+}
+.day small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.day em {
+  margin-top: 2px;
+  min-width: 18px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fffaf3;
+}
+.dayPaid em {
+  background: var(--palm);
+}
+.dayOpen em {
+  background: var(--info);
+}
+.dayLate em {
+  background: var(--danger);
+}
+.dayLate {
+  border: 2px solid var(--danger);
+}
+.day.isToday {
+  background: var(--ornament-soft);
+}
+.day[aria-pressed='true'] {
+  border: 2px solid var(--text-strong);
+  box-shadow: inset 0 0 0 2px var(--text-strong);
+}
+
+/* ───── الصيانة ───── */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-alt);
+}
+.column h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  color: var(--text-strong);
+}
+.ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.ticket h3,
+.ticket p {
+  margin: 0;
+}
+.ticket h3 {
+  color: var(--text-strong);
+  font-size: 1.05rem;
+}
+.ticket select {
+  min-height: 44px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--terracotta);
+}
+.bubble {
+  margin: 0;
+  padding: 14px 16px;
+  background: #dfe8d4;
+  color: var(--text-strong);
+  border-radius: 14px;
+  border-start-start-radius: 2px;
+}
+
+/* ───── الشاشات الأصغر ───── */
+@media (max-width: 900px) {
+  .theme {
+    --toast-bottom: 80px;
+  }
+  .bar {
+    position: static;
+    min-height: 56px;
+    padding: 0 16px;
+    justify-content: space-between;
+  }
+  .nav {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 6;
+    gap: 0;
+    background: var(--palm);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .nav a {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 58px;
+    padding: 0 2px;
+    font-size: 0.82rem;
+  }
+  .main {
+    padding: 16px 14px 90px;
+  }
+  .columns,
+  .rent,
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    padding: 14px;
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .day {
+    min-height: 48px;
+  }
+}

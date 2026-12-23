@@ -533,7 +533,7 @@ textarea.input {
 .toast {
   position: fixed;
   inset-inline: 0;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--toast-bottom, 24px) + env(safe-area-inset-bottom, 0px));
   margin-inline: auto;
   width: max-content;
   max-width: calc(100% - 2rem);

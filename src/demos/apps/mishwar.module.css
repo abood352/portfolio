@@ -1,0 +1,757 @@
+/* مشوار: لوحات سوداء فوق خريطة نهارية فاتحة، والأخضر للطريق والفعل الأساسي */
+.theme {
+  --app-font: 'Noto Kufi Arabic', 'Segoe UI', sans-serif;
+  --bg: #101418;
+  --bg-alt: #0b0e11;
+  --surface: #192026;
+  --surface-solid: #192026;
+  --border: #2a333b;
+  --border-strong: #3b4650;
+  --text: #dfe5e3;
+  --text-strong: #f3f5f4;
+  --text-muted: #9aa7a3;
+  --accent: #2be080;
+  --accent-hover: #55e999;
+  --accent-contrast: #101418;
+  --ornament-soft: rgb(43 224 128 / 0.1);
+  --danger: #ff8585;
+  --ok: #2be080;
+  --warn: #ffc55c;
+  --bad: #ff8585;
+  --info: #7cc4ff;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --btn-radius: 14px;
+  --shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+  --scrim: rgb(5 8 10 / 0.68);
+  color-scheme: dark;
+  min-height: 100%;
+  background: var(--bg-alt);
+  color: var(--text);
+  font-family: var(--app-font);
+  font-size: 14px;
+  line-height: 1.7;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme h1,
+.theme h2,
+.theme p,
+.theme dl,
+.theme dd,
+.theme ul {
+  margin: 0;
+}
+.theme ul {
+  padding: 0;
+  list-style: none;
+}
+.theme h1 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.5;
+}
+.theme button,
+.theme a {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.theme button {
+  font-family: inherit;
+}
+.theme button:focus-visible,
+.theme a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme .input {
+  min-height: 48px;
+  font-size: 16px;
+}
+.theme .cta {
+  min-height: 52px;
+  width: 100%;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.theme .tap {
+  min-height: 46px;
+}
+
+/* ───── الخريطة ───── */
+.mapScreen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.mapWrap {
+  position: relative;
+  flex: 1 0 250px;
+  overflow: hidden;
+  background: #f3f5f4;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.road {
+  fill: #fdfefe;
+}
+.block,
+.block rect {
+  fill: #e3e9e6;
+}
+.park {
+  fill: #c9ecd8;
+}
+.tree {
+  fill: #9fdcba;
+}
+.wadi {
+  fill: none;
+  stroke: #c4dfea;
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+.avenue {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 22;
+}
+.route {
+  fill: none;
+  stroke: #101418;
+  stroke-width: 7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.fromRing {
+  fill: rgb(43 224 128 / 0.3);
+}
+.fromDot {
+  fill: #2be080;
+  stroke: #101418;
+  stroke-width: 3;
+}
+.toPin {
+  fill: #101418;
+}
+.toHole {
+  fill: #2be080;
+}
+.carHalo {
+  fill: rgb(43 224 128 / 0.4);
+}
+.carBody {
+  fill: #101418;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.carGlass {
+  fill: #2be080;
+}
+.miniMap {
+  position: relative;
+  height: 170px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #f3f5f4;
+}
+.brandPill,
+.balancePill,
+.back,
+.floating {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #101418;
+  color: #f3f5f4;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgb(16 20 24 / 0.22);
+}
+.brandPill {
+  top: 14px;
+  inset-inline-start: 14px;
+  color: #2be080;
+  font-weight: 800;
+}
+.balancePill {
+  top: 14px;
+  inset-inline-end: 14px;
+}
+.back {
+  top: 14px;
+  inset-inline-start: 14px;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+.floating {
+  top: 14px;
+  inset-inline-end: 14px;
+  cursor: pointer;
+}
+.radar {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(50% - 60px);
+  width: 120px;
+  height: 120px;
+  margin-top: -60px;
+  border: 3px solid #101418;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: ping 1600ms ease-out infinite;
+}
+@keyframes ping {
+  from {
+    opacity: 0.8;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* ───── اللوحة السفلية ───── */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: -22px;
+  padding: 20px 18px 24px;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg);
+  animation: up 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes up {
+  from {
+    transform: translateY(24px);
+  }
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  text-align: start;
+  cursor: pointer;
+}
+.fieldTo {
+  border-color: var(--accent);
+}
+.field small,
+.field b,
+.rowBtn b,
+.rowBtn small,
+.line b,
+.line small,
+.classRow b,
+.classRow small,
+.driver b,
+.driver small,
+.placeCard b,
+.placeCard small,
+.pin b,
+.pin small {
+  display: block;
+}
+.theme small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+.dotFrom,
+.dotTo {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.dotTo {
+  background: var(--text-strong);
+  border-radius: 3px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.chip:active:not(:disabled),
+.rowBtn:active,
+.classRow:active,
+.field:active {
+  transform: scale(0.98);
+}
+.theme .label {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.muted,
+.theme .muted {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.fine,
+.theme .fine {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  text-align: center;
+}
+.theme .error {
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-style: normal;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ───── القوائم ───── */
+.list li + li {
+  border-top: 1px solid var(--border);
+}
+.rowBtn,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  text-align: start;
+}
+.rowBtn {
+  border: 0;
+  background: transparent;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.badgeIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--ornament-soft);
+  color: var(--accent);
+}
+.plus {
+  color: var(--accent);
+}
+.classList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.classRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  text-align: start;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.classRow[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.classRow strong {
+  white-space: nowrap;
+}
+
+/* ───── محطتا الرحلة: خط رأسي من نقطة إلى مربع ───── */
+.stops li {
+  position: relative;
+  padding-inline-start: 28px;
+  padding-bottom: 8px;
+}
+.stops li b,
+.stops li small {
+  display: block;
+}
+.stops li::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  inset-inline-start: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.stops li:last-child::before {
+  border-radius: 3px;
+  background: var(--text-strong);
+}
+.stops li:first-child::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: -4px;
+  inset-inline-start: 7px;
+  border-inline-start: 2px dashed var(--border-strong);
+}
+
+/* ───── الرحلة الجارية ───── */
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.eta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  min-width: 72px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  line-height: 1.25;
+}
+.eta strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+.eta span {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.progress {
+  height: 6px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: right center;
+}
+.driver,
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.plate {
+  flex: none;
+  padding: 4px 10px;
+  border: 2px solid #101418;
+  border-radius: 8px;
+  outline: 2px solid #f3f5f4;
+  background: #f3f5f4;
+  color: #101418;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pin {
+  justify-content: space-between;
+  border: 1px dashed var(--accent);
+}
+.digits {
+  display: flex;
+  gap: 4px;
+  direction: ltr;
+}
+.digits i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 1.15rem;
+  font-style: normal;
+  font-weight: 800;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.actions > * {
+  flex: 1;
+}
+.fare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+}
+.theme .fare {
+  margin-block: 0;
+}
+.fare strong {
+  color: var(--accent);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.stars + p {
+  text-align: center;
+}
+.star,
+.starOn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--border-strong);
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+.starOn {
+  color: var(--accent);
+}
+.starOn svg {
+  fill: currentColor;
+}
+.star:active,
+.starOn:active {
+  transform: scale(0.85);
+}
+.shareText {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  user-select: text;
+}
+
+/* ───── الصفحات ───── */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 18px 28px;
+  background: var(--bg);
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+}
+.segments {
+  align-self: stretch;
+}
+.theme .segments button {
+  flex: 1;
+  min-height: 44px;
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tripCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  text-decoration: none;
+}
+.tripCard strong {
+  white-space: nowrap;
+}
+.placeCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+.iconBtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.iconBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.receipt div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.receipt dt {
+  color: var(--text-muted);
+}
+.receipt dd {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.receipt .total {
+  padding-top: 10px;
+  border-top: 2px dashed var(--border-strong);
+  font-size: 1.1rem;
+}
+.balance {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.balance strong {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.theme .balance small {
+  color: var(--accent-contrast);
+}
+
+/* ───── لوحة العلامة على الشاشات الكبيرة ───── */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.theme .wordmark {
+  color: var(--text-strong);
+  font-size: 3.6rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.tagline {
+  max-width: 34ch;
+  font-size: 1.05rem;
+}
+.asideRoad {
+  width: 100%;
+  max-width: 320px;
+  fill: var(--accent);
+}
+.asideRoad path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not(:disabled),
+  .classRow:hover,
+  .field:hover,
+  .tripCard:hover,
+  .iconBtn:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  .rowBtn:hover b {
+    color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar {
+    display: none;
+  }
+}

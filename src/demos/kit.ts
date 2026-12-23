@@ -119,7 +119,8 @@ export function useRoute<T extends string>(id: string, pages: readonly T[], fall
       const next = href(p, param);
       if (location.hash !== next) history.pushState(null, '', next);
       setRoute({ page: p, param: param ?? '' });
-      document.querySelector('[data-demo-scroll]')?.scrollTo({ top: 0 });
+      // phone demos nest their own scroller inside the shell: reset both
+      document.querySelectorAll('[data-demo-scroll]').forEach((el) => el.scrollTo({ top: 0 }));
     },
     [href],
   );

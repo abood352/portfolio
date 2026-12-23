@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { trapTab } from '../lib/focusTrap';
 import s from './demo.module.css';
 import { useCountUp } from './kit';
 
@@ -79,16 +80,22 @@ export function Toast({ toast }: { toast: { text: string; tone: 'ok' | 'err'; n:
   );
 }
 
-/** نافذة حوار بسيطة: Escape يغلقها والتركيز يدخلها. */
+/** نافذة حوار بسيطة: Escape يغلقها والتركيز يدخلها ويبقى داخلها. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        close.current();
+      } else if (ref.current) {
+        trapTab(e, ref.current);
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -96,7 +103,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       window.removeEventListener('keydown', onKey, true);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className={s.dialogBack} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={s.dialog} role="dialog" aria-modal="true" aria-label={title} ref={ref}>

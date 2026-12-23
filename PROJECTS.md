@@ -20,6 +20,34 @@ Each lives in `apps/<slug>/`, builds to `dist/projects/<slug>/`, and is served a
 The earlier unfinished in-portfolio demos for دار، سفرة، موعد، رفّ، مِداد were folded into this
 list. Their `projects.ts` entries are kept as `draft: true` (hidden) until each standalone app ships.
 
+## In-portfolio demos
+
+Interactive prototypes inside the portfolio itself (`src/demos/apps/<id>.tsx`, opened at `#demo/<id>`), separate
+from the standalone apps above. Covers: `node tools/demos/covers.mjs`.
+
+| id | Name | Category | Frame |
+| --- | --- | --- | --- |
+| nuqta | نقطة | نقطة بيع للمطاعم | desktop |
+| mizan | ميزان | محاسبة وفوترة إلكترونية | desktop |
+| safqa | صفقة | إدارة علاقات العملاء والمبيعات | desktop |
+| jard | جرد | إدارة المخزون والمستودعات | desktop |
+| amlak | أملاك | إدارة أملاك وعقود إيجار | desktop |
+| injaz | إنجاز | إدارة مشاريع ومهام | desktop |
+| sanad | سند | خدمة عملاء ومحادثة مباشرة | desktop |
+| rasd | رصد | تحليلات التواصل الاجتماعي | desktop |
+| diyafa | ضيافة | نظام إدارة فنادق | desktop |
+| mahara | مهارة | سوق عمل حر | desktop |
+| mishwar | مشوار | تطبيق نقل ركاب | phone |
+| azm | عزم | نادٍ رياضي واشتراكات | phone |
+| miftah | مفتاح | تأجير سيارات | phone |
+| rihla | رحلة | حجز طيران وسفر | phone |
+| baqala | بقالة | بقالة سريعة التوصيل | phone |
+| fasli | فصلي | تواصل المدرسة وولي الأمر | phone |
+| usta | أسطى | خدمات منزلية وصيانة | phone |
+| nama | نماء | استثمار وتداول أسهم | phone |
+| bayti | بيتي | منزل ذكي | phone |
+| ataa | عطاء | منصة تبرعات | phone |
+
 ## Shared decisions (all projects)
 
 - **One switch to a real backend:** every request goes through `src/api/services.ts` → `@pf/core/http`.

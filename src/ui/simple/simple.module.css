@@ -654,6 +654,36 @@
 .projectGrid > li {
   grid-column: span var(--span, 6);
 }
+/* بطاقتان في كل صف: الأخيرة ذات الترتيب الفردي وحيدة فتأخذ الصف كاملاً */
+.projectGrid > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.more {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  /* يمنع المتصفح من تثبيت التمرير على الزر بعد إضافة البطاقات فوقه */
+  overflow-anchor: none;
+}
+.moreButton {
+  justify-content: center;
+  min-height: 2.75rem;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    border-color var(--duration) var(--ease),
+    translate var(--duration) var(--ease),
+    scale 160ms var(--ease);
+}
+.moreButton:active {
+  scale: 0.97;
+}
 .card {
   position: relative;
   display: flex;
@@ -694,14 +724,16 @@
   overflow: hidden;
   background: var(--bg-alt);
 }
-.cardCover canvas {
+.cardCover canvas,
+.cardCover img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: scale 1100ms var(--ease);
 }
-.card:hover .cardCover canvas {
+.card:hover .cardCover canvas,
+.card:hover .cardCover img {
   scale: 1.05;
 }
 .cardIndex {
@@ -1359,8 +1391,12 @@
     translate: none;
     box-shadow: none;
   }
-  .card:hover .cardCover canvas {
+  .card:hover .cardCover canvas,
+  .card:hover .cardCover img {
     scale: 1;
+  }
+  .moreButton:hover {
+    translate: none;
   }
   .cardOpen {
     scale: 1;

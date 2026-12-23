@@ -12,7 +12,7 @@ export const profile = {
   bio: 'مطور واجهات أمامية ومصمم UI/UX. أصمم تجارب الاستخدام في Figma ثم أبنيها بنفسي بـReact وTypeScript، فيصل التصميم إلى المتصفح كما رُسم: متجاوباً وسريعاً وسهل الوصول.',
   stats: [
     { value: String(skills.length), label: 'تقنية أساسية' },
-    { value: String(projects.length), label: 'مشاريع في المعرض' },
+    { value: String(projects.length), label: 'مشروعاً في المعرض' },
     { value: String(Object.keys(categoryLabels).length), label: 'مجالات عمل' },
   ],
   available: 'متاح لمشاريع جديدة',

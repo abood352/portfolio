@@ -5,7 +5,21 @@ import { useStore } from '../store/useStore';
  * يُحمَّل عند فتحه فقط، فلا يزيد حجم الصفحة الأولى.
  * الرابط المباشر لأي نموذج: /#demo/<id>
  */
-export const demoIds = ['jamiaty', 'sarraf', 'kawader', 'manhal', 'masar', 'nabd', 'mawid', 'midad'] as const;
+export const demoIds = [
+  'jamiaty', 'sarraf', 'kawader', 'manhal', 'masar', 'nabd', 'mawid', 'midad',
+  'nuqta', 'mizan', 'safqa', 'jard', 'amlak', 'injaz', 'sanad', 'rasd', 'diyafa', 'mahara',
+  'mishwar', 'azm', 'miftah', 'rihla', 'baqala', 'fasli', 'usta', 'nama', 'bayti', 'ataa',
+  'mazad', 'tawila', 'tabib', 'ikhtibar', 'maarid', 'balagh', 'khabar', 'mufakkira', 'mubawwab', 'qaima',
+  'tahlil', 'hafila', 'mahatta', 'muamala', 'mashhad', 'sahaba', 'azya', 'kaaka', 'sakina', 'iltihaq',
+  'shahn', 'mihrab', 'nagham', 'taqwim', 'itr', 'hirfa', 'umuma', 'mawqi', 'satha', 'tatawwu',
+  'rabit', 'aada', 'wasfa', 'qatta', 'jura', 'athath', 'markabati', 'istibyan', 'hamla', 'istidafa',
+  'baqa', 'masroof', 'rashaqa', 'jiwar', 'manasik', 'dawr', 'tabkha', 'sira', 'qasima', 'hawala',
+  'ibtisama', 'maqar', 'jawla', 'qadiya', 'wasl', 'zina', 'wala', 'hissa', 'alif', 'saffa',
+  'farah', 'tawqi', 'jadwala', 'tafsil', 'jumla', 'taghtiya', 'fasila', 'naqla', 'maqad', 'wazifa',
+  'shams', 'qatra', 'hasala', 'mudarris', 'tard', 'hadaf', 'tawzif', 'takhayyul', 'adad', 'ghaseel',
+  'bawaba', 'mutqin', 'mandoob', 'tashira', 'dawam', 'safha', 'shariha', 'luhum', 'nisab', 'huruf',
+  'lamaa', 'multaqa', 'mushtarayat', 'muashshir', 'siyana', 'bunn', 'tamweel', 'lisan', 'warsha',
+] as const;
 export type DemoId = (typeof demoIds)[number];
 
 export const hasDemo = (id: string): id is DemoId => (demoIds as readonly string[]).includes(id);
