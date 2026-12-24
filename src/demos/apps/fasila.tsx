@@ -1,14 +1,13 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/cairo/800.css';
-import '@fontsource/lalezar/400.css';
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/rubik/800.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import x from './fasila.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, timeLabel, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, Sheet, arCount, gDate, timeLabel, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, daysBetween, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['requests', 'request', 'match', 'book', 'card'] as const;
 type Page = (typeof PAGES)[number];
@@ -33,21 +32,28 @@ interface Center {
   area: string;
   km: number;
   hours: string;
+  phone: string;
   /** slot start times, minutes after midnight */
   slots: number[];
 }
 
+const WEEK = 'السبت إلى الخميس';
+
 const CENTERS: Center[] = [
-  { id: 'c-olaya', name: 'مركز العليا للتبرع', city: 'الرياض', area: 'حي العليا', km: 3.2, hours: '8 صباحاً إلى 8 مساءً', slots: [510, 600, 690, 780, 960, 1050, 1140] },
-  { id: 'c-rawda', name: 'بنك دم الروضة', city: 'الرياض', area: 'حي الروضة', km: 9.8, hours: '9 صباحاً إلى 5 مساءً', slots: [540, 600, 660, 780, 840, 930] },
-  { id: 'c-shati', name: 'مركز الشاطئ للتبرع', city: 'جدة', area: 'حي الشاطئ', km: 4.5, hours: '10 صباحاً إلى 9 مساءً', slots: [600, 720, 960, 1080, 1170] },
-  { id: 'c-faisal', name: 'وحدة الفيصلية', city: 'الدمام', area: 'حي الفيصلية', km: 6.1, hours: '8 صباحاً إلى 4 مساءً', slots: [480, 570, 660, 750, 870] },
+  { id: 'c-olaya', name: 'مركز العليا للتبرع', city: 'الرياض', area: 'حي العليا', km: 3.2, hours: `${WEEK} 7:30 ص - 9:00 م`, phone: '011 000 4127', slots: [465, 555, 690, 795, 975, 1065, 1185] },
+  { id: 'c-rawda', name: 'بنك دم الروضة', city: 'الرياض', area: 'حي الروضة', km: 9.8, hours: `${WEEK} 8:15 ص - 4:45 م`, phone: '011 000 7350', slots: [510, 585, 675, 765, 855, 945] },
+  { id: 'c-shati', name: 'مركز الشاطئ للتبرع', city: 'جدة', area: 'حي الشاطئ', km: 4.5, hours: `${WEEK} 9:30 ص - 9:30 م`, phone: '012 000 2284', slots: [585, 720, 975, 1095, 1215] },
+  { id: 'c-faisal', name: 'وحدة الفيصلية', city: 'الدمام', area: 'حي الفيصلية', km: 6.1, hours: `${WEEK} 7:45 ص - 3:30 م`, phone: '', slots: [480, 570, 660, 765, 870] },
 ];
+
+const CITIES = [...new Set(CENTERS.map((c) => c.city))];
+const phoneLabel = (c: Center) => c.phone || 'لا يوجد رقم';
 
 type Urgency = 'critical' | 'urgent' | 'week';
 
 interface Need {
   id: string;
+  ref: string;
   hospital: string;
   ward: string;
   type: Blood;
@@ -59,19 +65,21 @@ interface Need {
   note: string;
 }
 
+const NOTE = 'مطلوب كريات دم حمراء. اذكر رقم الطلب عند الاستقبال.';
+
 const NEEDS: Need[] = [
-  { id: 'req-311', hospital: 'مستشفى الواحة التخصصي', ward: 'العناية المركزة', type: 'A+', centerId: 'c-olaya', units: 6, pledged: 2, urgency: 'critical', hoursAgo: 2, note: 'مريض بعد حادث سير يحتاج إلى وحدات خلال هذا اليوم.' },
-  { id: 'req-308', hospital: 'مستشفى النخيل العام', ward: 'قسم الولادة', type: 'O+', centerId: 'c-rawda', units: 4, pledged: 1, urgency: 'urgent', hoursAgo: 5, note: 'تعويض وحدات صُرفت لحالة ولادة متعسرة.' },
-  { id: 'req-305', hospital: 'مجمع السلامة الطبي', ward: 'أمراض الدم', type: 'B-', centerId: 'c-olaya', units: 3, pledged: 0, urgency: 'urgent', hoursAgo: 9, note: 'مريضة تحتاج إلى نقل دم دوري هذا الأسبوع.' },
-  { id: 'req-302', hospital: 'مستشفى الكورنيش', ward: 'الطوارئ', type: 'AB+', centerId: 'c-shati', units: 5, pledged: 3, urgency: 'week', hoursAgo: 20, note: 'رفع مخزون الطوارئ قبل نهاية الأسبوع.' },
-  { id: 'req-299', hospital: 'مستشفى الخليج المركزي', ward: 'الجراحة', type: 'O-', centerId: 'c-faisal', units: 8, pledged: 3, urgency: 'critical', hoursAgo: 1, note: 'مخزون الفصيلة السالبة منخفض وتوجد عمليتان مجدولتان.' },
-  { id: 'req-296', hospital: 'مستشفى الواحة التخصصي', ward: 'أورام الأطفال', type: 'B+', centerId: 'c-olaya', units: 4, pledged: 2, urgency: 'week', hoursAgo: 31, note: 'طفل في برنامج علاج ممتد يحتاج إلى متبرعين منتظمين.' },
+  { id: 'req-311', ref: 'BB-RUH-24-1242', hospital: 'مستشفى الواحة التخصصي', ward: 'العناية المركزة', type: 'A+', centerId: 'c-olaya', units: 7, pledged: 2, urgency: 'critical', hoursAgo: 1, note: NOTE },
+  { id: 'req-309', ref: 'BB-RUH-24-1239', hospital: 'مستشفى النخيل العام', ward: 'قسم الولادة', type: 'O+', centerId: 'c-rawda', units: 3, pledged: 1, urgency: 'urgent', hoursAgo: 7, note: NOTE },
+  { id: 'req-304', ref: 'BB-RUH-24-1203', hospital: 'مجمع السلامة الطبي', ward: '', type: 'B-', centerId: 'c-olaya', units: 3, pledged: 0, urgency: 'urgent', hoursAgo: 46, note: '' },
+  { id: 'req-297', ref: 'BB-JED-24-0418', hospital: 'مدينة الربوة الطبية الجامعية - مبنى الإصابات', ward: 'الطوارئ', type: 'AB+', centerId: 'c-shati', units: 11, pledged: 6, urgency: 'week', hoursAgo: 29, note: NOTE },
+  { id: 'req-288', ref: 'BB-DMM-24-0562', hospital: 'مستشفى الخليج المركزي', ward: 'الجراحة', type: 'O-', centerId: 'c-faisal', units: 11, pledged: 4, urgency: 'critical', hoursAgo: 4, note: NOTE },
+  { id: 'req-296', ref: 'BB-RUH-24-1187', hospital: 'مستشفى الواحة التخصصي', ward: 'أورام الأطفال', type: 'B+', centerId: 'c-olaya', units: 3, pledged: 3, urgency: 'week', hoursAgo: 190, note: NOTE },
 ];
 
-const URGENCY: Record<Urgency, { label: string; icon: 'alert' | 'clock' | 'calendar'; cls: string }> = {
-  critical: { label: 'حرج', icon: 'alert', cls: x.critical },
-  urgent: { label: 'عاجل', icon: 'clock', cls: x.urgent },
-  week: { label: 'خلال الأسبوع', icon: 'calendar', cls: x.week },
+const URGENCY: Record<Urgency, { label: string; cls: string }> = {
+  critical: { label: 'حرج', cls: x.critical },
+  urgent: { label: 'عاجل', cls: x.urgent },
+  week: { label: 'خلال الأسبوع', cls: x.week },
 };
 
 interface Booking {
@@ -84,27 +92,38 @@ interface Booking {
 
 interface Donation {
   id: string;
+  ref: string;
   date: string;
   centerId: string;
   needId: string;
 }
 
 const seedHistory = (): Donation[] =>
-  [112, 236, 371, 540].map((ago, i) => ({ id: `d-${i}`, date: addDays(todayIso(), -ago), centerId: i === 2 ? 'c-rawda' : 'c-olaya', needId: '' }));
+  [97, 214, 398, 561].map((ago, i) => ({
+    id: `d-${i}`,
+    ref: `DN-0${[73418, 68052, 61907, 49263][i]}`,
+    date: addDays(localIso(), -ago),
+    centerId: ['c-olaya', 'c-rawda', '', 'c-olaya'][i],
+    needId: '',
+  }));
 
-const MILESTONES = [
-  { at: 1, name: 'أول قطرة' },
-  { at: 3, name: 'متبرع منتظم' },
-  { at: 5, name: 'كف العطاء' },
-  { at: 10, name: 'سند الحي' },
-  { at: 15, name: 'درع الفصيلة' },
-];
+/* donation counts the card counts towards */
+const MILESTONES = [1, 3, 5, 10];
+
+interface Profile {
+  name: string;
+  city: string;
+  /** true until the visitor replaces the seeded card */
+  sample: boolean;
+}
+
+const SAMPLE_PROFILE: Profile = { name: 'ريان القحطاني', city: 'الرياض', sample: true };
 
 const QUESTIONS: { id: string; text: string; want: boolean; why: string }[] = [
   { id: 'age', text: 'هل عمرك بين 18 و65 سنة؟', want: true, why: 'العمر خارج المدى المعتمد.' },
   { id: 'weight', text: 'هل وزنك 50 كجم أو أكثر؟', want: true, why: 'الوزن أقل من الحد المعتمد.' },
-  { id: 'rest', text: 'هل نمت جيداً وتناولت وجبة اليوم؟', want: true, why: 'خذ قسطاً من النوم وتناول وجبة ثم أعد المحاولة.' },
-  { id: 'fever', text: 'هل أصبت بحمّى أو عدوى خلال الأسبوعين الماضيين؟', want: false, why: 'انتظر حتى تتعافى تماماً.' },
+  { id: 'rest', text: 'هل نمت جيداً وتناولت وجبة اليوم؟', want: true, why: 'نم وتناول وجبة ثم أعد الأسئلة.' },
+  { id: 'fever', text: 'هل أصبت بحمّى أو عدوى خلال الأسبوعين الماضيين؟', want: false, why: 'انتظر حتى التعافي.' },
   { id: 'surgery', text: 'هل أجريت عملية أو وشماً خلال الأشهر الستة الماضية؟', want: false, why: 'يلزم مرور مدة أطول قبل التبرع.' },
 ];
 
@@ -119,91 +138,110 @@ const taken = (centerId: string, date: string, minutes: number) =>
 const daysWord = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
 const longDate = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 const centerOf = (id: string) => CENTERS.find((c) => c.id === id);
-const needOf = (id: string) => NEEDS.find((n) => n.id === id);
+/* older links and saved bookings still resolve */
+const OLD_IDS: Record<string, string> = { 'req-308': 'req-309', 'req-305': 'req-304', 'req-302': 'req-297', 'req-299': 'req-288' };
+const needOf = (id: string) => NEEDS.find((n) => n.id === (OLD_IDS[id] ?? id));
+const centerName = (id: string) => centerOf(id)?.name ?? 'مركز غير مسجل';
+const unitsWord = (n: number) => arCount(n, 'وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة');
+const placeOf = (n: Need) => [n.ward, centerOf(n.centerId)?.city].filter(Boolean).join('، ');
+const ageOf = (hours: number) =>
+  hours < 24 ? arCount(hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : arCount(Math.floor(hours / 24), 'يوم', 'يومين', 'أيام', 'يوماً');
+
+/* calendar date in the visitor's timezone (the shared helper is UTC) */
+const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/* centres are closed on Fridays */
+const nextOpen = (iso: string) => (new Date(`${iso}T00:00:00`).getDay() === 5 ? addDays(iso, 1) : iso);
+const openDays = (from: string, count: number) => {
+  const days = [nextOpen(from)];
+  while (days.length < count) days.push(nextOpen(addDays(days[days.length - 1], 1)));
+  return days;
+};
+
+function calendarFile(booking: Booking) {
+  const center = centerOf(booking.centerId);
+  const need = needOf(booking.needId);
+  const stamp = (minutes: number) =>
+    `${booking.date.replace(/-/g, '')}T${String(Math.floor(minutes / 60)).padStart(2, '0')}${String(minutes % 60).padStart(2, '0')}00`;
+  const text = (value: string) => value.replace(/[\\;,]/g, '\\$&');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//fasila//booking//AR',
+    'BEGIN:VEVENT',
+    `UID:${booking.id}@fasila`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
+    `DTSTART:${stamp(booking.minutes)}`,
+    `DTEND:${stamp(booking.minutes + 45)}`,
+    `SUMMARY:${text(`تبرع بالدم: ${centerName(booking.centerId)}`)}`,
+    `LOCATION:${text(center ? `${center.name}، ${center.area}، ${center.city}` : '')}`,
+    ...(need ? [`DESCRIPTION:${text(`رقم الطلب ${need.ref}`)}`] : []),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+}
+
+function downloadCalendar(booking: Booking) {
+  const url = URL.createObjectURL(calendarFile(booking));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `fasila-${booking.date}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const shareText = (need: Need, remaining: number) => {
+  const center = centerOf(need.centerId)!;
+  return [
+    `طلب دم ${need.ref}`,
+    `الفصيلة: ${need.type} (كريات دم حمراء)`,
+    remaining > 0 ? `باقي: ${unitsWord(remaining)}` : 'اكتمل العدد',
+    `المستشفى: ${need.hospital}`,
+    `مكان التبرع: ${center.name}، ${center.area}، ${center.city}`,
+    `الأوقات: ${center.hours}`,
+    `الهاتف: ${phoneLabel(center)}`,
+  ].join('\n');
+};
 
 /* ───────── small pieces ───────── */
 function Ltr({ children }: { children: string }) {
   return <bdi dir="ltr">{children}</bdi>;
 }
 
-function DropBadge({ type, big }: { type: Blood; big?: boolean }) {
+/* one above the highest reference in the log, so deleting never repeats a number */
+const nextRef = (list: Donation[]) => `DN-0${Math.max(73418, ...list.map((d) => Number(d.ref.slice(3)) || 0)) + 1}`;
+
+/* laid out like the group label on a blood bag: Rh negative is printed outlined */
+function BagLabel({ type, big }: { type: Blood; big?: boolean }) {
+  const negative = type.endsWith('-');
+  const group = type.slice(0, -1);
   return (
-    <span className={`${x.badge} ${big ? x.badgeBig : ''}`}>
-      <svg viewBox="0 0 48 60" aria-hidden="true">
-        <path d="M24 2C24 2 4 26 4 38a20 20 0 0 0 40 0C44 26 24 2 24 2Z" />
-      </svg>
-      <b>
-        <Ltr>{type}</Ltr>
-      </b>
+    <span className={`${x.bag} ${big ? x.bagBig : ''}`} role="img" aria-label={`فصيلة ${group} ${negative ? 'سالب' : 'موجب'}`} dir="ltr">
+      <b className={negative ? x.hollow : undefined}>{group}</b>
+      <small>Rh {negative ? 'NEG' : 'POS'}</small>
     </span>
   );
 }
 
-function Fill({ have, need }: { have: number; need: number }) {
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <span className={x.fill}>
-      <span className={x.cells} aria-hidden="true">
-        {Array.from({ length: need }, (_, i) => (
-          <i key={i} className={i < have ? x.cellOn : ''} />
-        ))}
-      </span>
-      <small>
-        تأكد <span className={s.num}>{have}</span> من <span className={s.num}>{need}</span> وحدات
-      </small>
-    </span>
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
-/* ───────── compatibility wheel ───────── */
-const DROP = 'M0 46C-9 33 -29 19 -29 0A29 29 0 0 1 29 0C29 19 9 33 0 46Z';
-
-function Wheel({ focus, dir, onPick }: { focus: Blood; dir: Direction; onPick: (t: Blood) => void }) {
-  const press = (e: KeyboardEvent, t: Blood) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    onPick(t);
-  };
-  return (
-    <svg className={x.wheel} viewBox="0 0 320 320" role="group" aria-label="عجلة التوافق بين الفصائل">
-      <circle className={x.orbit} cx="160" cy="160" r="112" />
-      {TYPES.map((t, i) => {
-        const angle = i * 45;
-        const rad = (angle * Math.PI) / 180;
-        const px = 160 + 112 * Math.sin(rad);
-        const py = 160 - 112 * Math.cos(rad);
-        const on = matches(focus, t, dir);
-        return (
-          <g
-            key={t}
-            className={`${x.petal} ${on ? x.petalOn : ''} ${t === focus ? x.petalFocus : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-pressed={t === focus}
-            aria-label={`فصيلة ${t}، ${on ? 'متوافقة' : 'غير متوافقة'}`}
-            onClick={() => onPick(t)}
-            onKeyDown={(e) => press(e, t)}
-          >
-            <path d={DROP} transform={`translate(160 160) rotate(${angle}) translate(0 -112)`} />
-            <text x={px} y={py + 3}>
-              {t}
-            </text>
-            <text className={x.mark} x={px} y={py + 18}>
-              {on ? '✓' : '×'}
-            </text>
-          </g>
-        );
-      })}
-      <g key={`${focus}${dir}`} className={x.core}>
-        <path d="M160 100C172 122 204 143 204 172a44 44 0 0 1-88 0C116 143 148 122 160 100Z" />
-        <text x="160" y="182">
-          {focus}
-        </text>
-        <text className={x.coreNote} x="160" y="200">
-          {dir === 'give' ? 'يعطي' : 'يستقبل'}
-        </text>
-      </g>
-    </svg>
-  );
+/* why a red cell transfer between the chosen type and this row is not possible */
+function reason(focus: Blood, other: Blood, dir: Direction) {
+  const donor = dir === 'give' ? focus : other;
+  const patient = dir === 'give' ? other : focus;
+  const extra = antigens(donor)
+    .filter((a) => !antigens(patient).includes(a))
+    .map((a) => (a === 'Rh' ? 'العامل Rh' : `مستضد ${a}`))
+    .join(' و');
+  return `${dir === 'give' ? 'لا يحمل' : 'يحمل'} ${extra}`;
 }
 
 /* ───────── pages ───────── */
@@ -212,7 +250,7 @@ interface Nav {
   go: (p: Page, param?: string) => void;
 }
 
-function Requests({ mine, wait, pledgedOf, nav }: { mine: Blood; wait: number; pledgedOf: (n: Need) => number; nav: Nav }) {
+function Requests({ mine, wait, nextDate, pledgedOf, nav }: { mine: Blood; wait: number; nextDate: string; pledgedOf: (n: Need) => number; nav: Nav }) {
   const [onlyMine, setOnlyMine] = useState(true);
   const [city, setCity] = useState('');
   const [query, setQuery] = useState('');
@@ -222,54 +260,52 @@ function Requests({ mine, wait, pledgedOf, nav }: { mine: Blood; wait: number; p
     return (
       (!onlyMine || canGive(mine, n.type)) &&
       (!city || center?.city === city) &&
-      (!query.trim() || `${n.hospital} ${n.ward}`.includes(query.trim()))
+      (!query.trim() || `${n.hospital} ${n.ward} ${n.ref}`.toLowerCase().includes(query.trim().toLowerCase()))
     );
-  }).sort((a, b) => rank[a.urgency] - rank[b.urgency] || a.hoursAgo - b.hoursAgo);
+  }).sort((a, b) => Number(pledgedOf(a) >= a.units) - Number(pledgedOf(b) >= b.units) || rank[a.urgency] - rank[b.urgency] || a.hoursAgo - b.hoursAgo);
 
   return (
     <div className={x.page}>
-      <header className={x.hero}>
-        <div>
-          <h1>طلبات الدم</h1>
-          <p>{wait > 0 ? `تبرعك القادم بعد ${daysWord(wait)}` : 'يمكنك التبرع اليوم'}</p>
-        </div>
-        <Link className={x.heroType} to={nav.href('match')} go={() => nav.go('match')}>
-          <DropBadge type={mine} />
-          <span>فصيلتي</span>
-        </Link>
+      <header className={x.head}>
+        <h1>طلبات الدم</h1>
+        <p>
+          {wait > 0 ? `التبرع القادم من ${gDate(nextDate)}` : 'يمكن الحجز الآن'}
+          <Link className={x.textLink} to={nav.href('match')} go={() => nav.go('match')}>
+            فصيلتي <Ltr>{mine}</Ltr>
+          </Link>
+        </p>
       </header>
 
       <div className={x.filters}>
-        <button type="button" className={x.toggle} aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>
-          <Icon name={onlyMine ? 'check' : 'filter'} size={18} />
-          المتوافقة مع فصيلتي فقط
-        </button>
-        <div className={x.filterRow}>
-          <label className={x.search}>
-            <span>بحث</span>
-            <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اسم المستشفى أو القسم" />
-          </label>
-          <label>
+        <label>
+          <span className={x.hidden}>بحث</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="المستشفى أو رقم الطلب" />
+        </label>
+        <div className={x.group}>
+          <label className={x.row}>
             <span>المدينة</span>
-            <select className={s.input} value={city} onChange={(e) => setCity(e.target.value)}>
+            <select value={city} onChange={(e) => setCity(e.target.value)}>
               <option value="">كل المدن</option>
-              {[...new Set(CENTERS.map((c) => c.city))].map((c) => (
+              {CITIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
+          </label>
+          <label className={x.row}>
+            <span>المتوافقة مع فصيلتي فقط</span>
+            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
           </label>
         </div>
       </div>
 
       {list.length === 0 ? (
-        <Empty
-          icon="search"
+        <Blank
           title="لا توجد طلبات بهذه الخيارات"
-          hint="جرّب مدينة أخرى أو اعرض كل الفصائل."
+          hint="غيّر المدينة أو اعرض كل الفصائل."
           action={
             <button
               type="button"
-              className={s.btn}
+              className={x.btn}
               onClick={() => {
                 setOnlyMine(false);
                 setCity('');
@@ -281,23 +317,20 @@ function Requests({ mine, wait, pledgedOf, nav }: { mine: Blood; wait: number; p
           }
         />
       ) : (
-        <ul className={x.list}>
+        <ul className={x.group}>
           {list.map((n) => {
             const u = URGENCY[n.urgency];
             return (
               <li key={n.id}>
                 <Link className={x.need} to={nav.href('request', n.id)} go={() => nav.go('request', n.id)}>
-                  <DropBadge type={n.type} />
+                  <BagLabel type={n.type} />
                   <span className={x.needText}>
-                    <span className={`${x.flag} ${u.cls}`}>
-                      <Icon name={u.icon} size={14} />
-                      {u.label}
-                    </span>
                     <strong>{n.hospital}</strong>
+                    <small>{placeOf(n)}</small>
                     <small>
-                      {n.ward}، {centerOf(n.centerId)?.city}
+                      <span className={u.cls}>{u.label}</span>
+                      {pledgedOf(n) >= n.units ? '، اكتمل العدد' : `، ${pledgedOf(n)} من ${n.units} ${n.units <= 10 ? 'وحدات' : 'وحدة'}`}
                     </small>
-                    <Fill have={pledgedOf(n)} need={n.units} />
                   </span>
                   <Icon name="chevL" className={x.chev} />
                 </Link>
@@ -319,15 +352,14 @@ function Back({ label, to, go }: { label: string; to: string; go: () => void }) 
   );
 }
 
-function Missing({ title, nav }: { title: string; nav: Nav }) {
+function Missing({ title, reason, nav }: { title: string; reason: string; nav: Nav }) {
   return (
     <div className={x.page}>
       <h1>{title}</h1>
-      <Empty
-        icon="search"
-        title="ربما أُغلق الرابط أو انتهى الطلب"
+      <Blank
+        title={reason}
         action={
-          <Link className={`${s.btn} ${s.btnPrimary}`} to={nav.href('requests')} go={() => nav.go('requests')}>
+          <Link className={`${x.btn} ${x.primary}`} to={nav.href('requests')} go={() => nav.go('requests')}>
             العودة إلى الطلبات
           </Link>
         }
@@ -336,27 +368,36 @@ function Missing({ title, nav }: { title: string; nav: Nav }) {
   );
 }
 
-function Detail({ need, mine, pledged, booked, nav }: { need: Need; mine: Blood; pledged: number; booked: boolean; nav: Nav }) {
+function Detail({ need, mine, city, pledged, booked, nav, onCopy }: { need: Need; mine: Blood; city: string; pledged: number; booked: boolean; nav: Nav; onCopy: () => void }) {
   const center = centerOf(need.centerId)!;
   const ok = canGive(mine, need.type);
+  const covered = pledged >= need.units;
   const u = URGENCY[need.urgency];
   return (
     <div className={x.page}>
       <Back label="كل الطلبات" to={nav.href('requests')} go={() => nav.go('requests')} />
       <header className={x.detailHead}>
-        <DropBadge type={need.type} big />
-        <h1>{need.hospital}</h1>
-        <p>{need.ward}</p>
-        <span className={`${x.flag} ${u.cls}`}>
-          <Icon name={u.icon} size={14} />
-          {u.label}
-        </span>
+        <BagLabel type={need.type} big />
+        <div>
+          <h1>{need.hospital}</h1>
+          {need.ward && <p>{need.ward}</p>}
+          <p className={u.cls}>{u.label}</p>
+        </div>
       </header>
 
-      <p className={x.note}>{need.note}</p>
-      <Fill have={pledged} need={need.units} />
+      {need.note && <p>{need.note}</p>}
 
-      <dl className={x.facts}>
+      <dl className={x.group}>
+        <div>
+          <dt>الوحدات</dt>
+          <dd>{covered ? 'اكتمل العدد' : `باقي ${unitsWord(need.units - pledged)} من ${need.units}`}</dd>
+        </div>
+        <div>
+          <dt>رقم الطلب</dt>
+          <dd>
+            <Ltr>{need.ref}</Ltr>
+          </dd>
+        </div>
         <div>
           <dt>مكان التبرع</dt>
           <dd>{center.name}</dd>
@@ -368,14 +409,24 @@ function Detail({ need, mine, pledged, booked, nav }: { need: Need; mine: Blood;
           </dd>
         </div>
         <div>
-          <dt>المسافة التقريبية</dt>
-          <dd>
-            <span className={s.num}>{center.km}</span> كم
-          </dd>
+          <dt>الأوقات</dt>
+          <dd>{center.hours}</dd>
         </div>
         <div>
+          <dt>هاتف المركز</dt>
+          <dd>{center.phone ? <Ltr>{center.phone}</Ltr> : phoneLabel(center)}</dd>
+        </div>
+        {center.city === city && (
+          <div>
+            <dt>المسافة التقريبية</dt>
+            <dd>
+              <span className={x.num}>{center.km}</span> كم
+            </dd>
+          </div>
+        )}
+        <div>
           <dt>نُشر الطلب</dt>
-          <dd>قبل {arCount(need.hoursAgo, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}</dd>
+          <dd>قبل {ageOf(need.hoursAgo)}</dd>
         </div>
       </dl>
 
@@ -384,21 +435,27 @@ function Detail({ need, mine, pledged, booked, nav }: { need: Need; mine: Blood;
         <p>
           فصيلتك{' '}
           <Ltr>{mine}</Ltr>
-          {ok ? ' تناسب هذا الطلب.' : ' لا تناسب هذا الطلب. يمكنك مشاركته مع من يناسبه.'}
+          {ok ? ' تناسب هذا الطلب. المركز يؤكد الأهلية.' : ' لا تناسب هذا الطلب. انسخ الطلب وأرسله لمن تناسبه فصيلته.'}
         </p>
       </div>
 
+      <button type="button" className={`${x.btn} ${x.sm} ${x.copy}`} onClick={onCopy}>
+        نسخ للواتساب
+      </button>
+
       {booked ? (
-        <Link className={`${s.btn} ${s.btnPrimary} ${x.cta}`} to={nav.href('card')} go={() => nav.go('card')}>
-          عرض موعدك لهذا الطلب
+        <Link className={`${x.btn} ${x.primary} ${x.cta}`} to={nav.href('card')} go={() => nav.go('card')}>
+          عرض الموعد
         </Link>
+      ) : covered ? (
+        <p className={x.lead}>اكتمل العدد. لا يُحجز لهذا الطلب.</p>
       ) : ok ? (
-        <Link className={`${s.btn} ${s.btnPrimary} ${x.cta}`} to={nav.href('book', need.id)} go={() => nav.go('book', need.id)}>
-          احجز موعداً لهذا الطلب
+        <Link className={`${x.btn} ${x.primary} ${x.cta}`} to={nav.href('book', need.id)} go={() => nav.go('book', need.id)}>
+          احجز للطلب
         </Link>
       ) : (
-        <Link className={`${s.btn} ${x.cta}`} to={nav.href('match')} go={() => nav.go('match')}>
-          من يستطيع التبرع له
+        <Link className={`${x.btn} ${x.cta}`} to={nav.href('match')} go={() => nav.go('match')}>
+          اعرض التوافق
         </Link>
       )}
     </div>
@@ -411,29 +468,50 @@ function Match({ mine, onMine }: { mine: Blood; onMine: (t: Blood) => void }) {
   const found = TYPES.filter((t) => matches(focus, t, dir));
   return (
     <div className={x.page}>
-      <h1>عجلة التوافق</h1>
-      <p className={x.lead}>المس أي قطرة لترى مع من تتوافق.</p>
-
+      <h1>توافق الفصائل</h1>
       <div className={x.dirs} role="group" aria-label="اتجاه التبرع">
         {(['give', 'take'] as const).map((d) => (
           <button key={d} type="button" aria-pressed={dir === d} onClick={() => setDir(d)}>
-            <Icon name={d === 'give' ? 'send' : 'inbox'} size={18} />
             {d === 'give' ? 'لمن أعطي' : 'ممن أستقبل'}
           </button>
         ))}
       </div>
 
-      <Wheel focus={focus} dir={dir} onPick={setFocus} />
+      <div className={x.types} role="group" aria-label="الفصيلة">
+        {TYPES.map((t) => (
+          <button key={t} type="button" aria-pressed={focus === t} onClick={() => setFocus(t)}>
+            <Ltr>{t}</Ltr>
+          </button>
+        ))}
+      </div>
 
-      <p className={x.answer} aria-live="polite">
-        صاحب الفصيلة <Ltr>{focus}</Ltr> {dir === 'give' ? 'يعطي' : 'يستقبل من'}{' '}
-        {found.length === TYPES.length ? 'كل الفصائل.' : <Ltr>{found.join('  ')}</Ltr>}
+      <p className={x.hidden} aria-live="polite">
+        صاحب الفصيلة {focus} {dir === 'give' ? 'يعطي' : 'يستقبل من'} {found.join('، ')}
       </p>
+
+      {[true, false].map((fits) => {
+        const rows = TYPES.filter((t) => found.includes(t) === fits);
+        if (rows.length === 0) return null;
+        return (
+          <section key={String(fits)}>
+            <h2>{fits ? 'متوافقة' : 'غير متوافقة'}</h2>
+            <ul className={x.group}>
+              {rows.map((t) => (
+                <li key={t}>
+                  <button type="button" className={x.typeRow} onClick={() => setFocus(t)}>
+                    <BagLabel type={t} />
+                    <span>{fits ? (dir === 'give' ? 'يستقبل منك' : 'يعطيك') : reason(focus, t, dir)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
 
       <label className={x.mineField}>
         <span>فصيلة دمي المسجلة</span>
         <select
-          className={s.input}
           value={mine}
           onChange={(e) => {
             const t = e.target.value as Blood;
@@ -482,7 +560,7 @@ function Quiz({ onDone }: { onDone: (fails: string[]) => void }) {
           )}
         </fieldset>
       ))}
-      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.cta}`}>
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.cta}`}>
         اعرض النتيجة
       </button>
     </form>
@@ -493,6 +571,7 @@ function Book({
   need,
   initialCenter,
   earliest,
+  city,
   booking,
   quiz,
   nav,
@@ -502,6 +581,7 @@ function Book({
   need: Need | undefined;
   initialCenter: string;
   earliest: string;
+  city: string;
   booking: Booking | null;
   quiz: QuizResult | null;
   nav: Nav;
@@ -520,12 +600,11 @@ function Book({
     return (
       <div className={x.page}>
         <h1>حجز موعد</h1>
-        <Empty
-          icon="calendar"
+        <Blank
           title="لديك موعد قائم"
-          hint={`${longDate(booking.date)} الساعة ${timeLabel(booking.minutes)}. ألغِ الموعد من بطاقتك لتحجز غيره.`}
+          hint={`${longDate(booking.date)} الساعة ${timeLabel(booking.minutes)}. ألغِ الموعد من بطاقتي لحجز غيره.`}
           action={
-            <Link className={`${s.btn} ${s.btnPrimary}`} to={nav.href('card')} go={() => nav.go('card')}>
+            <Link className={`${x.btn} ${x.primary}`} to={nav.href('card')} go={() => nav.go('card')}>
               فتح بطاقتي
             </Link>
           }
@@ -552,9 +631,10 @@ function Book({
         <p className={x.lead}>تبرع عام لمخزون المركز.</p>
       )}
 
-      <fieldset className={x.block}>
+      <fieldset>
         <legend>المركز</legend>
-        {CENTERS.map((c) => (
+        <div className={x.group}>
+          {CENTERS.map((c) => (
           <label key={c.id} className={x.center}>
             <input
               type="radio"
@@ -568,11 +648,15 @@ function Book({
             <span>
               <strong>{c.name}</strong>
               <small>
-                {c.city}، {c.hours}
+                {c.city}
+                {c.city === city && `، ${c.km} كم`}
               </small>
+              <small>{c.hours}</small>
+              <small>{c.phone ? <Ltr>{c.phone}</Ltr> : phoneLabel(c)}</small>
             </span>
           </label>
         ))}
+        </div>
         {tried && !center && (
           <p className={x.error} role="alert">
             اختر مركز التبرع.
@@ -580,10 +664,10 @@ function Book({
         )}
       </fieldset>
 
-      <fieldset className={x.block}>
+      <fieldset>
         <legend>اليوم</legend>
         <div className={x.days}>
-          {Array.from({ length: 7 }, (_, i) => addDays(earliest, i)).map((d) => (
+          {openDays(earliest, 7).map((d) => (
             <button
               key={d}
               type="button"
@@ -601,7 +685,7 @@ function Book({
         </div>
       </fieldset>
 
-      <fieldset className={x.block}>
+      <fieldset>
         <legend>الوقت</legend>
         {center ? (
           <div className={x.times}>
@@ -628,7 +712,7 @@ function Book({
       <div className={`${x.verdict} ${passed ? x.verdictOk : x.verdictNo}`}>
         <Icon name={passed ? 'check' : 'shield'} />
         <div>
-          <p>{!quiz ? 'أجب عن أسئلة الأهلية قبل الحجز.' : passed ? 'اجتزت الفحص المبدئي لهذا اليوم.' : 'لا يمكن الحجز اليوم بناءً على إجاباتك.'}</p>
+          <p>{!quiz ? 'أجب عن أسئلة الأهلية قبل الحجز.' : passed ? 'الفحص المبدئي مكتمل. المركز يؤكد الأهلية.' : 'لا يمكن الحجز اليوم بحسب الإجابات. المركز يؤكد الأهلية.'}</p>
           {quiz && !passed && (
             <ul className={x.reasons}>
               {QUESTIONS.filter((q) => quiz.fails.includes(q.id)).map((q) => (
@@ -636,19 +720,102 @@ function Book({
               ))}
             </ul>
           )}
-          <button type="button" className={`${s.btn} ${s.sm}`} onClick={openQuiz}>
-            {quiz ? 'إعادة الأسئلة' : 'ابدأ الأسئلة'}
+          <button type="button" className={`${x.btn} ${x.sm}`} onClick={openQuiz}>
+            {quiz ? 'أعد الأسئلة' : 'ابدأ الأسئلة'}
           </button>
         </div>
       </div>
       {tried && !passed && (
         <p className={x.error} role="alert">
-          يلزم اجتياز أسئلة الأهلية لإتمام الحجز.
+          أكمل أسئلة الأهلية لإتمام الحجز.
         </p>
       )}
 
-      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.cta}`} disabled={pending}>
-        {pending ? 'جارٍ تأكيد الموعد' : 'تأكيد الموعد'}
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.cta}`} disabled={pending}>
+        {pending ? 'جارٍ الحجز' : 'احجز'}
+      </button>
+    </form>
+  );
+}
+
+function ProfileForm({ profile, mine, onSave }: { profile: Profile; mine: Blood; onSave: (p: Profile, type: Blood) => void }) {
+  const [name, setName] = useState(profile.sample ? '' : profile.name);
+  const [city, setCity] = useState(profile.city);
+  const [type, setType] = useState<Blood>(mine);
+  const [tried, setTried] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (name.trim()) onSave({ name: name.trim(), city, sample: false }, type);
+  };
+  return (
+    <form className={x.form} onSubmit={submit} noValidate>
+      <label>
+        <span>الاسم</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} aria-invalid={tried && !name.trim()} />
+      </label>
+      {tried && !name.trim() && (
+        <p className={x.error} role="alert">
+          اكتب الاسم.
+        </p>
+      )}
+      <label>
+        <span>المدينة</span>
+        <select value={city} onChange={(e) => setCity(e.target.value)}>
+          {CITIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>الفصيلة</span>
+        <select value={type} onChange={(e) => setType(e.target.value as Blood)}>
+          {TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.cta}`}>
+        احفظ
+      </button>
+    </form>
+  );
+}
+
+function PastForm({ today, onAdd }: { today: string; onAdd: (date: string, centerId: string) => void }) {
+  const [date, setDate] = useState('');
+  const [centerId, setCenterId] = useState('');
+  const [tried, setTried] = useState(false);
+  const valid = !!date && date <= today;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (valid) onAdd(date, centerId);
+  };
+  return (
+    <form className={x.form} onSubmit={submit} noValidate>
+      <label>
+        <span>تاريخ التبرع</span>
+        <input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !valid} />
+      </label>
+      {tried && !valid && (
+        <p className={x.error} role="alert">
+          اختر تاريخاً لا يتجاوز اليوم.
+        </p>
+      )}
+      <label>
+        <span>المركز</span>
+        <select value={centerId} onChange={(e) => setCenterId(e.target.value)}>
+          <option value="">مركز غير مسجل</option>
+          {CENTERS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.cta}`}>
+        أضف
       </button>
     </form>
   );
@@ -656,6 +823,8 @@ function Book({
 
 function CardPage({
   mine,
+  profile,
+  today,
   wait,
   nextDate,
   booking,
@@ -663,8 +832,13 @@ function CardPage({
   nav,
   onCancel,
   onDone,
+  onEdit,
+  onAddPast,
+  onDelete,
 }: {
   mine: Blood;
+  profile: Profile;
+  today: string;
   wait: number;
   nextDate: string;
   booking: Booking | null;
@@ -672,42 +846,60 @@ function CardPage({
   nav: Nav;
   onCancel: () => void;
   onDone: () => void;
+  onEdit: () => void;
+  onAddPast: () => void;
+  onDelete: (d: Donation) => void;
 }) {
   const count = history.length;
-  const next = MILESTONES.find((m) => m.at > count);
-  const ring = 2 * Math.PI * 44;
+  const next = MILESTONES.find((m) => m > count);
+  const need = booking ? needOf(booking.needId) : undefined;
+  const due = !!booking && today >= booking.date;
   return (
     <div className={x.page}>
       <h1>بطاقتي</h1>
 
-      <section className={x.donor} aria-label="بطاقة المتبرع">
-        <div>
-          <strong>ريان القحطاني</strong>
-          <small>
-            رقم المتبرع <span className={s.num}>FS-48217</span>
-          </small>
-          <small>الرياض</small>
-        </div>
-        <span className={x.donorType}>
-          <Ltr>{mine}</Ltr>
-        </span>
-        <p>
-          <span className={s.num}>{count}</span> تبرعات مسجلة
-        </p>
+      <section aria-label="بطاقة المتبرع">
+        <dl className={x.group}>
+          <div>
+            <dt>الاسم</dt>
+            <dd>{profile.name || 'بلا اسم'}</dd>
+          </div>
+          {profile.sample && (
+            <div>
+              <dt>رقم المتبرع</dt>
+              <dd className={x.num}>FS-48217</dd>
+            </div>
+          )}
+          <div>
+            <dt>المدينة</dt>
+            <dd>{profile.city}</dd>
+          </div>
+          <div>
+            <dt>الفصيلة</dt>
+            <dd>
+              <BagLabel type={mine} />
+            </dd>
+          </div>
+          <div>
+            <dt>التبرعات</dt>
+            <dd>{count === 0 ? 'لا تبرعات مسجلة' : arCount(count, 'تبرع واحد مسجل', 'تبرعان مسجلان', 'تبرعات مسجلة', 'تبرعاً مسجلاً')}</dd>
+          </div>
+        </dl>
+        <button type="button" className={x.textBtn} onClick={onEdit}>
+          تعديل بياناتي
+        </button>
       </section>
 
-      <section className={x.countdown}>
-        <svg viewBox="0 0 100 100" role="img" aria-label={wait > 0 ? `متبقٍ ${daysWord(wait)} على التبرع القادم` : 'يمكنك التبرع الآن'}>
-          <circle cx="50" cy="50" r="44" />
-          <circle className={x.arc} cx="50" cy="50" r="44" strokeDasharray={ring} strokeDashoffset={ring * Math.min(1, wait / GAP)} transform="rotate(-90 50 50)" />
-          <text x="50" y="60">
-            {wait > 0 ? wait : '✓'}
-          </text>
-        </svg>
-        <div>
-          <h2>{wait > 0 ? `متبقٍ ${daysWord(wait)}` : 'أنت مؤهل للتبرع'}</h2>
-          <p>{wait > 0 ? `يمكنك التبرع من ${longDate(nextDate)}.` : `انقضت مهلة ${GAP} يوماً منذ آخر تبرع.`}</p>
-        </div>
+      <section>
+        <dl className={x.group}>
+          <div>
+            <dt>التبرع القادم</dt>
+            <dd>{wait > 0 ? longDate(nextDate) : 'يمكن الحجز الآن'}</dd>
+          </div>
+        </dl>
+        <p className={x.disclaimer}>
+          {wait > 0 ? `باقي ${daysWord(wait)}.` : count ? `مرّ ${GAP} يوماً أو أكثر على آخر تبرع.` : 'لا يوجد تبرع سابق في السجل.'} المركز يؤكد الأهلية.
+        </p>
       </section>
 
       <section>
@@ -717,91 +909,114 @@ function CardPage({
             <strong>{longDate(booking.date)}</strong>
             <b>{timeLabel(booking.minutes)}</b>
             <p>
-              {centerOf(booking.centerId)?.name}
-              {needOf(booking.needId) ? `، لطلب ${needOf(booking.needId)!.hospital}` : ''}
+              {centerName(booking.centerId)}
+              {need ? `، لطلب ${need.hospital}` : ''}
             </p>
-            <div className={s.row}>
-              <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={onDone}>
-                تسجيل إتمام التبرع
+            {need && !canGive(mine, need.type) && (
+              <p className={x.error} role="alert">
+                فصيلتك <Ltr>{mine}</Ltr> لا تناسب هذا الطلب. ألغِ الموعد أو عدّل الفصيلة.
+              </p>
+            )}
+            <button type="button" className={`${x.btn} ${x.calendar}`} onClick={() => downloadCalendar(booking)}>
+              إضافة إلى التقويم
+            </button>
+            <div className={x.actions}>
+              <button type="button" className={`${x.btn} ${x.primary}`} onClick={onDone} disabled={!due}>
+                سجّل التبرع
               </button>
-              <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={onCancel}>
-                إلغاء الموعد
+              <button type="button" className={`${x.btn} ${x.danger}`} onClick={onCancel}>
+                ألغِ الموعد
               </button>
             </div>
+            {!due && <p className={x.disclaimer}>يُسجَّل التبرع ابتداءً من {gDate(booking.date)}.</p>}
           </div>
         ) : (
-          <Empty
-            icon="calendar"
+          <Blank
             title="لا يوجد موعد محجوز"
-            hint="اختر مركزاً قريباً ووقتاً يناسبك."
+            hint="اختر مركزاً ووقتاً."
             action={
-              <Link className={`${s.btn} ${s.btnPrimary}`} to={nav.href('book')} go={() => nav.go('book')}>
-                حجز موعد
+              <Link className={`${x.btn} ${x.primary}`} to={nav.href('book')} go={() => nav.go('book')}>
+                احجز
               </Link>
             }
           />
         )}
       </section>
 
-      <section>
-        <h2>المحطات</h2>
-        <p className={x.lead}>{next ? `بقي ${arCount(next.at - count, 'تبرع واحد', 'تبرعان', 'تبرعات', 'تبرعاً')} لمحطة ${next.name}.` : 'بلغت كل المحطات.'}</p>
-        <ul className={x.stones}>
-          {MILESTONES.map((m) => (
-            <li key={m.at} className={count >= m.at ? x.stoneOn : ''}>
-              <span>
-                <Icon name={count >= m.at ? 'award' : 'lock'} size={22} />
-              </span>
-              <b>{m.name}</b>
-              <small>
-                <span className={s.num}>{m.at}</span> {count >= m.at ? 'تحققت' : 'لم تتحقق'}
-              </small>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className={`${x.group} ${x.row}`}>{next ? `بقي ${arCount(next - count, 'تبرع واحد', 'تبرعان', 'تبرعات', 'تبرعاً')} لإكمال ${next}` : 'اكتملت المحطات'}</div>
 
       <section>
         <h2>سجل التبرعات</h2>
         {history.length === 0 ? (
-          <Empty icon="heart" title="لم تسجل أي تبرع بعد" />
+          <Blank title="السجل فارغ" hint="أضف تبرعاً سابقاً ليُحسب موعد التبرع القادم." />
         ) : (
-          <ol className={x.history}>
+          <ol className={`${x.group} ${x.history}`}>
             {history.map((d) => (
               <li key={d.id}>
                 <strong>{gDate(d.date, { day: 'numeric', month: 'long', year: 'numeric' })}</strong>
-                <span>{centerOf(d.centerId)?.name}</span>
-                <small>{needOf(d.needId)?.hospital ?? 'تبرع عام'}</small>
+                <span>{centerName(d.centerId)}</span>
+                <small>
+                  {needOf(d.needId)?.hospital ?? 'تبرع عام'}، <Ltr>{d.ref}</Ltr>
+                </small>
+                <button type="button" className={x.textBtn} onClick={() => onDelete(d)} aria-label={`احذف تبرع ${gDate(d.date)}`}>
+                  احذف
+                </button>
               </li>
             ))}
           </ol>
         )}
+        <button type="button" className={x.btn} onClick={onAddPast}>
+          إضافة تبرع سابق
+        </button>
       </section>
     </div>
   );
 }
 
 /* ───────── app ───────── */
-const TITLES: Record<Page, string> = { requests: 'طلبات الدم', request: 'تفاصيل الطلب', match: 'عجلة التوافق', book: 'حجز موعد', card: 'بطاقتي' };
+const TITLES: Record<Page, string> = { requests: 'طلبات الدم', request: 'تفاصيل الطلب', match: 'توافق الفصائل', book: 'حجز موعد', card: 'بطاقتي' };
+
+const TABS: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'requests', label: 'الطلبات', icon: 'bell' },
+  { id: 'match', label: 'التوافق', icon: 'refresh' },
+  { id: 'book', label: 'موعد', icon: 'calendar' },
+  { id: 'card', label: 'بطاقتي', icon: 'card' },
+];
 
 export default function Fasila() {
   const { page, param, go, href } = useRoute('fasila', PAGES, PAGES[0]);
   const [mine, setMine] = usePersisted<Blood>('fasila:type', 'O+');
-  const [history, setHistory] = usePersisted<Donation[]>('fasila:history', seedHistory);
+  const [history, setHistory] = usePersisted<Donation[]>('fasila:donations', seedHistory);
+  const [profile, setProfile] = usePersisted<Profile>('fasila:profile', SAMPLE_PROFILE);
+  const [form, setForm] = useState<'profile' | 'past' | null>(null);
+  const [undo, setUndo] = useState<{ text: string; restore: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const [booking, setBooking] = usePersisted<Booking | null>('fasila:booking', null);
   const [quiz, setQuiz] = usePersisted<QuizResult | null>('fasila:quiz', null);
   const [sheet, setSheet] = useState(false);
   const [confirm, setConfirm] = useState<'cancel' | 'done' | null>(null);
   const [toast, show] = useToast();
-  useTitle(`${TITLES[page]} — فصيلة`);
+  useTitle(`فصيلة | ${TITLES[page]}`);
+
+  // Seeded donations are d-0 to d-3; the visitor's donations, booking and answers stay.
+  useStartBlank(() => {
+    setHistory((list) => list.filter((d) => !/^d-[0-3]$/.test(d.id)));
+    setProfile((p) => (p.sample ? { name: '', city: p.city, sample: false } : p));
+    setUndo(null);
+  });
 
   const nav: Nav = { href, go };
-  const today = todayIso();
-  const last = history[0]?.date;
+  const today = localIso();
+  const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));
+  const last = sorted[0]?.date;
   const nextDate = last ? addDays(last, GAP) : today;
   const wait = Math.max(0, daysBetween(today, nextDate));
   const tomorrow = addDays(today, 1);
-  const earliest = nextDate > tomorrow ? nextDate : tomorrow;
+  const earliest = nextOpen(nextDate > tomorrow ? nextDate : tomorrow);
   const todayQuiz = quiz && quiz.date === today ? quiz : null;
   const pledgedOf = (n: Need) =>
     Math.min(n.units, n.pledged + (booking?.needId === n.id ? 1 : 0) + history.filter((d) => d.needId === n.id).length);
@@ -809,35 +1024,44 @@ export default function Fasila() {
   const bookNeed = page === 'book' ? needOf(param) : undefined;
   const bookCenter = bookNeed?.centerId ?? centerOf(param)?.id ?? '';
 
+  const copy = (need: Need) => {
+    const failed = () => show('تعذر النسخ. انسخ رقم الطلب يدوياً.', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(shareText(need, need.units - pledgedOf(need))).then(() => show('نُسخ الطلب'), failed);
+  };
+  const detail = (need: Need) => (
+    <Detail need={need} mine={mine} city={profile.city} pledged={pledgedOf(need)} booked={booking?.needId === need.id} nav={nav} onCopy={() => copy(need)} />
+  );
+
   const body = () => {
     switch (page) {
       case 'requests':
-        return <Requests mine={mine} wait={wait} pledgedOf={pledgedOf} nav={nav} />;
+        return <Requests mine={mine} wait={wait} nextDate={nextDate} pledgedOf={pledgedOf} nav={nav} />;
       case 'request': {
         const need = needOf(param);
-        if (!need) return <Missing title="الطلب غير موجود" nav={nav} />;
-        return <Detail need={need} mine={mine} pledged={pledgedOf(need)} booked={booking?.needId === need.id} nav={nav} />;
+        if (!need) return <Missing title="الطلب غير موجود" reason="رقم الطلب غير موجود" nav={nav} />;
+        return detail(need);
       }
       case 'match':
         return <Match mine={mine} onMine={setMine} />;
       case 'book':
-        if (param && !bookCenter) return <Missing title="المركز غير موجود" nav={nav} />;
-        if (bookNeed && !canGive(mine, bookNeed.type)) {
-          return <Detail need={bookNeed} mine={mine} pledged={pledgedOf(bookNeed)} booked={booking?.needId === bookNeed.id} nav={nav} />;
-        }
+        if (param && !bookCenter) return <Missing title="حجز موعد" reason="الرابط لا يطابق طلباً ولا مركزاً" nav={nav} />;
+        if (bookNeed && (!canGive(mine, bookNeed.type) || pledgedOf(bookNeed) >= bookNeed.units)) return detail(bookNeed);
         return (
           <Book
             key={param}
             need={bookNeed}
             initialCenter={bookCenter}
             earliest={earliest}
+            city={profile.city}
             booking={booking}
             quiz={todayQuiz}
             nav={nav}
             openQuiz={() => setSheet(true)}
             onBook={(b) => {
               setBooking({ ...b, id: uid() });
-              show('تم تأكيد موعدك');
+              setUndo(null);
+              show('حُجز الموعد');
               go('card');
             }}
           />
@@ -846,11 +1070,19 @@ export default function Fasila() {
         return (
           <CardPage
             mine={mine}
+            profile={profile}
+            today={today}
             wait={wait}
             nextDate={nextDate}
             booking={booking}
-            history={history}
+            history={sorted}
             nav={nav}
+            onEdit={() => setForm('profile')}
+            onAddPast={() => setForm('past')}
+            onDelete={(d) => {
+              setHistory((list) => list.filter((item) => item.id !== d.id));
+              setUndo({ text: 'حُذف التبرع', restore: () => setHistory((list) => [...list, d]) });
+            }}
             onCancel={() => setConfirm('cancel')}
             onDone={() => setConfirm('done')}
           />
@@ -861,11 +1093,14 @@ export default function Fasila() {
   const resolve = () => {
     if (!booking) return;
     if (confirm === 'done') {
-      setHistory([{ id: booking.id, date: today, centerId: booking.centerId, needId: booking.needId }, ...history]);
+      if (today < booking.date) return;
+      const ref = nextRef(history);
+      setHistory([{ id: booking.id, ref, date: booking.date, centerId: booking.centerId, needId: booking.needId }, ...history]);
       setQuiz(null);
-      show('سُجّل تبرعك، شكراً لك');
+      show('سُجّل التبرع');
     } else {
-      show('أُلغي الموعد');
+      const cancelled = booking;
+      setUndo({ text: 'أُلغي الموعد', restore: () => setBooking(cancelled) });
     }
     setBooking(null);
     setConfirm(null);
@@ -875,25 +1110,18 @@ export default function Fasila() {
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}>
-          <DropBadge type={mine} big />
-          <h2>فصيلة</h2>
-          <p>اعرف من يحتاج إلى فصيلتك الآن، واحجز موعد تبرعك في مركز قريب منك.</p>
-        </div>
-      }
       tabs={
-        <TabBar<Page>
-          items={[
-            { id: 'requests', label: 'الطلبات', icon: 'bell' },
-            { id: 'match', label: 'التوافق', icon: 'refresh' },
-            { id: 'book', label: 'موعد', icon: 'calendar' },
-            { id: 'card', label: 'بطاقتي', icon: 'card', count: booking ? 1 : 0 },
-          ]}
-          current={page === 'request' ? 'requests' : page}
-          href={href}
-          go={go}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {TABS.map((tab) => (
+            <Link key={tab.id} className={x.tab} to={href(tab.id)} go={() => go(tab.id)} current={(page === 'request' ? 'requests' : page) === tab.id}>
+              <Icon name={tab.icon} size={22} />
+              <span>
+                {tab.label}
+                {tab.id === 'card' && booking ? ' (1)' : ''}
+              </span>
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
@@ -903,27 +1131,67 @@ export default function Fasila() {
                 onDone={(fails) => {
                   setQuiz({ date: today, fails });
                   setSheet(false);
-                  show(fails.length ? 'لا يمكنك الحجز اليوم' : 'اجتزت الفحص المبدئي', fails.length ? 'err' : 'ok');
+                  show(fails.length ? 'لا يمكن الحجز اليوم' : 'الفحص المبدئي مكتمل', fails.length ? 'err' : 'ok');
                 }}
               />
             </Sheet>
           )}
           {confirm && (
-            <Dialog title={confirm === 'done' ? 'تسجيل إتمام التبرع' : 'إلغاء الموعد'} onClose={() => setConfirm(null)}>
+            <Sheet title={confirm === 'done' ? 'تسجيل إتمام التبرع' : 'إلغاء الموعد'} onClose={() => setConfirm(null)}>
               <p>
                 {confirm === 'done'
-                  ? `سيُضاف التبرع إلى سجلك بتاريخ اليوم، وتبدأ مهلة ${GAP} يوماً. هذه محاكاة داخل النموذج.`
-                  : 'سيُلغى موعدك ويعود المقعد متاحاً لغيرك.'}
+                  ? `يُضاف التبرع إلى السجل بتاريخ الموعد، ويُحسب التبرع القادم بعد ${GAP} يوماً.`
+                  : 'يُلغى الموعد ويعود الوقت متاحاً للحجز.'}
               </p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${confirm === 'done' ? s.btnPrimary : s.btnDanger}`} onClick={resolve}>
+              <div className={x.actions}>
+                <button type="button" className={`${x.btn} ${confirm === 'done' ? x.primary : x.danger}`} onClick={resolve}>
                   {confirm === 'done' ? 'سجّل التبرع' : 'ألغِ الموعد'}
                 </button>
-                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>
+                <button type="button" className={x.btn} onClick={() => setConfirm(null)}>
                   رجوع
                 </button>
               </div>
-            </Dialog>
+            </Sheet>
+          )}
+          {form && (
+            <Sheet title={form === 'profile' ? 'تعديل بياناتي' : 'إضافة تبرع سابق'} onClose={() => setForm(null)}>
+              {form === 'profile' ? (
+                <ProfileForm
+                  profile={profile}
+                  mine={mine}
+                  onSave={(p, type) => {
+                    setProfile(p);
+                    setMine(type);
+                    setForm(null);
+                    show('حُفظت البيانات');
+                  }}
+                />
+              ) : (
+                <PastForm
+                  today={today}
+                  onAdd={(date, centerId) => {
+                    const id = uid();
+                    setHistory((list) => [...list, { id, ref: nextRef(list), date, centerId, needId: '' }]);
+                    setForm(null);
+                    show('أضيف التبرع');
+                  }}
+                />
+              )}
+            </Sheet>
+          )}
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  undo.restore();
+                  setUndo(null);
+                }}
+              >
+                تراجع
+              </button>
+            </div>
           )}
           <Toast toast={toast} />
         </>

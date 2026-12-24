@@ -1,12 +1,11 @@
-import '@fontsource/readex-pro/300.css';
-import '@fontsource/readex-pro/400.css';
-import '@fontsource/readex-pro/500.css';
-import '@fontsource/readex-pro/700.css';
+import '@fontsource/cairo/400.css';
+import '@fontsource/cairo/500.css';
+import '@fontsource/cairo/600.css';
 import x from './sahaba.module.css';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { addDays, fmt, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { addDays, fmt, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
 import { Dialog, Link, s, Toast } from '../ui';
-import { arCount, Empty, gDate, usePending } from '../gulf';
+import { arCount, gDate, usePending } from '../gulf';
 import { Icon } from '../icons';
 
 /* ───────── types and seed ───────── */
@@ -49,7 +48,7 @@ const kindLabel: Record<Kind, string> = {
 const roleLabel: Record<Role, string> = { view: 'عرض فقط', comment: 'تعليق', edit: 'تعديل' };
 const linkLabel: Record<LinkAccess, string> = { off: 'الرابط متوقف', view: 'من لديه الرابط يعرض', edit: 'من لديه الرابط يعدّل' };
 
-const people: Record<string, string> = { 'noura@example.com': 'نورة العتيبي', 'fahad@example.com': 'فهد الشمري', 'reem@example.com': 'ريم الزهراني', 'majed@example.com': 'ماجد القحطاني', };
+const people: Record<string, string> = { 'noura@bunyan-eng.example': 'نورة العتيبي', 'fahad@bunyan-eng.example': 'فهد الشمري', 'reem@bunyan-eng.example': 'ريم الزهراني', 'majed@bunyan-eng.example': 'ماجد القحطاني' };
 const nameOf = (email: string) => people[email] ?? email;
 
 function seed(): Item[] {
@@ -58,41 +57,91 @@ function seed(): Item[] {
     id, name, kind, parent, size, modified: addDays(t, -age), shares: [], link: 'off', ...extra,
   });
   return [
-    item('work', 'أعمال المكتب', 'folder', ROOT, 0, 2, { shares: [{ email: 'noura@example.com', role: 'edit' }] }),
+    item('work', 'مشاريع 2026', 'folder', ROOT, 0, 2, { shares: [{ email: 'noura@bunyan-eng.example', role: 'edit' }, { email: 'site.supervisor@bunyan-eng.example', role: 'view' }] }),
     item('family', 'العائلة', 'folder', ROOT, 0, 6),
-    item('study', 'الدراسة', 'folder', ROOT, 0, 19),
-    item('contracts', 'العقود', 'folder', 'work', 0, 4),
-    item('designs', 'تصاميم الواجهة', 'folder', 'work', 0, 1),
+    item('study', 'الزكاة والضريبة', 'folder', ROOT, 0, 19),
+    item('contracts', 'عقود وعروض أسعار', 'folder', 'work', 0, 4),
+    item('designs', 'مخططات فيلا حي النرجس', 'folder', 'work', 0, 1),
     item('trip', 'رحلة أبها', 'folder', 'family', 0, 33),
-    item('plan', 'خطة الربع القادم.pdf', 'pdf', ROOT, 3.4, 1, { link: 'view' }),
-    item('budget', 'ميزانية المنزل.xlsx', 'sheet', ROOT, 0.8, 3),
-    item('welcome', 'دليل الاستخدام.docx', 'doc', ROOT, 0.3, 40),
-    item('backup', 'أرشيف الصور القديمة.zip', 'zip', ROOT, 1480, 90),
-    item('offer', 'عرض سعر المشروع.pdf', 'pdf', 'contracts', 1.9, 5, { shares: [{ email: 'fahad@example.com', role: 'comment' }] }),
-    item('lease', 'مسودة عقد الإيجار.docx', 'doc', 'contracts', 0.6, 9),
-    item('deck', 'العرض التعريفي.pptx', 'slides', 'work', 24.5, 2, {
-      shares: [{ email: 'reem@example.com', role: 'view' }, { email: 'majed@example.com', role: 'edit' }],
+    item('plan', 'جدول دفعات مشروع النرجس.pdf', 'pdf', ROOT, 0.37, 1, { link: 'view' }),
+    item('budget', 'جدول كميات ملحق الشهراني.xlsx', 'sheet', ROOT, 0.8, 3),
+    item('welcome', 'IMG-20261102-WA0047.jpg', 'image', ROOT, 0.3, 40),
+    item('backup', 'أرشيف مشاريع 2024.zip', 'zip', ROOT, 1387.6, 90),
+    item('offer', 'QT-0418 عرض سعر تشطيب مجلس وملحق خارجي لمنزل أبو عبدالرحمن الشهراني.pdf', 'pdf', 'contracts', 1.9, 5, { shares: [{ email: 'fahad@bunyan-eng.example', role: 'comment' }, { email: 'm.sh1987@mail.example', role: 'view' }] }),
+    item('lease', 'عقد الايجار نهائي 2.docx', 'doc', 'contracts', 0.6, 9),
+    item('scan', 'scan0032.pdf', 'pdf', ROOT, 2.7, 13),
+    item('deck', 'ملف تعريف المكتب v3.pptx', 'slides', 'work', 24.5, 2, {
+      shares: [{ email: 'reem@bunyan-eng.example', role: 'view' }, { email: 'majed@bunyan-eng.example', role: 'edit' }],
     }),
-    item('sales', 'مبيعات الأشهر الماضية.xlsx', 'sheet', 'work', 2.2, 7),
-    item('meeting', 'تسجيل اجتماع الفريق.mp3', 'audio', 'work', 58, 8),
-    item('home', 'شاشة الرئيسية.png', 'image', 'designs', 4.6, 1),
-    item('mobile', 'نسخة الجوال.png', 'image', 'designs', 3.1, 1),
-    item('walk', 'جولة في التطبيق.mp4', 'video', 'designs', 640, 12),
-    item('mountain', 'ضباب الجبل.jpg', 'image', 'trip', 8.2, 34),
+    item('sales', 'مستخلصات المشاريع 2026.xlsx', 'sheet', 'work', 2.2, 7),
+    item('meeting', 'تسجيل اجتماع الفريق.mp3', 'audio', 'work', 37.2, 8),
+    item('home', 'A-101 الدور الأرضي.png', 'image', 'designs', 4.6, 1),
+    item('mobile', 'A-102 الدور الأول.png', 'image', 'designs', 3.1, 1),
+    item('walk', 'زيارة الموقع صب السقف.mp4', 'video', 'designs', 412.3, 12),
+    item('mountain', 'IMG_4471.jpg', 'image', 'trip', 8.2, 34),
     item('valley', 'الوادي صباحاً.jpg', 'image', 'trip', 7.4, 34),
-    item('clip', 'مشي العصر.mp4', 'video', 'trip', 1320, 33),
-    item('research', 'ملخص البحث.pdf', 'pdf', 'study', 5.7, 20),
-    item('lecture', 'محاضرة مسجلة.mp3', 'audio', 'study', 112, 22),
+    item('clip', 'مشي العصر.mp4', 'video', 'trip', 968.4, 33),
+    item('research', 'إقرار ضريبة القيمة المضافة الربع الثالث.pdf', 'pdf', 'study', 5.7, 20),
+    item('lecture', 'مكالمة المحاسب عن الزكاة.mp3', 'audio', 'study', 84.9, 22),
     item('oldlist', 'قائمة مشتريات قديمة.docx', 'doc', ROOT, 0.2, 60, { trashed: addDays(t, -3) }),
-    item('dupe', 'نسخة مكررة من العرض.pptx', 'slides', 'work', 23.8, 15, { trashed: addDays(t, -11) }),
+    item('dupe', 'نسخة مكررة من ملف التعريف.pptx', 'slides', 'work', 23.8, 15, { trashed: addDays(t, -11) }),
   ];
 }
 
-const sampleFiles: { name: string; size: number }[] = [
-  { name: 'محضر الاجتماع.docx', size: 0.4 },
-  { name: 'صور المعرض.zip', size: 186 },
-  { name: 'تقرير الأداء.pdf', size: 7.8 },
-];
+/* text behind the sample documents, first line is the heading */
+const seedText: Record<string, string[]> = {
+  plan: ['جدول دفعات مشروع النرجس', 'الدفعة الأولى 30% عند توقيع العقد، سُددت بحوالة.', 'الدفعة الثانية 25% بعد صب سقف الدور الأرضي.', 'الدفعة الثالثة 25% بعد انتهاء اللياسة والعزل.', 'الدفعة الأخيرة 20% عند التسليم النهائي ومحضر الاستلام.'],
+  offer: ['عرض سعر QT-0418', 'إلى: أبو عبدالرحمن الشهراني، الرياض.', 'النطاق: تشطيب المجلس والملحق الخارجي شاملاً اللياسة والدهان والأرضيات وجبس السقف.', 'الأسعار حسب جدول الكميات المرفق وتضاف ضريبة القيمة المضافة 15%.', 'مدة التنفيذ 47 يوم عمل من استلام الموقع. العرض صالح 21 يوماً.'],
+  lease: ['عقد إيجار مكتب', 'الطرف الأول: المؤجر. الطرف الثاني: المكتب الهندسي.', 'العين المؤجرة: مكتب في الدور الثاني بحي الملقا، مساحته 118 م2.', 'مدة العقد سنة هجرية واحدة، والإيجار يدفع على دفعتين.', 'ملاحظة: تراجع مادة الصيانة قبل التوقيع.'],
+  deck: ['ملف تعريف المكتب', 'تصميم معماري وإشراف على التنفيذ للفلل والملاحق في الرياض.', 'أعمال حالية: فيلا حي النرجس، ملحق الشهراني، مستودع السلي.', 'خطوات العمل: زيارة الموقع، رفع المقاسات، المخططات، جدول الكميات، الإشراف.'],
+  research: ['إقرار ضريبة القيمة المضافة، الربع الثالث', 'الفترة من يوليو إلى سبتمبر.', 'المبيعات الخاضعة للنسبة الأساسية: 147,385.00 ر.س، ضريبتها 22,107.75 ر.س.', 'المشتريات القابلة للخصم: 38,912.50 ر.س، ضريبتها 5,836.88 ر.س.', 'صافي الضريبة المستحقة: 16,270.87 ر.س.'],
+  scan: ['محضر استلام موقع', 'استلم المقاول موقع ملحق الشهراني خالياً من العوائق.', 'عداد الكهرباء يعمل، ولا توجد نقطة ماء قريبة.', 'التوقيعات بخط اليد في أصل الورقة.'],
+};
+
+/* rows behind the sample spreadsheets: [item, quantity, unit price] */
+const sheetRows: Record<string, [string, number, number][]> = {
+  budget: [['أعمال لياسة الملحق (م2)', 140, 32], ['بلاط أرضيات المجلس (م2)', 48, 145], ['دهان داخلي (م2)', 210, 18], ['جبس بورد للسقف (م2)', 52, 95], ['نقاط كهرباء', 36, 120]],
+  sales: [['دفعة تصميم فيلا حي النرجس', 1, 18500], ['إشراف شهري على موقع الملقا', 3, 6500], ['رفع مساحي لأرض حي العارض', 1, 2800], ['مخططات سلامة لمستودع السلي', 1, 4200]],
+};
+const seedIds = new Set(seed().map((i) => i.id));
+const downloadable = (i: Item) => i.kind !== 'folder' && (!seedIds.has(i.id) || i.id in sheetRows || i.id in seedText);
+const sheetTotals = (rows: [string, number, number][]) => {
+  const sub = rows.reduce((a, [, qty, price]) => a + qty * price, 0);
+  return { sub, vat: sub * 0.15, total: sub * 1.15 };
+};
+
+/* ───────── uploaded file contents (IndexedDB, keyed by item id) ───────── */
+function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('sahaba-files', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('blobs');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('blobs', mode);
+      const request = work(tx.objectStore('blobs'));
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+const putBlob = (id: string, blob: Blob) => withStore('readwrite', (st) => st.put(blob, id));
+const getBlob = (id: string) => withStore<Blob | undefined>('readonly', (st) => st.get(id));
+const dropBlobs = (ids: Iterable<string>) => {
+  for (const id of ids) withStore('readwrite', (st) => st.delete(id)).catch(() => undefined);
+};
+function saveAs(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// leading quote stops spreadsheet apps from reading a name as a formula
+const csv = (rows: (string | number)[][]) =>
+  new Blob(['\uFEFF' + rows.map((r) => r.map((c) => `"${String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+const urlOf = (item: Item) => `${location.origin}${location.pathname}#demo/sahaba/${item.kind === 'folder' ? 'files' : 'file'}/${item.id}`;
 
 /* ───────── helpers ───────── */
 const extKinds: Record<string, Kind> = {
@@ -129,8 +178,10 @@ function freeName(items: Item[], parent: string, name: string, self?: string) {
 }
 const itemsCount = (n: number) => (n === 0 ? 'فارغ' : arCount(n, 'عنصر واحد', 'عنصران', 'عناصر', 'عنصراً'));
 
+const sizeParts = (mb: number) => (mb >= 1024 ? [fmt(mb / 1024, 2), 'ج.ب'] : mb >= 1 ? [fmt(mb, 1), 'م.ب'] : [fmt(mb * 1024), 'ك.ب']);
+const sizeText = (mb: number) => sizeParts(mb).join(' ');
 function Size({ mb }: { mb: number }) {
-  const [value, unit] = mb >= 1024 ? [fmt(mb / 1024, 2), 'ج.ب'] : mb >= 1 ? [fmt(mb, 1), 'م.ب'] : [fmt(mb * 1024), 'ك.ب'];
+  const [value, unit] = sizeParts(mb);
   return (
     <span>
       <span className={s.num}>{value}</span> {unit}
@@ -138,34 +189,69 @@ function Size({ mb }: { mb: number }) {
   );
 }
 
-/* ───────── glyph tiles (signature) ───────── */
-const glyphs: Record<Kind, ReactNode> = {
-  folder: <path d="M8 15a3 3 0 0 1 3-3h7l4 4h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" />,
-  pdf: <path d="M12 12h16v4H12zM12 19h16v4H12zM12 26h10v4H12z" />,
-  doc: <path d="M11 11h18v3H11zM11 17h18v3H11zM11 23h18v3H11zM17 29h12v3H17z" />,
-  sheet: <path d="M10 11h9v5h-9zM21 11h9v5h-9zM10 18h9v5h-9zM21 18h9v5h-9zM10 25h9v5h-9zM21 25h9v5h-9z" />,
-  slides: <path d="M9 11h22v15H9zM18 26h4l4 6h-4l-2-3-2 3h-4z" />,
-  image: <path d="M9 31l8-12 5 7 3-4 7 9zM26 9a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" />,
-  video: <path d="M14 10l18 10-18 10z" />,
-  audio: <path d="M9 17h4v7H9zM15 12h4v17h-4zM21 15h4v11h-4zM27 9h4v23h-4z" />,
-  zip: <path d="M17 8h4v4h-4zM21 12h4v4h-4zM17 16h4v4h-4zM21 20h4v4h-4zM16 25h10v8H16z" />,
+/* ───────── file glyphs ───────── */
+const glyphs: Record<Kind, string> = {
+  folder: 'M2 5h6l2 2h8v9H2z',
+  pdf: 'M5 2h7l4 4v12H5zM12 2v4h4M8 11h5M8 14h5',
+  doc: 'M5 2h10v16H5zM8 6h4M8 10h4M8 14h3',
+  sheet: 'M3 4h14v12H3zM3 8h14M3 12h14M9 4v12',
+  slides: 'M3 4h14v9H3zM10 13v4M7 17h6',
+  image: 'M3 4h14v12H3zM3 14l4-4 3 3 3-3 4 4M7 7h1',
+  video: 'M3 4h14v12H3zM8 7l5 3-5 3z',
+  audio: 'M4 8v4M8 5v10M12 7v6M16 9v2',
+  zip: 'M4 3h12v14H4zM10 3v2M10 7v2M10 11v3',
 };
 
-function Tile({ kind, size = 'md' }: { kind: Kind; size?: 'sm' | 'md' | 'lg' }) {
+function Tile({ kind }: { kind: Kind }) {
   return (
-    <span className={`${x.tile} ${x[kind]} ${x[size]}`} aria-hidden="true">
-      <svg viewBox="0 0 40 40" fill="currentColor">
-        {glyphs[kind]}
+    <span className={`${x.tile} ${kind === 'folder' ? x.folder : ''}`} aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+        <path d={glyphs[kind]} />
       </svg>
     </span>
   );
 }
 
 const ListGlyph = () => (
-  <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-    <path d="M2 4h3v3H2zM7 4h11v3H7zM2 9h3v3H2zM7 9h11v3H7zM2 14h3v3H2zM7 14h11v3H7z" />
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <path d="M3 5h14M3 10h14M3 15h14" />
   </svg>
 );
+
+const UploadGlyph = () => (
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <path d="M10 13V3M6 7l4-4 4 4M3 14v3h14v-3" />
+  </svg>
+);
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <span>{hint}</span>}
+      {action}
+    </div>
+  );
+}
+
+/* drawings for the seeded floor plans: [x, y, width, height, room] */
+type Room = [number, number, number, number, string];
+const floorPlans: Record<string, Room[]> = {
+  home: [[10, 10, 190, 120, 'مجلس الرجال'], [200, 10, 110, 120, 'المدخل'], [310, 10, 160, 180, 'صالة العائلة'], [10, 130, 130, 170, 'غرفة الطعام'], [140, 130, 170, 80, 'دورة مياه ومغاسل'], [140, 210, 170, 90, 'الدرج'], [310, 190, 160, 110, 'المطبخ']],
+  mobile: [[10, 10, 200, 150, 'غرفة النوم الرئيسية'], [210, 10, 100, 90, 'غرفة ملابس'], [210, 100, 100, 60, 'حمام'], [310, 10, 160, 150, 'غرفة نوم 2'], [10, 160, 150, 140, 'غرفة نوم 3'], [160, 160, 150, 140, 'صالة علوية'], [310, 160, 160, 140, 'سطح']],
+};
+function FloorPlan({ rooms, label }: { rooms: Room[]; label: string }) {
+  return (
+    <svg className={x.drawing} viewBox="0 0 480 310" role="img" aria-label={label}>
+      {rooms.map(([left, top, width, height, name]) => (
+        <g key={name}>
+          <rect x={left} y={top} width={width} height={height} />
+          <text x={left + width / 2} y={top + height / 2} textAnchor="middle" dominantBaseline="middle">{name}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 /* ───────── folder tree ───────── */
 function Tree({ items, parent, current, href, go, depth }: {
@@ -209,7 +295,7 @@ function TreeNode({ folder, items, current, href, go, depth }: {
           <span className={x.twist} />
         )}
         <Link to={href(folder.id)} go={() => go(folder.id)} current={current === folder.id} className={x.nodeLink}>
-          <Tile kind="folder" size="sm" />
+          <Tile kind="folder" />
           <span>{folder.name}</span>
         </Link>
       </div>
@@ -234,23 +320,23 @@ function NameDialog({ items, parent, target, onClose, onSave }: {
     e.preventDefault();
     const base = value.trim();
     const full = base + parts.ext;
-    if (!base) return setError('اكتب اسماً أولاً.');
-    if (/[\\/:*?"<>|]/.test(base)) return setError('لا يقبل الاسم الرموز \\ / : * ? " < > |');
-    if (base.length > 60) return setError('الاسم أطول من 60 حرفاً.');
+    if (!base) return setError('اكتب اسماً');
+    if (/[\\/:*?"<>|]/.test(base)) return setError('احذف الرموز \\ / : * ? " < > |');
+    if (base.length > 120) return setError(`الاسم ${base.length} حرفاً والحد 120. اختصره`);
     if (items.some((i) => i.parent === parent && !i.trashed && i.id !== target?.id && i.name === full))
-      return setError('يوجد عنصر بهذا الاسم في المجلد نفسه.');
+      return setError('الاسم مستخدم في هذا المجلد. غيّره');
     run(() => onSave(full), 450);
   };
   return (
     <Dialog title={target ? 'إعادة التسمية' : 'مجلد جديد'} onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <label className={s.field}><span>الاسم {parts.ext && <bdi className={x.muted}>({parts.ext})</bdi>}</span>
-          <input className={s.input} value={value} aria-invalid={!!error} onChange={(e) => { setValue(e.target.value); setError(''); }} />
+        <label className={x.field}><span>الاسم {parts.ext && <bdi className={x.muted}>({parts.ext})</bdi>}</span>
+          <input className={x.input} value={value} aria-invalid={!!error} onChange={(e) => { setValue(e.target.value); setError(''); }} />
         </label>
         {error && <p className={x.error} role="alert">{error}</p>}
         <div className={x.dialogActions}>
-          <button type="button" className={s.btn} onClick={onClose}>إلغاء</button>
-          <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={pending}>
+          <button type="button" className={x.btn} onClick={onClose}>إلغاء</button>
+          <button type="submit" className={`${x.btn} ${x.primary}`} disabled={pending}>
             {pending ? 'جارٍ الحفظ' : target ? 'حفظ الاسم' : 'إنشاء المجلد'}
           </button>
         </div>
@@ -276,13 +362,13 @@ function MoveDialog({ items, ids, onClose, onMove }: { items: Item[]; ids: strin
         {targets.map((t) => (
           <label key={t.id} style={{ paddingInlineStart: 10 + t.depth * 18 }} className={to === t.id ? x.targetOn : ''}>
             <input type="radio" name="target" value={t.id} disabled={stays(t.id)} checked={to === t.id} onChange={() => setTo(t.id)} />
-            <Tile kind="folder" size="sm" />
+            <Tile kind="folder" />
             <span>{t.label}</span>
             {stays(t.id) && <small>الموقع الحالي</small>}
           </label>
         ))}
       </fieldset>
-      <div className={x.dialogActions}><button type="button" className={s.btn} onClick={onClose}>إلغاء</button> <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!to} onClick={() => onMove(to)}>نقل إلى هنا</button></div>
+      <div className={x.dialogActions}><button type="button" className={x.btn} onClick={onClose}>إلغاء</button> <button type="button" className={`${x.btn} ${x.primary}`} disabled={!to} onClick={() => onMove(to)}>نقل إلى هنا</button></div>
     </Dialog>
   );
 }
@@ -296,188 +382,194 @@ function ShareDialog({ item, onClose, onChange, notify }: {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('view');
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
   const [pending, run] = usePending();
-  const address = `sahaba.example/s/${item.id}`;
+  const [removed, setRemoved] = useState<{ share: Item['shares'][number]; index: number } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(t);
+  }, [removed]);
+  const unshare = (email: string) => {
+    const index = item.shares.findIndex((p) => p.email === email);
+    setRemoved({ share: item.shares[index], index });
+    onChange({ shares: item.shares.filter((p) => p.email !== email) });
+  };
+  const reshare = ({ share, index }: { share: Item['shares'][number]; index: number }) => {
+    if (!item.shares.some((p) => p.email === share.email)) onChange({ shares: [...item.shares.slice(0, index), share, ...item.shares.slice(index)] });
+    setRemoved(null);
+  };
+  const address = urlOf(item);
   const invite = (e: FormEvent) => {
     e.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError('اكتب بريداً صحيحاً مثل name@example.com');
-    if (item.shares.some((p) => p.email === value)) return setError('هذا الشخص لديه صلاحية بالفعل.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError('اكتب بريداً مثل name@bunyan-eng.example');
+    if (item.shares.some((p) => p.email === value)) return setError('لهذا البريد صلاحية. عدّلها من القائمة');
     run(() => {
       onChange({ shares: [...item.shares, { email: value, role }] });
       setEmail('');
-      notify(`أضيف ${nameOf(value)}`);
+      setSaved(value);
+      notify('حُفظت الصلاحية');
     }, 600);
   };
-  const copy = () => {
-    const done = navigator.clipboard?.writeText(address);
-    if (!done) return notify('تعذر النسخ. انسخ الرابط يدوياً.', 'err');
-    done.then(() => notify('نُسخ الرابط')).catch(() => notify('تعذر النسخ. انسخ الرابط يدوياً.', 'err'));
+  const copy = (text: string, ok: string) => {
+    const fail = () => notify('تعذر النسخ. حدد النص وانسخه يدوياً', 'err');
+    const done = navigator.clipboard?.writeText(text);
+    if (!done) return fail();
+    done.then(() => notify(ok)).catch(fail);
   };
+  const savedShare = item.shares.find((p) => p.email === saved);
   return (
     <Dialog title={`مشاركة: ${item.name}`} onClose={onClose}>
       <form onSubmit={invite} noValidate className={x.invite}>
-        <label className={s.field}><span>بريد الشخص</span>
-          <input className={s.input} type="email" dir="ltr" list="sahaba-people" value={email} aria-invalid={!!error} placeholder="name@example.com" onChange={(e) => { setEmail(e.target.value); setError(''); }} />
+        <label className={x.field}><span>بريد الشخص</span>
+          <input className={x.input} type="email" dir="ltr" list="sahaba-people" value={email} aria-invalid={!!error} placeholder="name@bunyan-eng.example" onChange={(e) => { setEmail(e.target.value); setError(''); }} />
           <datalist id="sahaba-people">{Object.keys(people).map((p) => <option key={p} value={p} />)}</datalist>
         </label>
-        <label className={s.field}><span>الصلاحية</span>
-          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as Role)}>{Object.entries(roleLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <label className={x.field}><span>الصلاحية</span>
+          <select className={x.input} value={role} onChange={(e) => setRole(e.target.value as Role)}>{Object.entries(roleLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
-        <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={pending}>{pending ? 'جارٍ الإضافة' : 'إضافة'}</button>
+        <button type="submit" className={`${x.btn} ${x.primary}`} disabled={pending}>{pending ? 'جارٍ الإضافة' : 'إضافة'}</button>
       </form>
       {error && <p className={x.error} role="alert">{error}</p>}
+      {savedShare && (
+        <p className={x.savedRow}>
+          <span>حُفظت صلاحية <bdi>{nameOf(savedShare.email)}</bdi></span>
+          <button type="button" className={`${x.btn} ${x.small}`} onClick={() => copy(`مرحباً، هذا رابط «${item.name}» بصلاحية ${roleLabel[savedShare.role]}:\n${address}`, 'نُسخت الرسالة')}>نسخ رسالة واتساب</button>
+        </p>
+      )}
       {item.shares.length === 0 ? (
-        <p className={x.muted}>لا يراه أحد غيرك حتى الآن.</p>
+        <p className={x.muted}>لا أحد غيرك</p>
       ) : (
         <ul className={x.people}>
           {item.shares.map((p) => (
             <li key={p.email}>
               <span>
                 <strong>{nameOf(p.email)}</strong>
-                <small dir="ltr">{p.email}</small>
+                {people[p.email] && <small dir="ltr">{p.email}</small>}
               </span>
               <select
-                className={s.input}
+                className={x.input}
                 value={p.role}
                 aria-label={`صلاحية ${nameOf(p.email)}`}
                 onChange={(e) => onChange({ shares: item.shares.map((q) => (q.email === p.email ? { ...q, role: e.target.value as Role } : q)) })}
               >
                 {Object.entries(roleLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-              <button type="button" className={x.iconBtn} aria-label={`إزالة ${nameOf(p.email)}`} onClick={() => onChange({ shares: item.shares.filter((q) => q.email !== p.email) })}><Icon name="x" size={16} /></button>
+              <button type="button" className={x.iconBtn} aria-label={`إزالة ${nameOf(p.email)}`} onClick={() => unshare(p.email)}><Icon name="x" size={16} /></button>
             </li>
           ))}
         </ul>
       )}
+      {removed && (
+        <p className={x.savedRow} role="status">
+          <span>أُزيلت صلاحية <bdi>{nameOf(removed.share.email)}</bdi></span>
+          <button type="button" className={`${x.btn} ${x.small}`} onClick={() => reshare(removed)}>تراجع</button>
+        </p>
+      )}
       <div className={x.linkBox}>
-        <label className={s.field}><span>الوصول عبر الرابط</span>
-          <select className={s.input} value={item.link} onChange={(e) => onChange({ link: e.target.value as LinkAccess })}>{Object.entries(linkLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <label className={x.field}><span>الوصول عبر الرابط</span>
+          <select className={x.input} value={item.link} onChange={(e) => onChange({ link: e.target.value as LinkAccess })}>{Object.entries(linkLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
         {item.link !== 'off' && (
           <div className={x.linkRow}>
             <bdi dir="ltr">{address}</bdi>
-            <button type="button" className={`${s.btn} ${s.sm}`} onClick={copy}>نسخ الرابط</button>
+            <small className={x.muted}>يعمل على هذا الجهاز</small>
+            <button type="button" className={`${x.btn} ${x.small}`} onClick={() => copy(address, 'نُسخ الرابط')}>نسخ الرابط</button>
           </div>
         )}
       </div>
-      <div className={x.dialogActions}><button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={onClose}>تم</button></div>
+      <div className={x.dialogActions}><button type="button" className={`${x.btn} ${x.primary}`} onClick={onClose}>تم</button></div>
     </Dialog>
   );
 }
 
 /* ───────── file preview ───────── */
-function Player({ kind, name }: { kind: 'video' | 'audio'; name: string }) {
-  const [playing, setPlaying] = useState(false);
-  const [at, setAt] = useState(0);
-  const total = 90;
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => setAt((v) => Math.min(total, v + 1)), 500);
-    return () => clearInterval(t);
-  }, [playing]);
-  useEffect(() => {
-    if (at >= total) setPlaying(false);
-  }, [at]);
-  const clock = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-  return (
-    <div className={x.player}>
-      {kind === 'video' ? (
-        <Scene seed={name.length} label={`إطار توضيحي من ${name}`} shift={at} />
-      ) : (
-        <div className={x.wave} aria-hidden="true">
-          {Array.from({ length: 48 }, (_, i) => (
-            <i key={i} className={i / 48 < at / total ? x.waveOn : ''} style={{ height: `${20 + ((i * 37 + name.length * 11) % 70)}%` }} />
-          ))}
-        </div>
-      )}
-      <div className={x.controls}>
-        <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => { if (at >= total) setAt(0); setPlaying(!playing); }}><Icon name={playing ? 'pause' : 'chevL'} size={16} /> {playing ? 'إيقاف مؤقت' : 'تشغيل'}</button>
-        <input type="range" min={0} max={total} value={at} aria-label="موضع التشغيل" onChange={(e) => setAt(Number(e.target.value))} />
-        <span className={s.num}>{clock(at)} / {clock(total)}</span>
-      </div>
-    </div>
-  );
-}
-function Scene({ seed: n, label, shift = 0 }: { seed: number; label: string; shift?: number }) {
-  const h = 210 + (n % 5) * 9;
-  return (
-    <svg className={x.scene} viewBox="0 0 400 240" role="img" aria-label={label}>
-      <rect width="400" height="240" fill={`hsl(${h} 90% 90%)`} />
-      <circle cx={80 + ((n * 23 + shift * 2) % 250)} cy="60" r="24" fill="#fbbf24" />
-      <path d={`M0 190L${90 + (n % 6) * 12} 80L210 190Z`} fill={`hsl(${h} 55% 55%)`} />
-      <path d={`M100 200L${260 + (n % 4) * 15} ${95 + (n % 3) * 14}L400 200Z`} fill={`hsl(${h} 60% 40%)`} />
-      <path d="M0 180Q100 155 200 185T400 175V240H0Z" fill="#166534" />
-    </svg>
-  );
-}
+type Loaded = { state: 'loading' | 'none' } | { state: 'ready'; blob: Blob; url: string; text: string };
 
 function Preview({ item }: { item: Item }) {
-  const [slide, setSlide] = useState(1);
-  const n = [...item.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const title = splitName(item.name).base;
-  if (item.kind === 'image') return <Scene seed={n} label={`معاينة توضيحية للصورة ${title}`} />;
-  if (item.kind === 'video' || item.kind === 'audio') return <Player kind={item.kind} name={item.name} />;
-  if (item.kind === 'zip')
-    return (
-      <ul className={x.zipList}>
-        {['المجلد الأول', 'المجلد الثاني', 'فهرس.txt', 'ملاحظات.txt'].map((f, i) => (
-          <li key={f}><Tile kind={i < 2 ? 'folder' : 'doc'} size="sm" />{f}</li>
-        ))}
-      </ul>
-    );
-  if (item.kind === 'sheet')
+  const [data, setData] = useState<Loaded>({ state: 'loading' });
+  const ext = splitName(item.name).ext.slice(1).toLowerCase();
+  const isText = ext === 'txt' || ext === 'csv';
+  useEffect(() => {
+    let alive = true;
+    let url = '';
+    getBlob(item.id)
+      .then(async (blob) => {
+        if (!blob) return alive && setData({ state: 'none' });
+        const text = isText ? await blob.slice(0, 100_000).text() : '';
+        if (!alive) return;
+        // force the PDF type so the frame can never render the file as a web page
+        url = URL.createObjectURL(item.kind === 'pdf' ? new Blob([blob], { type: 'application/pdf' }) : blob);
+        setData({ state: 'ready', blob, url, text });
+      })
+      .catch(() => alive && setData({ state: 'none' }));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [item.id, item.kind, isText]);
+
+  if (data.state === 'loading') return <p className={x.noPreview} role="status">جارٍ فتح الملف</p>;
+  if (data.state === 'ready') {
+    if (item.kind === 'image') return <img className={x.media} src={data.url} alt={item.name} />;
+    if (item.kind === 'video') return <video className={x.media} src={data.url} controls />;
+    if (item.kind === 'audio') return <audio className={x.audioPlayer} src={data.url} controls />;
+    if (item.kind === 'pdf') return <iframe className={x.pdfFrame} src={data.url} title={item.name} />;
+    if (isText) return <pre className={x.textFile} dir="auto">{data.text}</pre>;
+  }
+  const rows = sheetRows[item.id];
+  if (data.state === 'none' && rows) {
+    const sum = sheetTotals(rows);
     return (
       <div className={x.sheetWrap}>
         <table className={x.cells}>
-          <thead><tr><th>البند</th><th>الأول</th><th>الثاني</th><th>الثالث</th></tr></thead>
+          <thead><tr><th>البند</th><th>الكمية</th><th>السعر (ر.س)</th><th>الإجمالي (ر.س)</th></tr></thead>
           <tbody>
-            {['الإيجار', 'المشتريات', 'المواصلات', 'الخدمات', 'أخرى'].map((row, r) => (
-              <tr key={row}>
-                <th scope="row">{row}</th>
-                {[0, 1, 2].map((c) => <td key={c} className={s.num}>{fmt(400 + ((n * (r + 3) * (c + 7)) % 3600))}</td>)}
+            {rows.map(([name, qty, price]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td className={s.num}>{fmt(qty)}</td>
+                <td className={s.num}>{fmt(price, 2)}</td>
+                <td className={s.num}>{fmt(qty * price, 2)}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            {([['المجموع', sum.sub], ['ضريبة القيمة المضافة 15%', sum.vat], ['الإجمالي مع الضريبة', sum.total]] as const).map(([label, value]) => (
+              <tr key={label}><th scope="row" colSpan={3}>{label}</th><td className={s.num}>{fmt(value, 2)}</td></tr>
+            ))}
+          </tfoot>
         </table>
       </div>
     );
-  if (item.kind === 'slides')
+  }
+  const lines = data.state === 'none' ? seedText[item.id] : undefined;
+  if (lines) {
     return (
-      <div>
-        <div className={x.slide}>
-          <h2>{slide === 1 ? title : ['أين نقف', 'ما سنبنيه', 'الخطوات القادمة'][slide - 2]}</h2>
-          <i /><i /><i />
-        </div>
-        <div className={x.controls}>
-          <button type="button" className={s.btn} disabled={slide === 1} onClick={() => setSlide(slide - 1)}><Icon name="chevR" size={16} /> السابقة</button>
-          <span>الشريحة <span className={s.num}>{slide} / 4</span></span>
-          <button type="button" className={s.btn} disabled={slide === 4} onClick={() => setSlide(slide + 1)}>التالية <Icon name="chevL" size={16} /></button>
-        </div>
-      </div>
+      <article className={x.paper}>
+        {lines.map((line, i) => (i === 0 ? <h2 key={line}>{line}</h2> : <p key={line}>{line}</p>))}
+      </article>
     );
-  return (
-    <div className={x.paper}>
-      <h2>{title}</h2>
-      {Array.from({ length: 14 }, (_, i) => (
-        <i key={i} style={{ width: i % 5 === 4 ? '45%' : `${84 + ((n + i * 13) % 16)}%` }} />
-      ))}
-    </div>
-  );
+  }
+  const floor = data.state === 'none' ? floorPlans[item.id] : undefined;
+  if (floor) return <FloorPlan rooms={floor} label={item.name} />;
+  return <p className={x.noPreview}>لا تتوفر معاينة لهذا الملف</p>;
 }
 
 /* ───────── app ───────── */
 type Modal = { type: 'name'; id?: string } | { type: 'move' | 'delete'; ids: string[] } | { type: 'share'; id: string } | { type: 'upload' } | { type: 'purge'; ids: string[] };
-type Sort = 'name' | 'modified' | 'size';
+type SortKey = 'name' | 'modified' | 'size';
 
 export default function Sahaba() {
   const { page, param, go, href } = useRoute<Page>('sahaba', pages, 'files');
-  const [items, setItems] = usePersisted<Item[]>('sahaba:items', seed);
-  const [view, setView] = usePersisted<'grid' | 'list'>('sahaba:view', 'grid');
+  const [items, setItems] = usePersisted<Item[]>('sahaba:files:v2', seed);
+  const [view, setView] = usePersisted<'grid' | 'list'>('sahaba:view:v2', 'list');
   const [modal, setModal] = useState<Modal | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('name');
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false });
+  const searchInput = useRef<HTMLInputElement>(null);
   const [treeOpen, setTreeOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'link' | 'people'>('all');
   const [queue, setQueue] = useState<Upload[]>([]);
@@ -485,6 +577,13 @@ export default function Sahaba() {
   const [undo, setUndo] = useState<string[]>([]);
   const [toast, show] = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!undo.length) return;
+    const t = setTimeout(() => setUndo([]), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
 
   useEffect(() => {
     setSelected([]);
@@ -492,6 +591,15 @@ export default function Sahaba() {
     setTreeOpen(false);
     setModal(null);
   }, [page, param]);
+
+  // keep the visitor's own uploads and folders, moved out of removed seeded folders
+  useStartBlank(() => {
+    setItems((list) => list.filter((i) => !seedIds.has(i.id)).map((i) => (seedIds.has(i.parent) ? { ...i, parent: ROOT } : i)));
+    setUndo([]);
+    setSelected([]);
+    setModal(null);
+    go('files');
+  });
 
   const active = queue.some((q) => q.progress < 100);
   useEffect(() => {
@@ -526,24 +634,67 @@ export default function Sahaba() {
   const folderOk = folderId === ROOT || (current?.kind === 'folder' && isAlive(items, folderId));
   const folderName = folderId === ROOT ? 'ملفاتي' : (current?.name ?? 'مجلد');
 
-  const titles: Record<Page, string> = { files: folderOk ? folderName : 'غير موجود', file: current?.name ?? 'غير موجود', shared: 'المشاركة', trash: 'سلة المحذوفات', storage: 'المساحة' };
-  useTitle(`${titles[page]} — سحابة`);
+  const titles: Record<Page, string> = { files: folderOk ? folderName : 'غير موجود', file: current?.name ?? 'غير موجود', shared: 'المشاركات', trash: 'سلة المحذوفات', storage: 'المساحة' };
+  useTitle(`${titles[page]} | سحابة`);
 
   const patch = (id: string, change: Partial<Item>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...change } : i)));
   const toFolder = (id: string) => (id === ROOT ? href('files') : href('files', id));
   const openFolder = (id: string) => (id === ROOT ? go('files') : go('files', id));
 
-  const addUploads = (files: { name: string; size: number }[]) => {
-    const total = files.reduce((a, f) => a + f.size, 0);
+  const addUploads = (files: File[]) => {
+    if (!files.length) return;
+    const sized = files.map((file) => ({ id: uid(), file, size: Math.max(0.01, file.size / 1_048_576) }));
+    const total = sized.reduce((a, f) => a + f.size, 0);
+    const left = Math.max(0, QUOTA - used - pendingSize);
     setModal(null);
-    if (used + pendingSize + total > QUOTA) return show('لا تكفي المساحة المتبقية. أفرغ سلة المحذوفات ثم أعد المحاولة.', 'err');
+    if (total > left) return show(`الملفات ${sizeText(total)} والمتبقي ${sizeText(left)}. أفرغ السلة`, 'err');
     setPaused(false);
-    setQueue((list) => [...list, ...files.map((f) => ({ id: uid(), name: f.name, kind: kindOf(f.name), size: f.size, parent: folderOk ? folderId : ROOT, progress: 0, done: false }))]);
+    setQueue((list) => [...list, ...sized.map(({ id, file, size }) => ({ id, name: file.name, kind: kindOf(file.name), size, parent: folderOk ? folderId : ROOT, progress: 0, done: false }))]);
+    for (const { id, file, size } of sized) {
+      putBlob(id, file).catch(() => show(`تعذر حفظ محتوى ملف حجمه ${sizeText(size)}. أفرغ مساحة في المتصفح ثم ارفعه من جديد`, 'err'));
+    }
   };
   const pickFiles = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])].map((f) => ({ name: f.name, size: Math.max(0.01, f.size / 1_048_576) }));
+    const files = [...(e.target.files ?? [])];
     e.target.value = '';
-    if (files.length) addUploads(files);
+    addUploads(files);
+  };
+  const dropFiles = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    setDragging(false);
+    addUploads([...e.dataTransfer.files]);
+  };
+  const cancelQueue = () => {
+    dropBlobs(queue.filter((u) => !u.done).map((u) => u.id));
+    setQueue([]);
+  };
+  const download = async (ids: string[]) => {
+    let missing = 0;
+    for (const item of items.filter((i) => ids.includes(i.id) && i.kind !== 'folder')) {
+      const blob = await getBlob(item.id).catch(() => undefined);
+      const rows = sheetRows[item.id];
+      const lines = seedText[item.id];
+      if (blob) saveAs(blob, item.name);
+      else if (lines) saveAs(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }), `${splitName(item.name).base}.txt`);
+      else if (rows) {
+        const sum = sheetTotals(rows);
+        saveAs(csv([['البند', 'الكمية', 'السعر', 'الإجمالي'], ...rows.map(([n, qty, price]) => [n, qty, price, qty * price]), ['المجموع', '', '', sum.sub], ['ضريبة القيمة المضافة 15%', '', '', sum.vat.toFixed(2)], ['الإجمالي', '', '', sum.total.toFixed(2)]]), `${splitName(item.name).base}.csv`);
+      } else missing++;
+    }
+    if (missing) show(`${arCount(missing, 'ملف واحد', 'ملفان', 'ملفات', 'ملفاً')} بلا نسخة على هذا الجهاز. ارفع الملف ثم نزّله`, 'err');
+  };
+  const exportList = () => {
+    saveAs(
+      csv([
+        ['المسار', 'الاسم', 'النوع', 'الحجم (م.ب)', 'آخر تعديل', 'مشارك مع', 'وصول الرابط', 'في السلة'],
+        ...items.map((i) => [
+          ['ملفاتي', ...pathOf(items, i.parent).map((p) => p.name)].join('/'), i.name, kindLabel[i.kind], Number(i.size.toFixed(2)), i.modified,
+          i.shares.map((p) => `${p.email} (${roleLabel[p.role]})`).join(' | '), linkLabel[i.link], isAlive(items, i.id) ? 'لا' : 'نعم',
+        ]),
+      ]),
+      'sahaba-files.csv',
+    );
   };
 
   const toTrash = (ids: string[]) => {
@@ -574,6 +725,7 @@ export default function Sahaba() {
       const gone = new Set(ids.flatMap((id) => subtree(list, id).map((i) => i.id)));
       return list.filter((i) => !gone.has(i.id));
     });
+    dropBlobs(ids.flatMap((id) => subtree(items, id).map((i) => i.id)));
     setUndo([]);
     setSelected([]);
     setModal(null);
@@ -596,128 +748,204 @@ export default function Sahaba() {
     if (modal?.type !== 'name') return;
     if (modal.id) patch(modal.id, { name, modified: todayIso() });
     else setItems((list) => [...list, { id: uid(), name, kind: 'folder', parent: folderId, size: 0, modified: todayIso(), shares: [], link: 'off' }]);
-    show(modal.id ? 'حُفظ الاسم' : 'أنشئ المجلد');
+    show(modal.id ? 'حُفظ الاسم' : 'أُنشئ المجلد');
     setSelected([]);
     setModal(null);
   };
 
   const q = query.trim().toLowerCase();
+  const compare = (a: Item, b: Item) =>
+    sort.key === 'name' ? a.name.localeCompare(b.name, 'ar') : sort.key === 'modified' ? a.modified.localeCompare(b.modified) : sizeOf(items, a.id) - sizeOf(items, b.id);
   const visible = items
     .filter((i) => (q ? isAlive(items, i.id) && i.name.toLowerCase().includes(q) : i.parent === folderId && !i.trashed))
-    .sort(
-      (a, b) =>
-        Number(b.kind === 'folder') - Number(a.kind === 'folder') ||
-        (sort === 'name' ? a.name.localeCompare(b.name, 'ar') : sort === 'modified' ? b.modified.localeCompare(a.modified) : sizeOf(items, b.id) - sizeOf(items, a.id)),
-    );
+    .sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || (sort.desc ? -compare(a, b) : compare(a, b)));
   const picked = selected.filter((id) => visible.some((i) => i.id === id));
   const toggle = (id: string) => setSelected((list) => (list.includes(id) ? list.filter((v) => v !== id) : [...list, id]));
+  const toggleAll = () => setSelected(picked.length === visible.length ? [] : visible.map((i) => i.id));
+  const sortBy = (key: SortKey) => setSort((prev) => (prev.key === key ? { key, desc: !prev.desc } : { key, desc: key !== 'name' }));
+  const nothingYet = items.length === 0 && queue.length === 0;
+
+  /* keyboard shortcuts, matched by physical key so they work on Arabic layouts */
+  const shortcut = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    shortcut.current = (e) => {
+      const el = e.target as HTMLElement;
+      if (page !== 'files' || !folderOk || modal || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (el.closest('select, textarea, [contenteditable], input:not([type="checkbox"])')) return;
+      let action: (() => void) | undefined;
+      if (e.code === 'Slash') action = () => searchInput.current?.focus();
+      else if (e.code === 'KeyN') action = () => setModal({ type: 'name' });
+      else if (e.code === 'KeyU') action = () => setModal({ type: 'upload' });
+      else if (e.code === 'F2' && picked.length === 1) action = () => setModal({ type: 'name', id: picked[0] });
+      else if (e.code === 'KeyM' && picked.length) action = () => setModal({ type: 'move', ids: picked });
+      else if (e.code === 'Delete' && picked.length) action = () => setModal({ type: 'delete', ids: picked });
+      if (!action) return;
+      e.preventDefault();
+      action();
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcut.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const linkFor = (i: Item) => (i.kind === 'folder' ? { to: href('files', i.id), go: () => go('files', i.id) } : { to: href('file', i.id), go: () => go('file', i.id) });
   const meta = (i: Item) =>
     i.kind === 'folder' ? itemsCount(items.filter((c) => c.parent === i.id && !c.trashed).length) : <Size mb={i.size} />;
-  const sharedMark = (i: Item) =>
-    (i.shares.length > 0 || i.link !== 'off') && (
-      <span className={x.sharedMark}>
-        <Icon name={i.link !== 'off' ? 'link' : 'users'} size={13} /> مشترك
+  const peopleCount = (n: number) => arCount(n, 'شخص واحد', 'شخصان', 'أشخاص', 'شخصاً');
+  const access = (i: Item) => {
+    const parts = [i.shares.length ? peopleCount(i.shares.length) : '', i.link !== 'off' ? 'رابط مفتوح' : ''].filter(Boolean);
+    return parts.length ? parts.join('، ') : 'أنت فقط';
+  };
+  const pathText = (id: string) => ['ملفاتي', ...pathOf(items, id).map((p) => p.name)].join(' / ');
+  const nameCell = (i: Item, sub?: ReactNode) => (
+    <Link {...linkFor(i)} className={x.entry}>
+      <Tile kind={i.kind} />
+      <span className={x.entryText}>
+        <bdi>{i.name}</bdi>
+        {sub && <small>{sub}</small>}
       </span>
-    );
+    </Link>
+  );
 
   const notFound = (
-    <Empty icon="search" title="هذا العنصر غير موجود" hint="ربما نُقل إلى سلة المحذوفات أو حُذف نهائياً." action={<Link to={href('files')} go={() => go('files')} className={`${s.btn} ${s.btnPrimary}`}>العودة إلى ملفاتي</Link>} />
+    <Blank title="الملف غير موجود" hint="ربما حُذف أو نُقل إلى السلة" action={<Link to={href('files')} go={() => go('files')} className={`${x.btn} ${x.primary}`}>العودة إلى ملفاتي</Link>} />
+  );
+
+  const sortHead = (key: SortKey, label: string, className = '') => (
+    <th scope="col" className={className} aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className={x.sortBtn} onClick={() => sortBy(key)}>
+        {label}
+        {sort.key === key && <span className={sort.desc ? x.down : x.up}><Icon name="chevD" size={12} /></span>}
+      </button>
+    </th>
+  );
+  const checkbox = (i: Item) => (
+    <label className={x.check}>
+      <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(i.id)} aria-label={`تحديد ${i.name}`} />
+    </label>
+  );
+  const visibleSize = visible.reduce((a, i) => a + sizeOf(items, i.id), 0);
+  const summary = <>{itemsCount(visible.length)}{visible.length > 0 && <>، <Size mb={visibleSize} /></>}</>;
+
+  const emptyListing = q ? (
+    <Blank title={`لا شيء يطابق «${query.trim()}»`} action={<button type="button" className={x.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
+  ) : (
+    <Blank title="لا ملفات هنا" hint="اسحب ملفات إلى هنا أو ارفعها من جهازك" action={<button type="button" className={`${x.btn} ${x.primary}`} onClick={() => setModal({ type: 'upload' })}>رفع ملفات</button>} />
   );
 
   const filesPage = !folderOk ? notFound : (
-    <div className={x.drive}>
-      <div className={x.treeCol}>
-        <button type="button" className={`${s.btn} ${x.treeToggle}`} aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}><Icon name={treeOpen ? 'chevD' : 'chevL'} size={16} /> المجلدات</button>
-        <nav className={`${x.treePanel} ${treeOpen ? x.treeShown : ''}`} aria-label="شجرة المجلدات">
-          <Link to={href('files')} go={() => go('files')} current={folderId === ROOT} className={`${x.rootLink} ${folderId === ROOT ? x.nodeOn : ''}`}><Icon name="home" size={18} /> ملفاتي</Link>
-          <Tree items={items} parent={ROOT} current={folderId} href={toFolder} go={openFolder} depth={1} />
-        </nav>
+    <section
+      className={`${x.content} ${dragging ? x.dragging : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={dropFiles}
+    >
+      <div className={x.titleRow}>
+        <h1>{q ? 'نتائج البحث' : folderName}</h1>
+        <div className={x.actions} hidden={nothingYet}>
+          <button type="button" className={x.btn} onClick={() => setModal({ type: 'name' })}><Icon name="plus" size={16} /> مجلد جديد</button>
+          <button type="button" className={`${x.btn} ${x.primary}`} onClick={() => setModal({ type: 'upload' })}><UploadGlyph /> رفع ملفات</button>
+        </div>
       </div>
 
-      <section className={x.content}>
-        <nav aria-label="مسار المجلد">
-          <ol className={x.crumbs}>
-            <li><Link to={href('files')} go={() => go('files')} current={folderId === ROOT}>ملفاتي</Link></li>
-            {pathOf(items, folderId).map((p) => (
-              <li key={p.id}>
-                <Icon name="chevL" size={14} />
-                <Link to={href('files', p.id)} go={() => go('files', p.id)} current={p.id === folderId}>{p.name}</Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <div className={x.titleRow}>
-          <h1>{q ? 'نتائج البحث' : folderName}</h1>
-          <div className={x.actions}>
-            <button type="button" className={s.btn} onClick={() => setModal({ type: 'name' })}><Icon name="plus" size={16} /> مجلد جديد</button>
-            <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setModal({ type: 'upload' })}><Icon name="send" size={16} /> رفع ملفات</button>
-          </div>
+      {picked.length > 0 ? (
+        <div className={x.selBar} role="toolbar" aria-label="إجراءات العناصر المحددة">
+          <strong>المحدد: <span className={s.num}>{picked.length}</span></strong>
+          {visible.some((i) => picked.includes(i.id) && downloadable(i)) && (
+            <button type="button" className={x.selPrimary} onClick={() => download(picked)}>تنزيل</button>
+          )}
+          {picked.length === 1 && (
+            <>
+              <button type="button" onClick={() => setModal({ type: 'share', id: picked[0] })}>مشاركة</button>
+              <button type="button" onClick={() => setModal({ type: 'name', id: picked[0] })}>تسمية <kbd>F2</kbd></button>
+            </>
+          )}
+          <button type="button" onClick={() => setModal({ type: 'move', ids: picked })}>نقل <kbd>M</kbd></button>
+          <button type="button" onClick={() => setModal({ type: 'delete', ids: picked })}>حذف <kbd>Del</kbd></button>
+          <button type="button" className={x.selClose} onClick={() => setSelected([])} aria-label="إلغاء التحديد"><Icon name="x" size={16} /></button>
         </div>
-
-        <div className={x.toolbar}>
+      ) : (
+        <div className={x.toolbar} hidden={nothingYet}>
           <label className={x.search}>
             <Icon name="search" size={16} />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في كل ملفاتك" aria-label="ابحث في كل ملفاتك" />
+            <input ref={searchInput} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في كل ملفاتك" aria-label="ابحث في كل ملفاتك" />
           </label>
-          <select className={s.input} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="ترتيب حسب">
-            <option value="name">حسب الاسم</option>
-            <option value="modified">الأحدث تعديلاً</option>
-            <option value="size">الأكبر حجماً</option>
-          </select>
           <div className={x.viewSwitch} role="group" aria-label="طريقة العرض">
-            <button type="button" aria-pressed={view === 'grid'} aria-label="عرض شبكي" onClick={() => setView('grid')}><Icon name="grid" size={18} /></button>
             <button type="button" aria-pressed={view === 'list'} aria-label="عرض قائمة" onClick={() => setView('list')}><ListGlyph /></button>
+            <button type="button" aria-pressed={view === 'grid'} aria-label="عرض شبكي" onClick={() => setView('grid')}><Icon name="grid" size={16} /></button>
           </div>
         </div>
+      )}
 
-        {visible.length === 0 ? (
-          q ? (
-            <Empty icon="search" title={`لا شيء يطابق «${query.trim()}»`} action={<button type="button" className={s.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
-          ) : (
-            <Empty icon="inbox" title="هذا المجلد فارغ" hint="ارفع ملفاً أو أنشئ مجلداً لتبدأ." action={<button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setModal({ type: 'upload' })}>رفع ملفات</button>} />
-          )
-        ) : (
-          <>
-            <label className={x.all}>
-              <input type="checkbox" checked={picked.length === visible.length} onChange={() => setSelected(picked.length === visible.length ? [] : visible.map((i) => i.id))} />
-              تحديد الكل
-            </label>
-            <ul className={view === 'grid' ? x.grid : x.list}>
+      <nav aria-label="مسار المجلد" className={x.tabsNav}>
+        <ol className={x.tabs}>
+          {[{ id: ROOT, name: 'ملفاتي' }, ...(q ? [{ id: 'search', name: 'نتائج البحث' }] : pathOf(items, folderId))].map((p, index, all) => (
+            <li key={p.id}>
+              {index === all.length - 1 ? (
+                <span className={x.tabOn} aria-current="page">
+                  <bdi>{p.name}</bdi>
+                  <span className={`${x.tabCount} ${s.num}`}>{visible.length}</span>
+                </span>
+              ) : (
+                <Link to={toFolder(p.id)} go={() => { setQuery(''); openFolder(p.id); }} className={x.tab}><bdi>{p.name}</bdi></Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {visible.length === 0 ? (
+        <div className={x.sheetWrap}>{emptyListing}</div>
+      ) : view === 'list' ? (
+        <div className={x.sheetWrap}>
+          <table className={`${x.table} ${x.fileTable}`}>
+            <thead>
+              <tr>
+                <th className={x.checkCol}>
+                  <label className={x.check}><input type="checkbox" checked={picked.length === visible.length} onChange={toggleAll} aria-label="تحديد الكل" /></label>
+                </th>
+                {sortHead('name', 'الاسم')}
+                {sortHead('modified', 'آخر تعديل', x.wideCol)}
+                {sortHead('size', 'الحجم', x.sizeCol)}
+                <th scope="col" className={x.wideCol}>الوصول</th>
+              </tr>
+            </thead>
+            <tbody>
               {visible.map((i) => (
-                <li key={i.id} className={picked.includes(i.id) ? x.picked : ''}>
-                  <label className={x.check}>
-                    <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(i.id)} aria-label={`تحديد ${i.name}`} />
-                  </label>
-                  <Link {...linkFor(i)} className={x.entry}>
-                    <Tile kind={i.kind} size={view === 'grid' ? 'lg' : 'md'} />
-                    <span className={x.entryText}><strong><bdi>{i.name}</bdi></strong><small>{meta(i)}</small></span>
-                    <span className={x.when}>{gDate(i.modified)}</span>
-                    {sharedMark(i)}
-                  </Link>
-                </li>
+                <tr key={i.id} className={picked.includes(i.id) ? x.picked : ''}>
+                  <td className={x.checkCol}>{checkbox(i)}</td>
+                  <td>{nameCell(i)}</td>
+                  <td className={x.wideCol}>{gDate(i.modified)}</td>
+                  <td className={x.sizeCol}>{meta(i)}</td>
+                  <td className={x.wideCol}>{access(i)}</td>
+                </tr>
               ))}
-            </ul>
-          </>
-        )}
-
-        {picked.length > 0 && (
-          <div className={x.selBar} role="toolbar" aria-label="إجراءات العناصر المحددة">
-            <strong>المحدد: <span className={s.num}>{picked.length}</span></strong>
-            {picked.length === 1 && (
-              <>
-                <button type="button" onClick={() => setModal({ type: 'share', id: picked[0] })}><Icon name="share" size={16} /> مشاركة</button>
-                <button type="button" onClick={() => setModal({ type: 'name', id: picked[0] })}><Icon name="edit" size={16} /> إعادة تسمية</button>
-              </>
-            )}
-            <button type="button" onClick={() => setModal({ type: 'move', ids: picked })}><Icon name="arrowL" size={16} /> نقل</button>
-            <button type="button" onClick={() => setModal({ type: 'delete', ids: picked })}><Icon name="trash" size={16} /> حذف</button>
-            <button type="button" onClick={() => setSelected([])} aria-label="إلغاء التحديد"><Icon name="x" size={16} /></button>
-          </div>
-        )}
-      </section>
-    </div>
+            </tbody>
+            <tfoot>
+              <tr><td colSpan={3}>{summary}</td><td className={x.wideCol} colSpan={2} /></tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <div className={x.sheetWrap}>
+          <label className={x.all}><input type="checkbox" checked={picked.length === visible.length} onChange={toggleAll} /> تحديد الكل</label>
+          <ul className={x.grid}>
+            {visible.map((i) => (
+              <li key={i.id} className={picked.includes(i.id) ? x.picked : ''}>
+                {checkbox(i)}
+                {nameCell(i, meta(i))}
+              </li>
+            ))}
+          </ul>
+          <p className={x.foot}>{summary}</p>
+        </div>
+      )}
+      <p className={x.hints}>
+        <span><kbd>/</kbd> بحث</span> <span><kbd>N</kbd> مجلد</span> <span><kbd>U</kbd> رفع</span> <span><kbd>F2</kbd> تسمية</span> <span><kbd>M</kbd> نقل</span> <span><kbd>Del</kbd> حذف</span>
+      </p>
+    </section>
   );
 
   const fileItem = current && current.kind !== 'folder' && isAlive(items, current.id) ? current : undefined;
@@ -728,14 +956,17 @@ export default function Sahaba() {
       <section className={x.stage}>
         <Link to={toFolder(fileItem.parent)} go={() => openFolder(fileItem.parent)} className={x.back}><Icon name="arrowR" size={16} /> {fileItem.parent === ROOT ? 'ملفاتي' : items.find((i) => i.id === fileItem.parent)?.name}</Link>
         <div className={x.titleRow}><h1><bdi>{fileItem.name}</bdi></h1></div>
-        <Preview key={fileItem.id} item={fileItem} />
+        <div className={x.previewBed}><Preview key={fileItem.id} item={fileItem} /></div>
         <div className={x.controls}>
-          <button type="button" className={s.btn} disabled={at <= 0} onClick={() => go('file', siblings[at - 1].id)}><Icon name="arrowR" size={16} /> الملف السابق</button>
-          <button type="button" className={s.btn} disabled={at >= siblings.length - 1} onClick={() => go('file', siblings[at + 1].id)}>الملف التالي <Icon name="arrowL" size={16} /></button>
+          <button type="button" className={x.btn} disabled={at <= 0} onClick={() => go('file', siblings[at - 1].id)}><Icon name="arrowR" size={16} /> الملف السابق</button>
+          <button type="button" className={x.btn} disabled={at >= siblings.length - 1} onClick={() => go('file', siblings[at + 1].id)}>الملف التالي <Icon name="arrowL" size={16} /></button>
         </div>
       </section>
       <aside className={x.details}>
-        <Tile kind={fileItem.kind} size="lg" />
+        <div className={x.actions}>
+          {downloadable(fileItem) && <button type="button" className={`${x.btn} ${x.primary}`} onClick={() => download([fileItem.id])}>تنزيل</button>}
+          <button type="button" className={`${x.btn} ${downloadable(fileItem) ? '' : x.primary}`} onClick={() => setModal({ type: 'share', id: fileItem.id })}>مشاركة</button>
+        </div>
         <dl>
           <div><dt>النوع</dt><dd>{kindLabel[fileItem.kind]}</dd></div>
           <div><dt>الحجم</dt><dd><Size mb={fileItem.size} /></dd></div>
@@ -743,10 +974,11 @@ export default function Sahaba() {
           <div><dt>الرابط</dt><dd>{linkLabel[fileItem.link]}</dd></div>
           <div><dt>يصل إليه</dt><dd>{fileItem.shares.length ? fileItem.shares.map((p) => `${nameOf(p.email)} (${roleLabel[p.role]})`).join('، ') : 'أنت فقط'}</dd></div>
         </dl>
-        <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setModal({ type: 'share', id: fileItem.id })}><Icon name="share" size={16} /> مشاركة</button>
-        <button type="button" className={s.btn} onClick={() => setModal({ type: 'name', id: fileItem.id })}><Icon name="edit" size={16} /> إعادة تسمية</button>
-        <button type="button" className={s.btn} onClick={() => setModal({ type: 'move', ids: [fileItem.id] })}><Icon name="arrowL" size={16} /> نقل</button>
-        <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => setModal({ type: 'delete', ids: [fileItem.id] })}><Icon name="trash" size={16} /> حذف</button>
+        <div className={x.actions}>
+          <button type="button" className={x.btn} onClick={() => setModal({ type: 'name', id: fileItem.id })}>إعادة تسمية</button>
+          <button type="button" className={x.btn} onClick={() => setModal({ type: 'move', ids: [fileItem.id] })}>نقل</button>
+          <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => setModal({ type: 'delete', ids: [fileItem.id] })}>حذف</button>
+        </div>
       </aside>
     </div>
   );
@@ -754,70 +986,70 @@ export default function Sahaba() {
   const shared = items.filter((i) => isAlive(items, i.id) && (i.shares.length > 0 || i.link !== 'off'));
   const sharedShown = shared.filter((i) => (filter === 'all' ? true : filter === 'link' ? i.link !== 'off' : i.shares.length > 0));
   const sharedPage = (
-    <section className={x.single}>
-      <div className={x.titleRow}><h1>ما تشاركه مع غيرك</h1></div>
-      <div className={x.chips} role="group" aria-label="تصفية المشاركة">
+    <section>
+      <div className={x.titleRow}><h1>المشاركات</h1></div>
+      <div className={x.filters} role="group" aria-label="تصفية المشاركة">
         {([['all', 'الكل'], ['people', 'مع أشخاص'], ['link', 'برابط مفتوح']] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>
         ))}
       </div>
       {sharedShown.length === 0 ? (
-        <Empty
-          icon="users"
-          title="لا توجد مشاركات هنا"
-          hint="حدد ملفاً من ملفاتك ثم اختر مشاركة."
-          action={<Link to={href('files')} go={() => go('files')} className={s.btn}>فتح ملفاتي</Link>}
-        />
+        <Blank title="لا مشاركات هنا" hint="حدد ملفاً ثم اختر مشاركة" action={<Link to={href('files')} go={() => go('files')} className={x.btn}>فتح ملفاتي</Link>} />
       ) : (
-        <ul className={x.rows}>
-          {sharedShown.map((i) => (
-            <li key={i.id}>
-              <Link {...linkFor(i)} className={x.entry}>
-                <Tile kind={i.kind} />
-                <span className={x.entryText}>
-                  <strong><bdi>{i.name}</bdi></strong>
-                  <small>
-                    {i.shares.length ? arCount(i.shares.length, 'شخص واحد', 'شخصان', 'أشخاص', 'شخصاً') : 'بلا أشخاص مضافين'}، {linkLabel[i.link]}
-                  </small>
-                </span>
-              </Link>
-              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setModal({ type: 'share', id: i.id })}>إدارة الصلاحيات</button>
-            </li>
-          ))}
-        </ul>
+        <div className={x.sheetWrap}>
+          <table className={`${x.table} ${x.stack}`}>
+            <thead><tr><th scope="col">الملف</th><th scope="col">الأشخاص</th><th scope="col">الرابط</th><th scope="col">الإجراء</th></tr></thead>
+            <tbody>
+              {sharedShown.map((i) => (
+                <tr key={i.id}>
+                  <td>{nameCell(i)}</td>
+                  <td>{i.shares.length ? i.shares.map((p) => nameOf(p.email)).join('، ') : 'بلا أشخاص مضافين'}</td>
+                  <td>{linkLabel[i.link]}</td>
+                  <td><button type="button" className={x.btn} onClick={() => setModal({ type: 'share', id: i.id })}>إدارة الصلاحيات</button></td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={4}>{itemsCount(sharedShown.length)}</td></tr></tfoot>
+          </table>
+        </div>
       )}
     </section>
   );
 
-  const trashSize = trash.reduce((a, i) => a + sizeOf(items, i.id), 0);
+  const trashSize = [...new Set(trash.flatMap((i) => subtree(items, i.id)))].reduce((a, i) => a + i.size, 0);
   const trashPage = (
-    <section className={x.single}>
+    <section>
       <div className={x.titleRow}>
         <h1>سلة المحذوفات</h1>
         {trash.length > 0 && (
-          <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => setModal({ type: 'purge', ids: trash.map((i) => i.id) })}>إفراغ السلة</button>
+          <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => setModal({ type: 'purge', ids: trash.map((i) => i.id) })}>إفراغ السلة</button>
         )}
       </div>
       {trash.length === 0 ? (
-        <Empty icon="trash" title="السلة فارغة" hint="ما تحذفه من ملفاتك يظهر هنا ويمكنك استعادته." />
+        <Blank title="السلة فارغة" hint="الملفات المحذوفة تظهر هنا" />
       ) : (
-        <>
-          <p className={x.muted}>ما في السلة يشغل <Size mb={trashSize} /> من مساحتك حتى تحذفه نهائياً.</p>
-          <ul className={x.rows}>
-            {trash.map((i) => (
-              <li key={i.id}>
-                <span className={x.entry}>
-                  <Tile kind={i.kind} />
-                  <span className={x.entryText}><strong><bdi>{i.name}</bdi></strong><small>حُذف في {gDate(i.trashed ?? i.modified)}، <Size mb={sizeOf(items, i.id)} /></small></span>
-                </span>
-                <span className={x.actions}>
-                  <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => restore([i.id])}><Icon name="refresh" size={15} /> استعادة</button>
-                  <button type="button" className={`${s.btn} ${s.sm} ${s.btnDanger}`} onClick={() => setModal({ type: 'purge', ids: [i.id] })}>حذف نهائي</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className={x.sheetWrap}>
+          <table className={`${x.table} ${x.stack}`}>
+            <thead><tr><th scope="col">الاسم</th><th scope="col">المجلد الأصلي</th><th scope="col">تاريخ الحذف</th><th scope="col">الحجم</th><th scope="col">إجراءات</th></tr></thead>
+            <tbody>
+              {trash.map((i) => (
+                <tr key={i.id}>
+                  <td><span className={x.entry}><Tile kind={i.kind} /><span className={x.entryText}><bdi>{i.name}</bdi></span></span></td>
+                  <td>{pathText(i.parent)}</td>
+                  <td>{gDate(i.trashed ?? i.modified)}</td>
+                  <td><Size mb={sizeOf(items, i.id)} /></td>
+                  <td>
+                    <span className={x.actions}>
+                      <button type="button" className={x.btn} onClick={() => restore([i.id])}>استعادة</button>
+                      <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => setModal({ type: 'purge', ids: [i.id] })}>حذف نهائي</button>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={5}>{itemsCount(trash.length)}. المساحة المشغولة <Size mb={trashSize} /></td></tr></tfoot>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -826,46 +1058,49 @@ export default function Sahaba() {
     .map((kind) => ({ kind, size: items.filter((i) => i.kind === kind).reduce((a, i) => a + i.size, 0) }))
     .filter((k) => k.size > 0)
     .sort((a, b) => b.size - a.size);
-  const blocks: (Kind | null)[] = [];
-  let running = 0;
-  for (const k of byKind) {
-    running += k.size;
-    while (blocks.length < Math.min(100, Math.round((running / QUOTA) * 100))) blocks.push(k.kind);
-  }
-  while (blocks.length < 100) blocks.push(null);
   const biggest = items.filter((i) => i.kind !== 'folder' && isAlive(items, i.id)).sort((a, b) => b.size - a.size).slice(0, 4);
   const storagePage = (
-    <section className={x.single}>
-      <div className={x.titleRow}><h1>مساحتك</h1></div>
-      <p className={x.lead}>
-        استخدمت <Size mb={used} /> من <Size mb={QUOTA} />، وبقي <Size mb={Math.max(0, QUOTA - used)} />.
-      </p>
-      <div className={x.wall} role="img" aria-label={`المساحة المستخدمة ${Math.round((used / QUOTA) * 100)} بالمئة`}>
-        {blocks.map((k, i) => <i key={i} className={k ? `${x.block} ${x[k]}` : x.block} />)}
+    <section className={x.narrow}>
+      <div className={x.titleRow}>
+        <h1>المساحة</h1>
+        <button type="button" className={x.textLink} onClick={exportList} disabled={!items.length}>تصدير الكشف</button>
       </div>
-      <p className={x.muted}>كل مربع يمثل واحداً بالمئة من مساحتك.</p>
-      <ul className={x.legend}>
-        {byKind.map((k) => (
-          <li key={k.kind}>
-            <Tile kind={k.kind} size="sm" />
-            <span>{kindLabel[k.kind]}</span>
-            <Size mb={k.size} />
-          </li>
-        ))}
-      </ul>
+      <p className={x.lead}>
+        المستخدم <Size mb={used} /> من <Size mb={QUOTA} />، والمتبقي <Size mb={Math.max(0, QUOTA - used)} />
+      </p>
+      {trash.length > 0 && <p className={x.inTrash}>منها في السلة <Size mb={trashSize} /></p>}
+      {byKind.length > 0 && (
+        <div className={x.sheetWrap}>
+          <table className={x.table}>
+            <thead><tr><th scope="col">النوع</th><th scope="col">الحجم</th><th scope="col">من المستخدم</th></tr></thead>
+            <tbody>
+              {byKind.map((k) => (
+                <tr key={k.kind}>
+                  <td><span className={x.entry}><Tile kind={k.kind} /> {kindLabel[k.kind]}</span></td>
+                  <td><Size mb={k.size} /></td>
+                  <td className={s.num}>{fmt((k.size / used) * 100, 1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <h2>أكبر الملفات</h2>
-      {biggest.length === 0 ? <p className={x.muted}>لا توجد ملفات بعد.</p> : (
-        <ul className={x.rows}>
-          {biggest.map((i) => (
-            <li key={i.id}>
-              <Link {...linkFor(i)} className={x.entry}>
-                <Tile kind={i.kind} />
-                <span className={x.entryText}><strong><bdi>{i.name}</bdi></strong><small><Size mb={i.size} /></small></span>
-              </Link>
-              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => { toTrash([i.id]); show('نُقل إلى السلة'); }}>نقل إلى السلة</button>
-            </li>
-          ))}
-        </ul>
+      {biggest.length === 0 ? <p className={x.muted}>لا ملفات هنا</p> : (
+        <div className={x.sheetWrap}>
+          <table className={`${x.table} ${x.stack}`}>
+            <thead><tr><th scope="col">الاسم</th><th scope="col">الحجم</th><th scope="col">إجراء</th></tr></thead>
+            <tbody>
+              {biggest.map((i) => (
+                <tr key={i.id}>
+                  <td>{nameCell(i)}</td>
+                  <td><Size mb={i.size} /></td>
+                  <td><button type="button" className={x.btn} onClick={() => { toTrash([i.id]); show('نُقل إلى السلة'); }}>نقل إلى السلة</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -873,15 +1108,16 @@ export default function Sahaba() {
   const nameTarget = modal?.type === 'name' && modal.id ? items.find((i) => i.id === modal.id) : undefined;
   const shareTarget = modal?.type === 'share' ? items.find((i) => i.id === modal.id) : undefined;
   const nav: { id: Page; label: string; count?: number }[] = [
-    { id: 'files', label: 'ملفاتي' }, { id: 'shared', label: 'المشاركة' }, { id: 'trash', label: 'المحذوفات', count: trash.length }, { id: 'storage', label: 'المساحة' },
+    { id: 'files', label: 'ملفاتي' }, { id: 'shared', label: 'المشاركات' }, { id: 'trash', label: 'المحذوفات', count: trash.length }, { id: 'storage', label: 'المساحة' },
   ];
+  const treeCurrent = page === 'files' ? folderId : '';
 
   return (
     <div className={x.theme}>
-      <header className={x.header}>
+      <aside className={x.side}>
         <Link to={href('files')} go={() => go('files')} className={x.brand}>
-          <svg width="34" height="24" viewBox="0 0 34 24" fill="currentColor" aria-hidden="true">
-            <path d="M9 23a8 8 0 0 1-1-16 10 10 0 0 1 19 2 7 7 0 0 1-1 14z" />
+          <svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true">
+            <path d="M0 2a2 2 0 0 1 2-2h6l3 3h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2z" />
           </svg>
           سحابة
         </Link>
@@ -893,13 +1129,22 @@ export default function Sahaba() {
             </Link>
           ))}
         </nav>
-        <Link to={href('storage')} go={() => go('storage')} className={x.meter}>
-          <span><Size mb={used} /> من <Size mb={QUOTA} /></span>
-          <span className={x.meterBar}><i style={{ transform: `scaleX(${Math.min(1, used / QUOTA)})` }} /></span>
-        </Link>
-      </header>
+        <div className={x.treeCol}>
+          <button type="button" className={`${x.btn} ${x.treeToggle}`} aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}><Icon name={treeOpen ? 'chevD' : 'chevL'} size={16} /> المجلدات</button>
+          <nav className={`${x.treePanel} ${treeOpen ? x.treeShown : ''}`} aria-label="شجرة المجلدات">
+            <Link to={href('files')} go={() => go('files')} current={treeCurrent === ROOT} className={`${x.rootLink} ${treeCurrent === ROOT ? x.nodeOn : ''}`}><Tile kind="folder" /> ملفاتي</Link>
+            <Tree items={items} parent={ROOT} current={treeCurrent} href={toFolder} go={openFolder} depth={1} />
+          </nav>
+        </div>
+        <div className={x.sideEnd}>
+          <Link to={href('storage')} go={() => go('storage')} className={x.meter}>
+            <span><Size mb={used} /> من <Size mb={QUOTA} /></span>
+            <span className={x.meterBar}><i style={{ transform: `scaleX(${Math.min(1, used / QUOTA)})` }} /></span>
+          </Link>
+        </div>
+      </aside>
 
-      <main className={x.main} key={page}>
+      <main className={x.main}>
         {page === 'files' ? filesPage : page === 'file' ? filePage : page === 'shared' ? sharedPage : page === 'trash' ? trashPage : storagePage}
       </main>
 
@@ -919,12 +1164,12 @@ export default function Sahaba() {
                 {active && (
                   <button type="button" className={x.iconBtn} aria-label={paused ? 'استئناف الرفع' : 'إيقاف الرفع مؤقتاً'} onClick={() => setPaused(!paused)}><Icon name={paused ? 'refresh' : 'pause'} size={16} /></button>
                 )}
-                <button type="button" className={x.iconBtn} aria-label={active ? 'إلغاء ما لم يكتمل' : 'إغلاق'} onClick={() => setQueue([])}><Icon name="x" size={16} /></button>
+                <button type="button" className={x.iconBtn} aria-label={active ? 'إلغاء ما لم يكتمل' : 'إغلاق'} onClick={cancelQueue}><Icon name="x" size={16} /></button>
               </div>
               <ul>
                 {queue.map((u) => (
                   <li key={u.id}>
-                    <Tile kind={u.kind} size="sm" />
+                    <Tile kind={u.kind} />
                     <span className={x.uploadName}>
                       <bdi>{u.name}</bdi>
                       <span className={x.meterBar} role="progressbar" aria-label={u.name} aria-valuenow={Math.round(u.progress)} aria-valuemin={0} aria-valuemax={100}>
@@ -945,26 +1190,29 @@ export default function Sahaba() {
       {shareTarget && <ShareDialog item={shareTarget} onClose={() => setModal(null)} onChange={(c) => patch(shareTarget.id, c)} notify={show} />}
       {modal?.type === 'delete' && (
         <Dialog title="النقل إلى سلة المحذوفات" onClose={() => setModal(null)}>
-          <p>سيُنقل {itemsCount(modal.ids.length)} إلى السلة، ويمكنك استعادة ما فيها لاحقاً.</p>
-          <div className={x.dialogActions}><button type="button" className={s.btn} onClick={() => setModal(null)}>إلغاء</button> <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => toTrash(modal.ids)}>نقل إلى السلة</button></div>
+          <p>سيُنقل {itemsCount(modal.ids.length)} إلى سلة المحذوفات. يمكنك استعادة ما فيها</p>
+          <div className={x.dialogActions}><button type="button" className={x.btn} onClick={() => setModal(null)}>إلغاء</button> <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => toTrash(modal.ids)}>نقل إلى السلة</button></div>
         </Dialog>
       )}
       {modal?.type === 'purge' && (
         <Dialog title="حذف نهائي" onClose={() => setModal(null)}>
-          <p>سيُحذف {itemsCount(modal.ids.length)} نهائياً مع محتوياته، ولا يمكن استعادته.</p>
-          <div className={x.dialogActions}><button type="button" className={s.btn} onClick={() => setModal(null)}>إلغاء</button> <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => purge(modal.ids)}>حذف نهائي</button></div>
+          <p>سيُحذف {itemsCount(modal.ids.length)} نهائياً. لا يمكن التراجع</p>
+          <div className={x.dialogActions}><button type="button" className={x.btn} onClick={() => setModal(null)}>إلغاء</button> <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => purge(modal.ids)}>حذف نهائي</button></div>
         </Dialog>
       )}
       {modal?.type === 'upload' && (
         <Dialog title={`رفع إلى ${folderName}`} onClose={() => setModal(null)}>
-          <p className={x.muted}>محاكاة للرفع: يُقرأ اسم الملف وحجمه فقط ولا يغادر جهازك.</p>
-          <input ref={fileInput} type="file" multiple hidden onChange={pickFiles} />
-          <div className={x.drop}>
-            <Tile kind="folder" size="lg" />
-            <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => fileInput.current?.click()}>اختيار من جهازك</button>
-            <button type="button" className={s.btn} onClick={() => addUploads(sampleFiles)}>رفع ثلاثة ملفات تجريبية</button>
+          <p className={x.muted}>تُحفظ الملفات في هذا المتصفح</p>
+          <div
+            className={x.drop}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={dropFiles}
+          >
+            <span>اسحب الملفات إلى هنا</span>
+            <button type="button" className={`${x.btn} ${x.primary}`} onClick={() => fileInput.current?.click()}>اختيار من جهازك</button>
+            <input ref={fileInput} type="file" multiple hidden onChange={pickFiles} />
           </div>
-          <div className={x.dialogActions}><button type="button" className={s.btn} onClick={() => setModal(null)}>إلغاء</button></div>
+          <div className={x.dialogActions}><button type="button" className={x.btn} onClick={() => setModal(null)}>إلغاء</button></div>
         </Dialog>
       )}
       <Toast toast={toast} />

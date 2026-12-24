@@ -1,12 +1,11 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/700.css';
-import '@fontsource/reem-kufi/600.css';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Empty, gDate, sar, usePending } from '../gulf';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
+import '@fontsource/noto-naskh-arabic/700.css';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { arCount, gDate, sar, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Bar, Dialog, Link, s, Tag, Toast, type Tone } from '../ui';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, s, Toast, type Tone } from '../ui';
 import x from './mushtarayat.module.css';
 
 /* ───────── types ───────── */
@@ -28,40 +27,43 @@ interface Case {
   award?: { supplier: string; reason: string; date: string };
   po?: { date: string };
   grn?: { date: string; received: Record<string, number>; rejected: Record<string, number>; note: string };
-  invoice?: { no: string; date: string; qty: Record<string, number>; price: Record<string, number>; note: string };
+  invoice?: { no: string; date: string; qty: Record<string, number>; price: Record<string, number>; note: string; credit?: string };
   paid?: string;
 }
 type RoleId = 'dept' | 'proc' | 'fin' | 'ceo';
 interface Limits { proc: number; fin: number; ceo: number; }
 
 const roles: Record<RoleId, { title: string; name: string }> = {
-  dept: { title: 'مدير القسم', name: 'نورة العتيبي' },
-  proc: { title: 'مدير المشتريات', name: 'خالد الزهراني' },
-  fin: { title: 'المدير المالي', name: 'ريم القحطاني' },
-  ceo: { title: 'الرئيس التنفيذي', name: 'فيصل الشمري' },
+  dept: { title: 'مدير القسم', name: 'نورة سعد العتيبي' },
+  proc: { title: 'مدير المشتريات', name: 'خالد عوض الزهراني' },
+  fin: { title: 'المدير المالي', name: 'ريم فهد القحطاني' },
+  ceo: { title: 'الرئيس التنفيذي', name: 'أحمد سمير الحلبي' },
 };
 const roleOrder: RoleId[] = ['dept', 'proc', 'fin', 'ceo'];
 const departments = ['تقنية المعلومات', 'المرافق', 'التشغيل', 'التسويق', 'الموارد البشرية'];
 const units = ['قطعة', 'صندوق', 'متر', 'طقم', 'رخصة'];
 
-interface Supplier { id: string; name: string; city: string; phone: string; field: string; factor: number; days: number; terms: number; quality: number; onTime: number; response: number; }
-const suppliers: Supplier[] = [
+interface Supplier { id: string; name: string; city: string; phone: string; field: string; factor: number; days: number; terms: number; quality?: number; onTime?: number; response?: number; }
+const seedSuppliers: Supplier[] = [
   { id: 'rawabi', name: 'مؤسسة الروابي للتوريد', city: 'الرياض', phone: '0551204478', field: 'أثاث وتجهيزات', factor: 0.96, days: 12, terms: 30, quality: 91, onTime: 84, response: 88 },
   { id: 'sahel', name: 'شركة الساحل الشرقي للتقنية', city: 'الدمام', phone: '0509931265', field: 'أجهزة وشبكات', factor: 1.02, days: 6, terms: 45, quality: 95, onTime: 93, response: 90 },
-  { id: 'najd', name: 'بيت نجد للمستلزمات', city: 'بريدة', phone: '0533817720', field: 'مستهلكات مكتبية', factor: 0.93, days: 18, terms: 15, quality: 78, onTime: 69, response: 72 },
+  { id: 'najd', name: 'بيت نجد للمستلزمات', city: 'بريدة', phone: '', field: 'مستهلكات مكتبية', factor: 0.93, days: 18, terms: 15, quality: 78, onTime: 69, response: 72 },
   { id: 'hijaz', name: 'مجموعة درب الحجاز', city: 'جدة', phone: '0562240913', field: 'صيانة ومرافق', factor: 1.05, days: 8, terms: 60, quality: 88, onTime: 90, response: 81 },
   { id: 'jibal', name: 'توريدات جبال عسير', city: 'أبها', phone: '0548876031', field: 'معدات تشغيل', factor: 0.99, days: 14, terms: 30, quality: 84, onTime: 76, response: 94 },
 ];
-const supplierOf = (id: string) => suppliers.find((p) => p.id === id);
-const supplierName = (id: string) => supplierOf(id)?.name ?? id;
+const rs = (n: number) => sar(n, 2);
+const nameOf = (list: Supplier[], id: string) => list.find((p) => p.id === id)?.name ?? id;
+const phoneText = (p?: Supplier) => p?.phone || 'لا يوجد جوال';
+const days = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوما');
 
 /* ───────── derived helpers ───────── */
 const hash = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
-const makeQuote = (c: Case, id: string): Quote => {
-  const sp = supplierOf(id)!;
+// prices derived from the estimate, for the seed files
+const sampleQuote = (c: Case, id: string): Quote => {
+  const sp = seedSuppliers.find((p) => p.id === id);
   const prices: Record<string, number> = {};
-  for (const l of c.lines) prices[l.id] = Math.max(1, Math.round(l.est * sp.factor * (0.94 + (hash(c.id + id + l.id) % 13) / 100)));
-  return { supplier: id, prices, days: sp.days, terms: sp.terms };
+  for (const l of c.lines) prices[l.id] = Math.max(1, Math.round(l.est * (sp?.factor ?? 1) * (0.94 + (hash(c.id + id + l.id) % 13) / 100) * 2) / 2);
+  return { supplier: id, prices, days: sp?.days ?? 10, terms: sp?.terms ?? 30 };
 };
 const sumLines = (lines: Line[], price: (l: Line) => number, qty: (l: Line) => number = (l) => l.qty) => lines.reduce((a, l) => a + price(l) * qty(l), 0);
 const estimate = (c: Case) => sumLines(c.lines, (l) => l.est);
@@ -75,7 +77,11 @@ const needed = (total: number, lim: Limits): RoleId[] => roleOrder.filter((r) =>
 
 const steps = ['طلب الشراء', 'طلب عروض الأسعار', 'مقارنة العروض', 'أمر الشراء', 'استلام البضاعة', 'المطابقة الثلاثية'];
 const prefixes = ['PR', 'RFQ', 'CMP', 'PO', 'GRN', 'INV'];
-const docNo = (c: Case, i: number) => `${prefixes[i]}-${c.n}`;
+const docNo = (c: Pick<Case, 'n'>, i: number) => `${prefixes[i]}-26-${String(c.n).padStart(4, '0')}`;
+const accepted = (c: Case, id: string) => (c.grn ? (c.grn.received[id] ?? 0) - (c.grn.rejected[id] ?? 0) : 0);
+const remaining = (c: Case, l: Line) => Math.max(0, Math.round((l.qty - accepted(c, l.id)) * 100) / 100);
+const lateDays = (c: Case) => (c.rejected || c.paid || (c.grn && c.lines.every((l) => !remaining(c, l))) ? 0 : Math.max(0, daysBetween(c.need, todayIso())));
+const lateText = (n: number) => `متأخر ${arCount(n, 'يوما واحدا', 'يومين', 'أيام', 'يوما')}`;
 /** 0..5 = open step, 6 = closed. */
 const stageOf = (c: Case, lim: Limits) => {
   if (c.rejected) return 0;
@@ -86,13 +92,13 @@ const stageOf = (c: Case, lim: Limits) => {
   return c.paid ? 6 : 5;
 };
 const statusOf = (c: Case, lim: Limits): { t: Tone; label: string; who: string } => {
-  if (c.rejected) return { t: 'bad', label: 'مرفوض', who: 'أُغلق الملف' };
+  if (c.rejected) return { t: 'bad', label: 'مرفوض', who: '' };
   const st = stageOf(c, lim);
   if (st === 0) {
     const next = needed(estimate(c), lim)[c.approvals.length];
     return { t: 'warn', label: 'بانتظار الاعتماد', who: roles[next].title };
   }
-  if (st === 6) return { t: 'ok', label: 'مكتمل', who: 'معتمد للدفع' };
+  if (st === 6) return { t: 'ok', label: 'مكتمل', who: '' };
   const who = ['', 'قسم المشتريات', 'لجنة المقارنة', 'قسم المشتريات', 'أمين المستودع', 'المحاسبة'];
   return { t: 'info', label: steps[st], who: who[st] };
 };
@@ -111,51 +117,55 @@ const L = (id: string, name: string, unit: string, qty: number, est: number): Li
 function seed(): Case[] {
   const t = todayIso();
   const d = (k: number) => addDays(t, k);
-  const base = (n: number, title: string, dept: string, requester: string, age: number, lines: Line[]): Case => ({
-    id: `c${n}`, n, title, dept, requester, created: d(-age), need: d(21 - age), lines, approvals: [],
+  const base = (n: number, title: string, dept: string, requester: string, age: number, lines: Line[], no = n): Case => ({
+    id: `c${n}`, n: no, title, dept, requester, created: d(-age), need: d(21 - age), lines, approvals: [],
   });
   const approve = (c: Case, age: number, list: RoleId[]) => ({ ...c, approvals: list.map((role) => ({ role, date: d(-age) })) });
 
-  const a = base(2041, 'حواسيب محمولة لفريق التطوير', 'تقنية المعلومات', 'سلطان الدوسري', 9, [L('a1', 'حاسب محمول 14 بوصة', 'قطعة', 12, 4300), L('a2', 'شاشة 27 بوصة', 'قطعة', 12, 950), L('a3', 'حقيبة حاسب', 'قطعة', 12, 110)]);
+  const a = base(2041, 'لابتوب ThinkPad T14 (32GB) × 12، دفعة المطورين', 'تقنية المعلومات', 'سلطان ناصر الدوسري', 9, [L('a1', 'لابتوب ThinkPad T14 (32GB)', 'قطعة', 12, 4287.5), L('a2', 'شاشة 27 بوصة', 'قطعة', 12, 913), L('a3', 'حقيبة حاسب', 'قطعة', 12, 112.75)], 176);
   const aq = approve(a, 8, ['dept', 'proc', 'fin']);
   aq.rfq = { date: d(-7), due: d(-1), suppliers: ['sahel', 'jibal', 'rawabi'] };
-  aq.quotes = aq.rfq.suppliers.map((id) => makeQuote(aq, id));
+  aq.quotes = aq.rfq.suppliers.map((id) => sampleQuote(aq, id));
 
-  const b = base(2038, 'كراسي ومكاتب للدور الثالث', 'المرافق', 'هند المطيري', 24, [L('b1', 'مكتب عمل 160 سم', 'قطعة', 8, 1150), L('b2', 'كرسي دوار مريح', 'قطعة', 8, 780)]);
+  const b = base(2038, 'كراسي ومكاتب للدور الثالث', 'المرافق', 'هند محمد المطيري', 24, [L('b1', 'مكتب عمل 160 سم', 'قطعة', 8, 1137.5), L('b2', 'كرسي دوار بمسند قطني', 'قطعة', 8, 786.25)], 169);
   const bq = approve(b, 23, ['dept', 'proc']);
   bq.rfq = { date: d(-22), due: d(-18), suppliers: ['rawabi', 'najd', 'hijaz'] };
-  bq.quotes = bq.rfq.suppliers.map((id) => makeQuote(bq, id));
+  bq.quotes = bq.rfq.suppliers.map((id) => sampleQuote(bq, id));
   bq.award = { supplier: 'rawabi', reason: 'أفضل توازن بين السعر ومدة التوريد', date: d(-17) };
   bq.po = { date: d(-16) };
 
-  const e = base(2035, 'مستهلكات مكتبية للربع القادم', 'الموارد البشرية', 'عبدالله الحربي', 33, [L('e1', 'ورق طباعة A4', 'صندوق', 60, 95), L('e2', 'أحبار طابعة', 'طقم', 14, 420)]);
+  const e = base(2035, 'مستهلكات مكتبية للربع القادم', 'الموارد البشرية', 'عبدالله صالح الحربي', 33, [L('e1', 'ورق طباعة A4', 'صندوق', 60, 94.5), L('e2', 'أحبار طابعة', 'طقم', 14, 418.75)], 158);
   const eq = approve(e, 32, ['dept', 'proc']);
   eq.rfq = { date: d(-31), due: d(-28), suppliers: ['najd', 'rawabi'] };
-  eq.quotes = eq.rfq.suppliers.map((id) => makeQuote(eq, id));
+  eq.quotes = eq.rfq.suppliers.map((id) => sampleQuote(eq, id));
   eq.award = { supplier: 'najd', reason: 'أقل سعر إجمالي', date: d(-27) };
   eq.po = { date: d(-26) };
-  eq.grn = { date: d(-6), received: { e1: 60, e2: 14 }, rejected: { e1: 0, e2: 2 }, note: 'طقمان متضرران أُعيدا للمورد' };
+  eq.grn = { date: d(-6), received: { e1: 40, e2: 14 }, rejected: { e1: 0, e2: 2 }, note: 'وصل 40 صندوقا من 60. طقمان متضرران أُعيدا للمورد' };
+  // the one planted discrepancy: a unit price above the purchase order
+  const ep = eq.quotes[0].prices;
+  eq.invoice = { no: 'NJ-3318', date: d(-5), qty: { e1: 40, e2: 12 }, price: { e1: ep.e1 + 4.5, e2: ep.e2 }, note: '' };
 
-  const f = base(2044, 'تجديد رخص برنامج التصميم', 'التسويق', 'لمى السبيعي', 2, [L('f1', 'رخصة سنوية', 'رخصة', 9, 2100)]);
-  const g = base(2045, 'وحدات تكييف لغرفة الخوادم', 'التشغيل', 'ماجد العنزي', 1, [L('g1', 'وحدة تكييف دقيقة', 'قطعة', 3, 21500), L('g2', 'تمديدات وتركيب', 'متر', 40, 160)]);
+  const f = base(2044, 'تجديد رخص برنامج التصميم', 'التسويق', 'أم كلثوم بنت عبدالعزيز آل الشيخ', 2, [L('f1', 'رخصة سنوية', 'رخصة', 9, 2087.5)], 183);
+  const r = { ...base(2043, 'شاشة عرض لقاعة الاجتماعات', 'الموارد البشرية', 'لمى عادل السبيعي', 4, [L('r1', 'شاشة عرض 86 بوصة', 'قطعة', 1, 8940)], 180), rejected: 'لا يوجد بند في ميزانية Q4' };
+  const g = base(2045, 'وحدات تكييف لغرفة الخوادم', 'التشغيل', 'محمد عبدالرحمن باوزير', 1, [L('g1', 'وحدة تكييف دقيقة', 'قطعة', 3, 21840), L('g2', 'مواسير نحاس معزولة 3/8', 'متر', 40, 162.5)], 187);
 
-  const h = base(2029, 'أنظمة مراقبة للمستودع', 'التشغيل', 'تركي البقمي', 58, [L('h1', 'كاميرا داخلية', 'قطعة', 16, 640), L('h2', 'جهاز تسجيل', 'قطعة', 1, 3200)]);
+  const h = base(2029, 'أنظمة مراقبة للمستودع', 'التشغيل', 'تركي مساعد البقمي', 58, [L('h1', 'كاميرا IP داخلية 4MP', 'قطعة', 16, 637.5), L('h2', 'جهاز تسجيل 32 قناة', 'قطعة', 1, 3185)], 142);
   const hq = approve(h, 57, ['dept', 'proc']);
   hq.rfq = { date: d(-55), due: d(-50), suppliers: ['sahel', 'hijaz', 'jibal'] };
-  hq.quotes = hq.rfq.suppliers.map((id) => makeQuote(hq, id));
+  hq.quotes = hq.rfq.suppliers.map((id) => sampleQuote(hq, id));
   hq.award = { supplier: 'sahel', reason: 'أسرع توريد وأعلى تقييم جودة', date: d(-48) };
   hq.po = { date: d(-47) };
   hq.grn = { date: d(-42), received: { h1: 16, h2: 1 }, rejected: { h1: 0, h2: 0 }, note: '' };
   hq.invoice = { no: 'SE-7719', date: d(-40), qty: { h1: 16, h2: 1 }, price: { ...hq.quotes[0].prices }, note: '' };
   hq.paid = d(-36);
 
-  return [g, f, aq, bq, eq, hq];
+  return [g, f, r, aq, bq, eq, hq];
 }
 
 /* ───────── shared pieces ───────── */
 const pages = ['requests', 'new', 'case', 'suppliers', 'limits'] as const;
 type Page = (typeof pages)[number];
-const titles: Record<Page, string> = { requests: 'ملفات الشراء', new: 'طلب شراء جديد', case: 'ملف شراء', suppliers: 'الموردون', limits: 'حدود الاعتماد' };
+const titles: Record<Page, string> = { requests: 'طلبات الشراء', new: 'طلب شراء جديد', case: 'ملف شراء', suppliers: 'الموردون', limits: 'حدود الاعتماد' };
 const nav: { id: Page; label: string; icon: IconName }[] = [
   { id: 'requests', label: 'الملفات', icon: 'inbox' },
   { id: 'new', label: 'طلب جديد', icon: 'plus' },
@@ -165,8 +175,6 @@ const nav: { id: Page; label: string; icon: IconName }[] = [
 type Update = (id: string, fn: (c: Case) => Case) => void;
 type Show = (text: string, tone?: 'ok' | 'err') => void;
 
-// Arabic number agreement: 3-10 take the plural, 11-99 the accusative singular.
-const dayWord = (n: number) => (n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : n % 100 >= 11 ? 'يوما' : 'يوم');
 
 // Text inputs keep Latin digits; typed Arabic digits are converted.
 const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/٫/g, '.');
@@ -177,16 +185,7 @@ const typedDate = (v: string) => {
 };
 const isDate = (v: string) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 
-function MiniChain({ stage, dead }: { stage: number; dead: boolean }) {
-  return (
-    <span className={x.mini} role="img" aria-label={dead ? 'السلسلة متوقفة بسبب الرفض' : `اكتملت ${stage} من 6 مستندات`}>
-      {steps.map((st, i) => (
-        <i key={st} data-s={dead && i === 0 ? 'bad' : i < stage ? 'done' : i === stage ? 'now' : 'todo'} />
-      ))}
-    </span>
-  );
-}
-
+/** Vertical index of the file's documents; a horizontal strip on narrow screens. */
 function Chain({ c, stage, view, onView }: { c: Case; stage: number; view: number; onView: (i: number) => void }) {
   const box = useRef<HTMLElement>(null);
   // Center the current step on narrow screens without scrolling the page vertically.
@@ -199,17 +198,17 @@ function Chain({ c, stage, view, onView }: { c: Case; stage: number; view: numbe
     nav.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2) });
   }, [c.id, stage]);
   return (
-    <nav ref={box} className={x.chain} aria-label="سلسلة المستندات">
+    <nav ref={box} className={x.index} aria-label="سلسلة المستندات">
       <ol>
         {steps.map((st, i) => {
           const state = c.rejected && i === 0 ? 'bad' : i < stage ? 'done' : i === stage ? 'now' : 'todo';
           const word = { bad: 'مرفوض', done: 'مكتمل', now: 'الحالي', todo: 'لم يبدأ' }[state];
           return (
             <li key={st} data-s={state}>
-              <button type="button" className={x.doc} disabled={state === 'todo'} aria-current={view === i ? 'step' : undefined} onClick={() => onView(i)}>
-                <span className={`${s.num} ${x.docNo}`}>{docNo(c, i)}</span>
-                <strong>{st}</strong>
-                <em>{state === 'done' && <Icon name="check" size={13} />}{state === 'bad' && <Icon name="x" size={13} />}{word}</em>
+              <button type="button" disabled={state === 'todo'} aria-current={view === i ? 'step' : undefined} onClick={() => onView(i)}>
+                <span className={s.num}>{docNo(c, i)}</span>
+                <span>{st}</span>
+                <small>{word}</small>
               </button>
             </li>
           );
@@ -219,11 +218,74 @@ function Chain({ c, stage, view, onView }: { c: Case; stage: number; view: numbe
   );
 }
 
+function Status({ t, children }: { t: Tone; children: ReactNode }) {
+  return <span className={x.st} data-t={t}>{children}</span>;
+}
+
+function Blank({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <p>{title}</p>
+      {children}
+    </div>
+  );
+}
+
+/** A printable sheet with the company letterhead. */
+function Paper({ title, no, date, prev, children }: { title: string; no: string; date?: string; prev?: string; children: ReactNode }) {
+  return (
+    <article className={x.paper} aria-label={title}>
+      <header className={x.letterhead}>
+        <strong>شركة ركن المدار للمقاولات</strong>
+        <h2>{title}</h2>
+        <dl>
+          <div><dt>الرقم</dt><dd className={s.num}>{no}</dd></div>
+          <div><dt>التاريخ</dt><dd>{date ? gDate(date) : 'لم يصدر'}</dd></div>
+          {prev && <div><dt>بناء على</dt><dd className={s.num}>{prev}</dd></div>}
+        </dl>
+      </header>
+      {children}
+    </article>
+  );
+}
+
+const paperOf = (c: Case, i: number) => ({
+  title: steps[i],
+  no: docNo(c, i),
+  date: [c.created, c.rfq?.date, c.award?.date, c.po?.date, c.grn?.date, c.invoice?.date][i],
+  prev: i ? docNo(c, i - 1) : undefined,
+});
+
+/** Signature strip: one ruled box per role the amount requires. */
+function Signers({ chain, approvals, rejected }: { chain: RoleId[]; approvals: Case['approvals']; rejected?: boolean }) {
+  return (
+    <ol className={x.signs} aria-label="تواقيع الاعتماد">
+      {chain.map((r, i) => {
+        const done = approvals.find((a) => a.role === r);
+        const refused = !done && rejected && i === approvals.length;
+        return (
+          <li key={r}>
+            <strong>{roles[r].title}</strong>
+            <span>{roles[r].name}</span>
+            <span className={x.signArea}>
+              {done && <em className={x.seal}>اعتُمد</em>}
+              {refused && <em className={x.seal} data-bad="true">رُفض</em>}
+            </span>
+            <small>التاريخ: {done ? gDate(done.date) : ''}</small>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function NotFound({ what, href, go }: { what: string; href: string; go: () => void }) {
   return (
-    <div className={x.sheet}>
+    <div className={x.plainPage}>
       <h1>{what} غير موجود</h1>
-      <Empty icon="search" title="لا يوجد سجل بهذا الرقم" hint="ربما أُعيدت البيانات أو تغيّر الرابط." action={<Link to={href} go={go} className={s.btnPrimary}>العودة إلى القائمة</Link>} />
+      <Blank title="لا يوجد سجل بهذا الرقم. ربما أُعيدت البيانات أو تغيّر الرابط.">
+        <Link to={href} go={go} className={x.btnPrimary}>العودة إلى القائمة</Link>
+      </Blank>
     </div>
   );
 }
@@ -236,7 +298,7 @@ function Requests({ cases, limits, href, go }: { cases: Case[]; limits: Limits; 
     const st = stageOf(c, limits);
     const okFilter =
       filter === 'all' || (filter === 'open' && st < 6 && !c.rejected) || (filter === 'approval' && st === 0 && !c.rejected) || (filter === 'done' && (st === 6 || !!c.rejected));
-    return okFilter && `${c.title} ${c.dept} ${c.requester} ${docNo(c, 0)}`.toLowerCase().includes(q.trim().toLowerCase());
+    return okFilter && `${c.title} ${c.dept} ${c.requester} ${prefixes.map((_, i) => docNo(c, i)).join(' ')} ${c.invoice?.no ?? ''}`.toLowerCase().includes(q.trim().toLowerCase());
   });
   const committed = cases.filter((c) => c.po && !c.paid).reduce((a, c) => a + orderValue(c), 0);
   const waiting = cases.filter((c) => !c.rejected && stageOf(c, limits) === 0).length;
@@ -246,49 +308,55 @@ function Requests({ cases, limits, href, go }: { cases: Case[]; limits: Limits; 
         <div>
           <h1>ملفات الشراء</h1>
           <p>
-            {waiting ? <>يوجد <b className={s.num}>{waiting}</b> من الملفات ينتظر الاعتماد، </> : 'لا توجد طلبات تنتظر الاعتماد، '}
-            وقيمة أوامر الشراء المفتوحة <b>{sar(committed)}</b>
+            بانتظار الاعتماد: <b className={s.num}>{waiting}</b>
           </p>
         </div>
-        <Link to={href('new')} go={() => go('new')} className={s.btnPrimary}><Icon name="plus" /> طلب شراء جديد</Link>
+        <Link to={href('new')} go={() => go('new')} className={x.btnPrimary}>طلب شراء جديد</Link>
       </header>
       <div className={x.tools}>
-        <div className={s.segmented} role="group" aria-label="تصفية الملفات">
+        <div className={x.tabs} role="group" aria-label="تصفية الملفات">
           {([['open', 'المفتوحة'], ['approval', 'تنتظر الاعتماد'], ['done', 'المغلقة'], ['all', 'الكل']] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>
           ))}
         </div>
         <label className={x.search}>
           <Icon name="search" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالعنوان أو القسم أو الرقم" aria-label="بحث في الملفات" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="عنوان، قسم، رقم PR أو PO أو GRN" aria-label="بحث في الطلبات" />
         </label>
       </div>
       {list.length === 0 ? (
-        <div className={x.sheet}>
-          <Empty
-            icon="doc"
-            title="لا توجد ملفات مطابقة"
-            hint={q ? 'جرّب كلمة أخرى.' : 'غيّر التصفية أو أنشئ طلبا جديدا.'}
-            action={
-              <button type="button" className={s.btn} onClick={() => { setQ(''); setFilter('all'); }}>مسح البحث والتصفية</button>
-            }
-          />
-        </div>
+        <Blank title={cases.length ? 'لا توجد طلبات مطابقة' : 'لا توجد طلبات. أنشئ أول طلب شراء.'}>
+          {!cases.length
+            ? <Link to={href('new')} go={() => go('new')} className={x.btnPrimary}>أنشئ طلب شراء</Link>
+            : <button type="button" className={x.btn} onClick={() => { setQ(''); setFilter('all'); }}>مسح البحث والتصفية</button>}
+        </Blank>
       ) : (
-        <ul className={x.cases}>
-          {list.map((c) => {
-            const st = statusOf(c, limits);
-            return (
-              <li key={c.id}>
-                <Link to={href('case', c.id)} go={() => go('case', c.id)} className={x.caseRow}>
-                  <span className={x.caseMain}><strong>{c.title}</strong><small><span className={s.num}>{docNo(c, 0)}</span> {c.dept}، {c.requester}</small></span>
-                  <span className={x.caseChain}><MiniChain stage={stageOf(c, limits)} dead={!!c.rejected} /><small>عند: {st.who}</small></span>
-                  <span className={x.caseEnd}><strong className={x.money}>{sar(orderValue(c))}</strong><Tag t={st.t}>{st.label}</Tag></span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className={x.scroll}>
+          <table className={`${x.table} ${x.register}`}>
+            <thead>
+              <tr><th>الرقم</th><th>الموضوع</th><th>القسم</th><th>عند</th><th>مطلوب قبل</th><th className={x.money}>المبلغ قبل الضريبة</th><th>الحالة</th></tr>
+            </thead>
+            <tbody>
+              {list.map((c) => {
+                const st = statusOf(c, limits);
+                return (
+                  <tr key={c.id}>
+                    <td className={s.num}>{docNo(c, 0)}</td>
+                    <td><Link to={href('case', c.id)} go={() => go('case', c.id)}>{c.title}</Link></td>
+                    <td>{c.dept}</td>
+                    <td>{st.who}</td>
+                    <td data-late={lateDays(c) > 0}>{gDate(c.need)}{lateDays(c) > 0 && <small className={x.late}>{lateText(lateDays(c))}</small>}</td>
+                    <td className={x.money}>{rs(orderValue(c))}</td>
+                    <td><Status t={st.t}>{st.label}</Status></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr><th colSpan={5} scope="row">إجمالي الأوامر المفتوحة قبل الضريبة</th><td className={x.money}>{rs(committed)}</td><td /></tr>
+            </tfoot>
+          </table>
+        </div>
       )}
     </>
   );
@@ -313,7 +381,7 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
     title: title.trim().length < 4 ? 'اكتب عنوانا من 4 أحرف على الأقل' : '',
     requester: requester.trim() ? '' : 'اكتب اسم مقدم الطلب',
     need: isDate(need) && daysBetween(todayIso(), need) >= 0 ? '' : 'اختر تاريخا من اليوم فصاعدا',
-    lines: lines.some(badLine) ? 'أكمل اسم كل بند وكمية وسعر تقديري أكبر من صفر' : '',
+    lines: lines.some(badLine) ? 'أكمل لكل بند اسمه وكميته وسعره التقديري، والقيم أكبر من صفر' : '',
   };
   const patch = (id: string, k: keyof Draft, v: string) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)));
   const submit = (e: FormEvent) => {
@@ -321,19 +389,19 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
     setTried(true);
     if (Object.values(errors).some(Boolean)) return;
     run(() => {
-      const n = Math.max(...cases.map((c) => c.n), 2000) + 1;
+      const n = Math.max(0, ...cases.map((c) => c.n)) + 1;
       onCreate({
-        id: `c${n}`, n, title: title.trim(), dept, requester: requester.trim(), created: todayIso(), need, approvals: [],
+        id: `c${uid()}`, n, title: title.trim(), dept, requester: requester.trim(), created: todayIso(), need, approvals: [],
         lines: lines.map((l) => ({ id: l.id, name: l.name.trim(), unit: l.unit, qty: Number(l.qty), est: Number(l.est) })),
       });
     });
   };
   const err = (m: string) => tried && m && <small className={x.error} role="alert">{m}</small>;
+  const nextNo = Math.max(0, ...cases.map((c) => c.n)) + 1;
   return (
-    <>
-      <header className={x.head}><div><h1>طلب شراء جديد</h1><p>هذا أول مستند في السلسلة. تتحدد جهات الاعتماد تلقائيا حسب المبلغ.</p></div></header>
-      <div className={x.split}>
-        <form className={x.sheet} onSubmit={submit} noValidate>
+    <div className={x.sheetLayout}>
+      <form id="new-request" className={x.paperForm} onSubmit={submit} noValidate>
+        <Paper title="طلب شراء" no={docNo({ n: nextNo }, 0)} date={todayIso()}>
           <div className={s.formGrid}>
             <label className={s.field}>
               <span>عنوان الطلب</span>
@@ -355,7 +423,6 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
               {err(errors.need)}
             </label>
           </div>
-          <h2>البنود</h2>
           <ul className={x.drafts}>
             {lines.map((l, i) => (
               <li key={l.id}>
@@ -369,11 +436,11 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
                 </label>
                 <label className={s.field}>
                   <span>الكمية</span>
-                  <input className={s.input} type="text" inputMode="numeric" value={l.qty} onChange={(e) => patch(l.id, 'qty', typedNumber(e.target.value))} />
+                  <input className={`${s.input} ${x.date}`} type="text" inputMode="numeric" value={l.qty} onChange={(e) => patch(l.id, 'qty', typedNumber(e.target.value))} />
                 </label>
                 <label className={s.field}>
                   <span>سعر تقديري للوحدة</span>
-                  <input className={s.input} type="text" inputMode="decimal" value={l.est} onChange={(e) => patch(l.id, 'est', typedNumber(e.target.value))} />
+                  <input className={`${s.input} ${x.date}`} type="text" inputMode="decimal" value={l.est} onChange={(e) => patch(l.id, 'est', typedNumber(e.target.value))} />
                 </label>
                 <button type="button" className={x.iconBtn} aria-label={`حذف البند ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((o) => o.id !== l.id))}>
                   <Icon name="trash" />
@@ -381,31 +448,24 @@ function NewRequest({ cases, limits, onCreate }: { cases: Case[]; limits: Limits
               </li>
             ))}
           </ul>
+          <dl className={x.totals} aria-live="polite">
+            <div><dt>الإجمالي التقديري قبل الضريبة</dt><dd>{rs(total)}</dd></div>
+          </dl>
           {err(errors.lines)}
-          <div className={s.spread}>
-            <button type="button" className={s.btn} onClick={() => setLines((ls) => [...ls, blankLine()])}><Icon name="plus" /> إضافة بند</button>
-            <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'جار الإرسال…' : 'إرسال للاعتماد'}</button>
-          </div>
-        </form>
-        <aside className={x.sheet} aria-live="polite">
-          <h2>من سيعتمد؟</h2>
-          <p className={x.big}>{sar(total)}</p>
-          <ol className={x.signers}>
-            {roleOrder.map((r) => (
-              <li key={r} data-on={chain.includes(r)}>
-                <span><strong>{roles[r].title}</strong><small>{r === 'dept' ? 'لكل الطلبات' : `للمبالغ الأعلى من ${sar(limits[r])}`}</small></span>
-                <em>{chain.includes(r) ? 'مطلوب' : 'غير مطلوب'}</em>
-              </li>
-            ))}
-          </ol>
-        </aside>
+          <Signers chain={chain} approvals={[]} />
+        </Paper>
+      </form>
+      <div className={x.controls}>
+        <button type="submit" form="new-request" className={x.btnPrimary} disabled={pending}>{pending ? 'جارٍ الإرسال…' : 'أرسل للاعتماد'}</button>
+        <button type="button" className={x.btn} onClick={() => setLines((ls) => [...ls, blankLine()])}>أضف بندا</button>
+        {(['proc', 'fin', 'ceo'] as const).map((r) => <p key={r} className={x.hint}>{roles[r].title} يوقّع إذا زاد المبلغ على {rs(limits[r])}</p>)}
       </div>
-    </>
+    </div>
   );
 }
 
 /* ───────── case stages ───────── */
-interface StageProps { c: Case; limits: Limits; live: boolean; update: Update; show: Show; }
+interface StageProps { c: Case; limits: Limits; live: boolean; update: Update; show: Show; suppliers: Supplier[]; addSupplierHref: string; }
 
 function RequestDoc({ c, limits, live, update, show }: StageProps) {
   const [reject, setReject] = useState(false);
@@ -416,45 +476,39 @@ function RequestDoc({ c, limits, live, update, show }: StageProps) {
   const next = chain[c.approvals.length];
   return (
     <>
-      <div className={x.scroll}>
-        <table className={s.table}>
-          <thead><tr><th>البند</th><th>الكمية</th><th>سعر تقديري</th><th>الإجمالي</th></tr></thead>
-          <tbody>
-            {c.lines.map((l) => (
-              <tr key={l.id}><td>{l.name}</td><td><span className={s.num}>{l.qty}</span> {l.unit}</td><td>{sar(l.est)}</td><td>{sar(l.est * l.qty)}</td></tr>
-            ))}
-          </tbody>
-          <tfoot><tr><td colSpan={3}>التقدير قبل الضريبة</td><td>{sar(total)}</td></tr></tfoot>
-        </table>
-      </div>
-      <h3>تواقيع الاعتماد</h3>
-      <ol className={x.signers}>
-        {chain.map((r, i) => {
-          const done = c.approvals[i];
-          return (
-            <li key={r} data-on={!!done || i === c.approvals.length}>
-              <span><strong>{roles[r].title}</strong><small>{roles[r].name}</small></span>
-              <em>{done ? `اعتمد في ${gDate(done.date)}` : c.rejected && i === c.approvals.length ? 'رفض' : i === c.approvals.length ? 'بانتظاره' : 'لاحقا'}</em>
-            </li>
-          );
-        })}
-      </ol>
-      {c.rejected && <p className={x.alert}>سبب الرفض: {c.rejected}</p>}
-      {live && !c.rejected && next && (
-        <div className={x.actions}>
-          <button type="button" className={s.btnPrimary} disabled={pending} onClick={() => run(() => { update(c.id, (o) => ({ ...o, approvals: [...o.approvals, { role: next, date: todayIso() }] })); show(`تم الاعتماد باسم ${roles[next].name}`); }, 500)}>
-            <Icon name="check" /> {pending ? 'جار الاعتماد…' : `اعتماد بصفة ${roles[next].title}`}
-          </button>
-          <button type="button" className={s.btnDanger} onClick={() => setReject(true)}>رفض الطلب</button>
+      <Paper {...paperOf(c, 0)}>
+        <p>القسم: {c.dept}. مقدم الطلب: {c.requester}. مطلوب قبل {gDate(c.need)}.</p>
+        <div className={x.scroll}>
+          <table className={x.table}>
+            <thead><tr><th>البند</th><th className={x.money}>الكمية</th><th className={x.money}>سعر تقديري</th><th className={x.money}>الإجمالي</th></tr></thead>
+            <tbody>
+              {c.lines.map((l) => (
+                <tr key={l.id}><td>{l.name}</td><td className={x.money}><span className={s.num}>{l.qty}</span> {l.unit}</td><td className={x.money}>{rs(l.est)}</td><td className={x.money}>{rs(l.est * l.qty)}</td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th scope="row" colSpan={3}>التقدير قبل الضريبة</th><td className={x.money}>{rs(total)}</td></tr></tfoot>
+          </table>
         </div>
-      )}
+        {c.rejected && <p className={x.alert}>سبب الرفض: {c.rejected}</p>}
+        <Signers chain={chain} approvals={c.approvals} rejected={!!c.rejected} />
+      </Paper>
+      <div className={x.controls}>
+        {live && !c.rejected && next && (
+          <>
+            <button type="button" className={x.btnPrimary} disabled={pending} onClick={() => run(() => { update(c.id, (o) => ({ ...o, approvals: [...o.approvals, { role: next, date: todayIso() }] })); show(`تم الاعتماد باسم ${roles[next].name}`); }, 500)}>
+              {pending ? 'جارٍ الاعتماد…' : `اعتمد بصفة ${roles[next].title}`}
+            </button>
+            <button type="button" className={x.btnDanger} onClick={() => setReject(true)}>ارفض الطلب</button>
+          </>
+        )}
+      </div>
       {reject && (
         <Dialog title="رفض طلب الشراء" onClose={() => setReject(false)}>
           <label className={s.field}><span>سبب الرفض</span><textarea className={s.input} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           {!reason.trim() && <small className={x.hint}>السبب مطلوب ليظهر لمقدم الطلب.</small>}
           <div className={x.actions}>
-            <button type="button" className={s.btnDanger} disabled={!reason.trim()} onClick={() => { update(c.id, (o) => ({ ...o, rejected: reason.trim() })); setReject(false); show('رُفض الطلب وأُغلق الملف'); }}>تأكيد الرفض</button>
-            <button type="button" className={s.btn} onClick={() => setReject(false)}>تراجع</button>
+            <button type="button" className={x.btnDanger} disabled={!reason.trim()} onClick={() => { update(c.id, (o) => ({ ...o, rejected: reason.trim() })); setReject(false); show('رُفض الطلب وأُغلق الملف'); }}>ارفض الطلب</button>
+            <button type="button" className={x.btn} onClick={() => setReject(false)}>تراجع</button>
           </div>
         </Dialog>
       )}
@@ -462,45 +516,69 @@ function RequestDoc({ c, limits, live, update, show }: StageProps) {
   );
 }
 
-function RfqDoc({ c, limits, live, update, show }: StageProps) {
+function RfqDoc({ c, limits, live, update, show, suppliers, addSupplierHref }: StageProps) {
   const minCount = estimate(c) > limits.proc ? 3 : 2;
+  const minWords = minCount === 2 ? 'موردين اثنين' : '3 موردين';
   const [picked, setPicked] = useState<string[]>([]);
   const [due, setDue] = useState(() => addDays(todayIso(), 5));
   const [pending, run] = usePending();
+  const items = (
+    <div className={x.scroll}>
+      <table className={x.table}>
+        <thead><tr><th>البند المطلوب تسعيره</th><th className={x.money}>الكمية</th></tr></thead>
+        <tbody>{c.lines.map((l) => <tr key={l.id}><td>{l.name}</td><td className={x.money}><span className={s.num}>{l.qty}</span> {l.unit}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+  const invited = (ids: string[]) => (
+    <>
+      <h3>الموردون المدعوون</h3>
+      {ids.length ? <ul className={x.plain}>{ids.map((id) => <li key={id}>{nameOf(suppliers, id)}</li>)}</ul> : <p className={x.hint}>لم يُحدد مورد بعد</p>}
+    </>
+  );
   if (!live && c.rfq) {
     return (
       <>
-        <p>أُرسل الطلب في {gDate(c.rfq.date)}، وآخر موعد للعروض {gDate(c.rfq.due)}.</p>
-        <ul className={x.plain}>{c.rfq.suppliers.map((id) => <li key={id}><Icon name="send" /> {supplierName(id)}</li>)}</ul>
+        <Paper {...paperOf(c, 1)}>
+          <p>آخر موعد للعروض {gDate(c.rfq.due)}.</p>
+          {items}
+          {invited(c.rfq.suppliers)}
+        </Paper>
+        <div className={x.controls} />
       </>
     );
   }
   const dueOk = isDate(due) && daysBetween(todayIso(), due) >= 1;
   const send = () =>
     run(() => {
-      update(c.id, (o) => ({ ...o, rfq: { date: todayIso(), due, suppliers: picked }, quotes: picked.map((id) => makeQuote(o, id)) }));
-      show('أُرسل الطلب ووصلت العروض التجريبية');
+      update(c.id, (o) => ({ ...o, rfq: { date: todayIso(), due, suppliers: picked }, quotes: undefined }));
+      show('أُرسل طلب العروض');
     }, 900);
   return (
     <>
-      <p className={x.hint}>هذا المبلغ يتطلب <b className={s.num}>{minCount}</b> موردين على الأقل.</p>
-      <fieldset className={x.picks}>
-        <legend>اختر الموردين</legend>
-        {suppliers.map((p) => (
-          <label key={p.id}>
-            <input type="checkbox" checked={picked.includes(p.id)} onChange={(e) => setPicked((v) => (e.target.checked ? [...v, p.id] : v.filter((o) => o !== p.id)))} />
-            <span><strong>{p.name}</strong><small>{p.field}، {p.city}. التزام بالمواعيد <span className={s.num}>{p.onTime}%</span></small></span>
-          </label>
-        ))}
-      </fieldset>
-      <label className={`${s.field} ${x.narrow}`}>
-        <span>آخر موعد للرد</span>
-        <input className={`${s.input} ${x.date}`} type="text" inputMode="numeric" dir="ltr" placeholder="YYYY-MM-DD" value={due} onChange={(e) => setDue(typedDate(e.target.value))} />
-        {!dueOk && <small className={x.error}>اختر موعدا بعد اليوم</small>}
-      </label>
-      <div className={x.actions}>
-        <button type="button" className={s.btnPrimary} disabled={pending || picked.length < minCount || !dueOk} onClick={send}>
-          <Icon name="send" /> {pending ? 'جار الإرسال…' : 'إرسال طلب العروض'}
+      <Paper {...paperOf(c, 1)}>
+        {items}
+        {invited(picked)}
+      </Paper>
+      <div className={x.controls}>
+        <p className={x.hint}>هذا المبلغ يتطلب <b>{minWords}</b> على الأقل.</p>
+        <fieldset className={x.picks}>
+          <legend>اختر الموردين</legend>
+          {suppliers.map((p) => (
+            <label key={p.id}>
+              <input type="checkbox" checked={picked.includes(p.id)} onChange={(e) => setPicked((v) => (e.target.checked ? [...v, p.id] : v.filter((o) => o !== p.id)))} />
+              <span><strong>{p.name}</strong><small>{p.field}، {p.city}. {p.onTime === undefined ? 'لا يوجد تقييم' : <>التزام بالمواعيد <span className={s.num}>{p.onTime}%</span></>}</small></span>
+            </label>
+          ))}
+        </fieldset>
+        {suppliers.length < minCount && <a href={addSupplierHref}>أضف موردا لتكمل {minWords}</a>}
+        <label className={s.field}>
+          <span>آخر موعد للرد</span>
+          <input className={`${s.input} ${x.date}`} type="text" inputMode="numeric" dir="ltr" placeholder="YYYY-MM-DD" value={due} onChange={(e) => setDue(typedDate(e.target.value))} />
+          {!dueOk && <small className={x.error}>اختر موعدا بعد اليوم</small>}
+        </label>
+        <button type="button" className={x.btnPrimary} disabled={pending || picked.length < minCount || !dueOk} onClick={send}>
+          {pending ? 'جارٍ الإرسال…' : 'أرسل طلب العروض'}
         </button>
         <span className={x.hint}>اخترت <span className={s.num}>{picked.length}</span> من <span className={s.num}>{minCount}</span> المطلوبة</span>
       </div>
@@ -508,7 +586,60 @@ function RfqDoc({ c, limits, live, update, show }: StageProps) {
   );
 }
 
-function CompareDoc({ c, live, update, show }: StageProps) {
+function QuoteEntry({ c, suppliers, onSave }: { c: Case; suppliers: Supplier[]; onSave: (q: Quote[]) => void }) {
+  const ids = c.rfq?.suppliers ?? [];
+  const [v, setV] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const q of c.quotes ?? []) {
+      for (const l of c.lines) out[`${q.supplier}:${l.id}`] = String(q.prices[l.id]);
+      out[`${q.supplier}:days`] = String(q.days);
+      out[`${q.supplier}:terms`] = String(q.terms);
+    }
+    return out;
+  });
+  const [tried, setTried] = useState(false);
+  const valid = (key: string) => (key.endsWith(':terms') ? v[key] !== undefined && v[key] !== '' && Number(v[key]) >= 0 : Number(v[key]) > 0);
+  const keys = ids.flatMap((id) => [...c.lines.map((l) => `${id}:${l.id}`), `${id}:days`, `${id}:terms`]);
+  const bad = keys.some((k) => !valid(k));
+  const input = (key: string, label: string) => (
+    <label className={s.field} key={key}>
+      <span>{label}</span>
+      <input className={s.input} type="text" inputMode="decimal" value={v[key] ?? ''} aria-invalid={tried && !valid(key)} onChange={(e) => setV((o) => ({ ...o, [key]: typedNumber(e.target.value) }))} />
+    </label>
+  );
+  return (
+    <>
+      <Paper {...paperOf(c, 2)}>
+        <form
+          id="quote-entry"
+          className={x.entry}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTried(true);
+            if (bad) return;
+            onSave(ids.map((id) => ({ supplier: id, prices: Object.fromEntries(c.lines.map((l) => [l.id, Number(v[`${id}:${l.id}`])])), days: Number(v[`${id}:days`]), terms: Number(v[`${id}:terms`]) })));
+          }}
+        >
+          {ids.map((id) => (
+            <fieldset key={id} className={x.quote}>
+              <legend>{nameOf(suppliers, id)}</legend>
+              {c.lines.map((l) => input(`${id}:${l.id}`, `سعر الوحدة قبل الضريبة: ${l.name} (${l.qty} ${l.unit})`))}
+              {input(`${id}:days`, 'مدة التوريد (يوم)')}
+              {input(`${id}:terms`, 'مهلة السداد (يوم، 0 = نقدا)')}
+            </fieldset>
+          ))}
+        </form>
+      </Paper>
+      <div className={x.controls}>
+        <button type="submit" form="quote-entry" className={x.btnPrimary}>سجّل العروض</button>
+        {tried && bad && <p className={x.error} role="alert">أكمل سعر كل بند ومدة التوريد ومهلة السداد لكل مورد</p>}
+      </div>
+    </>
+  );
+}
+
+function CompareDoc({ c, live, update, show, suppliers }: StageProps) {
   const [choice, setChoice] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const quotes = c.quotes ?? [];
@@ -517,143 +648,188 @@ function CompareDoc({ c, live, update, show }: StageProps) {
   const fast = Math.min(...quotes.map((q) => q.days));
   const chosen = quotes.find((q) => q.supplier === choice);
   const isLowest = chosen && quoteTotal(c, chosen) === low;
+  const [editing, setEditing] = useState(false);
   const award = () => {
     if (!chosen || (!isLowest && reason.trim().length < 8)) return;
     update(c.id, (o) => ({ ...o, award: { supplier: chosen.supplier, reason: reason.trim() || 'أقل سعر إجمالي', date: todayIso() } }));
     setChoice(null);
-    show('تمت الترسية. الخطوة التالية: أمر الشراء');
+    show('تمت الترسية');
   };
+  if (live && c.rfq && (!quotes.length || editing)) {
+    return <QuoteEntry c={c} suppliers={suppliers} onSave={(list) => { update(c.id, (o) => ({ ...o, quotes: list })); setEditing(false); setChoice(null); show('حُفظت العروض'); }} />;
+  }
+  if (!quotes.length) {
+    return (
+      <>
+        <Paper {...paperOf(c, 2)}><Blank title="لم تُسجّل عروض بعد" /></Paper>
+        <div className={x.controls} />
+      </>
+    );
+  }
   return (
     <>
-      <p className={x.hint}>أقل سعر في كل صف مميز باللون الذهبي وعلامة «الأقل».</p>
-      <div className={x.scroll}>
-        <table className={x.matrix}>
-          <thead>
-            <tr>
-              <th scope="col">البند</th>
-              {quotes.map((q) => (
-                <th scope="col" key={q.supplier} data-win={c.award?.supplier === q.supplier}>
-                  {supplierName(q.supplier)}
-                  {c.award?.supplier === q.supplier && <small><Icon name="award" size={13} /> الفائز</small>}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {c.lines.map((l) => {
-              const best = Math.min(...quotes.map((q) => q.prices[l.id]));
-              return (
-                <tr key={l.id}>
-                  <th scope="row">{l.name}<small><span className={s.num}>{l.qty}</span> {l.unit}</small></th>
-                  {quotes.map((q) => (
-                    <td key={q.supplier} data-best={q.prices[l.id] === best}>{sar(q.prices[l.id])}{q.prices[l.id] === best && <small>الأقل</small>}</td>
-                  ))}
-                </tr>
-              );
-            })}
-            <tr>
-              <th scope="row">مدة التوريد</th>
-              {quotes.map((q) => <td key={q.supplier} data-best={q.days === fast}><span className={s.num}>{q.days}</span> {dayWord(q.days)}{q.days === fast && <small>الأسرع</small>}</td>)}
-            </tr>
-            <tr><th scope="row">مهلة السداد</th>{quotes.map((q) => <td key={q.supplier}><span className={s.num}>{q.terms}</span> {dayWord(q.terms)}</td>)}</tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">الإجمالي</th>
-              {quotes.map((q, i) => (
-                <td key={q.supplier} data-best={totals[i] === low}><b>{sar(totals[i])}</b>{totals[i] === low ? <small>الأقل</small> : <small>+{sar(totals[i] - low)}</small>}</td>
-              ))}
-            </tr>
-            {live && (
+      <Paper {...paperOf(c, 2)}>
+        <div className={x.scroll}>
+          <table className={`${x.table} ${x.matrix}`}>
+            <thead>
               <tr>
-                <th scope="row">القرار</th>
+                <th scope="col">البند</th>
                 {quotes.map((q) => (
-                  <td key={q.supplier}>
-                    <button type="button" className={`${s.btn} ${s.sm}`} aria-pressed={choice === q.supplier} onClick={() => setChoice(q.supplier)} aria-label={`ترسية على ${supplierName(q.supplier)}`}>
-                      {choice === q.supplier ? 'محدد' : 'اختيار'}
-                    </button>
-                  </td>
+                  <th scope="col" key={q.supplier}>
+                    {nameOf(suppliers, q.supplier)}
+                    {c.award?.supplier === q.supplier && <small>الفائز</small>}
+                  </th>
                 ))}
               </tr>
-            )}
-          </tfoot>
-        </table>
-      </div>
-      {c.award && <p className={x.note}>سبب الترسية: {c.award.reason}</p>}
-      {live && chosen && (
-        <div className={x.decide}>
-          <label className={s.field}>
-            <span>{isLowest ? 'ملاحظة الترسية (اختياري)' : 'سبب اختيار عرض ليس الأقل سعرا'}</span>
-            <input className={s.input} value={reason} onChange={(e) => setReason(e.target.value)} />
-            {!isLowest && reason.trim().length < 8 && <small className={x.error}>اكتب سببا من 8 أحرف على الأقل</small>}
-          </label>
-          <button type="button" className={s.btnPrimary} disabled={!isLowest && reason.trim().length < 8} onClick={award}>ترسية على {supplierName(chosen.supplier)}</button>
+            </thead>
+            <tbody>
+              {c.lines.map((l) => {
+                const best = Math.min(...quotes.map((q) => q.prices[l.id]));
+                return (
+                  <tr key={l.id}>
+                    <th scope="row">{l.name}<small><span className={s.num}>{l.qty}</span> {l.unit}</small></th>
+                    {quotes.map((q) => (
+                      <td key={q.supplier} data-best={q.prices[l.id] === best}>{rs(q.prices[l.id])}{q.prices[l.id] === best && <small>الأقل</small>}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+              <tr>
+                <th scope="row">مدة التوريد</th>
+                {quotes.map((q) => <td key={q.supplier} data-best={q.days === fast}>{days(q.days)}{q.days === fast && <small>الأسرع</small>}</td>)}
+              </tr>
+              <tr><th scope="row">مهلة السداد</th>{quotes.map((q) => <td key={q.supplier}>{q.terms ? days(q.terms) : 'نقدا'}</td>)}</tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">الإجمالي قبل الضريبة</th>
+                {quotes.map((q, i) => (
+                  <td key={q.supplier} data-best={totals[i] === low}>{rs(totals[i])}{totals[i] === low ? <small>الأقل</small> : <small>+{rs(totals[i] - low)}</small>}</td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
         </div>
-      )}
+        {c.award && <p>سبب الترسية: {c.award.reason}</p>}
+      </Paper>
+      <div className={x.controls}>
+        {live && (
+          <>
+            <fieldset className={x.picks}>
+              <legend>الترسية على</legend>
+              {quotes.map((q, i) => (
+                <label key={q.supplier}>
+                  <input type="radio" name="award" checked={choice === q.supplier} onChange={() => setChoice(q.supplier)} />
+                  <span><strong>{nameOf(suppliers, q.supplier)}</strong><small>{rs(totals[i])}</small></span>
+                </label>
+              ))}
+            </fieldset>
+            {chosen && (
+              <>
+                <label className={s.field}>
+                  <span>{isLowest ? 'ملاحظة الترسية (اختياري)' : 'سبب اختيار عرض ليس الأقل سعرا'}</span>
+                  <textarea className={s.input} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  {!isLowest && reason.trim().length < 8 && <small className={x.error}>اكتب سببا من 8 أحرف على الأقل</small>}
+                </label>
+                <button type="button" className={x.btnPrimary} disabled={!isLowest && reason.trim().length < 8} onClick={award}>اعتمد الترسية على {nameOf(suppliers, chosen.supplier)}</button>
+              </>
+            )}
+            <button type="button" className={x.textBtn} onClick={() => setEditing(true)}>عدّل الأسعار</button>
+          </>
+        )}
+      </div>
     </>
   );
 }
 
-function OrderDoc({ c, limits, live, update, show }: StageProps) {
+function OrderDoc({ c, limits, live, update, show, suppliers }: StageProps) {
   const [pending, run] = usePending();
   const q = awardQuote(c)!;
-  const sp = supplierOf(q.supplier)!;
+  const sp = suppliers.find((p) => p.id === q.supplier);
   const sub = quoteTotal(c, q);
   const extra = needed(sub, limits).filter((r) => !c.approvals.some((a) => a.role === r));
+  const delivery = `التوريد خلال ${days(q.days)}${c.po ? ` من ${gDate(c.po.date)}` : ''}`;
+  const copy = () => {
+    const text = [
+      `أمر شراء ${docNo(c, 3)}`,
+      `المورد: ${nameOf(suppliers, q.supplier)}`,
+      ...c.lines.map((l) => `- ${l.name}: ${l.qty} ${l.unit} × ${rs(q.prices[l.id])}`),
+      `الإجمالي شامل الضريبة: ${rs(sub * 1.15)}`,
+      delivery,
+    ].join('\n');
+    (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => show('نُسخ أمر الشراء'), () => show('تعذر النسخ. استخدم زر الطباعة', 'err'));
+  };
+  const signChain = roleOrder.filter((r) => c.approvals.some((a) => a.role === r) || needed(sub, limits).includes(r));
   return (
-    <div className={x.paper}>
-      <div className={s.spread}>
-        <div><strong>{sp.name}</strong><p className={x.hint}>{sp.city}، <span className={s.num}>{sp.phone}</span></p></div>
-        <span className={`${x.stamp} ${c.po ? '' : x.stampDraft}`}>{c.po ? 'صادر' : 'مسودة'}</span>
-      </div>
-      <div className={x.scroll}>
-        <table className={s.table}>
-          <thead><tr><th>البند</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
-          <tbody>
-            {c.lines.map((l) => (
-              <tr key={l.id}><td>{l.name}</td><td><span className={s.num}>{l.qty}</span> {l.unit}</td><td>{sar(q.prices[l.id])}</td><td>{sar(q.prices[l.id] * l.qty)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <dl className={x.totals}>
-        <div><dt>قبل الضريبة</dt><dd>{sar(sub, 2)}</dd></div>
-        <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{sar(sub * 0.15, 2)}</dd></div>
-        <div><dt>الإجمالي</dt><dd>{sar(sub * 1.15, 2)}</dd></div>
-      </dl>
-      <p className={x.hint}>التوريد خلال <span className={s.num}>{q.days}</span> {dayWord(q.days)}{c.po ? ` من ${gDate(c.po.date)}` : ''}، والسداد خلال <span className={s.num}>{q.terms}</span> {dayWord(q.terms)} من المطابقة.</p>
-      {live && !c.po && (
-        <>
-          {extra.length > 0 && <p className={x.alert}>قيمة الأمر تجاوزت حد الاعتماد السابق. يلزم توقيع: {extra.map((r) => roles[r].title).join(' و')}</p>}
-          <div className={x.actions}>
+    <>
+      <Paper {...paperOf(c, 3)}>
+        <div className={x.row}>
+          <div><strong>المورد: {nameOf(suppliers, q.supplier)}</strong><p className={x.hint}>{sp?.city}، <span className={s.num}>{phoneText(sp)}</span></p></div>
+          <Status t={c.po ? 'ok' : 'warn'}>{c.po ? 'أمر صادر' : 'مسودة'}</Status>
+        </div>
+        <div className={x.scroll}>
+          <table className={x.table}>
+            <thead><tr><th>البند</th><th className={x.money}>الكمية</th><th className={x.money}>سعر الوحدة</th><th className={x.money}>الإجمالي</th></tr></thead>
+            <tbody>
+              {c.lines.map((l) => (
+                <tr key={l.id}><td>{l.name}</td><td className={x.money}><span className={s.num}>{l.qty}</span> {l.unit}</td><td className={x.money}>{rs(q.prices[l.id])}</td><td className={x.money}>{rs(q.prices[l.id] * l.qty)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <dl className={x.totals}>
+          <div><dt>قبل الضريبة</dt><dd>{rs(sub)}</dd></div>
+          <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{rs(sub * 0.15)}</dd></div>
+          <div><dt>الإجمالي شامل الضريبة</dt><dd>{rs(sub * 1.15)}</dd></div>
+        </dl>
+        <p>{delivery}، {q.terms ? `والسداد خلال ${days(q.terms)} من المطابقة` : 'والسداد نقدا'}.</p>
+        <p>طلب القسم: {c.dept}</p>
+        <Signers chain={signChain} approvals={c.approvals} />
+        <p className={x.printOnly}>توقيع المورد: ..............</p>
+      </Paper>
+      <div className={x.controls}>
+        {c.po && <button type="button" className={x.btn} onClick={copy}>انسخ للواتساب</button>}
+        {live && !c.po && (
+          <>
+            {extra.length > 0 && <p className={x.alert}>قيمة الأمر تجاوزت حد الاعتماد السابق. يلزم توقيع: {extra.map((r) => roles[r].title).join(' و')}. كل توقيع على حدة</p>}
             <button
               type="button"
-              className={s.btnPrimary}
+              className={x.btnPrimary}
               disabled={pending}
               onClick={() => run(() => {
-                update(c.id, (o) => ({ ...o, approvals: [...o.approvals, ...extra.map((role) => ({ role, date: todayIso() }))], po: { date: todayIso() } }));
-                show('صدر أمر الشراء وسُلّم لأمين المستودع');
+                if (extra.length) {
+                  update(c.id, (o) => ({ ...o, approvals: [...o.approvals, { role: extra[0], date: todayIso() }] }));
+                  show(`تم الاعتماد باسم ${roles[extra[0]].name}`);
+                  return;
+                }
+                update(c.id, (o) => ({ ...o, po: { date: todayIso() } }));
+                show('صدر أمر الشراء');
               })}
             >
-              {pending ? 'جار الإصدار…' : extra.length ? 'توقيع وإصدار الأمر' : 'إصدار أمر الشراء'}
+              {pending ? 'جارٍ الحفظ…' : extra.length ? `اعتمد بصفة ${roles[extra[0]].title}` : 'أصدر الأمر'}
             </button>
-          </div>
-        </>
-      )}
-    </div>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
 function ReceiptDoc({ c, live, update, show }: StageProps) {
-  const [rec, setRec] = useState<Record<string, string>>(() => Object.fromEntries(c.lines.map((l) => [l.id, String(l.qty)])));
+  const [rec, setRec] = useState<Record<string, string>>(() => Object.fromEntries(c.lines.map((l) => [l.id, String(remaining(c, l))])));
   const [rej, setRej] = useState<Record<string, string>>(() => Object.fromEntries(c.lines.map((l) => [l.id, '0'])));
   const [note, setNote] = useState('');
   const g = c.grn;
+  const open = !c.paid && (g ? c.lines.some((l) => remaining(c, l) > 0) : live);
   const lineError = (l: Line) => {
     const a = Number(rec[l.id]);
     const b = Number(rej[l.id]);
-    if (rec[l.id] === '' || !Number.isInteger(a) || a < 0 || a > l.qty) return `المستلم بين 0 و${l.qty}`;
-    if (rej[l.id] === '' || !Number.isInteger(b) || b < 0 || b > a) return 'المرفوض لا يتجاوز المستلم';
+    const max = remaining(c, l);
+    const whole = l.unit !== 'متر';
+    if (rec[l.id] === '' || !(a >= 0)) return 'أدخل الكمية المستلمة، أو 0';
+    if (a > max) return `المستلم أكبر من المطلوب (${max} ${l.unit})`;
+    if (rej[l.id] === '' || !(b >= 0) || b > a) return `المرفوض لا يتجاوز المستلم (${a} ${l.unit})`;
+    if (whole && (!Number.isInteger(a) || !Number.isInteger(b))) return `اكتب عددا صحيحا من وحدة ${l.unit}`;
     return '';
   };
   const bad = c.lines.some(lineError) || c.lines.every((l) => Number(rec[l.id]) === 0);
@@ -662,55 +838,70 @@ function ReceiptDoc({ c, live, update, show }: StageProps) {
       ...o,
       grn: {
         date: todayIso(),
-        received: Object.fromEntries(o.lines.map((l) => [l.id, Number(rec[l.id])])),
-        rejected: Object.fromEntries(o.lines.map((l) => [l.id, Number(rej[l.id])])),
-        note: note.trim(),
+        received: Object.fromEntries(o.lines.map((l) => [l.id, (o.grn?.received[l.id] ?? 0) + Number(rec[l.id])])),
+        rejected: Object.fromEntries(o.lines.map((l) => [l.id, (o.grn?.rejected[l.id] ?? 0) + Number(rej[l.id])])),
+        note: [o.grn?.note, note.trim()].filter(Boolean).join('. '),
       },
     }));
+    setRec(Object.fromEntries(c.lines.map((l) => [l.id, String(Math.max(0, remaining(c, l) - Number(rec[l.id]) + Number(rej[l.id])))])));
+    setRej(Object.fromEntries(c.lines.map((l) => [l.id, '0'])));
+    setNote('');
     show('حُفظ محضر الاستلام');
   };
+  const showDone = !!g || !open;
   return (
     <>
-      <ul className={x.receive}>
-        {c.lines.map((l) => (
-          <li key={l.id}>
-            <div><strong>{l.name}</strong><small>المطلوب <span className={s.num}>{l.qty}</span> {l.unit}</small></div>
-            {g || !live ? (
-              <p>استُلم <b className={s.num}>{g?.received[l.id] ?? 0}</b>، رُفض <b className={s.num}>{g?.rejected[l.id] ?? 0}</b></p>
-            ) : (
-              <>
-                <label className={s.field}>
-                  <span>المستلم</span>
-                  <input className={s.input} type="text" inputMode="decimal" value={rec[l.id]} onChange={(e) => setRec((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />
-                </label>
-                <label className={s.field}>
-                  <span>المرفوض منه</span>
-                  <input className={s.input} type="text" inputMode="decimal" value={rej[l.id]} onChange={(e) => setRej((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />
-                </label>
-                {lineError(l) && <small className={x.error}>{lineError(l)}</small>}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      {g?.note && <p className={x.note}>ملاحظة المستودع: {g.note}</p>}
-      {live && !g && (
-        <>
-          <label className={s.field}><span>ملاحظات الفحص</span><textarea className={s.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <div className={x.actions}><button type="button" className={s.btnPrimary} disabled={bad} onClick={save}>تأكيد الاستلام</button></div>
-        </>
-      )}
+      <Paper {...paperOf(c, 4)}>
+        <div className={x.scroll}>
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th>البند</th><th className={x.money}>المطلوب</th>
+                {showDone && <><th className={x.money}>استُلم</th><th className={x.money}>رُفض</th><th className={x.money}>المتبقي</th></>}
+                {open && <><th>المستلم الآن</th><th>المرفوض منه</th></>}
+              </tr>
+            </thead>
+            <tbody>
+              {c.lines.map((l) => {
+                const entry = open && remaining(c, l) > 0;
+                return (
+                  <tr key={l.id}>
+                    <td className={x.wrap}>{l.name}{entry && lineError(l) && <small className={x.error}>{lineError(l)}</small>}</td>
+                    <td className={x.money}><span className={s.num}>{l.qty}</span> {l.unit}</td>
+                    {showDone && <><td className={x.money}>{g?.received[l.id] ?? 0}</td><td className={x.money}>{g?.rejected[l.id] ?? 0}</td><td className={x.money}>{remaining(c, l)}</td></>}
+                    {open && (
+                      <>
+                        <td>{entry && <input className={`${s.input} ${x.cellInput}`} type="text" inputMode="decimal" aria-label={`المستلم: ${l.name}`} value={rec[l.id]} onChange={(e) => setRec((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />}</td>
+                        <td>{entry && <input className={`${s.input} ${x.cellInput}`} type="text" inputMode="decimal" aria-label={`المرفوض من: ${l.name}`} value={rej[l.id]} onChange={(e) => setRej((v) => ({ ...v, [l.id]: typedNumber(e.target.value) }))} />}</td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {g?.note && <p>ملاحظة المستودع: {g.note}</p>}
+      </Paper>
+      <div className={x.controls}>
+        {open && (
+          <>
+            <label className={s.field}><span>ملاحظات الفحص</span><textarea className={s.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            <button type="button" className={x.btnPrimary} disabled={bad} onClick={save}>{g ? 'سجّل المتبقي' : 'سجّل الاستلام'}</button>
+          </>
+        )}
+      </div>
     </>
   );
 }
 
-function MatchDoc({ c, live, update, show }: StageProps) {
+function MatchDoc({ c, live, update, show, suppliers }: StageProps) {
   const q = awardQuote(c)!;
-  // the demo supplier bills the full ordered quantity and rounds one unit price upwards
-  const [no, setNo] = useState(`INV-S-${c.n}`);
-  const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(c.lines.map((l) => [l.id, String(c.invoice?.qty[l.id] ?? l.qty)])));
+  const [no, setNo] = useState(c.invoice?.no ?? '');
+  const [credit, setCredit] = useState('');
+  const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(c.lines.map((l) => [l.id, String(c.invoice?.qty[l.id] ?? accepted(c, l.id))])));
   const [price, setPrice] = useState<Record<string, string>>(() =>
-    Object.fromEntries(c.lines.map((l, i) => [l.id, String(c.invoice?.price[l.id] ?? q.prices[l.id] + (i === 0 ? Math.ceil(q.prices[l.id] * 0.03) : 0))])),
+    Object.fromEntries(c.lines.map((l) => [l.id, String(c.invoice?.price[l.id] ?? q.prices[l.id])])),
   );
   const [confirm, setConfirm] = useState(false);
   const locked = !!c.paid || !live;
@@ -725,7 +916,7 @@ function MatchDoc({ c, live, update, show }: StageProps) {
   const creditNote = () => {
     setQty(Object.fromEntries(rows.map((r) => [r.l.id, String(Math.min(r.iq, r.got))])));
     setPrice(Object.fromEntries(rows.map((r) => [r.l.id, String(Math.min(r.ip, r.ordered))])));
-    show('طُبّق الإشعار الدائن على الفاتورة');
+    show(`عُدّلت الفاتورة حسب الإشعار الدائن ${credit.trim()}`);
   };
   const pay = () => {
     update(c.id, (o) => ({
@@ -736,6 +927,7 @@ function MatchDoc({ c, live, update, show }: StageProps) {
         qty: Object.fromEntries(rows.map((r) => [r.l.id, r.iq])),
         price: Object.fromEntries(rows.map((r) => [r.l.id, r.ip])),
         note: '',
+        credit: credit.trim() || undefined,
       },
       paid: todayIso(),
     }));
@@ -744,60 +936,69 @@ function MatchDoc({ c, live, update, show }: StageProps) {
   };
   return (
     <>
-      {!locked && (
-        <label className={`${s.field} ${x.narrow}`}>
-          <span>رقم فاتورة المورد</span>
-          <input className={s.input} value={no} onChange={(e) => setNo(e.target.value)} />
-          {!no.trim() && <small className={x.error}>رقم الفاتورة مطلوب</small>}
-        </label>
-      )}
-      {c.paid && c.invoice && <p className={x.note}>الفاتورة <span className={s.num}>{c.invoice.no}</span> معتمدة للدفع في {gDate(c.paid)}.</p>}
-      <ul className={x.match}>
-        {rows.map((r) => (
-          <li key={r.l.id} data-ok={r.ok}>
-            <header>
-              <strong>{r.l.name}</strong>
-              <Tag t={r.ok ? 'ok' : 'bad'}>{r.ok ? 'مطابق' : [r.qtyBad && 'كمية زائدة', r.priceBad && 'سعر أعلى'].filter(Boolean).join(' و')}</Tag>
-            </header>
-            <div className={x.three}>
-              <div><small>أمر الشراء</small><p><span className={s.num}>{r.l.qty}</span> × {sar(r.ordered)}</p></div>
-              <div data-flag={r.qtyBad}><small>محضر الاستلام</small><p>مقبول <span className={s.num}>{r.got}</span></p></div>
-              <div data-flag={!r.ok}>
-                <small>الفاتورة</small>
-                {locked ? (
-                  <p><span className={s.num}>{r.iq}</span> × {sar(r.ip)}</p>
-                ) : (
-                  <div className={x.inv}>
-                    <label>
-                      <span>الكمية</span>
-                      <input className={s.input} type="text" inputMode="decimal" value={qty[r.l.id]} onChange={(e) => setQty((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
-                    </label>
-                    <label>
-                      <span>السعر</span>
-                      <input className={s.input} type="text" inputMode="decimal" value={price[r.l.id]} onChange={(e) => setPrice((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
-                    </label>
-                  </div>
-                )}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className={x.verdict} data-ok={mismatches === 0} role="status">
-        <div><strong>{mismatches === 0 ? 'المستندات الثلاثة متطابقة' : `يوجد فرق في ${mismatches} من البنود`}</strong><p>إجمالي الفاتورة مع الضريبة {sar(total, 2)}</p></div>
+      <Paper {...paperOf(c, 5)}>
+        <p>المورد: {nameOf(suppliers, q.supplier)}</p>
+        {c.paid && c.invoice && <p>الفاتورة <span className={s.num}>{c.invoice.no}</span>{c.invoice.credit && <> (إشعار دائن <span className={s.num}>{c.invoice.credit}</span>)</>} معتمدة للدفع في {gDate(c.paid)}.</p>}
+        <div className={x.scroll}>
+          <table className={x.table}>
+            <thead><tr><th>البند</th><th className={x.money}>أمر الشراء</th><th className={x.money}>المقبول</th><th>الفاتورة</th><th>الفرق</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.l.id}>
+                  <td className={x.wrap}>{r.l.name}</td>
+                  <td className={x.money}><span className={s.num}>{r.l.qty}</span> × {rs(r.ordered)}</td>
+                  <td className={x.money} data-flag={r.qtyBad}>{r.got}</td>
+                  <td data-flag={!r.ok}>
+                    {locked ? (
+                      <span><span className={s.num}>{r.iq}</span> × {rs(r.ip)}</span>
+                    ) : (
+                      <div className={x.inv}>
+                        <label>
+                          <span>الكمية</span>
+                          <input className={`${s.input} ${x.cellInput}`} type="text" inputMode="decimal" value={qty[r.l.id]} onChange={(e) => setQty((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
+                        </label>
+                        <label>
+                          <span>السعر</span>
+                          <input className={`${s.input} ${x.cellInput}`} type="text" inputMode="decimal" value={price[r.l.id]} onChange={(e) => setPrice((v) => ({ ...v, [r.l.id]: typedNumber(e.target.value) }))} />
+                        </label>
+                      </div>
+                    )}
+                  </td>
+                  <td data-flag={!r.ok}>{r.ok ? 'مطابق' : <>{r.qtyBad && <span className={x.diff}>كمية زائدة <span className={s.num}>{Math.round((r.iq - r.got) * 100) / 100}</span></span>}{r.priceBad && <span className={x.diff}>سعر أعلى {rs(r.ip - r.ordered)}</span>}</>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <dl className={x.totals}>
+          <div><dt>إجمالي الفاتورة شامل الضريبة</dt><dd>{rs(total)}</dd></div>
+        </dl>
+        <p className={x.verdict} data-ok={mismatches === 0} role="status">{mismatches === 0 ? 'المستندات الثلاثة متطابقة.' : `يوجد فرق في ${mismatches} من البنود.`}</p>
+      </Paper>
+      <div className={x.controls}>
         {!locked && (
-          <div className={s.row}>
-            {mismatches > 0 && <button type="button" className={s.btn} disabled={invalid} onClick={creditNote}>طلب إشعار دائن</button>}
-            <button type="button" className={s.btnPrimary} disabled={invalid || mismatches > 0 || !no.trim()} onClick={() => setConfirm(true)}>اعتماد للدفع</button>
-          </div>
+          <>
+            <label className={s.field}>
+              <span>رقم فاتورة المورد</span>
+              <input className={s.input} value={no} onChange={(e) => setNo(e.target.value)} />
+              {!no.trim() && <small className={x.error}>رقم الفاتورة مطلوب</small>}
+            </label>
+            {mismatches > 0 && (
+              <>
+                <input className={s.input} value={credit} onChange={(e) => setCredit(e.target.value)} placeholder="رقم الإشعار الدائن" aria-label="رقم الإشعار الدائن" />
+                <button type="button" className={x.btn} disabled={invalid || !credit.trim()} onClick={creditNote}>تعديل حسب إشعار دائن</button>
+              </>
+            )}
+            <button type="button" className={x.btnPrimary} disabled={invalid || mismatches > 0 || !no.trim()} onClick={() => setConfirm(true)}>اعتمد للدفع</button>
+          </>
         )}
       </div>
       {confirm && (
         <Dialog title="اعتماد الفاتورة للدفع" onClose={() => setConfirm(false)}>
-          <p>سيُغلق الملف بعد اعتماد مبلغ {sar(total, 2)} لصالح {supplierName(q.supplier)}. هذا نموذج تجريبي ولا يجري أي تحويل.</p>
+          <p>سيُغلق الملف بعد اعتماد {rs(total)} شامل الضريبة لصالح {nameOf(suppliers, q.supplier)}. لا يتم تحويل بنكي من هنا.</p>
           <div className={x.actions}>
-            <button type="button" className={s.btnPrimary} onClick={pay}>تأكيد الاعتماد</button>
-            <button type="button" className={s.btn} onClick={() => setConfirm(false)}>تراجع</button>
+            <button type="button" className={x.btnPrimary} onClick={pay}>اعتمد الفاتورة</button>
+            <button type="button" className={x.btn} onClick={() => setConfirm(false)}>تراجع</button>
           </div>
         </Dialog>
       )}
@@ -807,7 +1008,7 @@ function MatchDoc({ c, live, update, show }: StageProps) {
 
 const docViews = [RequestDoc, RfqDoc, CompareDoc, OrderDoc, ReceiptDoc, MatchDoc];
 
-function CaseView(props: { c: Case; limits: Limits; update: Update; show: Show }) {
+function CaseView(props: { c: Case; limits: Limits; update: Update; show: Show; suppliers: Supplier[]; addSupplierHref: string }) {
   const { c, limits } = props;
   const stage = stageOf(c, limits);
   const current = Math.min(stage, 5);
@@ -818,26 +1019,27 @@ function CaseView(props: { c: Case; limits: Limits; update: Update; show: Show }
   const st = statusOf(c, limits);
   return (
     <>
-      <header className={x.head}><div><h1>{c.title}</h1><p>{c.dept}، {c.requester}. أُنشئ {gDate(c.created)} ومطلوب قبل {gDate(c.need)}</p></div><Tag t={st.t}>{st.label}</Tag></header>
-      <Chain c={c} stage={stage} view={view} onView={(i) => setPicked({ at: stage, view: i })} />
-      <section className={x.sheet} key={view} aria-label={steps[view]}>
-        <div className={s.spread}>
-          <h2>{steps[view]} <span className={s.num}>{docNo(c, view)}</span></h2>
-          {view !== current && (
-            <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setPicked(null)}>العودة للخطوة الحالية</button>
-          )}
+      <header className={x.head}>
+        <div><h1>{c.title}</h1><p>{c.dept}، {c.requester}. مطلوب قبل {gDate(c.need)}{lateDays(c) > 0 && <b className={x.late}> {lateText(lateDays(c))}</b>}. <Status t={st.t}>{st.label}</Status></p></div>
+        <div className={x.actions}>
+          {view !== current && <button type="button" className={x.btn} onClick={() => setPicked(null)}>العودة للخطوة الحالية</button>}
+          <button type="button" className={x.btn} onClick={() => window.print()}>اطبع المستند</button>
         </div>
-        <View {...props} live={view === stage} />
-      </section>
+      </header>
+      <div className={x.case}>
+        <Chain c={c} stage={stage} view={view} onView={(i) => setPicked({ at: stage, view: i })} />
+        <View key={view} {...props} live={view === stage} />
+      </div>
     </>
   );
 }
 
 /* ───────── suppliers ───────── */
 function score(p: Supplier, cases: Case[]) {
+  const rated = p.quality !== undefined;
   const orders = cases.filter((c) => c.po && c.award?.supplier === p.id);
-  let quality = p.quality;
-  let onTime = p.onTime;
+  let quality = p.quality ?? 0;
+  let onTime = p.onTime ?? 0;
   for (const c of orders) {
     if (!c.grn) continue;
     const got = Object.values(c.grn.received).reduce((a, b) => a + b, 0);
@@ -845,52 +1047,87 @@ function score(p: Supplier, cases: Case[]) {
     quality = Math.round((quality * 3 + (got ? (100 * (got - bad)) / got : 0)) / 4);
     onTime = Math.round((onTime * 3 + (daysBetween(c.po!.date, c.grn.date) <= awardQuote(c)!.days ? 100 : 40)) / 4);
   }
-  const overall = Math.round(quality * 0.45 + onTime * 0.35 + p.response * 0.2);
-  const grade = overall >= 90 ? 'أ' : overall >= 82 ? 'ب' : overall >= 74 ? 'ج' : 'د';
-  return { quality, onTime, overall, grade, orders };
+  const overall = Math.round(quality * 0.45 + onTime * 0.35 + (p.response ?? 0) * 0.2);
+  const grade = !rated ? '–' : overall >= 90 ? 'أ' : overall >= 82 ? 'ب' : overall >= 74 ? 'ج' : 'د';
+  return { rated, quality, onTime, overall, grade, orders };
 }
 
-function Suppliers({ cases, param, href, go }: { cases: Case[]; param: string; href: (p: Page, v?: string) => string; go: (p: Page, v?: string) => void }) {
-  if (param && !supplierOf(param)) return <NotFound what="المورد" href={href('suppliers')} go={() => go('suppliers')} />;
+function AddSupplier({ onAdd }: { onAdd: (p: Supplier) => void }) {
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('');
+  const [phone, setPhone] = useState('');
+  const [tried, setTried] = useState(false);
+  const phoneBad = phone !== '' && !/^05\d{8}$/.test(phone);
+  return (
+    <form
+      className={x.addSupplier}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (!name.trim() || !city.trim() || phoneBad) return;
+        onAdd({ id: uid(), name: name.trim(), city: city.trim(), phone, field: 'مورد مضاف', factor: 1, days: 10, terms: 30 });
+        setName('');
+        setCity('');
+        setPhone('');
+        setTried(false);
+      }}
+    >
+      <label className={s.field}><span>اسم المورد</span><input className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !name.trim()} /></label>
+      <label className={s.field}><span>المدينة</span><input className={s.input} value={city} onChange={(e) => setCity(e.target.value)} aria-invalid={tried && !city.trim()} /></label>
+      <label className={s.field}><span>الجوال (اختياري)</span><input className={s.input} inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(typedNumber(e.target.value))} aria-invalid={tried && phoneBad} /></label>
+      <button type="submit" className={x.btn}>أضف موردا</button>
+      {tried && (!name.trim() || !city.trim() || phoneBad) && <small className={x.error} role="alert">{phoneBad ? 'اكتب الجوال بصيغة 05xxxxxxxx أو اتركه فارغا' : 'اكتب اسم المورد والمدينة'}</small>}
+    </form>
+  );
+}
+
+function Suppliers({ cases, param, href, go, suppliers, onAdd }: { suppliers: Supplier[]; onAdd: (p: Supplier) => void; cases: Case[]; param: string; href: (p: Page, v?: string) => string; go: (p: Page, v?: string) => void }) {
+  if (param && !suppliers.some((p) => p.id === param)) return <NotFound what="المورد" href={href('suppliers')} go={() => go('suppliers')} />;
   const ranked = suppliers.map((p) => ({ p, ...score(p, cases) })).sort((a, b) => b.overall - a.overall);
   const active = ranked.find((r) => r.p.id === param) ?? ranked[0];
   return (
     <>
-      <header className={x.head}><div><h1>بطاقات تقييم الموردين</h1><p>تتحدث الجودة والالتزام بالمواعيد مع كل محضر استلام.</p></div></header>
-      <div className={x.split}>
-        <ul className={x.ranks}>
-          {ranked.map((r) => (
-            <li key={r.p.id}>
-              <Link to={href('suppliers', r.p.id)} go={() => go('suppliers', r.p.id)} current={active.p.id === r.p.id} className={x.rank}>
-                <b data-g={r.grade}>{r.grade}</b>
-                <span><strong>{r.p.name}</strong><small>{r.p.field}</small></span>
-                <span className={s.num}>{r.overall}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <article className={x.sheet}>
-          <h2>{active.p.name}</h2>
-          <p className={x.hint}>{active.p.city}، <span className={s.num}>{active.p.phone}</span></p>
-          <p className={x.big}>التقدير {active.grade}، <span className={s.num}>{active.overall}</span> من 100</p>
-          {([['جودة المستلم', active.quality, '45%'], ['الالتزام بالمواعيد', active.onTime, '35%'], ['سرعة الرد على العروض', active.p.response, '20%']] as const).map(([label, v, w]) => (
-            <div key={label} className={x.metric}>
-              <div className={s.spread}><span>{label} (الوزن <span className={s.num}>{w}</span>)</span><b className={s.num}>{v}%</b></div>
-              <Bar value={v} />
-            </div>
-          ))}
-          <h3>أوامر الشراء</h3>
+      <header className={x.head}><div><h1>الموردون</h1></div></header>
+      {!active && <Blank title="لا يوجد موردون. أضف أول مورد." />}
+      {active && (
+        <div className={x.scroll}>
+          <table className={`${x.table} ${x.vendors}`}>
+            <thead><tr><th>المورد</th><th>المدينة</th><th className={x.money}>الجودة (45%)</th><th className={x.money}>المواعيد (35%)</th><th className={x.money}>الرد (20%)</th><th className={x.money}>التقدير</th></tr></thead>
+            <tbody>
+              {ranked.map((r) => (
+                <tr key={r.p.id} data-on={active.p.id === r.p.id}>
+                  <td><Link to={href('suppliers', r.p.id)} go={() => go('suppliers', r.p.id)} current={active.p.id === r.p.id}>{r.p.name}</Link><small>{r.p.field}</small></td>
+                  <td>{r.p.city}</td>
+                  <td className={x.money}>{r.rated ? <span className={s.num}>{r.quality}%</span> : ''}</td>
+                  <td className={x.money}>{r.rated ? <span className={s.num}>{r.onTime}%</span> : ''}</td>
+                  <td className={x.money}>{r.rated ? <span className={s.num}>{r.p.response ?? 0}%</span> : ''}</td>
+                  <td className={x.money}>{r.rated ? <>{r.grade} <span className={s.num}>{r.overall}</span></> : 'لا يوجد تقييم'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {active && (
+        <section className={x.block}>
+          <h2>أوامر {active.p.name}</h2>
+          <p className={x.hint}>{active.p.city}، <span className={s.num}>{phoneText(active.p)}</span></p>
           {active.orders.length === 0 ? (
-            <Empty icon="doc" title="لا توجد أوامر بعد" hint="تظهر هنا بعد ترسية طلب على هذا المورد وإصدار الأمر." />
+            <p className={x.hint}>لا توجد أوامر بعد. تظهر هنا بعد ترسية طلب على هذا المورد وإصدار الأمر.</p>
           ) : (
             <ul className={x.plain}>
               {active.orders.map((c) => (
-                <li key={c.id}><Link to={href('case', c.id)} go={() => go('case', c.id)}><span className={s.num}>{docNo(c, 3)}</span> {c.title}، {sar(orderValue(c))}</Link></li>
+                <li key={c.id}><Link to={href('case', c.id)} go={() => go('case', c.id)}><span className={s.num}>{docNo(c, 3)}</span> {c.title}، {rs(orderValue(c))}</Link></li>
               ))}
             </ul>
           )}
-        </article>
-      </div>
+        </section>
+      )}
+      <section className={x.block}>
+        <h2>إضافة مورد</h2>
+        <AddSupplier onAdd={onAdd} />
+      </section>
     </>
   );
 }
@@ -904,46 +1141,46 @@ function LimitsPage({ limits, cases, onSave }: { limits: Limits; cases: Case[]; 
   const pendingCases = cases.filter((c) => !c.rejected && !c.rfq);
   return (
     <>
-      <header className={x.head}><div><h1>حدود الاعتماد</h1><p>من يوقّع على ماذا. التغيير يؤثر على الطلبات التي لم تُرسل للعروض بعد.</p></div></header>
-      <div className={x.split}>
-        <form
-          className={x.sheet}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!error) onSave(next);
-          }}
-        >
-          <ol className={x.ladder}>
-            <li><strong>{roles.dept.title}</strong><span>يعتمد كل الطلبات</span></li>
-            {(['proc', 'fin', 'ceo'] as const).map((k) => (
-              <li key={k}>
-                <strong>{roles[k].title}</strong>
-                <label className={s.field}>
-                  <span>عندما يزيد المبلغ على (ر.س)</span>
-                  <input className={s.input} type="text" inputMode="decimal" value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: typedNumber(e.target.value) }))} />
-                </label>
+      <header className={x.head}><div><h1>حدود الاعتماد</h1></div></header>
+      <form
+        className={x.block}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!error) onSave(next);
+        }}
+      >
+        <div className={x.scroll}>
+          <table className={`${x.table} ${x.limits}`}>
+            <thead><tr><th>الموقّع</th><th>يعتمد عندما يزيد المبلغ قبل الضريبة على (ر.س)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">{roles.dept.title}</th><td>كل الطلبات</td></tr>
+              {(['proc', 'fin', 'ceo'] as const).map((k) => (
+                <tr key={k}>
+                  <th scope="row">{roles[k].title}</th>
+                  <td><input className={`${s.input} ${x.cellInput}`} type="text" inputMode="decimal" aria-label={`حد ${roles[k].title}`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: typedNumber(e.target.value) }))} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {error && <p className={x.error} role="alert">{error}</p>}
+        <p className={x.hint}>ما يزيد على حد المشتريات يتطلب ثلاثة عروض أسعار.</p>
+        <div className={x.actions}><button type="submit" className={x.btnPrimary} disabled={!!error || !changed}>احفظ الحدود</button></div>
+      </form>
+      <section className={x.block}>
+        <h2>طلبات قيد الاعتماد</h2>
+        {pendingCases.length === 0 ? (
+          <p className={x.hint}>لا توجد طلبات متأثرة</p>
+        ) : (
+          <ul className={x.plain}>
+            {pendingCases.map((c) => (
+              <li key={c.id}>
+                <span><strong>{c.title}</strong><small>{rs(estimate(c))}، يوقّع: {needed(estimate(c), error ? limits : next).map((r) => roles[r].title).join('، ')}</small></span>
               </li>
             ))}
-          </ol>
-          {error && <p className={x.error} role="alert">{error}</p>}
-          <p className={x.hint}>تنبيه: ما يزيد على حد المشتريات يتطلب أيضا ثلاثة عروض أسعار.</p>
-          <div className={x.actions}><button type="submit" className={s.btnPrimary} disabled={!!error || !changed}>حفظ الحدود</button></div>
-        </form>
-        <aside className={x.sheet}>
-          <h2>أثر التغيير</h2>
-          {pendingCases.length === 0 ? (
-            <Empty icon="check" title="لا توجد طلبات متأثرة" />
-          ) : (
-            <ul className={x.plain}>
-              {pendingCases.map((c) => (
-                <li key={c.id}>
-                  <span><strong>{c.title}</strong><small>{sar(estimate(c))}، يوقّع: {needed(estimate(c), error ? limits : next).map((r) => roles[r].title).join('، ')}</small></span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </div>
+          </ul>
+        )}
+      </section>
     </>
   );
 }
@@ -951,18 +1188,28 @@ function LimitsPage({ limits, cases, onSave }: { limits: Limits; cases: Case[]; 
 /* ───────── root ───────── */
 export default function Mushtarayat() {
   const { page, param, go, href } = useRoute('mushtarayat', pages, 'requests');
-  const [cases, setCases] = usePersisted<Case[]>('mushtarayat:cases', seed);
+  const [cases, setCases] = usePersisted<Case[]>('mushtarayat:cases-v2', seed);
+  const [suppliers, setSuppliers] = usePersisted<Supplier[]>('mushtarayat:suppliers', seedSuppliers);
   const [limits, setLimits] = usePersisted<Limits>('mushtarayat:limits', { proc: 10000, fin: 50000, ceo: 200000 });
   const [toast, show] = useToast();
   const current = page === 'case' ? cases.find((c) => c.id === param) : undefined;
-  useTitle(`${current?.title ?? titles[page]} — مشتريات`);
+  useTitle(`${current?.title ?? titles[page]} | مشتريات`);
   const update: Update = (id, fn) => setCases((list) => list.map((c) => (c.id === id ? fn(c) : c)));
   const active = page === 'case' ? 'requests' : page;
+  useStartBlank(() => {
+    const seeded = new Set(seed().map((c) => c.id));
+    const own = cases.filter((c) => !seeded.has(c.id));
+    // seeded suppliers stay only while one of the visitor's files invites them
+    const invited = new Set(own.flatMap((c) => c.rfq?.suppliers ?? []));
+    setCases(own);
+    setSuppliers(suppliers.filter((p) => invited.has(p.id) || !seedSuppliers.some((sp) => sp.id === p.id)));
+    go('requests');
+  });
 
   return (
     <div className={x.theme}>
       <header className={x.top}>
-        <Link to={href('requests')} go={() => go('requests')} className={x.brand}><span aria-hidden="true" />مشتريات</Link>
+        <Link to={href('requests')} go={() => go('requests')} className={x.brand}>مشتريات</Link>
         <nav className={x.nav} aria-label="أقسام النظام">
           {nav.map((n) => (
             <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={active === n.id}><Icon name={n.icon} />{n.label}</Link>
@@ -982,8 +1229,8 @@ export default function Mushtarayat() {
             }}
           />
         )}
-        {page === 'case' && (current ? <CaseView c={current} limits={limits} update={update} show={show} /> : <NotFound what="ملف الشراء" href={href('requests')} go={() => go('requests')} />)}
-        {page === 'suppliers' && <Suppliers cases={cases} param={param} href={href} go={go} />}
+        {page === 'case' && (current ? <CaseView c={current} limits={limits} update={update} show={show} suppliers={suppliers} addSupplierHref={href('suppliers')} /> : <NotFound what="ملف الشراء" href={href('requests')} go={() => go('requests')} />)}
+        {page === 'suppliers' && <Suppliers cases={cases} param={param} href={href} go={go} suppliers={suppliers} onAdd={(p) => { setSuppliers((l) => [...l, p]); show('أُضيف المورد'); go('suppliers', p.id); }} />}
         {page === 'limits' && (
           <LimitsPage
             limits={limits}

@@ -1,39 +1,74 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/cairo/800.css';
-import { useEffect, useState, type FormEvent } from 'react';
-import { arCount, Empty, gDate, PhoneStage, TabBar, timeLabel, usePending } from '../gulf';
+import '@fontsource/noto-kufi-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { arCount, gDate, PhoneStage, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast, type Tone } from '../ui';
+import { addDays, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, s, Toast } from '../ui';
 import x from './fasli.module.css';
 
-/* ───────── البيانات التجريبية ───────── */
+/* ───────── seeded records ───────── */
 type ChildId = 'salman' | 'joud' | 'turki';
 interface Child {
   id: ChildId;
   name: string;
+  family: string;
   female: boolean;
   grade: string;
-  theme: 'violet' | 'berry' | 'teal';
-  /** نقاط السلوك الإيجابي من الأحد إلى الخميس */
-  points: number[];
-  stop: string;
+  /** Student ID number */
+  sid: string;
+  /** Gate arrival time (minutes) from Sunday to Thursday */
+  arrivals: number[];
 }
-const children: Child[] = [
-  { id: 'salman', name: 'سلمان', female: false, grade: 'الصف الرابع، شعبة أ', theme: 'violet', points: [3, 5, 2, 4, 3], stop: 'حي الياسمين' },
-  { id: 'joud', name: 'جود', female: true, grade: 'الصف الثاني، شعبة ب', theme: 'berry', points: [4, 2, 5, 5, 4], stop: 'حي الياسمين' },
-  { id: 'turki', name: 'تركي', female: false, grade: 'الصف السادس، شعبة ج', theme: 'teal', points: [1, 3, 3, 2, 4], stop: 'حي النرجس' },
+const baseChildren: Child[] = [
+  { id: 'salman', name: 'سلمان', family: 'الدوسري', sid: '1148302975', female: false, grade: 'الصف الرابع، شعبة أ', arrivals: [402, 408, 399, 411, 404] },
+  { id: 'joud', name: 'جود', family: 'الدوسري', sid: '1162045831', female: true, grade: 'الصف الثاني، شعبة ب', arrivals: [405, 409, 401, 407, 413] },
+  { id: 'turki', name: 'تركي', family: 'الدوسري', sid: '1129574068', female: false, grade: 'الصف السادس، شعبة ج', arrivals: [398, 432, 403, 396, 400] },
 ];
+const busStop = 'حي الياسمين، ش. الأمير سلطان';
+const busName = 'حافلة 14 · لوحة ر ح ك 4827';
+const schoolName = 'مدارس الرواد الأهلية';
+const schoolPhone = '011 482 6035';
+/** Arrivals after the first bell count as late */
+const bell = 420;
 
-const t0 = todayIso();
+/** Local calendar date: a UTC date is a day behind between 00:00 and 03:00 KSA */
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const localIso = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const minutesNow = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+function useClock() {
+  const [now, setNow] = useState(minutesNow);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(minutesNow()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+const t0 = localIso(new Date());
 const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay();
 const isSchoolDay = (iso: string) => weekday(iso) <= 4;
 const upcomingDays = Array.from({ length: 11 }, (_, i) => addDays(t0, i)).filter(isSchoolDay).slice(0, 7);
 const schoolDate = upcomingDays[0];
 const todayIndex = weekday(schoolDate);
 const week = Array.from({ length: 5 }, (_, i) => addDays(schoolDate, i - todayIndex));
+/** On weekends the behaviour record shows the week that just ended */
+const pointsWeek = isSchoolDay(t0) ? week : week.map((d) => addDays(d, -7));
+/** The n-th school day after today (negative: before today) */
+function schoolDay(n: number) {
+  let d = t0;
+  for (let left = Math.abs(n); left > 0; ) {
+    d = addDays(d, Math.sign(n));
+    if (isSchoolDay(d)) left--;
+  }
+  return d;
+}
 const dayName = (iso: string) => gDate(iso, { weekday: 'long' });
 const shortDay = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -43,27 +78,34 @@ interface Lesson {
   teacher: string;
   note?: string;
 }
+const recess: Lesson = { at: 555, subject: 'الفسحة', teacher: '' };
 const lessons: Record<ChildId, Lesson[]> = {
   salman: [
-    { at: 420, subject: 'القرآن الكريم', teacher: 'أ. عبدالله الشهري', note: 'أتمّ حفظ سورة الملك إلى الآية 15 بإتقان.' },
-    { at: 470, subject: 'الرياضيات', teacher: 'أ. فهد العتيبي', note: 'شارك في حل مسائل الكسور على السبورة.' },
-    { at: 540, subject: 'العلوم', teacher: 'أ. ماجد القحطاني' },
-    { at: 615, subject: 'لغتي', teacher: 'أ. سعد الدوسري', note: 'يحتاج إلى مراجعة التاء المربوطة والمفتوحة.' },
-    { at: 690, subject: 'التربية البدنية', teacher: 'أ. نايف الحربي' },
+    { at: 420, subject: 'القرآن الكريم', teacher: 'أ. عبدالله الشهري', note: 'حفظ سورة الملك إلى الآية 15.' },
+    { at: 465, subject: 'الرياضيات', teacher: 'أ. فهد العتيبي', note: 'شارك في حل مسائل الكسور على السبورة.' },
+    { at: 510, subject: 'العلوم', teacher: 'أ. ماجد القحطاني' },
+    recess,
+    { at: 585, subject: 'لغتي', teacher: 'أ. سعد الدوسري', note: 'يحتاج إلى مراجعة التاء المربوطة والمفتوحة.' },
+    { at: 630, subject: 'التربية البدنية', teacher: 'أ. نايف الحربي' },
+    { at: 675, subject: 'الدراسات الإسلامية', teacher: 'أ. عبدالله الشهري' },
   ],
   joud: [
     { at: 420, subject: 'لغتي', teacher: 'أ. نورة السبيعي', note: 'قرأت القصة أمام زميلاتها بصوت واضح.' },
     { at: 470, subject: 'الرياضيات', teacher: 'أ. هند المطيري' },
-    { at: 540, subject: 'التربية الفنية', teacher: 'أ. ريم الغامدي', note: 'أحضروا ألواناً مائية يوم الأحد القادم.' },
-    { at: 615, subject: 'العلوم', teacher: 'أ. أمل الزهراني' },
-    { at: 690, subject: 'اللغة الإنجليزية', teacher: 'أ. لمى العنزي' },
+    recess,
+    { at: 580, subject: 'التربية الفنية', teacher: 'أ. ريم الغامدي', note: 'المطلوب ألوان مائية يوم الأحد القادم.' },
+    { at: 625, subject: 'العلوم', teacher: 'أ. أمل الزهراني' },
+    { at: 670, subject: 'اللغة الإنجليزية', teacher: 'أ. لمى العنزي' },
   ],
   turki: [
     { at: 420, subject: 'الرياضيات', teacher: 'أ. فهد العتيبي', note: 'اختبار قصير في النسبة الأسبوع القادم.' },
-    { at: 470, subject: 'اللغة الإنجليزية', teacher: 'أ. ياسر البقمي' },
-    { at: 540, subject: 'الدراسات الاجتماعية', teacher: 'أ. خالد الشمري' },
-    { at: 615, subject: 'المهارات الرقمية', teacher: 'أ. تركي العمري', note: 'أنهى مشروع العرض التقديمي قبل الموعد.' },
-    { at: 690, subject: 'العلوم', teacher: 'أ. ماجد القحطاني' },
+    { at: 465, subject: 'اللغة الإنجليزية', teacher: 'أ. ياسر البقمي' },
+    { at: 510, subject: 'الدراسات الاجتماعية', teacher: 'أ. خالد الشمري' },
+    recess,
+    { at: 585, subject: 'العلوم', teacher: 'أ. ماجد القحطاني' },
+    { at: 630, subject: 'المهارات الرقمية', teacher: 'أ. معاذ العمري', note: 'أنهى مشروع العرض التقديمي قبل الموعد.' },
+    { at: 675, subject: 'القرآن الكريم', teacher: 'أ. عبدالله الشهري' },
+    { at: 720, subject: 'التربية البدنية', teacher: 'أ. نايف الحربي' },
   ],
 };
 
@@ -75,39 +117,62 @@ interface Homework {
   details: string;
   due: string;
 }
-const homework: Homework[] = [
-  { id: 'hw1', child: 'salman', subject: 'الرياضيات', title: 'تمارين الكسور المتكافئة', details: 'حل التمارين من 1 إلى 8 في كتاب النشاط، صفحة 46.', due: addDays(t0, 1) },
-  { id: 'hw2', child: 'salman', subject: 'لغتي', title: 'إملاء التاء المربوطة', details: 'كتابة عشر كلمات تنتهي بتاء مربوطة وعشر بتاء مفتوحة.', due: addDays(t0, 2) },
-  { id: 'hw3', child: 'salman', subject: 'العلوم', title: 'رسم دورة الماء', details: 'رسم دورة الماء في الطبيعة مع كتابة اسم كل مرحلة.', due: addDays(t0, 5) },
-  { id: 'hw4', child: 'joud', subject: 'لغتي', title: 'قراءة قصة النخلة', details: 'قراءة القصة مرتين بصوت مسموع ثم تلوين الغلاف.', due: addDays(t0, 1) },
-  { id: 'hw5', child: 'joud', subject: 'الرياضيات', title: 'الجمع ضمن 100', details: 'حل ورقة العمل المرفقة في حقيبة الطالبة.', due: addDays(t0, 3) },
-  { id: 'hw6', child: 'turki', subject: 'الدراسات الاجتماعية', title: 'خريطة مناطق المملكة', details: 'تحديد المناطق الإدارية على خريطة صماء.', due: addDays(t0, 4) },
+const sampleHomework: Homework[] = [
+  { id: 'hw1', child: 'salman', subject: 'الرياضيات', title: 'الكسور المتكافئة: كتاب النشاط ص 46، تمرين 3 و5 و7', details: 'حل التمارين 3 و5 و7 في دفتر الواجب مع خطوات الحل.', due: schoolDay(1) },
+  { id: 'hw2', child: 'salman', subject: 'لغتي', title: 'إملاء التاء المربوطة، كتاب الطالب ص 71', details: 'كتابة عشر كلمات تنتهي بتاء مربوطة وعشر بتاء مفتوحة.', due: schoolDay(-1) },
+  { id: 'hw3', child: 'salman', subject: 'العلوم', title: 'رسم دورة الماء في الطبيعة مع كتابة اسم كل مرحلة ومثال عليها من البيئة المحيطة، كتاب النشاط ص 32', details: 'الرسم على ورقة A4 مع تلوين المراحل.', due: schoolDay(4) },
+  { id: 'hw4', child: 'joud', subject: 'لغتي', title: 'قصة النخلة، كتاب القراءة ص 18', details: 'قراءة القصة مرتين بصوت مسموع ثم تلوين الغلاف.', due: schoolDay(1) },
+  { id: 'hw5', child: 'joud', subject: 'الرياضيات', title: 'الجمع ضمن 100، ورقة عمل 6', details: 'ورقة العمل في حقيبة الطالبة.', due: schoolDay(2) },
+  { id: 'hw6', child: 'turki', subject: 'الدراسات الاجتماعية', title: 'خريطة مناطق المملكة، كتاب النشاط ص 54', details: 'تحديد المناطق الإدارية على خريطة صماء.', due: schoolDay(3) },
 ];
 
+/** Behaviour point: day index (Sunday = 0), count, reason, teacher */
+type Point = [number, number, string, string];
+const behaviour: Record<ChildId, Point[]> = {
+  salman: [[0, 3, 'إتمام الحفظ', 'أ. عبدالله الشهري'], [1, 5, 'حل المسائل على السبورة', 'أ. فهد العتيبي'], [2, 2, 'ترتيب المختبر', 'أ. ماجد القحطاني'], [3, 4, 'مساعدة زميل', 'أ. سعد الدوسري'], [4, 3, 'الالتزام بالطابور', 'أ. نايف الحربي']],
+  joud: [[0, 4, 'القراءة الجهرية', 'أ. نورة السبيعي'], [1, 2, 'ترتيب الأدوات', 'أ. هند المطيري'], [2, 5, 'العمل الفني', 'أ. ريم الغامدي'], [3, 5, 'المشاركة في التجربة', 'أ. أمل الزهراني'], [4, 4, 'المحادثة', 'أ. لمى العنزي']],
+  turki: [[0, 1, 'إحضار الأدوات', 'أ. فهد العتيبي'], [1, 3, 'المشاركة', 'أ. ياسر البقمي'], [2, 3, 'العمل الجماعي', 'أ. خالد الشمري'], [3, 2, 'ترتيب المعمل', 'أ. معاذ العمري'], [4, 4, 'تسليم المشروع', 'أ. معاذ العمري']],
+};
+
+interface Grade {
+  label: string;
+  date: string;
+  /** null: not recorded yet */
+  score: number | null;
+  max: number;
+}
 interface Subject {
   id: string;
   name: string;
-  scores: number[];
+  items: Grade[];
   comment: string;
+  /** Thread with this subject's teacher, when there is one */
+  thread?: string;
 }
+const marks = (quiz: number, part: number, exam: number, last: number | null): Grade[] => [
+  { label: 'اختبار قصير 1', date: schoolDay(-24), score: quiz, max: 10 },
+  { label: 'مشاركة', date: schoolDay(-16), score: part, max: 10 },
+  { label: 'اختبار الفترة الأولى', date: schoolDay(-9), score: exam, max: 20 },
+  { label: 'اختبار قصير 2', date: schoolDay(-2), score: last, max: 10 },
+];
 const grades: Record<ChildId, Subject[]> = {
   salman: [
-    { id: 'math', name: 'الرياضيات', scores: [78, 82, 80, 86, 88, 92], comment: 'تقدم واضح في الكسور، واصلوا التدريب بأمثلة من البيت.' },
-    { id: 'arabic', name: 'لغتي', scores: [90, 86, 88, 82, 80, 79], comment: 'الإملاء يحتاج إلى عشر دقائق مراجعة يومياً.' },
-    { id: 'science', name: 'العلوم', scores: [85, 87, 86, 88, 87, 88], comment: 'مستوى ثابت ومشاركة جيدة في التجارب.' },
-    { id: 'quran', name: 'القرآن الكريم', scores: [92, 94, 95, 96, 98, 99], comment: 'حفظ متقن وتلاوة مرتلة.' },
+    { id: 'math', name: 'الرياضيات', items: marks(8, 9, 17.5, 9), thread: 't1', comment: 'تقدم في الكسور، يستمر التدريب في البيت.' },
+    { id: 'arabic', name: 'لغتي', items: marks(9, 9, 16, 7.5), thread: 't2', comment: 'الإملاء يحتاج إلى 10 دقائق مراجعة يومياً.' },
+    { id: 'science', name: 'العلوم', items: marks(8.5, 9, 17, null), comment: 'مستوى ثابت ومشاركة في التجارب.' },
+    { id: 'quran', name: 'القرآن الكريم', items: marks(9.5, 10, 19.5, 10).slice(1), comment: 'حفظ متقن.' },
   ],
   joud: [
-    { id: 'arabic', name: 'لغتي', scores: [88, 90, 92, 93, 95, 97], comment: 'قارئة واثقة، شجعوها على قصص أطول.' },
-    { id: 'math', name: 'الرياضيات', scores: [84, 80, 83, 85, 89, 91], comment: 'تحسنت في الجمع مع الحمل.' },
-    { id: 'english', name: 'اللغة الإنجليزية', scores: [91, 90, 92, 91, 90, 91], comment: 'تنطق الكلمات الجديدة نطقاً سليماً.' },
-    { id: 'art', name: 'التربية الفنية', scores: [95, 96, 95, 97, 98, 98], comment: 'اختيار ألوان جميل.' },
+    { id: 'arabic', name: 'لغتي', items: marks(9, 9, 18.5, 10), thread: 't3', comment: 'تقرأ بثقة، يناسبها قصص أطول.' },
+    { id: 'math', name: 'الرياضيات', items: marks(8, 8.5, 17, 9), comment: 'تحسنت في الجمع مع الحمل.' },
+    { id: 'english', name: 'اللغة الإنجليزية', items: marks(9, 9, 18, null), comment: 'تنطق الكلمات الجديدة نطقاً سليماً.' },
+    { id: 'art', name: 'التربية الفنية', items: marks(9.5, 10, 19, 10).slice(2), comment: 'اختيار ألوان مناسب.' },
   ],
   turki: [
-    { id: 'math', name: 'الرياضيات', scores: [74, 70, 76, 73, 69, 68], comment: 'تراجع في النسبة والتناسب، يسعدني التنسيق معكم.' },
-    { id: 'digital', name: 'المهارات الرقمية', scores: [88, 92, 94, 93, 97, 98], comment: 'متميز ويساعد زملاءه.' },
-    { id: 'english', name: 'اللغة الإنجليزية', scores: [72, 75, 74, 78, 81, 83], comment: 'المحادثة في تحسن مستمر.' },
-    { id: 'social', name: 'الدراسات الاجتماعية', scores: [80, 82, 81, 81, 82, 81], comment: 'أداء مستقر.' },
+    { id: 'math', name: 'الرياضيات', items: marks(7.5, 7, 13.5, 6), comment: 'تراجع في النسبة والتناسب، يلزم التنسيق معكم.' },
+    { id: 'digital', name: 'المهارات الرقمية', items: marks(9, 9.5, 19, 10).filter((g) => g.label !== 'مشاركة'), comment: 'يساعد زملاءه في المعمل.' },
+    { id: 'english', name: 'اللغة الإنجليزية', items: marks(7, 8, 15.5, 8.5), comment: 'المحادثة في تحسن.' },
+    { id: 'social', name: 'الدراسات الاجتماعية', items: marks(8, 8, 16.5, null), thread: 't4', comment: 'أداء مستقر.' },
   ],
 };
 
@@ -119,30 +184,24 @@ interface Thread {
   greeting: string;
 }
 const threads: Thread[] = [
-  { id: 't1', child: 'salman', teacher: 'أ. فهد العتيبي', role: 'معلم الرياضيات', greeting: 'السلام عليكم، سلمان تحسن كثيراً في الكسور هذا الأسبوع.' },
+  { id: 't1', child: 'salman', teacher: 'أ. فهد العتيبي', role: 'معلم الرياضيات', greeting: 'السلام عليكم، {n} حل مسائل الكسور في حصة اليوم دون مساعدة.' },
   { id: 't2', child: 'salman', teacher: 'أ. سعد الدوسري', role: 'معلم لغتي', greeting: 'أرجو مراجعة كلمات الإملاء معه قبل يوم الخميس.' },
-  { id: 't3', child: 'joud', teacher: 'أ. نورة السبيعي', role: 'معلمة الصف', greeting: 'أهلاً بكم، جود كانت نجمة القراءة اليوم.' },
-  { id: 't4', child: 'turki', teacher: 'أ. خالد الشمري', role: 'رائد الصف', greeting: 'مرحباً، نود تذكيركم بموعد تسليم مشروع الخريطة.' },
+  { id: 't3', child: 'joud', teacher: 'أ. نورة السبيعي', role: 'معلمة الصف', greeting: 'السلام عليكم، {n} قرأت اليوم الصفحة 18 كاملة.' },
+  { id: 't4', child: 'turki', teacher: 'أ. خالد الشمري', role: 'رائد الصف', greeting: 'السلام عليكم، موعد تسليم الخريطة هذا الأسبوع.' },
 ];
 
 interface Message {
   id: string;
   mine: boolean;
   text: string;
+  date: string;
   at: number;
 }
 const seedMessages: Record<string, Message[]> = Object.fromEntries(
-  threads.map((t, i) => [t.id, [{ id: `${t.id}-0`, mine: false, text: t.greeting, at: 760 + i * 17 }]]),
+  threads.map((t, i) => [t.id, [{ id: `${t.id}-0`, mine: false, text: t.greeting, date: addDays(t0, -[1, 3, 1, 4][i]), at: 792 + i * 17 }]]),
 );
-
-const scripted: [RegExp, string][] = [
-  [/غياب|غائب|مريض|إجازة|استئذان/, 'سلامات. أرسلوا طلب الغياب من التطبيق وسأرسل لكم ما فات من الدروس.'],
-  [/واجب|تسليم|تمارين/, 'يكفي حل التمارين بخط واضح، ويمكن تسليمه حتى نهاية يوم الغد.'],
-  [/درج|اختبار|تقييم/, 'الدرجات محدثة في صفحة التقييمات، والمستوى العام مطمئن.'],
-  [/شكر|يعطيك|جزاك/, 'العفو، تعاونكم يصنع الفرق.'],
-];
-const fallbackReplies = ['وصلتني رسالتكم، سأتابع الموضوع في الحصة القادمة وأفيدكم.', 'تمام، سأنتبه لذلك غداً بإذن الله.'];
-const replyTo = (text: string, turn: number) => scripted.find(([re]) => re.test(text))?.[1] ?? fallbackReplies[turn % fallbackReplies.length];
+const messageDay = (iso: string) => (iso === t0 ? 'اليوم' : iso === addDays(t0, -1) ? 'أمس' : iso > addDays(t0, -7) ? dayName(iso) : gDate(iso));
+const autoReply = 'وصلت الرسالة، الرد خلال يوم العمل.';
 const quickLines = ['متى موعد تسليم الواجب؟', 'ما نتيجة آخر اختبار؟', 'شكراً لمتابعتكم'];
 
 interface Absence {
@@ -158,22 +217,32 @@ interface Person {
   relation: string;
   phone: string;
 }
-const seedPeople: Person[] = [{ id: 'p1', name: 'سارة محمد الدوسري', relation: 'الأم', phone: '0551234567' }];
-type Queue = Partial<Record<ChildId, { number: number; date: string }>>;
+const seedPeople: Person[] = [
+  { id: 'p1', name: 'سارة محمد الدوسري', relation: 'الأم', phone: '0551234567' },
+  { id: 'p2', name: 'عبدالرحمن بن عبدالعزيز آل سعيدان الدوسري', relation: 'العم', phone: '0504418263' },
+  { id: 'p3', name: 'محمد إقبال', relation: 'السائق', phone: '' },
+];
+type Queue = Partial<Record<ChildId, { number: number; date: string; at: number; ahead: number }>>;
+interface Family {
+  kids: Partial<Record<ChildId, Pick<Child, 'name' | 'female' | 'grade'>>>;
+  /** True once the seeded records are cleared: they are hidden from then on */
+  own: boolean;
+}
+type Undo = { text: string; run: () => void } | null;
 type Submitted = Record<string, { note: string; on: string }>;
 
-const pages = ['day', 'homework', 'grades', 'chat', 'bus', 'pickup'] as const;
+const pages = ['day', 'homework', 'grades', 'chat', 'bus', 'pickup', 'family'] as const;
 type Page = (typeof pages)[number];
-const pageTitle: Record<Page, string> = { day: 'يوم ابني', homework: 'الواجبات', grades: 'التقييمات', chat: 'المحادثات', bus: 'الحافلة', pickup: 'الغياب والاستلام' };
+const pageTitle: Record<Page, string> = { day: 'يوم ابني', homework: 'الواجبات', grades: 'التقييمات', chat: 'المحادثات', bus: 'الحافلة', pickup: 'الغياب والاستلام', family: 'أبنائي' };
 
 type Status = 'present' | 'late' | 'excused' | 'upcoming';
 const statusLabel: Record<Status, string> = { present: 'حاضر', late: 'متأخر', excused: 'بعذر', upcoming: 'قادم' };
-const statusIcon: Record<Status, IconName> = { present: 'check', late: 'clock', excused: 'doc', upcoming: 'minus' };
 
-function attendance(child: Child, date: string, absences: Absence[]): Status {
+function attendance(child: Child, date: string, absences: Absence[], now: number): Status {
   if (absences.some((a) => a.child === child.id && a.date === date)) return 'excused';
-  if (date > schoolDate || (date === schoolDate && date !== t0)) return 'upcoming';
-  return child.id === 'turki' && date === week[1] && date < schoolDate ? 'late' : 'present';
+  const arrival = child.arrivals[weekday(date)];
+  if (date > t0 || (date === t0 && now < arrival)) return 'upcoming';
+  return arrival > bell ? 'late' : 'present';
 }
 
 /** صيغة المذكر أو المؤنث حسب الطفل */
@@ -185,27 +254,15 @@ interface Nav {
 }
 
 /* ───────── عناصر مشتركة ───────── */
-function Sprout({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="11" fill="#7357d8" />
-      <path d="M16 25v-9" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M16 17c-6 0-8-3-8-7 5 0 8 2 8 7z" fill="#e9f8f1" />
-      <path d="M16 15c0-5 3-8 8-8 0 5-3 8-8 8z" fill="#ffc94d" />
-    </svg>
-  );
-}
-
-function ChildSwitch({ current, onPick }: { current: Child; onPick: (id: ChildId) => void }) {
+function ChildSwitch({ list, current, nav, onPick }: { list: Child[]; current: Child; nav: Nav; onPick: (id: ChildId) => void }) {
   return (
     <div className={x.switch} role="group" aria-label="اختيار الابن أو الابنة">
-      {children.map((c) => (
-        <button key={c.id} type="button" className={`${x.kid} ${x[c.theme]}`} aria-pressed={c.id === current.id} onClick={() => onPick(c.id)}>
-          <span className={x.face} aria-hidden="true">{c.name[0]}</span>
-          <span>{c.name}</span>
-          {c.id === current.id && <Icon name="check" size={14} />}
+      {list.map((c) => (
+        <button key={c.id} type="button" className={x.kid} aria-pressed={c.id === current.id} onClick={() => onPick(c.id)}>
+          {c.name}
         </button>
       ))}
+      <Link to={nav.href('family')} go={() => nav.go('family')} className={x.familyBtn}>أبنائي</Link>
     </div>
   );
 }
@@ -225,16 +282,25 @@ function Head({ title, sub, back }: { title: string; sub?: string; back?: { to: 
   );
 }
 
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.empty}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
 function Missing({ nav, page }: { nav: Nav; page: Page }) {
   return (
     <>
       <Head title="غير موجود" />
-      <Empty
-        icon="search"
+      <Blank
         title="لم نعثر على هذا العنصر"
         hint="ربما تغير الرابط أو حُذف العنصر."
         action={
-          <Link to={nav.href(page)} go={() => nav.go(page)} className={`${s.btnPrimary} ${x.big}`}>
+          <Link to={nav.href(page)} go={() => nav.go(page)} className={x.primary}>
             العودة إلى {pageTitle[page]}
           </Link>
         }
@@ -243,52 +309,25 @@ function Missing({ nav, page }: { nav: Nav; page: Page }) {
   );
 }
 
-/* ───────── حديقة السلوك ───────── */
-function Garden({ points }: { points: (number | null)[] }) {
-  const total = points.reduce<number>((a, p) => a + (p ?? 0), 0);
-  const pointsText = (n: number) => arCount(n, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة');
-  const label = `حديقة السلوك لهذا الأسبوع، ${pointsText(total)}. ${points.map((p, i) => `${dayName(week[i])}: ${p === null ? 'لم يأت بعد' : pointsText(p)}`).join('، ')}`;
+/** Parent signature cell: a dotted line until submitted, then a stamp with the date */
+function Signature({ on }: { on?: string }) {
   return (
-    <section className={x.garden} aria-labelledby="fasli-garden">
-      <div className={s.spread}>
-        <h2 id="fasli-garden">حديقة هذا الأسبوع</h2>
-        <strong className={x.score}>{pointsText(total)}</strong>
-      </div>
-      <svg viewBox="0 0 320 160" className={x.gardenArt} role="img" aria-label={label}>
-        <circle cx="34" cy="28" r="15" fill="#ffc94d" />
-        <path d="M0 132q80-14 160 0t160 0v28H0z" fill="#bfe8d3" />
-        {points.map((p, i) => {
-          const cx = 288 - i * 64;
-          const height = p === null || p === 0 ? 0 : 20 + Math.min(p, 8) * 11;
-          const top = 132 - height;
-          return (
-            <g key={week[i]}>
-              <ellipse cx={cx} cy="133" rx="17" ry="5" fill="#8a6a4f" />
-              {height > 0 && (
-                <g className={x.plant} style={{ animationDelay: `${i * 90}ms` }}>
-                  <path d={`M${cx} 132V${top}`} stroke="#23805a" strokeWidth="4" strokeLinecap="round" />
-                  <path d={`M${cx} ${132 - height * 0.35}q-18-2-19-14q17-1 19 14M${cx} ${132 - height * 0.55}q17-2 19-14q-17-1-19 14`} fill="#3fae7c" />
-                  {(p ?? 0) >= 3 ? (
-                    <g fill="var(--accent)">
-                      {[0, 72, 144, 216, 288].map((a) => (
-                        <ellipse key={a} cx={cx} cy={top - 8} rx="5.5" ry="9" transform={`rotate(${a} ${cx} ${top})`} />
-                      ))}
-                      <circle cx={cx} cy={top} r="6" fill="#ffc94d" />
-                    </g>
-                  ) : (
-                    <circle cx={cx} cy={top} r="6" fill="#ffc94d" />
-                  )}
-                </g>
-              )}
-              <text x={cx} y="153" textAnchor="middle" className={x.gardenDay}>
-                {dayName(week[i])}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      <p>كل نقطة إيجابية ترفع الزهرة، وتسليم الواجب يضيف نقطتين لزهرة اليوم.</p>
-    </section>
+    <span className={x.sign}>
+      {on ? (
+        <>
+          <span className={x.stamp} aria-hidden="true">
+            اطّلع
+            <small>{gDate(on, { day: 'numeric', month: 'numeric' })}</small>
+          </span>
+          <span className={x.srOnly}>اطّلع ولي الأمر يوم {shortDay(on)}</span>
+        </>
+      ) : (
+        <>
+          <span className={x.blank} aria-hidden="true" />
+          <span className={x.srOnly}>لم يوقّع ولي الأمر بعد</span>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -301,7 +340,13 @@ function Day({
   queue,
   setQueue,
   show,
+  homework,
+  own,
+  now,
 }: {
+  homework: Homework[];
+  own: boolean;
+  now: number;
   child: Child;
   nav: Nav;
   absences: Absence[];
@@ -311,70 +356,118 @@ function Day({
   show: (text: string) => void;
 }) {
   const [pending, run] = usePending();
-  const status = attendance(child, schoolDate, absences);
+  const status = attendance(child, schoolDate, absences, now);
   const away = status === 'excused';
   const isToday = schoolDate === t0;
   const ticket = queue[child.id]?.date === t0 ? queue[child.id] : undefined;
-  const bonus = homework.filter((h) => h.child === child.id && submitted[h.id]).length * 2;
-  const points = child.points.map((p, i) => (i > todayIndex ? null : i === todayIndex ? p + bonus : p));
+  // No behaviour points on days the child was excused
+  const log: Point[] = own ? [] : behaviour[child.id].filter(([day]) => pointsWeek[day] <= t0 && attendance(child, pointsWeek[day], absences, now) !== 'excused');
+  homework.forEach((h) => {
+    const day = h.child === child.id ? pointsWeek.indexOf(submitted[h.id]?.on ?? '') : -1;
+    // The bonus is listed only while the day is below its cap, so the list matches the total
+    if (day >= 0 && log.reduce((sum, p) => sum + (p[0] === day ? p[1] : 0), 0) < 5) log.push([day, 1, 'تسليم واجب', h.subject]);
+  });
+  const points = pointsWeek.map((d, day) => (d > t0 ? null : Math.min(5, log.reduce((sum, p) => sum + (p[0] === day ? p[1] : 0), 0))));
+  const ahead = ticket ? Math.max(0, ticket.ahead - Math.floor((Date.now() - ticket.at) / 60000)) : 0;
   const open = homework.filter((h) => h.child === child.id && !submitted[h.id]).length;
   const future = absences.filter((a) => a.child === child.id && a.date >= t0);
+  const pointsTotal = points.reduce<number>((sum, p) => sum + (p ?? 0), 0);
   const headline = away
     ? `${child.name} ${gender(child, 'غائب', 'غائبة')} بعذر`
     : status === 'upcoming'
-      ? 'لا دوام اليوم'
+      ? isToday
+        ? `لم يُسجل وصول ${child.name} بعد`
+        : 'لا دوام اليوم'
       : `${child.name} ${gender(child, 'حاضر', 'حاضرة')} في المدرسة`;
 
   const onTheWay = () =>
     run(() => {
-      const number = 11 + children.indexOf(child) * 3 + todayIndex;
-      setQueue({ ...queue, [child.id]: { number, date: t0 } });
-      show(`تم إبلاغ البوابة، رقم دورك ${number}`);
+      const number = 8 + Math.floor(Math.random() * 30);
+      setQueue({ ...queue, [child.id]: { number, date: t0, at: Date.now(), ahead: 1 + Math.floor(Math.random() * 5) } });
+      show(`أُبلغت البوابة بوصولكم لاستلام ${child.name}، رقم الدور ${number}`);
     }, 800);
 
   return (
     <>
-      <section className={x.status} aria-live="polite">
-        <span className={x.statusMark}>
-          <Icon name={statusIcon[status]} size={26} />
-        </span>
-        <div>
-          <strong>{headline}</strong>
-          <p>
-            {isToday ? shortDay(schoolDate) : `أقرب يوم دراسي ${shortDay(schoolDate)}`}
-            {status === 'present' && `، ${gender(child, 'وصل', 'وصلت')} الساعة ${timeLabel(404)}`}
-          </p>
+      <p className={x.headline} aria-live="polite">
+        {headline}، {isToday ? shortDay(schoolDate) : `أقرب يوم دراسي ${shortDay(schoolDate)}`}
+        {isToday && (status === 'present' || status === 'late') && `، ${gender(child, 'وصل', 'وصلت')} الساعة ${timeLabel(child.arrivals[todayIndex])}`}
+      </p>
+
+      <section className={x.section} aria-labelledby="fasli-week">
+        <h2 id="fasli-week">{isSchoolDay(t0) ? 'هذا الأسبوع' : 'الأسبوع المنتهي'}</h2>
+        <div className={x.tableWrap}>
+          <table className={`${x.table} ${x.tight}`}>
+            <thead>
+              <tr>
+                <th scope="col"><span className={x.srOnly}>البند</span></th>
+                {pointsWeek.map((d) => (
+                  <th key={d} scope="col" className={d === schoolDate ? x.today : undefined} aria-current={d === schoolDate ? 'date' : undefined}>{dayName(d)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">الحضور</th>
+                {pointsWeek.map((d) => {
+                  const st = attendance(child, d, absences, now);
+                  return (
+                    <td key={d} className={d === schoolDate ? x.today : undefined}>
+                      {st === 'upcoming' ? '' : <span className={x[`status-${st}`]}>{statusLabel[st]}</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <th scope="row">الوصول</th>
+                {pointsWeek.map((d) => {
+                  const st = attendance(child, d, absences, now);
+                  return (
+                    <td key={d} className={d === schoolDate ? x.today : undefined}>
+                      {st === 'present' || st === 'late' ? <span className={s.num}>{timeLabel(child.arrivals[weekday(d)]).split(' ')[0]}</span> : ''}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <th scope="row">نقاط السلوك</th>
+                {points.map((p, i) => (
+                  <td key={pointsWeek[i]} className={pointsWeek[i] === schoolDate ? x.today : undefined}>{p ?? ''}</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
         </div>
+        <p>مجموع نقاط السلوك {pointsTotal} من 25.</p>
+        {log.length === 0 ? (
+          <p className={x.meta}>لا نقاط مسجلة هذا الأسبوع.</p>
+        ) : (
+          <ul className={x.points}>
+            {log.map(([day, count, reason, teacher], i) => (
+              <li key={i}>
+                <span>{dayName(pointsWeek[day])}: {reason}، {teacher}</span>
+                <b className={s.num}>+{count}</b>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <ol className={x.week} aria-label="الحضور هذا الأسبوع">
-        {week.map((d) => {
-          const st = attendance(child, d, absences);
-          return (
-            <li key={d} data-status={st} aria-current={d === schoolDate ? 'date' : undefined}>
-              <span>{dayName(d)}</span>
-              <Icon name={statusIcon[st]} size={16} />
-              <b>{statusLabel[st]}</b>
-            </li>
-          );
-        })}
-      </ol>
-
       {ticket ? (
-        <section className={x.ticket} aria-live="polite">
+        <section className={x.slip} aria-live="polite">
           <div>
             <p>رقم دورك عند البوابة</p>
             <strong className={s.num}>{ticket.number}</strong>
-            <p>أمامك 3 سيارات، ويُنادى على {child.name} عند وصولك.</p>
+            <p>{ahead ? `أمامكم ${arCount(ahead, 'سيارة واحدة', 'سيارتان', 'سيارات', 'سيارة')}` : `دوركم الآن لاستلام ${child.name}`}</p>
           </div>
           <button
             type="button"
-            className={`${s.btn} ${x.big}`}
+            className={x.btn}
             onClick={() => {
               const next = { ...queue };
               delete next[child.id];
               setQueue(next);
-              show('أُلغي دورك');
+              show(`أُلغي دور ${child.name}`);
             }}
           >
             إلغاء الدور
@@ -383,7 +476,7 @@ function Day({
       ) : (
         <div>
           <button type="button" className={x.way} onClick={onTheWay} disabled={pending || away || !isToday}>
-            <Icon name="car" size={24} />
+            <Icon name="car" size={20} />
             {pending ? 'جارٍ حجز دورك' : 'أنا في الطريق'}
           </button>
           {(away || !isToday) && <p className={x.hint}>{away ? 'لا يلزم الاستلام، فهناك طلب غياب لهذا اليوم.' : 'يعمل هذا الزر في أيام الدوام فقط.'}</p>}
@@ -392,79 +485,156 @@ function Day({
 
       <nav className={x.shortcuts} aria-label="اختصارات">
         <Link to={nav.href('pickup')} go={() => nav.go('pickup')}>
-          <Icon name="door" size={22} />
-          <strong>طلب غياب</strong>
+          طلب غياب
           <span>{future.length ? `طلبات قادمة: ${future.length}` : 'والمفوضون بالاستلام'}</span>
         </Link>
         <Link to={nav.href('homework')} go={() => nav.go('homework')}>
-          <Icon name="book" size={22} />
-          <strong>الواجبات</strong>
+          الواجبات
           <span>{open ? `المطلوب: ${open}` : 'لا شيء مطلوب'}</span>
         </Link>
       </nav>
 
-      <Garden points={points} />
-
-      <section aria-labelledby="fasli-timeline">
+      <section className={x.section} aria-labelledby="fasli-timeline">
         <h2 id="fasli-timeline">{isToday ? 'حصص اليوم' : 'حصص اليوم الدراسي القادم'}</h2>
-        <ol className={x.timeline}>
-          {lessons[child.id].map((l) => (
-            <li key={l.at}>
-              <time>{timeLabel(l.at)}</time>
-              <div>
-                <strong>{l.subject}</strong>
-                <span>{l.teacher}</span>
-                {away ? <em>{gender(child, 'لن يحضر', 'لن تحضر')} هذه الحصة</em> : l.note && <p>{l.note}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className={x.tableWrap}>
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th scope="col">الوقت</th>
+                <th scope="col">المادة والمعلم</th>
+                <th scope="col">الملاحظة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lessons[child.id].map((l) => (
+                <tr key={l.at}>
+                  <td className={x.nowrap}>{timeLabel(l.at)}</td>
+                  <th scope="row">
+                    {l.subject}
+                    {l.teacher && <small>{l.teacher}</small>}
+                  </th>
+                  <td>{away && l.teacher ? `${gender(child, 'لن يحضر', 'لن تحضر')} هذه الحصة` : l.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   );
 }
 
 /* ───────── الواجبات ───────── */
-function dueTag(h: Homework, done: boolean): [Tone, string] {
+function dueTag(h: Homework, done: boolean): ['ok' | 'warn' | 'bad' | 'info', string] {
   if (done) return ['ok', 'تم التسليم'];
   if (h.due < t0) return ['bad', 'متأخر'];
   if (h.due <= addDays(t0, 1)) return ['warn', h.due === t0 ? 'يسلم اليوم' : 'يسلم غداً'];
   return ['info', `التسليم ${dayName(h.due)}`];
 }
 
-function HomeworkList({ child, nav, submitted }: { child: Child; nav: Nav; submitted: Submitted }) {
+function HomeworkList({
+  child,
+  nav,
+  submitted,
+  homework,
+  onAdd,
+  onDone,
+  onDelete,
+}: {
+  child: Child;
+  nav: Nav;
+  submitted: Submitted;
+  homework: Homework[];
+  onAdd: (h: Pick<Homework, 'subject' | 'title' | 'due'>) => void;
+  onDone: (h: Homework) => void;
+  onDelete: (h: Homework) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [subject, setSubject] = useState('');
+  const [title, setTitle] = useState('');
+  const [due, setDue] = useState(schoolDay(1));
+  const [error, setError] = useState('');
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!subject.trim() || title.trim().length < 3) return setError('اكتبوا المادة وعنوان الواجب.');
+    onAdd({ subject: subject.trim(), title: title.trim(), due });
+    setSubject('');
+    setTitle('');
+    setAdding(false);
+    setDone(false);
+  };
   const [done, setDone] = useState(false);
   const list = homework.filter((h) => h.child === child.id && !!submitted[h.id] === done).sort((a, b) => a.due.localeCompare(b.due));
   return (
     <>
-      <div className={`${s.segmented} ${x.seg}`} role="group" aria-label="تصفية الواجبات">
+      <div className={x.seg} role="group" aria-label="تصفية الواجبات">
         <button type="button" aria-pressed={!done} onClick={() => setDone(false)}>المطلوبة</button>
         <button type="button" aria-pressed={done} onClick={() => setDone(true)}>المسلمة</button>
       </div>
       {list.length === 0 ? (
-        <Empty
-          icon={done ? 'book' : 'star'}
-          title={done ? 'لم يُسلَّم أي واجب بعد' : `${gender(child, 'أنجز', 'أنجزت')} ${child.name} كل الواجبات`}
-          hint={done ? 'ما تسلمه يظهر هنا مع ملاحظتك للمعلم.' : 'استمتعوا بوقتكم، وسنعرض الجديد هنا.'}
-        />
+        <Blank title={done ? 'لا واجبات مسلمة' : 'لا واجبات مطلوبة'} hint={done ? 'تظهر هنا الواجبات المسلمة وملاحظاتكم.' : undefined} />
       ) : (
-        <ul className={x.cards}>
-          {list.map((h) => {
-            const [t, label] = dueTag(h, done);
-            return (
-              <li key={h.id}>
-                <Link to={nav.href('homework', h.id)} go={() => nav.go('homework', h.id)} className={x.card}>
-                  <span className={s.grow}>
-                    <span className={x.subject}>{h.subject}</span>
-                    <strong>{h.title}</strong>
-                    <Tag t={t}>{label}</Tag>
-                  </span>
-                  <Icon name="chevL" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className={x.book}>
+          <div className={x.bookHead} aria-hidden="true">
+            <span>الواجب</span>
+            <span>توقيع ولي الأمر</span>
+          </div>
+          <ul>
+            {list.map((h) => {
+              const [t, label] = dueTag(h, done);
+              return (
+                <li key={h.id}>
+                  <div className={x.line}>
+                    <Link to={nav.href('homework', h.id)} go={() => nav.go('homework', h.id)} className={x.entry}>
+                      <span className={x.subject}>{h.subject}</span>
+                      <strong>{h.title}</strong>
+                      <span className={`${x.tag} ${x[t]}`}>{label}، {gDate(h.due)}</span>
+                    </Link>
+                    <Signature on={submitted[h.id]?.on} />
+                  </div>
+                  <div className={x.cardActions}>
+                    {!done && (
+                      <button type="button" className={x.btn} aria-label={`تم: ${h.title}`} onClick={() => onDone(h)}>
+                        <Icon name="check" /> تم
+                      </button>
+                    )}
+                    <button type="button" className={x.iconBtn} aria-label={`حذف ${h.title}`} onClick={() => onDelete(h)}>
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {adding ? (
+        <form className={x.ruled} onSubmit={add} noValidate>
+          <h2>واجب جديد لـ{child.name}</h2>
+          <label className={s.field}>
+            <span>المادة</span>
+            <input className={s.input} value={subject} maxLength={40} onChange={(e) => { setSubject(e.target.value); setError(''); }} />
+          </label>
+          <label className={s.field}>
+            <span>العنوان</span>
+            <input className={s.input} value={title} maxLength={120} placeholder="كتاب النشاط ص 12، تمرين 1" onChange={(e) => { setTitle(e.target.value); setError(''); }} />
+          </label>
+          <label className={s.field}>
+            <span>موعد التسليم</span>
+            <select className={s.input} value={due} onChange={(e) => setDue(e.target.value)}>
+              {upcomingDays.map((d) => <option key={d} value={d}>{shortDay(d)}</option>)}
+            </select>
+          </label>
+          {error && <p className={x.error} role="alert">{error}</p>}
+          <div className={x.actions}>
+            <button type="submit" className={x.primary}>حفظ</button>
+            <button type="button" className={x.btn} onClick={() => setAdding(false)}>إلغاء</button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className={x.btn} onClick={() => setAdding(true)}>
+          <Icon name="plus" /> إضافة واجب
+        </button>
       )}
     </>
   );
@@ -496,100 +666,124 @@ function HomeworkDetail({
   };
   return (
     <>
-      <Head title={item.title} sub={`${item.subject}، واجب ${child.name}`} back={{ to: nav.href('homework'), go: () => nav.go('homework') }} />
-      <div className={x.panel}>
-        <Tag t={t}>{label}</Tag>
-        <p>{item.details}</p>
-        <p className={x.meta}>آخر موعد {shortDay(item.due)}</p>
-      </div>
-      {sent ? (
-        <div className={x.panel} aria-live="polite">
-          <h2>ملاحظتكم للمعلم</h2>
-          <p>{sent.note}</p>
-          <p className={x.meta}>أُرسلت {shortDay(sent.on)}</p>
-          <button type="button" className={`${s.btnDanger} ${x.big}`} onClick={onUndo}>إلغاء التسليم</button>
+      <Head title={item.title} back={{ to: nav.href('homework'), go: () => nav.go('homework') }} />
+      <div className={x.sheet}>
+        <div className={x.sheetBody}>
+          <p className={x.meta}>
+            {item.subject}، {child.name}. آخر موعد {shortDay(item.due)}
+          </p>
+          <p className={`${x.tag} ${x[t]}`}>{label}</p>
+          {item.details && <p>{item.details}</p>}
+          {sent ? (
+            <div className={x.ruled} aria-live="polite">
+              <h2>ملاحظتكم للمعلم</h2>
+              <p>{sent.note || 'سُجل الواجب منجزاً دون ملاحظة.'}</p>
+              <p className={x.meta}>أُرسلت {shortDay(sent.on)}</p>
+              <button type="button" className={x.danger} onClick={onUndo}>إلغاء التسليم</button>
+            </div>
+          ) : (
+            <form className={x.ruled} onSubmit={submit} noValidate>
+              <label className={s.field}>
+                <span>ملاحظة للمعلم</span>
+                <textarea
+                  className={s.input}
+                  value={note}
+                  maxLength={200}
+                  placeholder={gender(child, 'مثال: أنهاه بنفسه واحتاج مساعدة في آخره', 'مثال: أنهته بنفسها واحتاجت مساعدة في آخره')}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'fasli-note-error' : undefined}
+                  onChange={(e) => {
+                    setNote(e.target.value);
+                    setError('');
+                  }}
+                />
+              </label>
+              {error && <p className={x.error} id="fasli-note-error" role="alert">{error}</p>}
+              <button type="submit" className={x.primary} disabled={pending}>
+                {pending ? 'جارٍ التسليم' : 'تسليم الواجب'}
+              </button>
+            </form>
+          )}
         </div>
-      ) : (
-        <form className={x.panel} onSubmit={submit} noValidate>
-          <label className={s.field}>
-            <span>ملاحظة للمعلم</span>
-            <textarea
-              className={s.input}
-              value={note}
-              maxLength={200}
-              placeholder={gender(child, 'مثال: أنهاه بنفسه واحتاج مساعدة في آخره', 'مثال: أنهته بنفسها واحتاجت مساعدة في آخره')}
-              aria-invalid={!!error}
-              aria-describedby={error ? 'fasli-note-error' : undefined}
-              onChange={(e) => {
-                setNote(e.target.value);
-                setError('');
-              }}
-            />
-          </label>
-          {error && <p className={x.error} id="fasli-note-error" role="alert">{error}</p>}
-          <button type="submit" className={`${s.btnPrimary} ${x.big}`} disabled={pending}>
-            {pending ? 'جارٍ التسليم' : 'تسليم الواجب'}
-          </button>
-        </form>
-      )}
+        <div className={x.sheetSign}>
+          <span>توقيع ولي الأمر</span>
+          <Signature on={sent?.on} />
+        </div>
+      </div>
     </>
   );
 }
 
 /* ───────── التقييمات ───────── */
-function trend(scores: number[]): { text: string; icon: string } {
-  const diff = scores[scores.length - 1] - scores[scores.length - 4];
-  if (diff >= 3) return { text: `في تحسن، زيادة ${diff}`, icon: '▲' };
-  if (diff <= -3) return { text: `يحتاج متابعة، نقص ${-diff}`, icon: '▼' };
-  return { text: 'مستوى ثابت', icon: '●' };
+const recorded = (items: Grade[]) => items.filter((g): g is Grade & { score: number } => g.score !== null);
+const outOf = (g: Grade) => (g.score === null ? 'لم يُرصد' : `${g.score}/${g.max}`);
+function trend(items: Grade[]) {
+  const pct = recorded(items).map((g) => (g.score / g.max) * 100);
+  const diff = pct[pct.length - 1] - pct[0];
+  if (diff >= 5) return 'في تحسن';
+  if (diff <= -5) return 'يحتاج متابعة';
+  return 'مستوى ثابت';
 }
 
-function Spark({ scores, name, large }: { scores: number[]; name: string; large?: boolean }) {
-  const w = large ? 320 : 96;
-  const h = large ? 150 : 40;
-  const pad = large ? 22 : 5;
+function LineChart({ items, name }: { items: Grade[]; name: string }) {
+  const list = recorded(items);
+  const scores = list.map((g) => Math.round((g.score / g.max) * 100));
+  const w = 320;
+  const h = 130;
+  const pad = 24;
   const min = Math.min(...scores) - 4;
   const max = Math.max(...scores) + 2;
-  const pts = scores.map((v, i) => [pad + (i * (w - pad * 2)) / (scores.length - 1), h - pad - ((v - min) / (max - min)) * (h - pad * 2)]);
-  const last = pts[pts.length - 1];
+  const pts = scores.map((v, i) => [w - pad - (i * (w - pad * 2)) / Math.max(1, scores.length - 1), h - pad - ((v - min) / (max - min)) * (h - pad * 2)]);
   return (
-    <svg className={large ? x.chart : x.spark} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`درجات ${name} من الأقدم إلى الأحدث: ${scores.join('، ')}`}>
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      {large ? (
-        pts.map(([px, py], i) => (
-          <g key={i}>
-            <circle cx={px} cy={py} r="4.5" fill="var(--surface-solid)" stroke="var(--accent)" strokeWidth="2.5" />
-            <text x={px} y={py - 10} textAnchor="middle" className={x.chartValue}>{scores[i]}</text>
-          </g>
-        ))
-      ) : (
-        <circle cx={last[0]} cy={last[1]} r="4" fill="#ffc94d" stroke="var(--accent)" strokeWidth="2" />
-      )}
+    <svg className={x.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`درجات ${name} من الأقدم إلى الأحدث: ${list.map(outOf).join('، ')}`}>
+      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+      {pts.map(([px, py], i) => (
+        <g key={i}>
+          <circle cx={px} cy={py} r="3" fill="var(--accent)" />
+          <text x={px} y={py - 9} textAnchor="middle" className={x.chartValue}>{outOf(list[i])}</text>
+        </g>
+      ))}
     </svg>
   );
 }
 
 function Grades({ child, nav }: { child: Child; nav: Nav }) {
   return (
-    <ul className={x.cards}>
-      {grades[child.id].map((g) => {
-        const tr = trend(g.scores);
-        return (
-          <li key={g.id}>
-            <Link to={nav.href('grades', g.id)} go={() => nav.go('grades', g.id)} className={x.card}>
-              <span className={s.grow}>
-                <strong>{g.name}</strong>
-                <span className={x.meta}>
-                  <span aria-hidden="true">{tr.icon}</span> {tr.text}
-                </span>
-              </span>
-              <Spark scores={g.scores} name={g.name} />
-              <b className={x.mark}>{g.scores[g.scores.length - 1]}</b>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <section className={x.section}>
+      <div className={x.tableWrap}>
+        <table className={`${x.table} ${x.tight}`}>
+          <thead>
+            <tr>
+              <th scope="col">المادة</th>
+              <th scope="colgroup" colSpan={3}>الدرجات السابقة</th>
+              <th scope="col">الأخيرة</th>
+              <th scope="col">التغير</th>
+            </tr>
+          </thead>
+          <tbody>
+            {grades[child.id].map((g) => {
+              const earlier = g.items.slice(-4, -1);
+              const latest = g.items[g.items.length - 1];
+              return (
+                <tr key={g.id}>
+                  <th scope="row">
+                    <Link to={nav.href('grades', g.id)} go={() => nav.go('grades', g.id)}>{g.name}</Link>
+                  </th>
+                  {/* Pad at the start so the newest earlier score sits next to the latest */}
+                  {[0, 1, 2].map((i) => {
+                    const old = earlier[i - (3 - earlier.length)];
+                    return <td key={i}>{old ? outOf(old) : ''}</td>;
+                  })}
+                  <td><b className={latest.score === null ? undefined : s.num}>{outOf(latest)}</b></td>
+                  <td>{trend(g.items)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className={x.meta}>اضغطوا اسم المادة لعرض التواريخ وملاحظة المعلم.</p>
+    </section>
   );
 }
 
@@ -601,11 +795,13 @@ function Chat({
   messages,
   typing,
   busy,
+  childName,
   onSend,
 }: {
   child: Child;
   nav: Nav;
   thread: Thread;
+  childName: string;
   messages: Message[];
   typing: boolean;
   busy: boolean;
@@ -636,17 +832,17 @@ function Chat({
         ))}
       </div>
       {messages.length === 0 ? (
-        <Empty icon="message" title="لا رسائل بعد" hint="ابدأوا المحادثة بسؤال قصير." />
+        <Blank title="لا رسائل بعد" hint="ابدأوا المحادثة بسؤال قصير." />
       ) : (
         <ul className={x.bubbles} aria-live="polite">
           {messages.map((m) => (
             <li key={m.id} className={m.mine ? x.mine : x.theirs}>
               <span className={x.srOnly}>{m.mine ? 'أنتم' : thread.teacher}: </span>
-              <p>{m.text}</p>
-              <time>{timeLabel(m.at)}</time>
+              <p>{m.text.replace('{n}', childName)}</p>
+              <time>{messageDay(m.date)} {timeLabel(m.at)}</time>
             </li>
           ))}
-          {typing && <li className={x.theirs}><p>{thread.teacher} يكتب الآن</p></li>}
+          {typing && <li className={x.theirs}><p>جارٍ الإرسال</p></li>}
         </ul>
       )}
       <form
@@ -692,68 +888,55 @@ const busSteps = [
   { title: 'وصلت إلى موقفكم', at: 778 },
 ];
 
-function Bus({ child, away, notify, onNotify }: { child: Child; away: boolean; notify: boolean; onNotify: () => void }) {
-  const [step, setStep] = useState(1);
-  const [paused, setPaused] = useState(false);
+const tripEnd = busSteps[busSteps.length - 1].at;
+const busStep = (now: number) => busSteps.reduce((last, b, i) => (b.at <= now ? i : last), -1);
+
+function Bus({ child, away, notify, now, onNotify, onRefresh }: { child: Child; away: boolean; notify: boolean; now: number; onNotify: () => void; onRefresh: () => void }) {
+  const running = isSchoolDay(t0);
+  const step = running ? busStep(now) : -1;
+  const ended = running && now > tripEnd + 15;
   const arrived = step === busSteps.length - 1;
-  useEffect(() => {
-    if (paused || arrived || away) return;
-    const timer = setTimeout(() => setStep((n) => n + 1), 4500);
-    return () => clearTimeout(timer);
-  }, [step, paused, arrived, away]);
 
   if (away)
-    return <Empty icon="truck" title={`لا رحلة لـ${child.name} اليوم`} hint="أُبلغ سائق الحافلة بطلب الغياب المسجل." />;
+    return <Blank title={`لا رحلة لـ${child.name} اليوم`} hint="السبب: طلب غياب مسجل لهذا اليوم." />;
+
+  const [lead, main] = !running
+    ? [`أقرب رحلة ${dayName(schoolDate)}`, `تنطلق ${timeLabel(busSteps[0].at)}`]
+    : ended
+      ? ['رحلة العودة', 'انتهت رحلة اليوم']
+      : arrived
+        ? ['الحافلة عند الموقف', 'الآن']
+        : step < 0
+          ? ['رحلة اليوم', `تنطلق ${timeLabel(busSteps[0].at)}`]
+          : ['تصل خلال', arCount(tripEnd - now, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')];
 
   return (
     <>
-      <div className={x.eta} aria-live="polite">
-        <p>{arrived ? 'الحافلة عند الموقف' : 'تصل خلال'}</p>
-        <strong>
-          {arrived ? (
-            'الآن'
-          ) : (
-            arCount(busSteps[busSteps.length - 1].at - busSteps[step].at, 'دقيقة واحدة', 'دقيقتان', 'دقائق', 'دقيقة')
-          )}
-        </strong>
-        <p>موقف {child.stop}، حافلة رقم 7</p>
-      </div>
+      <p className={x.eta} aria-live="polite">
+        {lead} <strong>{main}</strong>، موقف {busStop}. {busName}
+      </p>
       <ol className={x.steps}>
-        {busSteps.map((b, i) => (
-          <li key={b.title} data-state={i < step ? 'done' : i === step ? 'now' : 'next'} aria-current={i === step ? 'step' : undefined}>
-            <span className={x.dot}>
-              {i === step ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 4h14a1 1 0 011 1v12H4V5a1 1 0 011-1zM4 11h16M7 17v2M17 17v2M8 14h.5M15.5 14h.5" />
-                </svg>
-              ) : (
-                i < step && <Icon name="check" size={16} />
-              )}
-            </span>
-            <div>
-              <strong>{b.title}</strong>
-              <span>
-                {i <= step ? timeLabel(b.at) : `متوقع ${timeLabel(b.at)}`}
-              </span>
-            </div>
-          </li>
-        ))}
+        {busSteps.map((b, i) => {
+          const state = ended || i < step ? 'done' : i === step ? 'now' : 'next';
+          return (
+            <li key={b.title} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+              <span className={x.dot} aria-hidden="true" />
+              <div>
+                <strong>{b.title}</strong>
+                <span>{state === 'next' ? `متوقع ${timeLabel(b.at)}` : timeLabel(b.at)}</span>
+              </div>
+            </li>
+          );
+        })}
       </ol>
-      <div className={s.row}>
-        {arrived ? (
-          <button type="button" className={`${s.btn} ${x.big}`} onClick={() => setStep(0)}>
-            <Icon name="refresh" /> إعادة المحاكاة
-          </button>
-        ) : (
-          <button type="button" className={`${s.btn} ${x.big}`} onClick={() => setPaused((p) => !p)}>
-            <Icon name={paused ? 'play' : 'pause'} /> {paused ? 'استئناف المحاكاة' : 'إيقاف مؤقت'}
-          </button>
-        )}
-        <button type="button" className={`${s.btn} ${x.big}`} aria-pressed={notify} onClick={onNotify}>
-          <Icon name="bell" /> {notify ? 'التنبيه مفعل' : 'نبهوني عند الاقتراب'}
+      <div className={x.actions}>
+        <button type="button" className={x.btn} onClick={onRefresh}>
+          <Icon name="refresh" /> تحديث
+        </button>
+        <button type="button" className={x.btn} aria-pressed={notify} onClick={onNotify}>
+          <Icon name="bell" /> {notify ? 'التنبيه مفعل' : 'تنبيه عند الاقتراب'}
         </button>
       </div>
-      <p className={x.meta}>رحلة تجريبية لعرض الواجهة، وليست تتبعاً حقيقياً.</p>
     </>
   );
 }
@@ -770,7 +953,9 @@ function Pickup({
   onPerson,
   onCancel,
   onRemove,
+  onCopy,
 }: {
+  onCopy: (a: Absence) => void;
   child: Child;
   absences: Absence[];
   people: Person[];
@@ -790,6 +975,9 @@ function Pickup({
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [adding, runAdd] = usePending();
   const mine = absences.filter((a) => a.child === child.id && a.date >= t0).sort((a, b) => a.date.localeCompare(b.date));
+  const past = absences.filter((a) => a.child === child.id && a.date < t0).sort((a, b) => b.date.localeCompare(a.date));
+  const [sentDate, setSentDate] = useState('');
+  const justSent = mine.find((a) => a.date === sentDate);
 
   const sendAbsence = (e: FormEvent) => {
     e.preventDefault();
@@ -797,6 +985,7 @@ function Pickup({
     if (mine.some((a) => a.date === date)) return setError('يوجد طلب مسجل لهذا اليوم.');
     runSend(() => {
       onAbsence({ date, reason, note: note.trim() });
+      setSentDate(date);
       setReason('');
       setNote('');
     });
@@ -818,7 +1007,74 @@ function Pickup({
 
   return (
     <>
-      <form className={x.panel} onSubmit={sendAbsence} noValidate>
+      {justSent && (
+        <div className={x.section} aria-live="polite">
+          <p>سُجل غياب {child.name} يوم {shortDay(justSent.date)}.</p>
+          <button type="button" className={x.btn} onClick={() => onCopy(justSent)}>نسخ للواتساب</button>
+        </div>
+      )}
+
+      <section className={x.section}>
+        <h2>الطلبات القادمة</h2>
+        {mine.length === 0 ? (
+          <Blank title="لا طلبات غياب" hint="تظهر هنا طلبات الاستئذان والغياب بعذر." />
+        ) : (
+          <ul className={x.rows}>
+            {mine.map((a) => (
+              <li key={a.id}>
+                <span className={s.grow}>
+                  <strong>{shortDay(a.date)}</strong>
+                  <span className={x.meta}>{a.note ? `${a.reason}: ${a.note}` : a.reason}</span>
+                </span>
+                <button type="button" className={x.btn} aria-label={`نسخ طلب ${shortDay(a.date)} للواتساب`} onClick={() => onCopy(a)}>نسخ للواتساب</button>
+                <button type="button" className={x.iconBtn} aria-label={`إلغاء طلب ${shortDay(a.date)}`} onClick={() => onCancel(a)}>
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {past.length > 0 && (
+        <section className={x.section}>
+          <h2>السابقة</h2>
+          <ul className={x.rows}>
+            {past.map((a) => (
+              <li key={a.id}>
+                <span className={s.grow}>
+                  <strong>{shortDay(a.date)}</strong>
+                  <span className={x.meta}>{a.reason}</span>
+                </span>
+                <button type="button" className={x.btn} onClick={() => onCopy(a)}>نسخ للواتساب</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className={x.section}>
+        <h2>المفوضون بالاستلام</h2>
+        {people.length === 0 ? (
+          <Blank title="لا يوجد مفوضون" hint="أضيفوا من يحق له استلام أبنائكم من البوابة." />
+        ) : (
+          <ul className={x.rows}>
+            {people.map((p) => (
+              <li key={p.id}>
+                <span className={s.grow}>
+                  <strong>{p.name}</strong>
+                  <span className={x.meta}>{p.relation}، {p.phone ? <span className={s.num}>{p.phone}</span> : 'لا يوجد رقم جوال'}</span>
+                </span>
+                <button type="button" className={x.iconBtn} aria-label={`حذف ${p.name}`} onClick={() => onRemove(p)}>
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <form className={x.ruled} onSubmit={sendAbsence} noValidate>
         <h2>طلب غياب لـ{child.name}</h2>
         <label className={s.field}>
           <span>اليوم</span>
@@ -840,73 +1096,81 @@ function Pickup({
           <input className={s.input} value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
         </label>
         {error && <p className={x.error} role="alert">{error}</p>}
-        <button type="submit" className={`${s.btnPrimary} ${x.big}`} disabled={sending}>
+        <button type="submit" className={x.primary} disabled={sending}>
           {sending ? 'جارٍ الإرسال' : 'إرسال طلب الغياب'}
         </button>
       </form>
 
-      <section className={x.panel}>
-        <h2>الطلبات القادمة</h2>
-        {mine.length === 0 ? (
-          <Empty icon="calendar" title="لا طلبات غياب" hint="ما ترسلونه يظهر هنا ويحدث سجل الحضور." />
-        ) : (
-          <ul className={x.rows}>
-            {mine.map((a) => (
-              <li key={a.id}>
-                <span className={s.grow}>
-                  <strong>{shortDay(a.date)}</strong>
-                  <span className={x.meta}>{a.note ? `${a.reason}: ${a.note}` : a.reason}</span>
-                </span>
-                <button type="button" className={x.iconBtn} aria-label={`إلغاء طلب ${shortDay(a.date)}`} onClick={() => onCancel(a)}>
-                  <Icon name="trash" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <form className={x.ruled} onSubmit={addPerson} noValidate>
+        <h2>إضافة مفوض بالاستلام</h2>
+        <label className={s.field}>
+          <span>الاسم</span>
+          <input className={s.input} value={name} autoComplete="off" aria-invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors({}); }} />
+          {errors.name && <small className={x.error} role="alert">{errors.name}</small>}
+        </label>
+        <label className={s.field}>
+          <span>الجوال</span>
+          <input className={s.input} value={phone} type="tel" inputMode="numeric" dir="ltr" maxLength={10} placeholder="05XXXXXXXX" aria-invalid={!!errors.phone} onChange={(e) => { setPhone(e.target.value); setErrors({}); }} />
+          {errors.phone && <small className={x.error} role="alert">{errors.phone}</small>}
+        </label>
+        <label className={s.field}>
+          <span>صلة القرابة</span>
+          <select className={s.input} value={relation} onChange={(e) => setRelation(e.target.value)}>
+            {relations.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </label>
+        <button type="submit" className={x.btn} disabled={adding}>
+          <Icon name="plus" /> {adding ? 'جارٍ الإضافة' : 'إضافة مفوض'}
+        </button>
+      </form>
+    </>
+  );
+}
 
-      <section className={x.panel}>
-        <h2>المفوضون بالاستلام</h2>
-        {people.length === 0 ? (
-          <Empty icon="users" title="لا يوجد مفوضون" hint="أضيفوا من يحق له استلام أبنائكم من البوابة." />
-        ) : (
-          <ul className={x.rows}>
-            {people.map((p) => (
-              <li key={p.id}>
-                <span className={s.grow}>
-                  <strong>{p.name}</strong>
-                  <span className={x.meta}>{p.relation}، <span className={s.num}>{p.phone}</span></span>
-                </span>
-                <button type="button" className={x.iconBtn} aria-label={`حذف ${p.name}`} onClick={() => onRemove(p)}>
-                  <Icon name="trash" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form className={x.addForm} onSubmit={addPerson} noValidate>
-          <label className={s.field}>
-            <span>الاسم</span>
-            <input className={s.input} value={name} autoComplete="off" aria-invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors({}); }} />
-            {errors.name && <small className={x.error} role="alert">{errors.name}</small>}
-          </label>
-          <label className={s.field}>
-            <span>الجوال</span>
-            <input className={s.input} value={phone} type="tel" inputMode="numeric" dir="ltr" maxLength={10} placeholder="05XXXXXXXX" aria-invalid={!!errors.phone} onChange={(e) => { setPhone(e.target.value); setErrors({}); }} />
-            {errors.phone && <small className={x.error} role="alert">{errors.phone}</small>}
-          </label>
-          <label className={s.field}>
-            <span>صلة القرابة</span>
-            <select className={s.input} value={relation} onChange={(e) => setRelation(e.target.value)}>
-              {relations.map((r) => <option key={r}>{r}</option>)}
-            </select>
-          </label>
-          <button type="submit" className={`${s.btn} ${x.big}`} disabled={adding}>
-            <Icon name="plus" /> {adding ? 'جارٍ الإضافة' : 'إضافة مفوض'}
-          </button>
-        </form>
-      </section>
+/* ───────── أبنائي ───────── */
+function FamilyPage({ list, onSave }: { list: Child[]; onSave: (kids: Family['kids']) => void }) {
+  const [draft, setDraft] = useState(list);
+  const [error, setError] = useState('');
+  const edit = (id: ChildId, patch: Partial<Child>) => {
+    setDraft((d) => d.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    setError('');
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (draft.some((c) => !c.name.trim() || !c.grade.trim())) return setError('اكتبوا الاسم والصف لكل ابن.');
+    onSave(Object.fromEntries(draft.map((c) => [c.id, { name: c.name.trim(), grade: c.grade.trim(), female: c.female }])));
+  };
+  return (
+    <>
+      <form className={x.form} onSubmit={save} noValidate>
+        {draft.map((c) => (
+          <fieldset key={c.id} className={x.family}>
+            <legend>
+              {c.name} {c.family}
+            </legend>
+            <p className={x.meta}>
+              رقم الهوية الطلابية <span className={s.num}>{c.sid}</span>
+            </p>
+            <label className={s.field}>
+              <span>الاسم الأول</span>
+              <input className={s.input} value={c.name} maxLength={20} onChange={(e) => edit(c.id, { name: e.target.value })} />
+            </label>
+            <label className={s.field}>
+              <span>الصف والشعبة</span>
+              <input className={s.input} value={c.grade} maxLength={40} onChange={(e) => edit(c.id, { grade: e.target.value })} />
+            </label>
+            <label className={s.field}>
+              <span>الجنس</span>
+              <select className={s.input} value={c.female ? 'f' : 'm'} onChange={(e) => edit(c.id, { female: e.target.value === 'f' })}>
+                <option value="m">ابن</option>
+                <option value="f">ابنة</option>
+              </select>
+            </label>
+          </fieldset>
+        ))}
+        {error && <p className={x.error} role="alert">{error}</p>}
+        <button type="submit" className={x.primary}>حفظ</button>
+      </form>
     </>
   );
 }
@@ -920,9 +1184,9 @@ export default function Fasli() {
   const [childId, setChildId] = usePersisted<ChildId>('fasli:child', 'salman');
   const [submitted, setSubmitted] = usePersisted<Submitted>('fasli:homework', {});
   const [absences, setAbsences] = usePersisted<Absence[]>('fasli:absences', []);
-  const [people, setPeople] = usePersisted<Person[]>('fasli:people', seedPeople);
-  const [queue, setQueue] = usePersisted<Queue>('fasli:queue', {});
-  const [messages, setMessages] = usePersisted<Record<string, Message[]>>('fasli:messages', seedMessages);
+  const [people, setPeople] = usePersisted<Person[]>('fasli:contacts', seedPeople);
+  const [queue, setQueue] = usePersisted<Queue>('fasli:gate', {});
+  const [messages, setMessages] = usePersisted<Record<string, Message[]>>('fasli:thread-log', seedMessages);
   const [read, setRead] = usePersisted<string[]>('fasli:read', []);
   const [notify, setNotify] = usePersisted('fasli:notify', false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -930,15 +1194,32 @@ export default function Fasli() {
   const [replying, runReply] = usePending();
   const [toast, show] = useToast();
 
+  const [family, setFamily] = usePersisted<Family>('fasli:family', { kids: {}, own: false });
+  const [added, setAdded] = usePersisted<Homework[]>('fasli:added', []);
+  const [removed, setRemoved] = usePersisted<string[]>('fasli:removed', []);
+  const [undo, setUndo] = useState<Undo>(null);
+  const now = useClock();
+  const children = baseChildren.map((c) => ({ ...c, ...family.kids[c.id] }));
+  const homework = [...(family.own ? [] : sampleHomework), ...added].filter((h) => !removed.includes(h.id));
+  const contacts = family.own ? people.filter((p) => !seedPeople.some((o) => o.id === p.id)) : people;
+  const visible = (id: string) => (messages[id] ?? []).filter((m) => !family.own || m.id !== `${id}-0`);
+
   // صفحة واجب بعينه تتبع صاحبه، وبقية الصفحات تتبع الابن المختار
   const item = page === 'homework' && param ? homework.find((h) => h.id === param) : undefined;
   const linked = page === 'chat' && param ? threads.find((t) => t.id === param) : undefined;
   const child = children.find((c) => c.id === (item?.child ?? linked?.child ?? childId)) ?? children[0];
-  const subject = page === 'grades' && param ? grades[child.id].find((g) => g.id === param) : undefined;
+  const subject = page === 'grades' && param && !family.own ? grades[child.id].find((g) => g.id === param) : undefined;
   const active = linked && linked.child === child.id ? linked : threads.find((t) => t.child === child.id)!;
-  const unread = threads.filter((t) => !read.includes(t.id)).length;
+  const unread = family.own ? 0 : threads.filter((t) => !read.includes(t.id)).length;
 
-  useTitle(`${pageTitle[page]} — فصلي`);
+  useTitle(`${pageTitle[page]} | فصلي`);
+
+  useStartBlank(() => {
+    setFamily((f) => ({ ...f, own: true }));
+    setUndo(null);
+    setConfirm(null);
+    if (param) go(page);
+  });
 
   // فتح رابط محادثة لابن آخر يبدّل الابن المختار
   useEffect(() => {
@@ -951,6 +1232,22 @@ export default function Fasli() {
     setRead((r) => (r.includes(active.id) ? r : [...r, active.id]));
   }, [page, param, linked, active.id, setRead]);
 
+  // Bus alert: once per visit, when the bus is two stops away
+  const alerted = useRef(false);
+  const near = isSchoolDay(t0) && busStep(now) === 2;
+  useEffect(() => {
+    if (!notify || !near || alerted.current) return;
+    alerted.current = true;
+    show('الحافلة 14 على بعد محطتين من موقفكم');
+  }, [notify, near, show]);
+
+  const copyAbsence = (a: Absence) => {
+    const text = `المكرم معلم الصف، ${gender(child, 'ابني', 'ابنتي')} ${child.name} ${child.family} (${child.grade}) ${gender(child, 'يتغيب', 'تتغيب')} ${shortDay(a.date)} بسبب ${a.reason}. ولي الأمر`;
+    const fail = () => show('تعذر النسخ من هذا المتصفح', 'err');
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(text).then(() => show(`نُسخ نص غياب ${child.name} ليوم ${shortDay(a.date)}`), fail);
+  };
+
   const pickChild = (id: ChildId) => {
     setChildId(id);
     if (param) go(page);
@@ -958,20 +1255,19 @@ export default function Fasli() {
 
   const send = (text: string) => {
     const threadId = active.id;
-    const now = new Date();
-    const at = now.getHours() * 60 + now.getMinutes();
-    const turn = (messages[threadId] ?? []).length;
-    setMessages((m) => ({ ...m, [threadId]: [...(m[threadId] ?? []), { id: uid(), mine: true, text, at }] }));
+    const stamp = () => ({ date: t0, at: minutesNow() });
+    setMessages((m) => ({ ...m, [threadId]: [...(m[threadId] ?? []), { id: uid(), mine: true, text, ...stamp() }] }));
     setTypingIn(threadId);
     runReply(() => {
-      setMessages((m) => ({ ...m, [threadId]: [...(m[threadId] ?? []), { id: uid(), mine: false, text: replyTo(text, turn), at }] }));
+      setMessages((m) => ({ ...m, [threadId]: [...(m[threadId] ?? []), { id: uid(), mine: false, text: autoReply, date: t0, at: minutesNow() }] }));
       setTypingIn(null);
     }, 1400);
   };
 
-  const withSwitch = (title: string, sub: string) => (
+  const switcher = <ChildSwitch list={children} current={child} nav={nav} onPick={pickChild} />;
+  const withSwitch = (title: string, sub?: string) => (
     <>
-      <ChildSwitch current={child} onPick={pickChild} />
+      {switcher}
       <Head title={title} sub={sub} />
     </>
   );
@@ -981,15 +1277,41 @@ export default function Fasli() {
     body = (
       <>
         {withSwitch(`يوم ${child.name}`, child.grade)}
-        <Day child={child} nav={nav} absences={absences} submitted={submitted} queue={queue} setQueue={setQueue} show={show} />
+        <Day child={child} nav={nav} absences={absences} submitted={submitted} queue={queue} setQueue={setQueue} show={show} homework={homework} own={family.own} now={now} />
       </>
     );
   } else if (page === 'homework') {
     if (!param) {
       body = (
         <>
-          {withSwitch(`واجبات ${child.name}`, 'مرتبة حسب أقرب موعد تسليم')}
-          <HomeworkList child={child} nav={nav} submitted={submitted} />
+          {withSwitch(`واجبات ${child.name}`)}
+          <HomeworkList
+            key={child.id}
+            child={child}
+            nav={nav}
+            submitted={submitted}
+            homework={homework}
+            onAdd={(h) => {
+              setAdded((list) => [...list, { ...h, id: uid(), child: child.id, details: '' }]);
+              show(`أُضيف واجب ${child.name}، التسليم ${shortDay(h.due)}`);
+            }}
+            onDone={(h) => {
+              setSubmitted((m) => ({ ...m, [h.id]: { note: '', on: t0 } }));
+              setUndo({
+                text: `تم واجب ${child.name}: ${h.subject}، ${shortDay(t0)}`,
+                run: () =>
+                  setSubmitted((m) => {
+                    const next = { ...m };
+                    delete next[h.id];
+                    return next;
+                  }),
+              });
+            }}
+            onDelete={(h) => {
+              setRemoved((list) => [...list, h.id]);
+              setUndo({ text: `حُذف واجب ${child.name}: ${h.subject}`, run: () => setRemoved((list) => list.filter((id) => id !== h.id)) });
+            }}
+          />
         </>
       );
     } else if (item) {
@@ -1003,7 +1325,7 @@ export default function Fasli() {
           onSubmit={(note) => {
             setSubmitted((m) => ({ ...m, [item.id]: { note, on: t0 } }));
             setChildId(item.child);
-            show('تم تسليم الواجب، ونمت زهرة اليوم');
+            show(`سُلم واجب ${child.name} يوم ${shortDay(t0)}`);
           }}
           onUndo={() =>
             setConfirm({
@@ -1016,7 +1338,7 @@ export default function Fasli() {
                   delete next[item.id];
                   return next;
                 });
-                show('عاد الواجب إلى المطلوبة');
+                show(`عاد واجب ${child.name} إلى المطلوبة`);
               },
             })
           }
@@ -1027,30 +1349,49 @@ export default function Fasli() {
     if (!param) {
       body = (
         <>
-          {withSwitch(`تقييمات ${child.name}`, 'آخر ست درجات لكل مادة')}
-          <Grades child={child} nav={nav} />
+          {withSwitch(`تقييمات ${child.name}`)}
+          {family.own ? <Blank title="لا درجات مرصودة" hint={`تظهر هنا درجات ${child.name} بعد رصد الدرجة.`} /> : <Grades child={child} nav={nav} />}
         </>
       );
     } else if (subject) {
-      const tr = trend(subject.scores);
-      const teacherThread = threads.find((t) => t.child === child.id)!;
+      const teacherThread = threads.find((t) => t.id === subject.thread);
       body = (
         <>
-          <Head title={subject.name} sub={`درجات ${child.name} من 100`} back={{ to: href('grades'), go: () => go('grades') }} />
-          <div className={x.panel}>
-            <p>
-              <span aria-hidden="true">{tr.icon}</span> {tr.text}
-            </p>
-            <Spark scores={subject.scores} name={subject.name} large />
-            <p className={x.meta}>من اليسار الأقدم إلى اليمين الأحدث</p>
-          </div>
-          <div className={x.panel}>
+          <Head title={subject.name} back={{ to: href('grades'), go: () => go('grades') }} />
+          <section className={x.section}>
+            <p>{child.name}: {trend(subject.items)}</p>
+            <div className={x.tableWrap}>
+              <table className={x.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">التقييم</th>
+                    <th scope="col">التاريخ</th>
+                    <th scope="col">الدرجة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subject.items.map((g) => (
+                    <tr key={g.label}>
+                      <th scope="row">{g.label}</th>
+                      <td>{shortDay(g.date)}</td>
+                      <td className={x.nowrap}><b>{outOf(g)}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <LineChart items={subject.items} name={subject.name} />
+            <p className={x.meta}>الأقدم على اليمين والأحدث على اليسار</p>
+          </section>
+          <section className={x.ruled}>
             <h2>ملاحظة المعلم</h2>
             <p>{subject.comment}</p>
-            <Link to={href('chat', teacherThread.id)} go={() => go('chat', teacherThread.id)} className={`${s.btnPrimary} ${x.big}`}>
-              مراسلة {teacherThread.teacher}
-            </Link>
-          </div>
+            {teacherThread && (
+              <Link to={href('chat', teacherThread.id)} go={() => go('chat', teacherThread.id)} className={x.primary}>
+                مراسلة {teacherThread.teacher}
+              </Link>
+            )}
+          </section>
         </>
       );
     } else body = <Missing nav={nav} page="grades" />;
@@ -1060,13 +1401,14 @@ export default function Fasli() {
         <Missing nav={nav} page="chat" />
       ) : (
         <>
-          {withSwitch('المحادثات', `مع معلمي ${child.name}`)}
+          {withSwitch('المحادثات')}
           <Chat
             key={active.id}
             child={child}
             nav={nav}
             thread={active}
-            messages={messages[active.id] ?? []}
+            messages={visible(active.id)}
+            childName={child.name}
             typing={typingIn === active.id}
             busy={replying}
             onSend={send}
@@ -1076,15 +1418,30 @@ export default function Fasli() {
   } else if (page === 'bus') {
     body = (
       <>
-        {withSwitch('حافلة المدرسة', `رحلة عودة ${child.name} إلى البيت`)}
+        {withSwitch('حافلة المدرسة')}
         <Bus
           key={child.id}
           child={child}
-          away={attendance(child, schoolDate, absences) === 'excused' && schoolDate === t0}
+          away={attendance(child, schoolDate, absences, now) === 'excused' && schoolDate === t0}
+          now={now}
+          onRefresh={() => show(`حُدث موقع الحافلة ${timeLabel(minutesNow())}`)}
           notify={notify}
           onNotify={() => {
             setNotify((n) => !n);
-            show(notify ? 'أُوقف التنبيه' : 'سننبهكم عندما تقترب الحافلة');
+            show(notify ? 'أُوقف تنبيه الحافلة' : 'يظهر التنبيه والتطبيق مفتوح عند بعد محطتين');
+          }}
+        />
+      </>
+    );
+  } else if (page === 'family') {
+    body = (
+      <>
+        <Head title="أبنائي" back={{ to: href('day'), go: () => go('day') }} />
+        <FamilyPage
+          list={children}
+          onSave={(kids) => {
+            setFamily((f) => ({ ...f, kids }));
+            show('حُفظت بيانات الأبناء');
           }}
         />
       </>
@@ -1092,13 +1449,14 @@ export default function Fasli() {
   } else {
     body = (
       <>
-        <ChildSwitch current={child} onPick={pickChild} />
-        <Head title="الغياب والاستلام" sub="يصل الطلب إلى المعلم والبوابة" back={{ to: href('day'), go: () => go('day') }} />
+        {switcher}
+        <Head title="الغياب والاستلام" back={{ to: href('day'), go: () => go('day') }} />
         <Pickup
           key={child.id}
           child={child}
           absences={absences}
-          people={people}
+          people={contacts}
+          onCopy={copyAbsence}
           onAbsence={(a) => {
             setAbsences((list) => [...list, { ...a, id: uid(), child: child.id }]);
             if (a.date === t0) {
@@ -1106,7 +1464,7 @@ export default function Fasli() {
               delete next[child.id];
               setQueue(next);
             }
-            show('أُرسل الطلب وتحدث سجل الحضور');
+            show(`أُرسل طلب غياب ${child.name} ليوم ${shortDay(a.date)}`);
           }}
           onPerson={(p) => {
             setPeople((list) => [...list, { ...p, id: uid() }]);
@@ -1119,7 +1477,7 @@ export default function Fasli() {
               action: 'إلغاء الطلب',
               run: () => {
                 setAbsences((list) => list.filter((o) => o.id !== a.id));
-                show('أُلغي طلب الغياب');
+                show(`أُلغي غياب ${child.name} ليوم ${shortDay(a.date)}`);
               },
             })
           }
@@ -1141,44 +1499,46 @@ export default function Fasli() {
 
   return (
     <PhoneStage
-      className={`${x.theme} ${x[child.theme]}`}
+      className={x.theme}
       scrollKey={`${page}/${page === 'chat' ? '' : param}`}
       aside={
         <div className={x.brand}>
-          <Sprout size={72} />
           <h2>فصلي</h2>
-          <p>يوم أبنائكم في المدرسة أمامكم: ما درسوه، وما عليهم، ومتى يعودون.</p>
-          <ul>
-            <li>بدّلوا بين أبنائكم من أعلى الشاشة</li>
-            <li>سلّموا واجباً وشاهدوا الحديقة تنمو</li>
-            <li>أرسلوا طلب غياب وتابعوا سجل الحضور</li>
-          </ul>
+          <p>{schoolName}</p>
+          <p>هاتف المدرسة <span className={s.num}>{schoolPhone}</span></p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          current={page === 'pickup' ? 'day' : page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'day', label: 'اليوم', icon: 'home' },
-            { id: 'homework', label: 'الواجبات', icon: 'book', count: homework.filter((h) => h.child === child.id && !submitted[h.id]).length },
-            { id: 'grades', label: 'التقييمات', icon: 'chart' },
-            { id: 'chat', label: 'المحادثات', icon: 'message', count: unread },
-            { id: 'bus', label: 'الحافلة', icon: 'truck' },
-          ]}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {(
+            [
+              { id: 'day', label: 'اليوم', icon: 'home' },
+              { id: 'homework', label: 'الواجبات', icon: 'book', count: homework.filter((h) => h.child === child.id && !submitted[h.id]).length },
+              { id: 'grades', label: 'التقييمات', icon: 'chart' },
+              { id: 'chat', label: 'المحادثات', icon: 'message', count: unread },
+              { id: 'bus', label: 'الحافلة', icon: 'truck' },
+            ] satisfies { id: Page; label: string; icon: IconName; count?: number }[]
+          ).map((tab) => (
+            <Link key={tab.id} to={href(tab.id)} go={() => go(tab.id)} current={(page === 'pickup' || page === 'family' ? 'day' : page) === tab.id} className={x.tab}>
+              <Icon name={tab.icon} size={20} />
+              <span>
+                {tab.label}
+                {!!tab.count && <span className={x.count}>{tab.count}</span>}
+              </span>
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
           {confirm && (
             <Dialog title={confirm.title} onClose={() => setConfirm(null)}>
               <p>{confirm.body}</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${x.big}`} onClick={() => setConfirm(null)}>تراجع</button>
+              <div className={x.actions}>
+                <button type="button" className={x.btn} onClick={() => setConfirm(null)}>تراجع</button>
                 <button
                   type="button"
-                  className={`${s.btnDanger} ${x.big}`}
+                  className={x.danger}
                   onClick={() => {
                     confirm.run();
                     setConfirm(null);
@@ -1189,11 +1549,18 @@ export default function Fasli() {
               </div>
             </Dialog>
           )}
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button type="button" onClick={() => { undo.run(); setUndo(null); }}>تراجع</button>
+              <button type="button" aria-label="إغلاق" onClick={() => setUndo(null)}><Icon name="x" /></button>
+            </div>
+          )}
           <Toast toast={toast} />
         </>
       }
     >
-      <main className={`${x.page} ${s.enter}`}>{body}</main>
+      <main className={x.page}>{body}</main>
     </PhoneStage>
   );
 }

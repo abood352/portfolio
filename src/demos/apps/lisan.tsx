@@ -1,63 +1,98 @@
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/lalezar/400.css';
-import { useEffect, useState, type FormEvent } from 'react';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/tajawal/800.css';
+import '@fontsource/noto-naskh-arabic/600.css';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import x from './lisan.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, fmt, todayIso, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, Sheet, arCount, gDate, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, fmt, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['path', 'lesson', 'review', 'league', 'me'] as const;
 type Page = (typeof PAGES)[number];
 
 const MAX_HEARTS = 5;
-const LESSON_XP = 10;
-const PERFECT_BONUS = 5;
+const XP_PER_EXERCISE = 3;
 const REVIEW_ID = 'review';
 const GOALS = [15, 30, 50];
 
+/** calendar date in the visitor's time zone, so the day does not roll at 03:00 in Riyadh */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const points = (n: number) => (n === 0 ? '0 نقطة' : arCount(n, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة'));
+const heartsText = (n: number) => (n === 0 ? 'لا قلوب' : arCount(n, 'قلب واحد', 'قلبان', 'قلوب', 'قلباً'));
+const streakText = (n: number) => (n === 0 ? '0 يوم متتالي' : arCount(n, 'يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يوماً متتالياً'));
+
+/* ───────── pronunciation ───────── */
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+function say(text: string, rate: number) {
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = rate;
+  window.speechSynthesis.speak(u);
+}
+function Speak({ text, slow }: { text: string; slow?: boolean }) {
+  if (!canSpeak) return null;
+  return (
+    <span className={x.sound} dir="rtl">
+      <button type="button" className={x.speak} aria-label={`استمع: ${text}`} onClick={() => say(text, 0.9)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" />
+        </svg>
+      </button>
+      {slow && (
+        <button type="button" className={x.slow} aria-label={`استمع ببطء: ${text}`} onClick={() => say(text, 0.6)}>أبطأ</button>
+      )}
+    </span>
+  );
+}
+
 /* ───────── exercises ───────── */
 type Exercise =
-  | { id: string; kind: 'choice'; ask: string; en?: string; options: string[]; answer: string; tip: string }
+  | { id: string; kind: 'choice'; ask: string; ar: string; en?: string; options: string[]; answer: string; tip: string }
   | { id: string; kind: 'arrange'; ar: string; words: string[]; extra: string[]; tip: string }
   | { id: string; kind: 'match'; pairs: [string, string][] };
 
 const EXERCISES: Exercise[] = [
-  { id: 'g1', kind: 'choice', ask: 'ما معنى هذه الكلمة؟', en: 'Hello', options: ['مرحباً', 'وداعاً', 'شكراً'], answer: 'مرحباً', tip: 'Hello تحية تصلح في أي وقت من اليوم.' },
+  { id: 'g1', kind: 'choice', ar: 'مرحباً', ask: 'ما معنى هذه الكلمة؟', en: 'Hello', options: ['مرحباً', 'وداعاً', 'شكراً'], answer: 'مرحباً', tip: 'Hello تصلح لأي وقت: Hello, Sara.' },
   { id: 'g2', kind: 'match', pairs: [['Morning', 'صباح'], ['Night', 'ليل'], ['Thank you', 'شكراً'], ['Please', 'من فضلك']] },
-  { id: 'g3', kind: 'arrange', ar: 'صباح الخير يا نورة', words: ['Good', 'morning', 'Noura'], extra: ['night', 'bye'], tip: 'في الإنجليزية لا توجد أداة نداء قبل الاسم.' },
-  { id: 'g4', kind: 'choice', ask: 'كيف تقول «تصبح على خير»؟', options: ['Good night', 'Good morning', 'Good luck'], answer: 'Good night', tip: 'Good night تقال عند الوداع ليلاً.' },
-  { id: 'i1', kind: 'arrange', ar: 'اسمي فهد', words: ['My', 'name', 'is', 'Fahad'], extra: ['am', 'your'], tip: 'بعد name نستخدم is.' },
-  { id: 'i2', kind: 'choice', ask: 'أكمل الجملة', en: 'I ___ from Jeddah.', options: ['am', 'is', 'are'], answer: 'am', tip: 'مع الضمير I نستخدم am دائماً.' },
+  { id: 'g3', kind: 'arrange', ar: 'صباح الخير يا نورة', words: ['Good', 'morning', 'Noura'], extra: ['night', 'bye'], tip: 'لا أداة نداء: Good morning, Noura.' },
+  { id: 'g4', kind: 'choice', ar: 'تصبح على خير', ask: 'كيف تقول «تصبح على خير»؟', options: ['Good night', 'Good morning', 'Good luck'], answer: 'Good night', tip: 'للوداع ليلاً: Good night, Dad.' },
+  { id: 'g5', kind: 'choice', ar: 'مساء الخير', ask: 'ما معنى هذه العبارة؟', en: 'Good evening', options: ['مساء الخير', 'صباح الخير', 'تصبح على خير'], answer: 'مساء الخير', tip: 'بعد الغروب: Good evening, Ali.' },
+  { id: 'g6', kind: 'choice', ar: 'أراك غداً', ask: 'كيف تقول «أراك غداً»؟', options: ['See you tomorrow', 'See you tonight', 'See you Sunday'], answer: 'See you tomorrow', tip: 'للوداع See you: See you soon.' },
+  { id: 'g7', kind: 'arrange', ar: 'كيف حالك اليوم؟', words: ['How', 'are', 'you', 'today'], extra: ['is', 'am'], tip: 'مع you نستخدم are: You are kind.' },
+  { id: 'i1', kind: 'arrange', ar: 'اسمي فهد', words: ['My', 'name', 'is', 'Fahad'], extra: ['am', 'your'], tip: 'بعد name نضع is: name is Fahad.' },
+  { id: 'i2', kind: 'choice', ar: 'أنا من جدة', ask: 'أكمل الجملة', en: 'I ___ from Jeddah.', options: ['am', 'is', 'are'], answer: 'am', tip: 'مع I نستخدم am: I am here.' },
   { id: 'i3', kind: 'match', pairs: [['I', 'أنا'], ['You', 'أنت'], ['She', 'هي'], ['We', 'نحن']] },
-  { id: 'i4', kind: 'arrange', ar: 'أنا طالبة في الرياض', words: ['I', 'am', 'a', 'student', 'in', 'Riyadh'], extra: ['is', 'the'], tip: 'المهنة المفردة تسبقها a.' },
+  { id: 'i4', kind: 'arrange', ar: 'أنا طالبة في الرياض', words: ['I', 'am', 'a', 'student', 'in', 'Riyadh'], extra: ['is', 'the'], tip: 'قبل المهنة a: a student.' },
   { id: 'f1', kind: 'match', pairs: [['Mother', 'أم'], ['Father', 'أب'], ['Sister', 'أخت'], ['Brother', 'أخ']] },
-  { id: 'f2', kind: 'choice', ask: 'أكمل الجملة', en: 'She ___ two brothers.', options: ['has', 'have', 'is'], answer: 'has', tip: 'مع he و she نقول has.' },
-  { id: 'f3', kind: 'arrange', ar: 'هذا بيت جدي', words: ['This', 'is', 'my', 'grandfather’s', 'house'], extra: ['are', 'home’s'], tip: 'إضافة ’s تدل على الملكية.' },
-  { id: 'f4', kind: 'choice', ask: 'ما معنى هذه الكلمة؟', en: 'Daughter', options: ['ابنة', 'خالة', 'حفيدة'], answer: 'ابنة', tip: 'Daughter ابنة و Son ابن.' },
-  { id: 'c1', kind: 'arrange', ar: 'أريد قهوة من فضلك', words: ['I', 'want', 'coffee', 'please'], extra: ['wants', 'tea'], tip: 'تأتي please غالباً في آخر الطلب.' },
+  { id: 'f2', kind: 'choice', ar: 'عندها أخوان', ask: 'أكمل الجملة', en: 'She ___ two brothers.', options: ['has', 'have', 'is'], answer: 'has', tip: 'مع she و he نقول has.' },
+  { id: 'f3', kind: 'arrange', ar: 'هذا بيت جدي', words: ['This', 'is', 'my', 'grandfather’s', 'house'], extra: ['are', 'houses'], tip: '’s للملكية: Ali’s car.' },
+  { id: 'f4', kind: 'choice', ar: 'ابنة', ask: 'ما معنى هذه الكلمة؟', en: 'Daughter', options: ['ابنة', 'خالة', 'حفيدة'], answer: 'ابنة', tip: 'الابنة daughter والابن son.' },
+  { id: 'c1', kind: 'arrange', ar: 'أريد قهوة من فضلك', words: ['I', 'want', 'coffee', 'please'], extra: ['wants', 'tea'], tip: 'ضع please آخر الطلب: Tea, please.' },
   { id: 'c2', kind: 'match', pairs: [['Water', 'ماء'], ['Bread', 'خبز'], ['Dates', 'تمر'], ['Milk', 'حليب']] },
-  { id: 'c3', kind: 'choice', ask: 'كيف تسأل عن السعر؟', options: ['How much is it?', 'How old is it?', 'How are you?'], answer: 'How much is it?', tip: 'How much للسعر والكمية.' },
-  { id: 'c4', kind: 'choice', ask: 'أكمل الجملة', en: 'Can I have ___ apple?', options: ['an', 'a', 'two'], answer: 'an', tip: 'قبل صوت العلة نستخدم an.' },
-  { id: 't1', kind: 'arrange', ar: 'أين المطار؟', words: ['Where', 'is', 'the', 'airport'], extra: ['are', 'when'], tip: 'Where للسؤال عن المكان.' },
+  { id: 'c3', kind: 'choice', ar: 'بكم هذا؟', ask: 'كيف تسأل عن السعر؟', options: ['How much is it?', 'How old is it?', 'How are you?'], answer: 'How much is it?', tip: 'للسعر How much: How much is it?' },
+  { id: 'c4', kind: 'choice', ar: 'هل أحصل على تفاحة؟', ask: 'أكمل الجملة', en: 'Can I have ___ apple?', options: ['an', 'a', 'two'], answer: 'an', tip: 'قبل صوت العلة an: an egg.' },
+  { id: 't1', kind: 'arrange', ar: 'أين المطار؟', words: ['Where', 'is', 'the', 'airport'], extra: ['are', 'when'], tip: 'Where للمكان: Where is Gate 4?' },
   { id: 't2', kind: 'match', pairs: [['Left', 'يسار'], ['Right', 'يمين'], ['Near', 'قريب'], ['Far', 'بعيد']] },
-  { id: 't3', kind: 'choice', ask: 'ما معنى هذه الكلمة؟', en: 'Ticket', options: ['تذكرة', 'حقيبة', 'بوابة'], answer: 'تذكرة', tip: 'Ticket تذكرة و Gate بوابة.' },
-  { id: 't4', kind: 'arrange', ar: 'رحلتي الساعة السابعة', words: ['My', 'flight', 'is', 'at', 'seven'], extra: ['in', 'on'], tip: 'مع الساعة نستخدم at.' },
+  { id: 't3', kind: 'choice', ar: 'تذكرة', ask: 'ما معنى هذه الكلمة؟', en: 'Ticket', options: ['تذكرة', 'حقيبة', 'بوابة'], answer: 'تذكرة', tip: 'التذكرة ticket والبوابة gate.' },
+  { id: 't4', kind: 'arrange', ar: 'رحلتي الساعة السابعة', words: ['My', 'flight', 'is', 'at', 'seven'], extra: ['in', 'on'], tip: 'مع الساعة at: at seven.' },
 ];
 const exById = new Map(EXERCISES.map((e) => [e.id, e]));
 
 interface Lesson {
   id: string;
   title: string;
-  icon: 'message' | 'user' | 'users' | 'cart' | 'plane' | 'star';
   ex: string[];
 }
 interface Unit {
   id: string;
   title: string;
-  goal: string;
   lessons: Lesson[];
 }
 
@@ -65,59 +100,58 @@ const UNITS: Unit[] = [
   {
     id: 'u1',
     title: 'أول لقاء',
-    goal: 'تحيّي الناس وتعرّف بنفسك',
     lessons: [
-      { id: 'greet-1', title: 'التحيات', icon: 'message', ex: ['g1', 'g2', 'g3'] },
-      { id: 'greet-2', title: 'صباح ومساء', icon: 'message', ex: ['g4', 'g3', 'g2'] },
-      { id: 'intro-1', title: 'عرّف بنفسك', icon: 'user', ex: ['i1', 'i2', 'i3', 'i4'] },
-      { id: 'intro-2', title: 'اختبار الوحدة', icon: 'star', ex: ['g4', 'i2', 'i4', 'g2'] },
+      { id: 'greet-1', title: 'التحيات', ex: ['g1', 'g2', 'g3'] },
+      { id: 'greet-2', title: 'صباح ومساء', ex: ['g5', 'g6', 'g7', 'g4'] },
+      { id: 'intro-1', title: 'عرّف بنفسك', ex: ['i1', 'i2', 'i3', 'i4'] },
+      { id: 'intro-2', title: 'اختبار الوحدة', ex: ['g4', 'i2', 'i4', 'g2'] },
     ],
   },
   {
     id: 'u2',
     title: 'البيت والسوق',
-    goal: 'تتحدث عن عائلتك وتطلب ما تريد',
     lessons: [
-      { id: 'family-1', title: 'أفراد العائلة', icon: 'users', ex: ['f1', 'f4', 'f2'] },
-      { id: 'family-2', title: 'بيت العائلة', icon: 'users', ex: ['f3', 'f2', 'f1', 'f4'] },
-      { id: 'cafe-1', title: 'في المقهى', icon: 'cart', ex: ['c1', 'c2', 'c3', 'c4'] },
+      { id: 'family-1', title: 'أفراد العائلة', ex: ['f1', 'f4', 'f2'] },
+      { id: 'family-2', title: 'بيت العائلة', ex: ['f3', 'f2', 'f1', 'f4'] },
+      { id: 'cafe-1', title: 'في المقهى', ex: ['c1', 'c2', 'c3', 'c4'] },
+      { id: 'family-3', title: 'اختبار الوحدة', ex: ['f1', 'f2', 'f3', 'c1'] },
     ],
   },
   {
     id: 'u3',
     title: 'على الطريق',
-    goal: 'تسأل عن الاتجاهات ومواعيد الرحلات',
     lessons: [
-      { id: 'travel-1', title: 'الاتجاهات', icon: 'plane', ex: ['t1', 't2', 't3'] },
-      { id: 'travel-2', title: 'في المطار', icon: 'plane', ex: ['t4', 't3', 't1', 't2'] },
+      { id: 'travel-1', title: 'الاتجاهات', ex: ['t1', 't2', 't3'] },
+      { id: 'travel-2', title: 'في المطار', ex: ['t4', 't3', 't1', 't2'] },
+      { id: 'travel-3', title: 'اختبار الوحدة', ex: ['t1', 't4', 't2', 't3'] },
     ],
   },
 ];
 const LESSONS = UNITS.flatMap((u) => u.lessons);
 
 const RIVALS = [
-  { id: 'r1', name: 'ريم الدوسري', city: 'الدمام', xp: 168 },
-  { id: 'r2', name: 'تركي العمري', city: 'أبها', xp: 142 },
-  { id: 'r3', name: 'لمى الشهري', city: 'الرياض', xp: 131 },
-  { id: 'r4', name: 'سلطان المالكي', city: 'الطائف', xp: 117 },
-  { id: 'r5', name: 'دانة القحطاني', city: 'الخبر', xp: 103 },
-  { id: 'r6', name: 'ماجد الحربي', city: 'المدينة', xp: 92 },
-  { id: 'r7', name: 'هيفاء الزهراني', city: 'جدة', xp: 78 },
-  { id: 'r8', name: 'نايف العنزي', city: 'تبوك', xp: 64 },
-  { id: 'r9', name: 'العنود السبيعي', city: 'بريدة', xp: 41 },
-  { id: 'r10', name: 'بدر الغامدي', city: 'الباحة', xp: 25 },
-  { id: 'r11', name: 'جود اليامي', city: 'نجران', xp: 12 },
+  { id: 'r1', name: 'ريم', xp: 187 },
+  { id: 'r2', name: 'Turki_91', xp: 164 },
+  { id: 'r3', name: 'أبو سلطان', xp: 163 },
+  { id: 'r4', name: 'لمى الشهري', xp: 121 },
+  { id: 'r5', name: 'm7md', xp: 96 },
+  { id: 'r6', name: 'هيا بنت عبدالعزيز المطيري', xp: 95 },
+  { id: 'r7', name: 'دانة', xp: 70 },
+  { id: 'r8', name: 'nouf.a', xp: 35 },
+  { id: 'r9', name: 'ماجد الحربي', xp: 15 },
+  { id: 'r10', name: 'Bdr', xp: 15 },
+  { id: 'r11', name: 'جود', xp: 0 },
 ];
 
 type XpLog = { date: string; amount: number }[];
-const seedXp = (): XpLog => [
-  { date: addDays(todayIso(), -6), amount: 15 },
-  { date: addDays(todayIso(), -5), amount: 30 },
-  { date: addDays(todayIso(), -4), amount: 10 },
-  { date: addDays(todayIso(), -3), amount: 25 },
-  { date: addDays(todayIso(), -2), amount: 15 },
-  { date: addDays(todayIso(), -1), amount: 20 },
-];
+const seedXp = (): XpLog =>
+  [
+    [-6, 11],
+    [-5, 27],
+    [-3, 12],
+    [-2, 31],
+    [-1, 14],
+  ].map(([offset, amount]) => ({ date: addDays(todayIso(), offset), amount }));
 
 function streakOf(log: XpLog) {
   const days = new Set(log.map((l) => l.date));
@@ -138,6 +172,17 @@ function answerOf(e: Exercise) {
   if (e.kind === 'arrange') return e.words.join(' ');
   return e.pairs.map(([en, ar]) => `${en} = ${ar}`).join('، ');
 }
+function englishOf(e: Exercise) {
+  if (e.kind === 'arrange') return e.words.join(' ');
+  if (e.kind === 'match') return e.pairs.map(([en]) => en).join(', ');
+  if (e.en) return e.en.includes('___') ? e.en.replace('___', e.answer) : e.en;
+  return e.answer;
+}
+/** one vocabulary line per English item, for the copied list */
+function wordLines(e: Exercise, misses: number) {
+  const pairs = e.kind === 'match' ? e.pairs : [[englishOf(e), e.ar]];
+  return pairs.map(([en, ar]) => `${en} = ${ar} (خطأ ×${misses})`);
+}
 function promptOf(e: Exercise) {
   // isolate the English sentence so its punctuation keeps its side inside Arabic text
   if (e.kind === 'choice') return e.en ? `${e.ask} (\u2066${e.en}\u2069)` : e.ask;
@@ -150,75 +195,27 @@ function mix<T>(items: T[], seed: string): T[] {
   return items.map((v, i) => [hash(i * 13), v] as const).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 }
 
-/* ───────── small art ───────── */
-function Flame() {
+/* ───────── lesson index ───────── */
+function UnitList({ unit, done, current, onPick }: { unit: Unit; done: Record<string, number>; current: string; onPick: (l: Lesson) => void }) {
+  const first = LESSONS.indexOf(unit.lessons[0]);
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M12 2c1 4-5 7-5 12a5.5 5.5 0 0 0 11 0c0-2-1-4-2-5 0 1.500-1 2.500-2 2.500C15 8 14 4 12 2z" fill="#f4791f" />
-      <path d="M12 13c-1 1.500-2.500 2.500-2.500 4.500a2.500 2.500 0 0 0 5 0c0-1.500-1.500-3-2.500-4.500z" fill="#ffeb3b" />
-    </svg>
-  );
-}
-
-function Parrot({ mood }: { mood: 'happy' | 'sad' }) {
-  return (
-    <svg className={x.parrot} viewBox="0 0 96 96" aria-hidden="true">
-      <ellipse cx="48" cy="56" rx="30" ry="34" fill="#43a047" />
-      <ellipse cx="48" cy="66" rx="18" ry="21" fill="#ffeb3b" />
-      <circle cx="37" cy="40" r="10" fill="#fff" />
-      <circle cx="59" cy="40" r="10" fill="#fff" />
-      <circle cx="38" cy={mood === 'happy' ? 40 : 43} r="4.500" fill="#16331a" />
-      <circle cx="58" cy={mood === 'happy' ? 40 : 43} r="4.500" fill="#16331a" />
-      <path d="M40 50h16l-8 13z" fill="#f4791f" />
-      <path d="M42 24c-2-9 3-16 10-18-2 6 0 8 4 7-2 6-7 10-14 11z" fill="#2e7d32" />
-    </svg>
-  );
-}
-
-/* ───────── lesson path ───────── */
-const SWAY = [50, 76, 62, 26, 38, 72];
-const ROW = 108;
-
-function UnitPath({ unit, done, current, onPick }: { unit: Unit; done: Record<string, number>; current: string; onPick: (l: Lesson) => void }) {
-  const pts = unit.lessons.map((_, i) => ({ x: SWAY[i % SWAY.length], y: i * ROW + 54 }));
-  const height = unit.lessons.length * ROW;
-  const curve = (list: { x: number; y: number }[]) =>
-    list.reduce((d, p, i) => {
-      if (i === 0) return `M ${p.x} ${p.y}`;
-      const q = list[i - 1];
-      return `${d} C ${q.x} ${q.y + ROW / 2}, ${p.x} ${p.y - ROW / 2}, ${p.x} ${p.y}`;
-    }, '');
-  let walked = 0;
-  unit.lessons.forEach((l, i) => {
-    if (l.id in done || l.id === current) walked = i + 1;
-  });
-  return (
-    <div className={x.trail} style={{ height }}>
-      <svg className={x.road} viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden="true">
-        <path className={x.roadBase} d={curve(pts)} vectorEffect="non-scaling-stroke" />
-        {walked > 1 && <path className={x.roadWalked} d={curve(pts.slice(0, walked))} vectorEffect="non-scaling-stroke" />}
-        <path className={x.roadDash} d={curve(pts)} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <ol>
-        {unit.lessons.map((l, i) => {
-          const isDone = l.id in done;
-          const isNow = l.id === current;
-          const state = isDone ? 'مكتمل' : isNow ? 'الدرس الحالي' : 'مقفل';
-          const labelSide = pts[i].x > 50 ? x.labelAfter : x.labelBefore;
-          return (
-            <li key={l.id} className={x.stop} style={{ insetInlineStart: `${pts[i].x}%`, insetBlockStart: pts[i].y }}>
-              <button type="button" className={`${x.stone} ${isDone ? x.stoneDone : isNow ? x.stoneNow : x.stoneLocked}`} onClick={() => onPick(l)} aria-label={`${l.title}، ${state}`}>
-                <Icon name={isDone ? 'check' : isNow ? l.icon : 'lock'} size={28} />
-              </button>
-              <span className={`${x.stopLabel} ${labelSide}`} dir="rtl" aria-hidden="true">
-                {isNow && <b>ابدأ هنا</b>}
-                {l.title}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <ol className={x.index}>
+      {unit.lessons.map((l, i) => {
+        const isDone = l.id in done;
+        const isNow = l.id === current;
+        const state = isDone ? 'مكتمل' : isNow ? 'الدرس الحالي' : 'مقفل';
+        return (
+          <li key={l.id}>
+            <button type="button" className={`${x.line} ${isNow ? x.lineNow : !isDone ? x.lineLocked : ''}`} onClick={() => onPick(l)} aria-label={`${l.title}، ${state}`}>
+              <span className={x.margin}><bdi className={x.num}>{first + i + 1}</bdi></span>
+              <span className={x.lineTitle}>{l.title}</span>
+              <span className={x.leader} />
+              <span className={x.mark}>{isDone ? <bdi className={x.num}>{done[l.id]}%</bdi> : isNow ? 'ابدأ' : 'مقفل'}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -243,7 +240,7 @@ function MatchBoard({ ex, onWrong, onSolved }: { ex: Extract<Exercise, { kind: '
       setMiss('');
       if (next.length === ex.pairs.length) onSolved();
     } else {
-      setMiss('هذان لا يتطابقان، جرّب مرة أخرى.');
+      setMiss('غير متطابقين، أعد المحاولة.');
       onWrong();
     }
   };
@@ -261,7 +258,14 @@ function MatchBoard({ ex, onWrong, onSolved }: { ex: Extract<Exercise, { kind: '
     <div>
       <div className={x.matchGrid}>
         <div className={x.matchCol}>{ars.map(([en, ar]) => tile('ar', en, ar))}</div>
-        <div className={x.matchCol}>{ens.map(([en]) => tile('en', en, en))}</div>
+        <div className={x.matchCol}>
+          {ens.map(([en]) => (
+            <div key={en} className={x.tileRow}>
+              {tile('en', en, en)}
+              <Speak text={en} />
+            </div>
+          ))}
+        </div>
       </div>
       <p className={x.miss} role="status">{miss}</p>
     </div>
@@ -276,7 +280,7 @@ interface RunProps {
   practice: boolean;
   onWrong: (exId: string) => void;
   onRight: (exId: string) => void;
-  onFinish: (lesson: string, accuracy: number) => number;
+  onFinish: (lesson: string, total: number, firstTry: number, accuracy: number) => number;
   onQuit: () => void;
   href: (p: Page, param?: string) => string;
   go: (p: Page, param?: string) => void;
@@ -293,19 +297,35 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
 
   const ex = exById.get(queue[at]);
 
+  /* browser back mid-lesson: an extra history entry absorbs it and opens the quit dialog */
+  const dirty = !result && (at > 0 || !!verdict || wrongs.length > 0);
+  const guarded = useRef(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const hold = () => history.pushState({ lisanGuard: true }, '', location.hash);
+    if (!guarded.current) {
+      hold();
+      guarded.current = true;
+    }
+    const back = () => {
+      if (location.hash !== href('lesson', lesson) || history.state?.lisanGuard) return;
+      hold();
+      onQuit();
+    };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [dirty, lesson, href, onQuit]);
+
   if (result) {
     return (
-      <div className={`${x.finish} ${s.enter}`}>
-        <Parrot mood="happy" />
+      <div className={x.finish}>
         <h1>{practice ? 'راجعت أخطاءك' : 'أنهيت الدرس'}</h1>
-        <p>{title}</p>
-        <dl className={x.score}>
-          <div><dt>نقاط الخبرة</dt><dd className={s.num}>+{result.xp}</dd></div>
-          <div><dt>الدقة</dt><dd className={s.num}>{result.accuracy}%</dd></div>
-          <div><dt>القلوب</dt><dd className={s.num}>{hearts}</dd></div>
-        </dl>
-        <Link className={x.bigBtn} to={href('path')} go={() => go('path')}>تابع على المسار</Link>
-        <Link className={x.textLink} to={href('league')} go={() => go('league')}>شاهد ترتيبك في الدوري</Link>
+        <p className={x.prompt}>{title}</p>
+        <p>
+          كسبت {points(result.xp)} بدقة <bdi className={x.num}>{result.accuracy}%</bdi>، ورصيدك الآن {heartsText(hearts)}.
+        </p>
+        <Link className={x.bigBtn} to={href('path')} go={() => go('path')}>تابع المسار</Link>
+        <Link className={x.textLink} to={href('league')} go={() => go('league')}>اعرض ترتيبك</Link>
       </div>
     );
   }
@@ -313,11 +333,10 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
   if (!practice && hearts === 0 && !verdict) {
     return (
       <div className={x.finish}>
-        <Parrot mood="sad" />
         <h1>انتهت قلوبك</h1>
         <p>راجع أخطاءك لتستعيد قلباً، أو عد غداً بقلوب كاملة.</p>
         <Link className={x.bigBtn} to={href('lesson', REVIEW_ID)} go={() => go('lesson', REVIEW_ID)}>ابدأ المراجعة</Link>
-        <Link className={x.textLink} to={href('path')} go={() => go('path')}>العودة إلى المسار</Link>
+        <Link className={x.textLink} to={href('path')} go={() => go('path')}>ارجع إلى المسار</Link>
       </div>
     );
   }
@@ -351,7 +370,7 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
     if (at + 1 >= queue.length) {
       const total = new Set(initial).size;
       const accuracy = Math.round(((total - wrongs.length) / total) * 100);
-      setResult({ xp: onFinish(lesson, accuracy), accuracy });
+      setResult({ xp: onFinish(lesson, total, total - wrongs.length, accuracy), accuracy });
       return;
     }
     setAt(at + 1);
@@ -360,7 +379,8 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
     setVerdict(null);
   };
 
-  const progress = Math.round(((at + (verdict ? 1 : 0)) / queue.length) * 100);
+  const answered = at + (verdict ? 1 : 0);
+  const progress = Math.round((answered / queue.length) * 100);
 
   return (
     <div className={x.run}>
@@ -369,25 +389,35 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
           <Icon name="x" />
         </button>
         <div className={x.meter} role="progressbar" aria-label="تقدم الدرس" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <i style={{ transform: `scaleX(${progress / 100})` }} />
+          <span>تمرين <bdi className={x.num}>{at + 1}</bdi> من <bdi className={x.num}>{queue.length}</bdi></span>
+          <span className={x.squares} aria-hidden="true">
+            {queue.map((_, i) => (
+              <i key={i} className={i < answered ? x.squareDone : i === at ? x.squareNow : ''} />
+            ))}
+          </span>
         </div>
         <span className={x.hearts}>
-          <Icon name="heart" size={20} />
-          {practice ? <span>تدريب</span> : <span className={s.num}>{hearts}</span>}
+          <Icon name="heart" size={18} />
+          {practice ? <span>تدريب</span> : <span className={x.num} aria-label={heartsText(hearts)}>{hearts}</span>}
         </span>
       </header>
 
-      <div key={`${ex.id}-${at}`} className={`${x.question} ${s.enter}`}>
+      <div key={`${ex.id}-${at}`} className={x.question}>
         <h1>{ex.kind === 'choice' ? ex.ask : ex.kind === 'arrange' ? 'رتّب الكلمات لتكوّن الجملة' : 'طابق الكلمات بمعانيها'}</h1>
 
         {ex.kind === 'choice' && (
           <>
-            {ex.en && <p className={x.bubble} lang="en" dir="ltr">{ex.en}</p>}
+            {ex.en && (
+              <div className={x.heard}>
+                <p className={x.bubble} lang="en" dir="ltr">{ex.en}</p>
+                <Speak text={ex.en.replace('___', verdict ? ex.answer : '...')} slow />
+              </div>
+            )}
             <div className={x.options}>
               {ex.options.map((o) => (
-                <button key={o} type="button" className={`${x.option} ${choice === o ? x.tileOn : ''}`} aria-pressed={choice === o} disabled={!!verdict} onClick={() => setChoice(o)} dir="auto">
+                <button key={o} type="button" className={`${x.option} ${choice === o ? x.optionOn : ''}`} aria-pressed={choice === o} disabled={!!verdict} onClick={() => setChoice(o)} dir="auto">
+                  <span className={x.radio} aria-hidden="true" />
                   <span>{o}</span>
-                  {choice === o && <Icon name="check" size={18} />}
                 </button>
               ))}
             </div>
@@ -426,11 +456,12 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
               {verdict === 'right' ? 'إجابة صحيحة' : 'ليست هذه'}
             </strong>
             {verdict === 'wrong' && <p>الصواب: <bdi>{answerOf(ex)}</bdi></p>}
+            {ex.kind !== 'match' && <Speak text={englishOf(ex)} slow />}
             {ex.kind !== 'match' && <p>{ex.tip}</p>}
           </div>
         )}
         {verdict ? (
-          <button type="button" className={x.bigBtn} onClick={next}>متابعة</button>
+          <button type="button" className={x.bigBtn} onClick={next}>تابع</button>
         ) : ex.kind === 'match' ? (
           <p className={x.dockNote}>اختر كلمة ثم ما يقابلها</p>
         ) : (
@@ -444,16 +475,15 @@ function LessonRun({ lesson, title, queue: initial, hearts, practice, onWrong, o
 /* ───────── app ───────── */
 export default function Lisan() {
   const { page, param, go, href } = useRoute<Page>('lisan', PAGES, 'path');
-  const [done, setDone] = usePersisted<Record<string, number>>('lisan:done', { 'greet-1': 100, 'greet-2': 67 });
+  const [done, setDone] = usePersisted<Record<string, number>>('lisan:done', { 'greet-1': 100, 'greet-2': 67, 'intro-1': 75 });
   const [life, setLife] = usePersisted('lisan:hearts', () => ({ n: 4, day: todayIso() }));
-  const [log, setLog] = usePersisted<XpLog>('lisan:xp', seedXp);
+  const [log, setLog] = usePersisted<XpLog>('lisan:xp2', seedXp);
   const [mistakes, setMistakes] = usePersisted<Record<string, number>>('lisan:mistakes', { g4: 2, i2: 1 });
   const [goal, setGoal] = usePersisted('lisan:goal', 30);
   const [name, setName] = usePersisted('lisan:name', 'سارة العتيبي');
-  const [cheers, setCheers] = usePersisted<string[]>('lisan:cheers', []);
+  const [cheer, setCheer] = usePersisted('lisan:cheer', { day: '', id: '' });
   const [picked, setPicked] = useState<Lesson | null>(null);
   const [quitting, setQuitting] = useState(false);
-  const [query, setQuery] = useState('');
   const [undo, setUndo] = useState<{ id: string; n: number } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState('');
@@ -463,7 +493,7 @@ export default function Lisan() {
   const [session, setSession] = useState(0);
 
   const titles: Record<Page, string> = { path: 'المسار', lesson: 'الدرس', review: 'المراجعة', league: 'الدوري', me: 'حسابي' };
-  useTitle(`${titles[page]} — لسان`);
+  useTitle(`${titles[page]} | لسان`);
 
   useEffect(() => {
     setPicked(null);
@@ -481,6 +511,33 @@ export default function Lisan() {
     : hearts < MAX_HEARTS
       ? mix(LESSONS.filter((l) => l.id in done).flatMap((l) => l.ex), todayIso()).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3)
       : [];
+  /* nothing finished yet: practise the first lesson to win a heart back */
+  if (!practiceQueue.length && hearts < MAX_HEARTS) practiceQueue.push(...LESSONS[0].ex);
+  const totalXp = log.reduce((a, l) => a + l.amount, 0);
+  const goalState = today >= goal ? 'تم هدف اليوم' : `باقي ${points(goal - today)} لهدف اليوم`;
+
+  useStartBlank(() => {
+    setDone({});
+    setLog([]);
+    setMistakes({});
+    setCheer({ day: '', id: '' });
+    setLife({ n: MAX_HEARTS, day: todayIso() });
+    // a name the learner typed stays, the seeded one does not
+    setName((v) => (v === 'سارة العتيبي' ? 'متعلم جديد' : v));
+    setUndo(null);
+    setDraft(null);
+    setPicked(null);
+    setQuitting(false);
+    go('path');
+  });
+
+  const copyWords = () => {
+    const lines = mistakeIds.flatMap((id) => wordLines(exById.get(id)!, mistakes[id]));
+    const text = [`كلماتي في لسان، ${gDate(todayIso())}`, ...lines].join('\n');
+    const failed = () => showToast('تعذّر النسخ', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => showToast(`نُسخت ${lines.length}`), failed);
+  };
 
   const onWrong = (exId: string) => {
     setMistakes((m) => ({ ...m, [exId]: (m[exId] ?? 0) + 1 }));
@@ -494,9 +551,9 @@ export default function Lisan() {
       return next;
     });
   };
-  const onFinish = (lesson: string, accuracy: number) => {
+  const onFinish = (lesson: string, total: number, firstTry: number, accuracy: number) => {
     const practice = lesson === REVIEW_ID;
-    const xp = practice ? LESSON_XP : LESSON_XP + (accuracy === 100 ? PERFECT_BONUS : 0);
+    const xp = total * XP_PER_EXERCISE + firstTry;
     setLog((l) => [...l, { date: todayIso(), amount: xp }]);
     if (practice) setLife({ n: Math.min(MAX_HEARTS, hearts + 1), day: todayIso() });
     else setDone((d) => ({ ...d, [lesson]: Math.max(accuracy, d[lesson] ?? 0) }));
@@ -505,13 +562,13 @@ export default function Lisan() {
 
   const tab: Page = page === 'lesson' ? 'path' : page;
 
-  const stats = (
-    <div className={x.stats}>
-      <span aria-label={`سلسلة ${days(streak)}`}><Flame /><b className={s.num}>{streak}</b></span>
-      <span aria-label={`القلوب ${hearts} من ${MAX_HEARTS}`} className={x.hearts}><Icon name="heart" size={20} /><b className={s.num}>{hearts}</b></span>
-      <span aria-label={`نقاط اليوم ${today} من ${goal}`}><Icon name="zap" size={20} /><b className={s.num}>{today}/{goal}</b></span>
-    </div>
-  );
+  const nowUnit = UNITS.find((u) => u.lessons.some((l) => l.id === current)) ?? UNITS[UNITS.length - 1];
+  const tabs: { id: Page; label: string; icon: IconName; count?: number }[] = [
+    { id: 'path', label: 'المسار', icon: 'map' },
+    { id: 'review', label: 'المراجعة', icon: 'refresh', count: mistakeIds.length },
+    { id: 'league', label: 'الدوري', icon: 'award' },
+    { id: 'me', label: 'حسابي', icon: 'user' },
+  ];
 
   let body;
   if (page === 'path') {
@@ -519,22 +576,25 @@ export default function Lisan() {
       <>
         <header className={x.top}>
           <h1 className={x.brand}>لسان</h1>
-          {stats}
+          <p>
+            {streakText(streak)}، {heartsText(hearts)}، <bdi className={x.num}>{today}</bdi> من <bdi className={x.num}>{goal}</bdi> نقطة
+          </p>
         </header>
-        {UNITS.map((u, i) => {
-          const finished = u.lessons.filter((l) => l.id in done).length;
-          return (
-            <section key={u.id} className={x.unit} aria-labelledby={`unit-${u.id}`}>
-              <div className={`${x.sign} ${i === 1 ? x.signSun : i === 2 ? x.signDeep : ''}`}>
+        <div className={x.pad}>
+          <p className={x.muted}>{goalState}</p>
+          {UNITS.map((u) => (
+            <section key={u.id} aria-labelledby={`unit-${u.id}`}>
+              <div className={x.unitHead}>
                 <h2 id={`unit-${u.id}`}>{u.title}</h2>
-                <p>{u.goal}</p>
-                <span className={s.num}>{finished}/{u.lessons.length}</span>
+                <span className={x.muted}>
+                  <bdi className={x.num}>{u.lessons.filter((l) => l.id in done).length}</bdi> من <bdi className={x.num}>{u.lessons.length}</bdi>
+                </span>
               </div>
-              <UnitPath unit={u} done={done} current={current} onPick={setPicked} />
+              <UnitList unit={u} done={done} current={current} onPick={setPicked} />
             </section>
-          );
-        })}
-        {!current && <p className={x.allDone}>أنهيت كل الدروس. حافظ على سلسلتك بمراجعة الأخطاء.</p>}
+          ))}
+          {!current && <p>أنهيت كل الدروس. راجع أخطاءك.</p>}
+        </div>
       </>
     );
   } else if (page === 'lesson') {
@@ -545,11 +605,10 @@ export default function Lisan() {
       body = (
         <div className={x.pad}>
           <h1 className={x.title}>{locked ? 'هذا الدرس مقفل' : 'الدرس غير موجود'}</h1>
-          <Empty
-            icon={locked ? 'lock' : 'search'}
-            title={locked ? 'أكمل الدروس التي قبله أولاً' : 'لم نجد درساً بهذا العنوان'}
-            action={<Link className={`${s.btn} ${s.btnPrimary}`} to={href('path')} go={() => go('path')}>العودة إلى المسار</Link>}
-          />
+          <div className={x.blank}>
+            <strong>{locked ? 'أكمل الدروس التي قبله أولاً' : 'لم نجد درساً بهذا العنوان'}</strong>
+            <Link className={x.btn} to={href('path')} go={() => go('path')}>ارجع إلى المسار</Link>
+          </div>
         </div>
       );
     } else {
@@ -574,30 +633,40 @@ export default function Lisan() {
     body = (
       <div className={x.pad}>
         <h1 className={x.title}>مراجعة الأخطاء</h1>
-        <p className={x.lead}>كل إجابة صحيحة هنا تخرج من القائمة، وإنهاء الجلسة يعيد لك قلباً.</p>
+        {mistakeIds.length > 0 && (
+          <button type="button" className={`${x.btn} ${x.copyBtn}`} onClick={copyWords}>انسخ كلماتي</button>
+        )}
+        <p className={x.muted}>الصحيح يُشطب. الجلسة = قلب.</p>
         {practiceQueue.length > 0 && (
           <Link className={x.bigBtn} to={href('lesson', REVIEW_ID)} go={() => go('lesson', REVIEW_ID)}>
-            {mistakeIds.length ? 'ابدأ المراجعة' : 'تدرّب لاستعادة قلب'}
+            {mistakeIds.length ? 'ابدأ المراجعة' : 'تدرّب واستعد قلباً'}
           </Link>
         )}
         {undo && (
           <div className={x.undo} role="status">
             <span>حُذف من القائمة.</span>
-            <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => { setMistakes((m) => ({ ...m, [undo.id]: undo.n })); setUndo(null); }}>تراجع</button>
+            <button type="button" className={x.btn} onClick={() => { setMistakes((m) => ({ ...m, [undo.id]: undo.n })); setUndo(null); }}>تراجع</button>
           </div>
         )}
         {mistakeIds.length === 0 ? (
-          <Empty icon="check" title="لا أخطاء تنتظرك" hint="ما تخطئ فيه أثناء الدروس يظهر هنا." action={<Link className={s.btn} to={href('path')} go={() => go('path')}>إلى المسار</Link>} />
+          <div className={x.blank}>
+            <strong>لا أخطاء الآن</strong>
+            <p>أخطاء الدروس تظهر هنا.</p>
+            <Link className={x.btn} to={href('path')} go={() => go('path')}>إلى المسار</Link>
+          </div>
         ) : (
           <ul className={x.mistakes}>
             {mistakeIds.map((id) => {
               const e = exById.get(id)!;
               return (
                 <li key={id}>
-                  <div>
+                  <span className={`${x.margin} ${x.misses}`} aria-label={`أخطأت فيه ${arCount(mistakes[id], 'مرة واحدة', 'مرتين', 'مرات', 'مرة')}`} role="img">
+                    <bdi className={x.num}>×{mistakes[id]}</bdi>
+                  </span>
+                  <div className={x.who}>
                     <h2>{promptOf(e)}</h2>
-                    <p><bdi>{answerOf(e)}</bdi></p>
-                    <small>أخطأت فيه {arCount(mistakes[id], 'مرة واحدة', 'مرتين', 'مرات', 'مرة')}</small>
+                    <p className={x.correct}><bdi>{answerOf(e)}</bdi></p>
+                    {e.kind !== 'match' && <Speak text={englishOf(e)} slow />}
                   </div>
                   <button
                     type="button"
@@ -622,54 +691,75 @@ export default function Lisan() {
       </div>
     );
   } else if (page === 'league') {
-    const table = [...RIVALS, { id: 'me', name, city: 'أنت', xp: weekXp(log) }].sort((a, b) => b.xp - a.xp);
+    const table = [...RIVALS, { id: 'me', name: `${name} (أنت)`, xp: weekXp(log) }].sort((a, b) => b.xp - a.xp);
     const myRank = table.findIndex((r) => r.id === 'me') + 1;
-    const shown = table.map((r, i) => ({ ...r, rank: i + 1 })).filter((r) => r.name.includes(query.trim()));
+    /* the league closes at the end of Saturday */
+    const left = 6 - new Date().getDay();
+    const cheeredId = cheer.day === todayIso() ? cheer.id : '';
     body = (
       <div className={x.pad}>
-        <h1 className={x.title}>دوري الزمرد</h1>
-        <p className={x.lead}>
-          ترتيبك <b className={s.num}>{myRank}</b> من <span className={s.num}>{table.length}</span> بنقاط آخر 7 أيام.
-          {myRank > 3 ? <> ينقصك <b className={s.num}>{table[2].xp - weekXp(log) + 1}</b> نقطة لمنطقة الصعود.</> : ' أنت في منطقة الصعود.'}
+        <h1 className={x.title}>ترتيب آخر 7 أيام</h1>
+        <p className={x.muted}>دوري الزمرد، {left === 0 ? 'ينتهي اليوم' : `ينتهي السبت، باقي ${days(left)}`}</p>
+        <p>
+          ترتيبك <b className={x.num}>{myRank}</b> من <span className={x.num}>{table.length}</span>.
+          {myRank > 3 ? ` ينقصك ${points(table[2].xp - weekXp(log) + 1)} للصعود.` : ' أنت في منطقة الصعود.'} أول 3 يصعدون وآخر 3 يهبطون.
         </p>
-        <label className={s.field}>
-          ابحث عن متعلم
-          <input className={s.input} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        {shown.length === 0 ? (
-          <Empty icon="search" title="لا يوجد متعلم بهذا الاسم" action={<button type="button" className={s.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
-        ) : (
-          <ol className={x.board}>
-            {shown.map((r) => {
-              const zone = r.rank <= 3 ? 'صعود' : r.rank > table.length - 3 ? 'هبوط' : '';
-              const cheered = cheers.includes(r.id);
-              return (
-                <li key={r.id} className={`${r.id === 'me' ? x.mine : ''} ${r.rank <= 3 ? x.up : r.rank > table.length - 3 ? x.downZone : ''}`}>
-                  <span className={`${x.rank} ${s.num}`}>{r.rank}</span>
-                  <div className={x.who}>
-                    <strong>{r.name}</strong>
-                    <small>{r.city}{zone && `، منطقة ال${zone}`}</small>
-                  </div>
-                  <span className={x.points}><b className={s.num}>{r.xp}</b> نقطة</span>
-                  {r.id !== 'me' ? (
-                    <button
-                      type="button"
-                      className={`${x.iconBtn} ${cheered ? x.cheered : ''}`}
-                      aria-pressed={cheered}
-                      aria-label={`تشجيع ${r.name}`}
-                      onClick={() => {
-                        setCheers((c) => (cheered ? c.filter((v) => v !== r.id) : [...c, r.id]));
-                        showToast(cheered ? 'ألغيت التشجيع' : `شجّعت ${r.name}`);
-                      }}
-                    >
-                      <Icon name="thumb" size={18} />
-                    </button>
-                  ) : <span className={x.iconGap} />}
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        <div className={x.tableWrap}>
+          <table className={x.board}>
+            <thead>
+              <tr>
+                <th scope="col" className={x.marginCell}>#</th>
+                <th scope="col">الاسم</th>
+                <th scope="col">النقاط</th>
+                <th scope="col"><span className={x.srOnly}>تشجيع</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {table.map((r, i) => {
+                const rank = i + 1;
+                const cheered = cheeredId === r.id;
+                return (
+                  <Fragment key={r.id}>
+                    {rank === table.length - 2 && (
+                      <tr className={x.zone}>
+                        <td colSpan={4}><span>منطقة الهبوط</span></td>
+                      </tr>
+                    )}
+                    <tr className={r.id === 'me' ? x.mine : undefined}>
+                      <td className={x.marginCell}><bdi className={x.num}>{rank}</bdi></td>
+                      <td className={x.name}>
+                        <bdi>{r.name}</bdi>
+                        {cheered && <small>تم التشجيع اليوم</small>}
+                      </td>
+                      <td className={x.points}>{points(r.xp)}</td>
+                      <td className={x.act}>
+                        {r.id !== 'me' && (
+                          <button
+                            type="button"
+                            className={`${x.iconBtn} ${cheered ? x.cheered : ''}`}
+                            disabled={!!cheeredId}
+                            aria-label={cheeredId ? 'تشجيع واحد في اليوم' : `شجّع ${r.name}`}
+                            onClick={() => {
+                              setCheer({ day: todayIso(), id: r.id });
+                              showToast(`شجّعت ${r.name}`);
+                            }}
+                          >
+                            <Icon name="thumb" size={18} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {rank === 3 && (
+                      <tr className={x.zone}>
+                        <td colSpan={4}><span>منطقة الصعود</span></td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   } else {
@@ -692,11 +782,11 @@ export default function Lisan() {
     body = (
       <div className={x.pad}>
         <h1 className={x.title}>{name}</h1>
-        <p className={x.lead}>
-          سلسلتك {days(streak)}، وأتممت <span className={s.num}>{Object.keys(done).length}</span> من <span className={s.num}>{LESSONS.length}</span> دروس، ومجموع نقاطك <span className={s.num}>{fmt(log.reduce((a, l) => a + l.amount, 0))}</span>.
+        <p className={x.muted}>
+          {totalXp === 0 ? 'لا نقاط بعد. ابدأ أول درس.' : `سلسلتك ${days(streak)}، وأتممت ${Object.keys(done).length} من ${arCount(LESSONS.length, 'درس', 'درسين', 'دروس', 'درساً')}، ومجموع نقاطك ${fmt(totalXp)}.`}
         </p>
 
-        <section className={x.panel}>
+        <section className={x.section}>
           <h2>نقاط آخر 7 أيام</h2>
           <svg className={x.chart} viewBox="0 0 280 130" role="img" aria-label={`نقاط آخر 7 أيام: ${week.map((d) => xpOn(log, d)).join('، ')}. هدفك اليومي ${goal}`}>
             <line x1="0" x2="280" y1={110 - (goal / peak) * 90} y2={110 - (goal / peak) * 90} className={x.goalLine} />
@@ -707,35 +797,38 @@ export default function Lisan() {
               const left = (6 - i) * 40;
               return (
                 <g key={d}>
-                  <rect x={left + 8} y={110 - h} width="24" height={h} rx="6" className={v >= goal ? x.barMet : x.barPart} />
+                  <rect x={left + 8} y={110 - h} width="24" height={h} className={v >= goal ? x.barMet : x.barPart} />
                   <text x={left + 20} y={104 - h} className={x.chartNum}>{v}</text>
                   <text x={left + 20} y="126" className={x.chartDay}>{gDate(d, { weekday: 'narrow' })}</text>
                 </g>
               );
             })}
           </svg>
-          <p className={x.legend}>الخط المتقطع هو هدفك اليومي. العمود الأخضر بلغ الهدف.</p>
+          <p className={x.legend}>
+            الخط المتقطع هدفك <bdi className={x.num}>{goal}</bdi>. العمود الأخضر يوم بلغت فيه الهدف، والأصفر يوم دونه.
+          </p>
         </section>
 
-        <section className={x.panel}>
+        <section className={x.section}>
           <h2>الهدف اليومي</h2>
+          <p className={x.legend}>{goalState}</p>
           <div className={x.goals}>
             {GOALS.map((g) => (
-              <button key={g} type="button" className={`${x.option} ${goal === g ? x.tileOn : ''}`} aria-pressed={goal === g} onClick={() => setGoal(g)}>
-                <span><b className={s.num}>{g}</b> نقطة</span>
-                {goal === g && <Icon name="check" size={16} />}
+              <button key={g} type="button" className={`${x.option} ${goal === g ? x.optionOn : ''}`} aria-pressed={goal === g} onClick={() => setGoal(g)}>
+                <span className={x.radio} aria-hidden="true" />
+                <span>{points(g)}</span>
               </button>
             ))}
           </div>
         </section>
 
-        <form className={x.panel} onSubmit={save} noValidate>
-          <label className={s.field}>
+        <form className={x.section} onSubmit={save} noValidate>
+          <label className={x.field}>
             اسمك في الدوري
-            <input className={s.input} value={draft ?? name} maxLength={30} aria-invalid={!!nameError} onChange={(e) => { setDraft(e.target.value); setNameError(''); }} />
+            <input className={x.input} value={draft ?? name} maxLength={30} aria-invalid={!!nameError} onChange={(e) => { setDraft(e.target.value); setNameError(''); }} />
           </label>
           {nameError && <p className={x.error} role="alert">{nameError}</p>}
-          <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={saving || draft === null || draft === name}>{saving ? 'جارٍ الحفظ' : 'حفظ الاسم'}</button>
+          <button type="submit" className={`${x.btn} ${x.primary}`} disabled={saving || draft === null || draft === name}>{saving ? 'جارٍ الحفظ' : 'احفظ الاسم'}</button>
         </form>
       </div>
     );
@@ -749,25 +842,25 @@ export default function Lisan() {
       className={x.theme}
       scrollKey={`${page}/${param}`}
       aside={
-        <div className={x.aside}>
-          <Parrot mood="happy" />
-          <h2>لسان</h2>
-          <p>الإنجليزية على طريق واحد: درس قصير كل يوم، وأخطاؤك تعود إليك حتى تتقنها.</p>
-        </div>
+        <dl className={x.aside}>
+          <div><dt>الاسم</dt><dd>{name}</dd></div>
+          <div><dt>المادة</dt><dd>اللغة الإنجليزية</dd></div>
+          <div><dt>الوحدة</dt><dd>{nowUnit.title}</dd></div>
+        </dl>
       }
       tabs={
         page === 'lesson' ? null : (
-          <TabBar<Page>
-            current={tab}
-            href={(p) => href(p)}
-            go={(p) => go(p)}
-            items={[
-              { id: 'path', label: 'المسار', icon: 'map' },
-              { id: 'review', label: 'المراجعة', icon: 'refresh', count: mistakeIds.length },
-              { id: 'league', label: 'الدوري', icon: 'award' },
-              { id: 'me', label: 'حسابي', icon: 'user' },
-            ]}
-          />
+          <nav className={x.nav} aria-label="أقسام التطبيق">
+            {tabs.map((item) => (
+              <Link key={item.id} to={href(item.id)} go={() => go(item.id)} current={tab === item.id} className={x.navItem}>
+                <Icon name={item.icon} size={20} />
+                <span>
+                  {item.label}
+                  {!!item.count && <bdi className={x.num}> ({item.count})</bdi>}
+                </span>
+              </Link>
+            ))}
+          </nav>
         )
       }
       overlay={
@@ -778,8 +871,8 @@ export default function Lisan() {
                 {pickedOpen ? (
                   <>
                     <p>
-                      {arCount(picked.ex.length, 'تمرين واحد', 'تمرينان', 'تمارين', 'تمريناً')}، و<span className={s.num}>{LESSON_XP}</span> نقاط على الأقل.
-                      {pickedDone && <> أفضل دقة لك <span className={s.num}>{done[picked.id]}%</span>.</>}
+                      {arCount(picked.ex.length, 'تمرين واحد', 'تمرينان', 'تمارين', 'تمريناً')}، {points(XP_PER_EXERCISE)} لكل تمرين ونقطة زيادة لكل إجابة صحيحة من أول محاولة.
+                      {pickedDone && <> أفضل دقة لك <bdi className={x.num}>{done[picked.id]}%</bdi>.</>}
                     </p>
                     <Link className={x.bigBtn} to={href('lesson', picked.id)} go={() => go('lesson', picked.id)}>
                       {pickedDone ? 'أعد الدرس' : 'ابدأ الدرس'}
@@ -792,13 +885,13 @@ export default function Lisan() {
             </Sheet>
           )}
           {quitting && (
-            <Dialog title="تخرج من الدرس؟" onClose={() => setQuitting(false)}>
+            <Sheet title="تخرج من الدرس؟" onClose={() => setQuitting(false)}>
               <p>لن يُحسب تقدمك في هذا الدرس.</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setQuitting(false)}>أكمل الدرس</button>
-                <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => go('path')}>اخرج</button>
+              <div className={x.actions}>
+                <button type="button" className={`${x.btn} ${x.primary}`} onClick={() => setQuitting(false)}>أكمل الدرس</button>
+                <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => go('path')}>اخرج</button>
               </div>
-            </Dialog>
+            </Sheet>
           )}
           <Toast toast={toast} />
         </>
@@ -816,11 +909,10 @@ function RunSession({ queue, ...rest }: RunProps) {
     return (
       <div className={x.pad}>
         <h1 className={x.title}>لا شيء للمراجعة</h1>
-        <Empty
-          icon="check"
-          title="قلوبك كاملة ولا أخطاء لديك"
-          action={<Link className={`${s.btn} ${s.btnPrimary}`} to={rest.href('path')} go={() => rest.go('path')}>العودة إلى المسار</Link>}
-        />
+        <div className={x.blank}>
+          <strong>قلوبك كاملة ولا أخطاء لديك</strong>
+          <Link className={`${x.btn} ${x.primary}`} to={rest.href('path')} go={() => rest.go('path')}>ارجع إلى المسار</Link>
+        </div>
       </div>
     );
   }

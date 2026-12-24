@@ -1,14 +1,16 @@
-import '@fontsource/almarai/400.css';
-import '@fontsource/almarai/700.css';
-import '@fontsource/almarai/800.css';
-import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { arCount, Empty, gDate, PhoneStage, sar, Sheet, TabBar, usePending } from '../gulf';
+import '@fontsource/noto-kufi-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import { useRef, useEffect, useState, type FormEvent, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { arCount, gDate, PhoneStage, sar, Sheet, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast } from '../ui';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast, useStartBlank } from '../kit';
+import { Dialog, Link, s, Toast } from '../ui';
 import m from './miftah.module.css';
 
-/* ───────── البيانات التجريبية ───────── */
+/* ───────── seed data ───────── */
 type Body = 'hatch' | 'sedan' | 'suv' | 'van';
 const bodyLabel: Record<Body, string> = { hatch: 'اقتصادية', sedan: 'سيدان', suv: 'دفع رباعي', van: 'عائلية' };
 
@@ -28,12 +30,13 @@ const paints: Record<string, Paint> = {
 };
 
 const branches = [
-  { id: 'ruh', name: 'الرياض، مطار الملك خالد' },
-  { id: 'jed', name: 'جدة، حي الروضة' },
-  { id: 'dmm', name: 'الدمام، الكورنيش' },
+  { id: 'ruh', name: 'مطار الملك خالد، صالة 5', hours: '24 ساعة' },
+  { id: 'jed', name: 'جدة، الروضة، شارع صاري', hours: '8 ص - 11 م' },
+  { id: 'dmm', name: 'الدمام، الكورنيش', hours: '8 ص - 11 م' },
 ] as const;
 type BranchId = (typeof branches)[number]['id'];
 const branchName = (id: BranchId) => branches.find((b) => b.id === id)?.name ?? '';
+const branchHours = (id: BranchId) => branches.find((b) => b.id === id)?.hours ?? '';
 
 interface Car {
   id: string;
@@ -48,22 +51,24 @@ interface Car {
   economy: number;
   colors: string[];
   at: BranchId[];
+  /** Saudi plate: digits, then letters left to right as printed */
+  plate: { digits: string; ar: [string, string, string]; en: [string, string, string] };
 }
 const cars: Car[] = [
-  { id: 'nasim', name: 'نسيم', body: 'hatch', daily: 95, deposit: 500, seats: 5, bags: 2, gear: 'أوتوماتيك', engine: '1.2 لتر', economy: 21, colors: ['white', 'orange', 'blue'], at: ['ruh', 'jed', 'dmm'] },
-  { id: 'sarab', name: 'سراب', body: 'sedan', daily: 135, deposit: 800, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '1.6 لتر', economy: 18, colors: ['silver', 'white', 'graphite'], at: ['ruh', 'jed'] },
-  { id: 'rimal', name: 'رمال', body: 'sedan', daily: 185, deposit: 1000, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '2.5 لتر', economy: 15, colors: ['graphite', 'sand', 'red'], at: ['ruh', 'dmm'] },
-  { id: 'tuwaiq', name: 'طويق', body: 'suv', daily: 290, deposit: 1500, seats: 7, bags: 4, gear: 'أوتوماتيك، دفع رباعي', engine: '3.5 لتر', economy: 10, colors: ['white', 'sand', 'graphite'], at: ['ruh', 'jed', 'dmm'] },
-  { id: 'wadi', name: 'وادي', body: 'suv', daily: 210, deposit: 1200, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '2.0 لتر', economy: 14, colors: ['blue', 'silver', 'orange'], at: ['jed', 'dmm'] },
-  { id: 'qafila', name: 'قافلة', body: 'van', daily: 260, deposit: 1200, seats: 9, bags: 6, gear: 'أوتوماتيك', engine: '2.4 لتر', economy: 11, colors: ['white', 'silver'], at: ['ruh', 'jed'] },
+  { id: 'nasim', name: 'هيونداي i10 2025', body: 'hatch', daily: 94, deposit: 500, seats: 5, bags: 2, gear: 'أوتوماتيك', engine: '1.2 لتر', economy: 21, colors: ['white', 'orange', 'blue'], at: ['ruh', 'jed', 'dmm'], plate: { digits: '4817', ar: ['ك', 'ر', 'ح'], en: ['K', 'R', 'J'] } },
+  { id: 'sarab', name: 'تويوتا يارس 2026', body: 'sedan', daily: 137, deposit: 800, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '1.6 لتر', economy: 18, colors: ['silver', 'white', 'graphite'], at: ['ruh', 'jed'], plate: { digits: '2953', ar: ['ب', 'د', 'ص'], en: ['B', 'D', 'X'] } },
+  { id: 'rimal', name: 'تويوتا كامري 2025', body: 'sedan', daily: 183, deposit: 1000, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '2.5 لتر', economy: 15, colors: ['graphite', 'sand', 'red'], at: ['ruh', 'dmm'], plate: { digits: '7206', ar: ['ا', 'ل', 'ن'], en: ['A', 'L', 'N'] } },
+  { id: 'tuwaiq', name: 'تويوتا لاند كروزر برادو 2024', body: 'suv', daily: 289, deposit: 1500, seats: 7, bags: 4, gear: 'أوتوماتيك، دفع رباعي', engine: '3.5 لتر', economy: 10, colors: ['white', 'sand', 'graphite'], at: ['ruh', 'jed', 'dmm'], plate: { digits: '638', ar: ['س', 'ق', 'ه'], en: ['S', 'G', 'H'] } },
+  { id: 'wadi', name: 'هيونداي توسان 2025', body: 'suv', daily: 212, deposit: 1200, seats: 5, bags: 3, gear: 'أوتوماتيك', engine: '2.0 لتر', economy: 14, colors: ['blue', 'silver', 'orange'], at: ['jed', 'dmm'], plate: { digits: '9174', ar: ['ط', 'ع', 'م'], en: ['T', 'E', 'Z'] } },
+  { id: 'qafila', name: 'كيا كرنفال 2024', body: 'van', daily: 264, deposit: 1200, seats: 9, bags: 6, gear: 'أوتوماتيك', engine: '2.4 لتر', economy: 11, colors: ['white', 'silver'], at: ['ruh', 'jed'], plate: { digits: '5082', ar: ['ر', 'و', 'ى'], en: ['R', 'U', 'V'] } },
 ];
 const findCar = (id: string) => cars.find((c) => c.id === id);
 const paintOf = (car: Car, chosen: Record<string, string>) => paints[chosen[car.id] ?? car.colors[0]] ?? paints.white;
 
 const insurances = [
-  { id: 'basic', name: 'تأمين أساسي', note: 'تتحمل حتى 2,500 ر.س عند الحادث', daily: 0 },
-  { id: 'plus', name: 'تأمين موسّع', note: 'تتحمل حتى 800 ر.س عند الحادث', daily: 35 },
-  { id: 'full', name: 'تأمين شامل', note: 'لا تتحمل شيئًا عند الحادث', daily: 70 },
+  { id: 'basic', name: 'تأمين أساسي', note: 'تحمّل 2,500 ر.س عند الحادث', daily: 0 },
+  { id: 'plus', name: 'تأمين موسّع', note: 'تحمّل 800 ر.س عند الحادث', daily: 35 },
+  { id: 'full', name: 'تأمين شامل', note: 'تحمّل 0 ر.س عند الحادث', daily: 70 },
 ] as const;
 type InsuranceId = (typeof insurances)[number]['id'];
 
@@ -80,12 +85,13 @@ const methods = [
 ] as const;
 
 /* ───────── الفاتورة ───────── */
-function makeBill(car: Car, days: number, insurance: InsuranceId, extras: string[]) {
+function makeBill(car: Car, days: number, insurance: InsuranceId, extras: string[], lateDays = 0) {
   const lines: { label: string; amount: number }[] = [{ label: `الإيجار: ${days} × ${sar(car.daily)}`, amount: days * car.daily }];
   if (days >= 7) lines.push({ label: 'خصم الأسبوع على الإيجار 10%', amount: -Math.round(days * car.daily * 0.1) });
   const ins = insurances.find((i) => i.id === insurance) ?? insurances[0];
   lines.push({ label: ins.name, amount: ins.daily * days });
   for (const e of extrasList) if (extras.includes(e.id)) lines.push({ label: e.name, amount: e.daily * days });
+  if (lateDays > 0) lines.push({ label: `أيام التأخير: ${lateDays} × ${sar(car.daily)}`, amount: lateDays * car.daily });
   const subtotal = lines.reduce((a, l) => a + l.amount, 0);
   const vat = Math.round(subtotal * 15) / 100;
   return { lines, subtotal, vat, total: subtotal + vat, deposit: car.deposit };
@@ -102,7 +108,7 @@ const zones = [
   { id: 'windshield', name: 'الزجاج الأمامي', x: 100, y: 138 },
   { id: 'roof', name: 'السقف', x: 100, y: 212 },
   { id: 'rear-glass', name: 'الزجاج الخلفي', x: 100, y: 290 },
-  { id: 'trunk', name: 'المؤخرة', x: 100, y: 348 },
+  { id: 'trunk', name: 'الصدام الخلفي', x: 100, y: 348 },
   { id: 'driver', name: 'جانب السائق', x: 48, y: 212 },
   { id: 'passenger', name: 'جانب الراكب', x: 152, y: 212 },
 ] as const;
@@ -148,10 +154,18 @@ interface Past {
   carId: string;
   from: string;
   to: string;
-  total: number;
-  deposit: number;
-  held: boolean;
+  branch: BranchId;
+  driver: string;
+  insurance: InsuranceId;
+  extras: string[];
+  bill: BillData;
+  marks: Mark[];
 }
+const holdReason = (marks: Mark[]) =>
+  marks
+    .filter((x) => x.phase === 'return')
+    .map((x) => `${x.kind} ب${x.zone}`)
+    .join('، ');
 
 interface SearchState {
   branch: BranchId;
@@ -159,7 +173,80 @@ interface SearchState {
   to: string;
 }
 const seedSearch = (): SearchState => ({ branch: 'ruh', from: todayIso(), to: addDays(todayIso(), 3) });
-const seedHistory = (): Past[] => [{ code: 'MF-2041', carId: 'sarab', from: addDays(todayIso(), -40), to: addDays(todayIso(), -37), total: 466, deposit: 800, held: false }];
+const seedPast = (code: string, carId: string, ago: number, days: number, insurance: InsuranceId, marks: Mark[] = []): Past => ({
+  code,
+  carId,
+  branch: 'ruh',
+  from: addDays(todayIso(), -ago),
+  to: addDays(todayIso(), days - ago),
+  driver: 'فهد العتيبي',
+  insurance,
+  extras: [],
+  bill: makeBill(findCar(carId) ?? cars[0], days, insurance, []),
+  marks,
+});
+const seedHistory = (): Past[] => [
+  seedPast('MF-58213', 'sarab', 11, 3, 'basic'),
+  seedPast('MF-30947', 'wadi', 43, 8, 'plus', [{ id: 'seed-rear', phase: 'return', x: 100, y: 348, zone: 'الصدام الخلفي', kind: 'خدش' }]),
+  seedPast('MF-71468', 'nasim', 96, 1, 'basic'),
+];
+
+/* ───────── عقد الإيجار ومحضر الأضرار كنص ───────── */
+const damageText = (code: string, carId: string, from: string, marks: Mark[]) =>
+  [
+    `محضر أضرار ${code}`,
+    `السيارة: ${findCar(carId)?.name ?? ''}`,
+    `تاريخ الاستلام: ${gDate(from)}، تاريخ المحضر: ${gDate(todayIso())}`,
+    ...(['pickup', 'return'] as const).flatMap((p) => {
+      const list = marks.filter((x) => x.phase === p);
+      return [`${phaseLabel[p]}:`, ...(list.length ? list.map((x) => `${marks.indexOf(x) + 1}. ${x.kind} في ${x.zone}`) : ['لا توجد علامات'])];
+    }),
+  ].join('\n');
+
+const contractText = (c: Omit<Past, 'marks'>) =>
+  [
+    `عقد إيجار ${c.code}`,
+    `السيارة: ${findCar(c.carId)?.name ?? ''} أو ما يماثلها`,
+    `الفرع: ${branchName(c.branch)} (${branchHours(c.branch)})`,
+    `الاستلام: ${gDate(c.from)}`,
+    `الإرجاع: ${gDate(c.to)}`,
+    `السائق: ${c.driver}`,
+    ...c.bill.lines.map((l) => `${l.label}: ${sar(l.amount, 2)}`),
+    `ضريبة القيمة المضافة 15%: ${sar(c.bill.vat, 2)}`,
+    `الإجمالي: ${sar(c.bill.total, 2)}`,
+    `مبلغ ضمان مسترد: ${sar(c.bill.deposit, 2)}`,
+    'لا يُخصم أي مبلغ.',
+  ].join('\n');
+
+/** Prints the plain text only; the stylesheet hides the rest of the page while the sheet is attached. */
+function printText(text: string) {
+  const sheet = document.createElement('pre');
+  sheet.className = m.printDoc;
+  sheet.dir = 'rtl';
+  sheet.textContent = text;
+  document.body.append(sheet);
+  window.addEventListener('afterprint', () => sheet.remove(), { once: true });
+  window.print();
+}
+
+function copyText(text: string, done: string, show: Show) {
+  const fail = () => show('تعذّر النسخ. اسمح للمتصفح بالوصول إلى الحافظة', 'err');
+  if (!navigator.clipboard) return fail();
+  navigator.clipboard.writeText(text).then(() => show(done), fail);
+}
+
+function DocLinks({ text, show }: { text: string; show: Show }) {
+  return (
+    <div className={m.docLinks}>
+      <button type="button" className={m.textBtn} onClick={() => copyText(text, 'نُسخ العقد', show)}>
+        نسخ العقد
+      </button>
+      <button type="button" className={m.textBtn} onClick={() => printText(text)}>
+        طباعة
+      </button>
+    </div>
+  );
+}
 
 const dateError = (q: SearchState) => {
   if (!q.from || !q.to) return 'اختر تاريخ الاستلام وتاريخ الإرجاع';
@@ -193,8 +280,7 @@ function CarArt({ body, paint, label }: { body: Body; paint: Paint; label: strin
   const shape = bodies[body];
   return (
     <svg viewBox="0 0 320 134" className={m.carArt} role="img" aria-label={`${label}، لون ${paint.name}`}>
-      <ellipse cx="160" cy="124" rx="148" ry="6" className={m.shadow} />
-      <path d={shape.shell} fill={paint.hex} stroke="#22303c" strokeWidth="2" strokeLinejoin="round" className={m.paint} />
+      <path d={shape.shell} fill={paint.hex} stroke="#22303c" strokeWidth="2" strokeLinejoin="round" />
       {shape.glass.map((d) => (
         <path key={d} d={d} fill="#2f4253" />
       ))}
@@ -213,12 +299,39 @@ function CarArt({ body, paint, label }: { body: Body; paint: Paint; label: strin
   );
 }
 
-function KeyLogo() {
+const arabicDigits = (v: string) => v.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+function Plate({ car }: { car: Car }) {
+  const { digits, ar, en } = car.plate;
   return (
-    <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
-      <rect width="48" height="48" rx="14" fill="#ff6b00" />
-      <path d="M31 10a8 8 0 1 0 0 16a8 8 0 0 0 0-16zM25.5 23.5L12 37v3h6v-4h4v-4h4l3-3" fill="none" stroke="#22303c" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span className={m.plate} role="img" aria-label={`لوحة السيارة ${digits} ${ar.join(' ')}`}>
+      <span aria-hidden="true">{arabicDigits(digits)}</span>
+      <span aria-hidden="true" className={m.plateLetters}>
+        {ar.map((l, i) => (
+          <b key={i}>{l}</b>
+        ))}
+      </span>
+      <span aria-hidden="true">{digits}</span>
+      <span aria-hidden="true" className={m.plateLetters}>
+        {en.map((l, i) => (
+          <b key={i}>{l}</b>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function Status({ t, children }: { t: 'ok' | 'warn' | 'bad' | 'info'; children: ReactNode }) {
+  return <span className={`${m.status} ${m[t]}`}>{children}</span>;
+}
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={m.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
@@ -238,19 +351,13 @@ function Bill({ bill, title = 'تفاصيل الفاتورة' }: { bill: BillDat
           <dd className={s.num}>{sar(bill.vat, 2)}</dd>
         </div>
         <div className={m.billTotal}>
-          <dt>المبلغ المدفوع للإيجار</dt>
+          <dt>إجمالي الإيجار</dt>
           <dd className={s.num}>{sar(bill.total, 2)}</dd>
         </div>
       </dl>
-      <div className={m.deposit}>
-        <Icon name="shield" size={22} />
-        <div>
-          <strong>
-            تأمين مسترد <span className={s.num}>{sar(bill.deposit)}</span>
-          </strong>
-          <p>يُحجز على البطاقة ولا يدخل في سعر الإيجار، ويعود إليك بعد إرجاع السيارة سليمة.</p>
-        </div>
-      </div>
+      <p className={m.deposit}>
+        مبلغ ضمان مسترد <strong className={s.num}>{sar(bill.deposit)}</strong>: يُحجز على البطاقة خارج سعر الإيجار، ويُرد بعد إرجاع السيارة بلا أضرار.
+      </p>
     </section>
   );
 }
@@ -312,7 +419,7 @@ function Outline({ marks, phase, onTap }: { marks: Mark[]; phase: Phase; onTap: 
     if (x >= 34 && x <= 166 && y >= 14 && y <= 386) onTap(x, y);
   };
   return (
-    <svg viewBox="0 0 200 400" className={m.outline} onClick={click} role="img" aria-label={`مخطط السيارة من الأعلى وعليه ${arCount(marks.length, 'علامة واحدة', 'علامتان', 'علامات', 'علامة')}`}>
+    <svg viewBox="0 0 200 400" className={m.outline} onClick={click} role="img" aria-label={`مخطط السيارة من الأعلى، ${marks.length ? arCount(marks.length, 'علامة واحدة', 'علامتان', 'علامات', 'علامة') : 'بلا علامات'}`}>
       <g className={m.wheels}>
         <rect x="28" y="66" width="18" height="52" rx="7" />
         <rect x="154" y="66" width="18" height="52" rx="7" />
@@ -352,12 +459,15 @@ interface Nav {
   href: Href;
 }
 
-function Back({ to, label, go, href }: Nav & { to: Page; label: string }) {
+function Back({ to, label, current, go, href }: Nav & { to: Page; label: string; current: string }) {
   return (
-    <Link to={href(to)} go={() => go(to)} className={m.back}>
-      <Icon name="chevR" size={20} />
-      {label}
-    </Link>
+    <nav className={m.crumbs} aria-label="مسار الصفحة">
+      <Link to={href(to)} go={() => go(to)} className={m.back}>
+        {label}
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{current}</span>
+    </nav>
   );
 }
 
@@ -368,7 +478,7 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
   const error = dateError(search);
   const days = error ? 1 : daysBetween(search.from, search.to);
   const list = cars
-    .filter((c) => c.at.includes(search.branch) && (body === 'all' || c.body === body) && c.name.includes(query.trim()))
+    .filter((c) => c.at.includes(search.branch) && (body === 'all' || c.body === body) && c.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (sort === 'low' ? a.daily - b.daily : b.daily - a.daily));
   const clear = () => {
     setBody('all');
@@ -376,18 +486,16 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
   };
   return (
     <>
-      <header className={m.hero}>
-        <div className={m.brandRow}>
-          <KeyLogo />
-          <div>
-            <h1>استأجر سيارتك</h1>
-            <p>اختر الفرع والتاريخ، ومفتاحك على جوالك.</p>
-          </div>
-        </div>
-        <div className={m.tagCard}>
-          <label className={s.field}>
+      <header className={m.bar}>
+        <span className={m.brand}>مفتاح</span>
+        <h1>حجز سيارة</h1>
+      </header>
+
+      <div className={m.body}>
+        <div className={m.form}>
+          <label className={m.field}>
             <span>فرع الاستلام والإرجاع</span>
-            <select className={s.input} value={search.branch} onChange={(e) => setSearch({ ...search, branch: e.target.value as BranchId })}>
+            <select value={search.branch} onChange={(e) => setSearch({ ...search, branch: e.target.value as BranchId })}>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -395,11 +503,11 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
               ))}
             </select>
           </label>
+          <p className={m.hint}>ساعات الفرع: {branchHours(search.branch)}</p>
           <div className={m.dates}>
-            <label className={s.field}>
+            <label className={m.field}>
               <span>الاستلام</span>
               <input
-                className={s.input}
                 type="date"
                 min={todayIso()}
                 value={search.from}
@@ -407,10 +515,9 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
                 onChange={(e) => setSearch({ ...search, from: e.target.value })}
               />
             </label>
-            <label className={s.field}>
+            <label className={m.field}>
               <span>الإرجاع</span>
               <input
-                className={s.input}
                 type="date"
                 min={search.from ? addDays(search.from, 1) : todayIso()}
                 value={search.to}
@@ -425,36 +532,45 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
             </p>
           ) : (
             <p className={m.duration}>
-              المدة {arCount(days, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}
+              المدة {arCount(days, 'يوم واحد', 'يومان', 'أيام', 'يومًا')}
               {days >= 7 && '، مع خصم الأسبوع'}
             </p>
           )}
         </div>
-      </header>
 
-      <div className={m.body}>
-        <div className={m.chips} role="group" aria-label="فئة السيارة">
-          {(['all', 'hatch', 'sedan', 'suv', 'van'] as const).map((b) => (
-            <button key={b} type="button" aria-pressed={body === b} onClick={() => setBody(b)}>
-              {b === 'all' ? 'الكل' : bodyLabel[b]}
-            </button>
-          ))}
-        </div>
         <div className={m.tools}>
-          <input className={s.input} type="search" placeholder="ابحث باسم الطراز" aria-label="ابحث باسم الطراز" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select className={s.input} aria-label="ترتيب النتائج" value={sort} onChange={(e) => setSort(e.target.value as 'low' | 'high')}>
-            <option value="low">الأرخص أولًا</option>
-            <option value="high">الأغلى أولًا</option>
-          </select>
+          <label className={m.field}>
+            <span>فئة السيارة</span>
+            <select value={body} onChange={(e) => setBody(e.target.value as Body | 'all')}>
+              {(['all', 'hatch', 'sedan', 'suv', 'van'] as const).map((b) => (
+                <option key={b} value={b}>
+                  {b === 'all' ? 'كل الفئات' : bodyLabel[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={m.field}>
+            <span>الترتيب</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as 'low' | 'high')}>
+              <option value="low">الأرخص أولًا</option>
+              <option value="high">الأغلى أولًا</option>
+            </select>
+          </label>
+          <label className={`${m.field} ${m.wide}`}>
+            <span>اسم الطراز</span>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
         </div>
 
+        <p className={m.count} aria-live="polite">
+          {list.length === 0 ? 'لا نتائج' : arCount(list.length, 'سيارة واحدة', 'سيارتان', 'سيارات', 'سيارة')}
+        </p>
         {list.length === 0 ? (
-          <Empty
-            icon="search"
+          <Blank
             title="لا توجد سيارة بهذه المواصفات"
             hint="امسح البحث أو اختر فرعًا آخر."
             action={
-              <button type="button" className={`${s.btn} ${m.cta}`} onClick={clear}>
+              <button type="button" className={m.btn} onClick={clear}>
                 مسح البحث والفئة
               </button>
             }
@@ -463,28 +579,20 @@ function BrowsePage({ search, setSearch, chosen, go, href }: Nav & { search: Sea
           <ul className={m.cars}>
             {list.map((c) => (
               <li key={c.id}>
-                <Link to={href('car', c.id)} go={() => go('car', c.id)} className={m.carCard}>
-                  <span className={m.carHead}>
-                    <span>
-                      <strong>{c.name}</strong>
-                      <small>
-                        {bodyLabel[c.body]}، <span className={s.num}>{c.seats}</span> مقاعد
-                      </small>
-                    </span>
-                    <span className={m.price}>
-                      <b>{sar(c.daily)}</b>
-                      <small>لليوم الواحد</small>
-                    </span>
+                <Link to={href('car', c.id)} go={() => go('car', c.id)} className={m.carRow}>
+                  <CarArt body={c.body} paint={paintOf(c, chosen)} label={c.name} />
+                  <span className={m.carName}>
+                    <strong>{c.name}</strong>
+                    <small>
+                      {bodyLabel[c.body]}، <span className={s.num}>{c.seats}</span> مقاعد، أو ما يماثلها
+                    </small>
                   </span>
-                  <CarArt body={c.body} paint={paintOf(c, chosen)} label={`سيارة ${c.name}`} />
-                  {!error && (
-                    <span className={m.carFoot}>
-                      <span>
-                        {sar(makeBill(c, days, 'basic', []).total, 0)} شاملة الضريبة
-                      </span>
-                      <Icon name="chevL" size={18} />
+                  <span className={m.price}>
+                    <span>
+                      <b>{sar(c.daily)}</b> لليوم
                     </span>
-                  )}
+                    {!error && <small>{sar(makeBill(c, days, 'basic', []).total, 2)} شاملة الضريبة</small>}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -510,19 +618,19 @@ function CarPage({
   const here = car.at.includes(search.branch);
   const days = error ? 0 : daysBetween(search.from, search.to);
   const specs = [
-    { icon: 'users', label: 'المقاعد', value: String(car.seats) },
-    { icon: 'briefcase', label: 'الحقائب', value: String(car.bags) },
-    { icon: 'settings', label: 'ناقل الحركة', value: car.gear },
-    { icon: 'zap', label: 'المحرك', value: car.engine },
-    { icon: 'fuel', label: 'الاستهلاك', value: `${car.economy} كم لكل لتر` },
-  ] as const;
+    { label: 'المقاعد', value: String(car.seats) },
+    { label: 'الحقائب', value: String(car.bags) },
+    { label: 'ناقل الحركة', value: car.gear },
+    { label: 'المحرك', value: car.engine },
+    { label: 'الاستهلاك', value: `${car.economy} كم لكل لتر` },
+  ];
   return (
     <>
-      <div className={m.showroom}>
-        <Back to="browse" label="كل السيارات" go={go} href={href} />
-        <h1>سيارة {car.name}</h1>
-        <p>{bodyLabel[car.body]}</p>
-        <CarArt body={car.body} paint={paint} label={`سيارة ${car.name}`} />
+      <div className={m.sheetTop}>
+        <Back to="browse" label="كل السيارات" current={car.name} go={go} href={href} />
+        <h1>{car.name}</h1>
+        <p className={m.hint}>{bodyLabel[car.body]}، أو ما يماثلها</p>
+        <CarArt body={car.body} paint={paint} label={car.name} />
       </div>
       <div className={m.body}>
         <section>
@@ -532,45 +640,48 @@ function CarPage({
           <div className={m.swatches}>
             {car.colors.map((id) => (
               <button key={id} type="button" aria-pressed={paint.id === id} onClick={() => setPaint(id)}>
-                <i style={{ background: paints[id].hex }}>{paint.id === id && <Icon name="check" size={18} />}</i>
+                <i style={{ background: paints[id].hex }} />
                 {paints[id].name}
               </button>
             ))}
           </div>
         </section>
-        <dl className={m.specs}>
-          {specs.map((sp) => (
-            <div key={sp.label}>
-              <Icon name={sp.icon} size={20} />
-              <dt>{sp.label}</dt>
-              <dd>{sp.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <table className={m.specs}>
+          <caption className={m.srOnly}>مواصفات السيارة</caption>
+          <tbody>
+            {specs.map((sp) => (
+              <tr key={sp.label}>
+                <th scope="row">{sp.label}</th>
+                <td>{sp.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <div className={m.priceRow}>
           <div>
             <b>{sar(car.daily)}</b>
-            <span> لليوم الواحد</span>
+            <span> / يوم</span>
           </div>
-          <p>تأمين مسترد {sar(car.deposit)}</p>
+          <p>مبلغ ضمان مسترد {sar(car.deposit)}</p>
         </div>
+        <p className={m.hint}>إجمالي الحجز محسوب بالتأمين الأساسي ويشمل ضريبة 15%.</p>
         {busy ? (
           <div className={m.note}>
             <p>لديك إيجار نشط. أرجع سيارتك الحالية قبل حجز أخرى.</p>
-            <Link to={href('rental')} go={() => go('rental')} className={`${s.btn} ${m.cta}`}>
+            <Link to={href('rental')} go={() => go('rental')} className={m.btn}>
               فتح إيجاري
             </Link>
           </div>
         ) : error || !here ? (
           <div className={m.note}>
             <p role="alert">{error || `هذه السيارة غير متوفرة في ${branchName(search.branch)}.`}</p>
-            <Link to={href('browse')} go={() => go('browse')} className={`${s.btn} ${m.cta}`}>
+            <Link to={href('browse')} go={() => go('browse')} className={m.btn}>
               تعديل الفرع أو التاريخ
             </Link>
           </div>
         ) : (
-          <button type="button" className={`${s.btnPrimary} ${m.cta}`} onClick={onBook}>
-            احجز {arCount(days, 'يوماً واحداً', 'يومين', 'أيام', 'يوماً')} بـ {sar(makeBill(car, days, 'basic', []).total, 0)}
+          <button type="button" className={m.primary} onClick={onBook}>
+            احجز {arCount(days, 'يومًا واحداً', 'يومين', 'أيام', 'يومًا')} بـ {sar(makeBill(car, days, 'basic', []).total, 2)}
           </button>
         )}
       </div>
@@ -580,10 +691,18 @@ function CarPage({
 
 type FieldKey = 'name' | 'phone' | 'age' | 'license' | 'terms';
 
+interface Driver {
+  name: string;
+  phone: string;
+  license: string;
+}
+
 function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; paint: Paint; search: SearchState; onDone: (r: Rental) => void }) {
+  const [saved, setSaved] = usePersisted<Driver | null>('miftah:driver', null);
+  const [keep, setKeep] = useState(!!saved);
   const [insurance, setInsurance] = useState<InsuranceId>('plus');
   const [extras, setExtras] = useState<string[]>([]);
-  const [form, setForm] = useState({ name: '', phone: '', age: '', license: '', terms: false });
+  const [form, setForm] = useState({ name: saved?.name ?? '', phone: saved?.phone ?? '', age: '', license: saved?.license ?? '', terms: false });
   const [method, setMethod] = useState<string>('mada');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
@@ -591,9 +710,10 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
   const bill = makeBill(car, days, insurance, extras);
   const errors: Partial<Record<FieldKey, string>> = {};
   if (form.name.trim().length < 3) errors.name = 'اكتب اسم السائق كما في رخصة القيادة';
-  if (!/^05\d{8}$/.test(form.phone)) errors.phone = 'رقم الجوال 10 أرقام ويبدأ بـ 05';
-  if (!(Number(form.age) >= 21 && Number(form.age) <= 80)) errors.age = 'العمر المسموح من 21 إلى 80 سنة';
-  if (!form.license || form.license < search.to) errors.license = 'يجب أن تكون الرخصة سارية حتى يوم الإرجاع';
+  if (!/^05\d{8}$/.test(form.phone)) errors.phone = 'اكتب جوالًا من 10 أرقام يبدأ بـ 05';
+  if (!(Number(form.age) >= 21 && Number(form.age) <= 80)) errors.age = 'أدخل عمرًا من 21 إلى 80 سنة';
+  if (!form.license) errors.license = 'أدخل تاريخ الانتهاء';
+  else if (form.license < search.to) errors.license = 'استخدم رخصة سارية حتى يوم الإرجاع';
   if (!form.terms) errors.terms = 'وافق على شروط الإيجار للمتابعة';
   const errorText = (k: FieldKey) =>
     tried && errors[k] ? (
@@ -611,10 +731,11 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
       requestAnimationFrame(() => formEl.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
+    setSaved(keep ? { name: form.name.trim(), phone: form.phone, license: form.license } : null);
     run(
       () =>
         onDone({
-          code: `MF-${uid().slice(0, 5).toUpperCase()}`,
+          code: `MF-${10000 + Math.floor(Math.random() * 90000)}`,
           carId: car.id,
           paint: paint.id,
           branch: search.branch,
@@ -635,10 +756,10 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
 
   return (
     <form className={m.body} onSubmit={submit} noValidate>
-      <Back to="browse" label="السيارات" go={go} href={href} />
-      <h1 className={m.h1}>إتمام الحجز</h1>
+      <Back to="browse" label="السيارات" current="الحجز" go={go} href={href} />
+      <h1 className={m.h1}>الحجز</h1>
       <div className={m.summary}>
-        <CarArt body={car.body} paint={paint} label={`سيارة ${car.name}`} />
+        <CarArt body={car.body} paint={paint} label={car.name} />
         <p>
           <strong>{car.name}</strong>، من {gDate(search.from)} إلى {gDate(search.to)}
           <br />
@@ -647,7 +768,7 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
       </div>
 
       <fieldset className={m.group}>
-        <legend>التأمين</legend>
+        <legend>1. التأمين</legend>
         {insurances.map((i) => (
           <label key={i.id} className={m.option}>
             <input type="radio" name="insurance" checked={insurance === i.id} onChange={() => setInsurance(i.id)} />
@@ -655,13 +776,13 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
               <strong>{i.name}</strong>
               <small>{i.note}</small>
             </span>
-            <em>{i.daily ? `${sar(i.daily)} لليوم الواحد` : 'مشمول'}</em>
+            <em>{i.daily ? `${sar(i.daily)} / يوم` : 'مشمول'}</em>
           </label>
         ))}
       </fieldset>
 
       <fieldset className={m.group}>
-        <legend>إضافات</legend>
+        <legend>2. الإضافات</legend>
         {extrasList.map((x) => (
           <label key={x.id} className={m.option}>
             <input
@@ -672,22 +793,22 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
             <span>
               <strong>{x.name}</strong>
             </span>
-            <em>{sar(x.daily)} لليوم الواحد</em>
+            <em>{sar(x.daily)} / يوم</em>
           </label>
         ))}
       </fieldset>
 
       <fieldset className={m.group}>
-        <legend>بيانات السائق</legend>
-        <label className={s.field}>
+        <legend>3. بيانات السائق</legend>
+        <label className={m.field}>
           <span>الاسم الكامل</span>
-          <input className={s.input} autoComplete="off" value={form.name} placeholder="عبدالله القحطاني" onChange={(e) => setForm({ ...form, name: e.target.value })} {...a11y('name')} />
+          <input autoComplete="off" value={form.name} placeholder="كما في الرخصة" onChange={(e) => setForm({ ...form, name: e.target.value })} {...a11y('name')} />
           {errorText('name')}
         </label>
-        <label className={s.field}>
+        <label className={m.field}>
           <span>رقم الجوال</span>
           <input
-            className={`${s.input} ${m.ltr}`}
+            className={m.ltr}
             type="tel"
             inputMode="numeric"
             autoComplete="off"
@@ -700,24 +821,42 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
           {errorText('phone')}
         </label>
         <div className={m.dates}>
-          <label className={s.field}>
+          <label className={m.field}>
             <span>العمر</span>
-            <input className={s.input} inputMode="numeric" maxLength={2} value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value.replace(/\D/g, '') })} {...a11y('age')} />
+            <input inputMode="numeric" maxLength={2} value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value.replace(/\D/g, '') })} {...a11y('age')} />
             {errorText('age')}
           </label>
-          <label className={s.field}>
+          <label className={m.field}>
             <span>انتهاء الرخصة</span>
-            <input className={s.input} type="date" value={form.license} onChange={(e) => setForm({ ...form, license: e.target.value })} {...a11y('license')} />
+            <input type="date" value={form.license} onChange={(e) => setForm({ ...form, license: e.target.value })} {...a11y('license')} />
             {errorText('license')}
           </label>
         </div>
+        <label className={m.check}>
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <span>احفظ بياناتي على هذا الجهاز</span>
+        </label>
+        {saved && (
+          <button
+            type="button"
+            className={m.textBtn}
+            onClick={() => {
+              setSaved(null);
+              setKeep(false);
+              setForm({ ...form, name: '', phone: '', license: '' });
+            }}
+          >
+            مسح بياناتي
+          </button>
+        )}
       </fieldset>
 
+      <h2 className={m.step}>4. الفاتورة والدفع</h2>
       <Bill bill={bill} />
 
       <fieldset className={m.group}>
-        <legend>الدفع</legend>
-        <p className={m.hint}>هذا دفع تجريبي. لن يُطلب رقم بطاقة ولن يُخصم أي مبلغ.</p>
+        <legend>طريقة الدفع</legend>
+        <p className={m.hint}>لا يُخصم أي مبلغ.</p>
         {methods.map((x) => (
           <label key={x.id} className={m.option}>
             <input type="radio" name="method" checked={method === x.id} onChange={() => setMethod(x.id)} />
@@ -738,7 +877,7 @@ function BookPage({ car, paint, search, onDone, go, href }: Nav & { car: Car; pa
           أكمل الحقول المشار إليها قبل الدفع.
         </p>
       )}
-      <button type="submit" className={`${s.btnPrimary} ${m.cta}`} disabled={pending}>
+      <button type="submit" className={m.primary} disabled={pending}>
         {pending ? 'جارٍ تأكيد الدفع' : `ادفع ${sar(bill.total, 2)}`}
       </button>
     </form>
@@ -751,10 +890,21 @@ function RentalPage({
   patch,
   onExtend,
   onAskReturn,
+  onAskCancel,
+  onAgain,
   show,
   go,
   href,
-}: Nav & { rental: Rental | null; history: Past[]; patch: (p: Partial<Rental>) => void; onExtend: () => void; onAskReturn: () => void; show: Show }) {
+}: Nav & {
+  rental: Rental | null;
+  history: Past[];
+  patch: (p: Partial<Rental>) => void;
+  onExtend: () => void;
+  onAskReturn: () => void;
+  onAskCancel: () => void;
+  onAgain: (past: Past) => void;
+  show: Show;
+}) {
   const car = rental ? findCar(rental.carId) : undefined;
   const today = todayIso();
 
@@ -762,21 +912,47 @@ function RentalPage({
     <section>
       <h2 className={m.h2}>إيجارات سابقة</h2>
       {history.length === 0 ? (
-        <p className={m.hint}>لم تنهِ أي إيجار بعد.</p>
+        <p className={m.hint}>لا توجد إيجارات منتهية.</p>
       ) : (
-        <ul className={m.history}>
-          {history.map((h) => (
-            <li key={h.code}>
-              <div>
-                <strong>{findCar(h.carId)?.name}</strong>
-                <small>
-                  {gDate(h.from)} إلى {gDate(h.to)}، {sar(h.total, 2)}
-                </small>
-              </div>
-              <Tag t={h.held ? 'warn' : 'ok'}>{h.held ? 'التأمين قيد المراجعة' : 'أُعيد التأمين'}</Tag>
-            </li>
-          ))}
-        </ul>
+        <div className={m.scrollX} tabIndex={0} role="region" aria-label="جدول الإيجارات السابقة">
+          <table className={m.history}>
+            <thead>
+              <tr>
+                <th scope="col">السيارة</th>
+                <th scope="col">المدة</th>
+                <th scope="col">الإجمالي</th>
+                <th scope="col">الضمان</th>
+                <th scope="col">العقد</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((h) => (
+                <tr key={h.code}>
+                  <td>
+                    <strong>{findCar(h.carId)?.name}</strong>
+                    <small className={s.num}>{h.code}</small>
+                  </td>
+                  <td>
+                    {gDate(h.from)} إلى {gDate(h.to)}
+                  </td>
+                  <td className={s.num}>{sar(h.bill.total, 2)}</td>
+                  <td>
+                    <Status t={holdReason(h.marks) ? 'warn' : 'ok'}>
+                      {holdReason(h.marks) ? 'ضمان محجوز' : 'رُد الضمان'} {sar(h.bill.deposit)}
+                    </Status>
+                    {holdReason(h.marks) && <small className={m.holdReason}>محجوز: {holdReason(h.marks)}</small>}
+                  </td>
+                  <td>
+                    <DocLinks text={contractText(h)} show={show} />
+                    <button type="button" className={m.textBtn} onClick={() => onAgain(h)}>
+                      احجز مثلها
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -785,13 +961,12 @@ function RentalPage({
     return (
       <div className={m.body}>
         <h1 className={m.h1}>إيجاري</h1>
-        <Empty
-          icon="car"
+        <Blank
           title="لا يوجد إيجار نشط"
-          hint="احجز سيارة لتظهر هنا مع مفتاحها الرقمي."
+          hint="احجز سيارة ليظهر هنا العقد والمفتاح."
           action={
-            <Link to={href('browse')} go={() => go('browse')} className={`${s.btnPrimary} ${m.cta}`}>
-              تصفّح السيارات
+            <Link to={href('browse')} go={() => go('browse')} className={m.primary}>
+              اعرض السيارات
             </Link>
           }
         />
@@ -801,31 +976,34 @@ function RentalPage({
   }
 
   const days = daysBetween(rental.from, rental.to);
-  const bill = makeBill(car, days, rental.insurance, rental.extras);
   const waiting = today < rental.from;
   const late = today > rental.to;
+  const lateDays = Math.max(0, daysBetween(rental.to, today));
+  const bill = makeBill(car, days, rental.insurance, rental.extras, lateDays);
+  // an extension has to reach today at least
+  const canExtend = days + Math.max(1, lateDays) <= 30;
   const left = daysBetween(today, rental.to);
 
   return (
     <>
-      <div className={m.showroom}>
-        <h1>إيجاري</h1>
-        <p>
-          سيارة {car.name}، رقم الحجز <span className={s.num}>{rental.code}</span>
-        </p>
-        <CarArt body={car.body} paint={paints[rental.paint] ?? paints.white} label={`سيارة ${car.name}`} />
-        <Tag t={late ? 'bad' : waiting ? 'info' : 'ok'}>
-          {late ? 'تأخر موعد الإرجاع' : waiting ? `الاستلام ${gDate(rental.from)}` : left === 0 ? 'الإرجاع اليوم' : `متبقٍ ${arCount(left, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}`}
-        </Tag>
-      </div>
       <div className={m.body}>
+        <header className={m.rentalHead}>
+          <h1 className={m.h1}>إيجاري</h1>
+          <Plate car={car} />
+          <Status t={late ? 'bad' : waiting ? 'info' : 'ok'}>
+            {late ? `متأخر ${arCount(lateDays, 'يومًا واحدًا', 'يومين', 'أيام', 'يومًا')}` : waiting ? `الاستلام ${gDate(rental.from)}` : left === 0 ? 'الإرجاع اليوم' : `متبقٍ ${arCount(left, 'يوم واحد', 'يومان', 'أيام', 'يومًا')}`}
+          </Status>
+          <p>
+            {car.name}، رقم الحجز <span className={s.num}>{rental.code}</span>
+          </p>
+        </header>
         {rental.unlocked ? (
           <div className={m.opened} role="status">
             <Icon name="check" size={24} />
             <strong>السيارة مفتوحة</strong>
             <button
               type="button"
-              className={`${s.btn} ${m.cta}`}
+              className={m.btn}
               onClick={() => {
                 patch({ unlocked: false });
                 show('قُفلت السيارة');
@@ -843,7 +1021,7 @@ function RentalPage({
                 show('فُتحت السيارة');
               }}
             />
-            {waiting && <p className={m.hint}>يتاح المفتاح الرقمي يوم الاستلام.</p>}
+            {waiting && <p className={m.hint}>يعمل المفتاح يوم الاستلام.</p>}
           </>
         )}
 
@@ -858,7 +1036,9 @@ function RentalPage({
           </div>
           <div>
             <dt>الفرع</dt>
-            <dd>{branchName(rental.branch)}</dd>
+            <dd>
+              {branchName(rental.branch)}، {branchHours(rental.branch)}
+            </dd>
           </div>
           <div>
             <dt>السائق</dt>
@@ -868,51 +1048,52 @@ function RentalPage({
 
         {!rental.inspected.pickup && (
           <div className={m.note}>
-            <p>وثّق أي ضرر موجود قبل أن تتحرك بالسيارة.</p>
-            <Link to={href('inspect')} go={() => go('inspect')} className={`${s.btn} ${m.cta}`}>
+            <p>سجّل الأضرار الموجودة قبل تحريك السيارة.</p>
+            <Link to={href('inspect')} go={() => go('inspect')} className={m.btn}>
               فحص الاستلام
             </Link>
           </div>
         )}
 
         <div className={m.actions}>
-          <button type="button" className={`${s.btnPrimary} ${m.cta}`} onClick={onExtend} disabled={days >= 30}>
-            تمديد الإيجار
+          <button type="button" className={m.primary} onClick={onExtend} disabled={!canExtend}>
+            مدّد
           </button>
-          <button type="button" className={`${s.btn} ${m.cta}`} onClick={onAskReturn} disabled={waiting}>
-            إرجاع السيارة
+          <button type="button" className={m.btn} onClick={waiting ? onAskCancel : onAskReturn}>
+            {waiting ? 'ألغِ الحجز' : 'أرجع السيارة'}
           </button>
         </div>
-        {days >= 30 && <p className={m.hint}>وصلت إلى أقصى مدة للإيجار، 30 يومًا.</p>}
+        {!canExtend && <p className={m.hint}>أقصى مدة 30 يومًا. أرجع السيارة إلى الفرع.</p>}
 
         {rental.extendedDays > 0 && (
           <p className={m.extended}>
-            مُدِّد الإيجار {arCount(rental.extendedDays, 'يوماً واحداً', 'يومين', 'أيام', 'يوماً')} وحُدِّثت الفاتورة.
+            مُدِّد الإيجار {arCount(rental.extendedDays, 'يومًا واحداً', 'يومين', 'أيام', 'يومًا')} وحُدِّثت الفاتورة.
           </p>
         )}
-        <Bill bill={bill} title={`الفاتورة، دُفعت بواسطة ${rental.method}`} />
+        <Bill bill={bill} title={`الفاتورة، الدفع: ${rental.method}`} />
+        <DocLinks text={contractText({ ...rental, bill })} show={show} />
         {past}
       </div>
-
     </>
   );
 }
 
 function ExtendSheet({ rental, car, onClose, onConfirm }: { rental: Rental; car: Car; onClose: () => void; onConfirm: (days: number) => void }) {
-  const [add, setAdd] = useState(1);
+  const min = Math.max(1, daysBetween(rental.to, todayIso()));
+  const [add, setAdd] = useState(min);
   const [pending, run] = usePending();
   const days = daysBetween(rental.from, rental.to);
   const bill = makeBill(car, days, rental.insurance, rental.extras);
   const next = makeBill(car, days + add, rental.insurance, rental.extras);
   return (
-    <Sheet title="تمديد الإيجار" onClose={onClose}>
+    <Sheet title="مدّد الإيجار" onClose={onClose}>
       <div className={m.sheetBody}>
         <div className={m.stepper}>
-          <button type="button" aria-label="إنقاص يوم" disabled={add <= 1} onClick={() => setAdd(add - 1)}>
+          <button type="button" aria-label="إنقاص يوم" disabled={add <= min} onClick={() => setAdd(add - 1)}>
             <Icon name="minus" />
           </button>
           <p aria-live="polite">
-            <b className={s.num}>{add === 1 ? 'يوم' : add === 2 ? 'يومان' : add}</b> {add === 1 ? 'إضافي' : add === 2 ? 'إضافيان' : add <= 10 ? 'أيام إضافية' : 'يوماً إضافياً'}
+            <b className={s.num}>{add === 1 ? 'يوم' : add === 2 ? 'يومان' : add}</b> {add === 1 ? 'إضافي' : add === 2 ? 'إضافيان' : add <= 10 ? 'أيام إضافية' : 'يومًا إضافياً'}
           </p>
           <button type="button" aria-label="زيادة يوم" disabled={add >= 30 - days} onClick={() => setAdd(add + 1)}>
             <Icon name="plus" />
@@ -937,32 +1118,43 @@ function ExtendSheet({ rental, car, onClose, onConfirm }: { rental: Rental; car:
           </div>
         </dl>
         {days < 7 && days + add >= 7 && <p className={m.hint}>يُطبّق خصم الأسبوع على كامل المدة.</p>}
-        <button type="button" className={`${s.btnPrimary} ${m.cta}`} disabled={pending} onClick={() => run(() => onConfirm(add))}>
-          {pending ? 'جارٍ التمديد' : 'تأكيد التمديد'}
+        <button type="button" className={m.primary} disabled={pending} onClick={() => run(() => onConfirm(add))}>
+          {pending ? 'جارٍ التمديد' : 'مدّد'}
         </button>
       </div>
     </Sheet>
   );
 }
 
-function ReturnDialog({ rental, onClose, onReturn, onInspect }: { rental: Rental; onClose: () => void; onReturn: () => void; onInspect: () => void }) {
+function ReturnDialog({ rental, car, onClose, onReturn, onInspect }: { rental: Rental; car: Car; onClose: () => void; onReturn: () => void; onInspect: () => void }) {
+  const lateDays = Math.max(0, daysBetween(rental.to, todayIso()));
+  const days = daysBetween(rental.from, rental.to);
+  const lateFee = makeBill(car, days, rental.insurance, rental.extras, lateDays).total - makeBill(car, days, rental.insurance, rental.extras).total;
   const newMarks = rental.marks.filter((x) => x.phase === 'return').length;
   const early = daysBetween(todayIso(), rental.to) > 0;
   return (
-    <Dialog title="إرجاع السيارة" onClose={onClose}>
+    <Dialog title="أرجع السيارة" onClose={onClose}>
+      <p className={m.dialogPlate}>
+        <Plate car={car} />
+      </p>
       <p>
         {newMarks
-          ? `سجّلت علامات جديدة (${newMarks})، فيبقى التأمين محجوزًا حتى يراجعها الفرع.`
+          ? `سجّلت علامات جديدة (${newMarks})، فيبقى مبلغ الضمان محجوزًا حتى يراجعها الفرع.`
           : rental.inspected.return
-            ? 'لا توجد أضرار جديدة، فيُعاد التأمين خلال أيام العمل.'
-            : 'لم تحفظ فحص الإرجاع بعد. يمكنك الفحص أولًا أو الإرجاع الآن.'}
+            ? `لا توجد أضرار جديدة. يُرد الضمان ${sar(car.deposit)} خلال 5 أيام عمل.`
+            : 'لم تحفظ فحص الإرجاع. افحص أولًا أو أرجع الآن.'}
         {early && ' الإرجاع المبكر لا يغيّر الفاتورة المدفوعة.'}
       </p>
+      {lateDays > 0 && (
+        <p className={m.error}>
+          رسوم تأخير <span className={s.num}>{lateDays}</span> × {sar(car.daily)} مع الضريبة: {sar(lateFee, 2)}
+        </p>
+      )}
       <div className={m.actions}>
-        <button type="button" className={`${s.btnPrimary} ${m.cta}`} onClick={onReturn}>
-          تأكيد الإرجاع
+        <button type="button" className={m.primary} onClick={onReturn}>
+          أرجع
         </button>
-        <button type="button" className={`${s.btn} ${m.cta}`} onClick={rental.inspected.return ? onClose : onInspect}>
+        <button type="button" className={m.btn} onClick={rental.inspected.return ? onClose : onInspect}>
           {rental.inspected.return ? 'رجوع' : 'افحص أولًا'}
         </button>
       </div>
@@ -976,17 +1168,19 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
   const [zone, setZone] = useState<string>(zones[0].id);
   const [removed, setRemoved] = useState<Mark | null>(null);
 
+  // the pickup report is final once saved
+  const locked = phase === 'pickup' && !!rental?.inspected.pickup;
+
   if (!rental) {
     return (
       <div className={m.body}>
         <h1 className={m.h1}>فحص السيارة</h1>
-        <Empty
-          icon="camera"
-          title="الفحص يبدأ مع أول إيجار"
-          hint="بعد الحجز تسجّل هنا الخدوش والانبعاجات قبل الاستلام وقبل الإرجاع."
+        <Blank
+          title="لا يوجد محضر أضرار"
+          hint="احجز سيارة، ثم سجّل الأضرار عند الاستلام وقبل الإرجاع."
           action={
-            <Link to={href('browse')} go={() => go('browse')} className={`${s.btnPrimary} ${m.cta}`}>
-              تصفّح السيارات
+            <Link to={href('browse')} go={() => go('browse')} className={m.primary}>
+              اعرض السيارات
             </Link>
           }
         />
@@ -994,8 +1188,10 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
     );
   }
 
+  const car = findCar(rental.carId);
   const shown = phase === 'pickup' ? rental.marks.filter((x) => x.phase === 'pickup') : rental.marks;
   const add = (x: number, y: number, zoneName: string) => {
+    if (locked) return;
     const mark: Mark = { id: uid(), phase, x, y, zone: zoneName, kind };
     patch({ marks: [...rental.marks, mark], inspected: { ...rental.inspected, [phase]: false } });
     setRemoved(null);
@@ -1013,7 +1209,10 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
 
   return (
     <div className={m.body}>
-      <h1 className={m.h1}>فحص السيارة</h1>
+      <header className={m.rentalHead}>
+        <h1 className={m.h1}>فحص السيارة</h1>
+        {car && <Plate car={car} />}
+      </header>
       <div className={m.phases} role="group" aria-label="مرحلة الفحص">
         {(['pickup', 'return'] as const).map((p) => (
           <button key={p} type="button" aria-pressed={phase === p} onClick={() => setPhase(p)}>
@@ -1023,32 +1222,41 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
           </button>
         ))}
       </div>
-      <p className={m.hint}>اختر نوع الضرر ثم المس مكانه على الرسم.{phase === 'return' && ' علامات الاستلام تظهر مفرغة للمقارنة.'}</p>
-      <div className={m.chips} role="group" aria-label="نوع الضرر">
-        {damageKinds.map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-            {k}
-          </button>
-        ))}
-      </div>
+      <p className={m.hint}>
+        {locked ? 'محضر الاستلام محفوظ ولا يُعدّل. سجّل أي ضرر جديد قبل الإرجاع.' : 'اختر نوع الضرر ثم المس مكانه على الرسم.'}
+        {phase === 'return' && ' علامات الاستلام تظهر مفرغة للمقارنة.'}
+      </p>
+      {!locked && (
+        <fieldset className={m.kinds}>
+          <legend>نوع الضرر</legend>
+          {damageKinds.map((k) => (
+            <label key={k}>
+              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
+              <span>{k}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className={m.pad}>
         <span aria-hidden="true">جانب السائق</span>
         <Outline marks={shown} phase={phase} onTap={(x, y) => add(x, y, zoneAt(x, y))} />
         <span aria-hidden="true">جانب الراكب</span>
       </div>
-      <div className={m.tools}>
-        <select className={s.input} aria-label="موضع الضرر" value={zone} onChange={(e) => setZone(e.target.value)}>
-          {zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name}
-            </option>
-          ))}
-        </select>
-        <button type="button" className={`${s.btn} ${m.cta}`} onClick={addFromList}>
-          <Icon name="plus" />
-          أضف علامة
-        </button>
-      </div>
+      {!locked && (
+        <div className={m.addRow}>
+          <select aria-label="موضع الضرر" value={zone} onChange={(e) => setZone(e.target.value)}>
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className={m.btn} onClick={addFromList}>
+            <Icon name="plus" />
+            أضف علامة
+          </button>
+        </div>
+      )}
 
       {removed && (
         <div className={m.undo} role="status">
@@ -1069,30 +1277,50 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
       )}
 
       {shown.length === 0 ? (
-        <Empty icon="check" title="لا توجد علامات" hint="إذا كانت السيارة سليمة فاحفظ الفحص كما هو." />
+        <Blank title="لا توجد علامات" hint={locked ? undefined : 'السيارة سليمة: احفظ الفحص كما هو.'} />
       ) : (
-        <ol className={m.marks}>
-          {shown.map((mk, i) => (
-            <li key={mk.id}>
-              <i className={mk.phase === phase ? m.tagNow : m.tagOld}>{i + 1}</i>
-              <div>
-                <strong>
-                  {mk.kind} في {mk.zone}
-                </strong>
-                <small>سُجّلت {phaseLabel[mk.phase]}</small>
-              </div>
-              {mk.phase === phase && (
-                <button type="button" aria-label={`حذف العلامة ${i + 1}: ${mk.kind} في ${mk.zone}`} onClick={() => remove(mk)}>
-                  <Icon name="trash" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
+        <div className={m.scrollX}>
+          <table className={m.marks}>
+            <caption className={m.srOnly}>علامات الأضرار بأرقامها على الرسم</caption>
+            <thead>
+              <tr>
+                <th scope="col">الرقم</th>
+                <th scope="col">الضرر</th>
+                <th scope="col">سُجّل</th>
+                <th scope="col">
+                  <span className={m.srOnly}>حذف</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((mk, i) => (
+                <tr key={mk.id}>
+                  <td>
+                    <i className={mk.phase === phase ? m.tagNow : m.tagOld}>{i + 1}</i>
+                  </td>
+                  <td>
+                    {mk.kind} في {mk.zone}
+                  </td>
+                  <td>{phaseLabel[mk.phase]}</td>
+                  <td>
+                    {mk.phase === phase && !locked && (
+                      <button type="button" aria-label={`حذف العلامة ${i + 1}: ${mk.kind} في ${mk.zone}`} onClick={() => remove(mk)}>
+                        <Icon name="trash" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+      <button type="button" className={m.btn} onClick={() => copyText(damageText(rental.code, rental.carId, rental.from, rental.marks), 'نُسخ محضر الأضرار', show)}>
+        نسخ محضر الأضرار
+      </button>
       <button
         type="button"
-        className={`${s.btnPrimary} ${m.cta}`}
+        className={m.primary}
         disabled={rental.inspected[phase]}
         onClick={() => {
           patch({ inspected: { ...rental.inspected, [phase]: true } });
@@ -1106,7 +1334,7 @@ function InspectPage({ rental, initial, patch, show, go, href }: Nav & { rental:
   );
 }
 
-const titles: Record<Page, string> = { browse: 'السيارات', car: 'تفاصيل السيارة', book: 'إتمام الحجز', rental: 'إيجاري', inspect: 'فحص السيارة' };
+const titles: Record<Page, string> = { browse: 'السيارات', car: 'تفاصيل السيارة', book: 'الحجز', rental: 'إيجاري', inspect: 'فحص السيارة' };
 
 export default function Miftah() {
   const { page, param, go, href } = useRoute('miftah', pages, 'browse');
@@ -1114,40 +1342,58 @@ export default function Miftah() {
   const [chosen, setChosen] = usePersisted<Record<string, string>>('miftah:paint', {});
   const [pick, setPick] = usePersisted('miftah:pick', '');
   const [rental, setRental] = usePersisted<Rental | null>('miftah:rental', null);
-  const [history, setHistory] = usePersisted<Past[]>('miftah:history', seedHistory);
+  const [history, setHistory] = usePersisted<Past[]>('miftah:rentals', seedHistory);
   const [toast, show] = useToast();
-  const [modal, setModal] = useState<'extend' | 'return' | null>(null);
+  const [modal, setModal] = useState<'extend' | 'return' | 'cancel' | null>(null);
+  // a saved search goes stale overnight: move it to today and keep its length
+  useEffect(() => {
+    if (search.from >= todayIso()) return;
+    const length = Math.min(30, Math.max(1, daysBetween(search.from, search.to) || 3));
+    setSearch({ ...search, from: todayIso(), to: addDays(todayIso(), length) });
+  }, []);
+  // banner action: drop the seeded past rentals, keep the visitor's own
+  useStartBlank(() => {
+    const seeded = new Set(seedHistory().map((h) => h.code));
+    setHistory((all) => all.filter((h) => !seeded.has(h.code)));
+  });
   const rentedCar = rental ? findCar(rental.carId) : undefined;
-  useTitle(`${titles[page]} — مفتاح`);
+  useTitle(`${titles[page]} | مفتاح`);
 
   const patch = (p: Partial<Rental>) => setRental((r) => (r ? { ...r, ...p } : r));
   const book = (r: Rental) => {
     setRental(r);
     setPick('');
-    show('تم تأكيد الحجز');
+    show(`تأكد الحجز ${r.code}`);
     go('rental');
   };
   const giveBack = () => {
     const car = rental && findCar(rental.carId);
     if (!rental || !car) return;
-    const bill = makeBill(car, daysBetween(rental.from, rental.to), rental.insurance, rental.extras);
-    const held = rental.marks.some((x) => x.phase === 'return');
-    setHistory((all) => [{ code: rental.code, carId: car.id, from: rental.from, to: rental.to, total: bill.total, deposit: bill.deposit, held }, ...all]);
+    const lateDays = Math.max(0, daysBetween(rental.to, todayIso()));
+    const bill = makeBill(car, daysBetween(rental.from, rental.to), rental.insurance, rental.extras, lateDays);
+    const { code, branch, from, to, driver, insurance, extras, marks } = rental;
+    const held = !!holdReason(marks);
+    setHistory((all) => [{ code, carId: car.id, branch, from, to, driver, insurance, extras, bill, marks }, ...all]);
     setRental(null);
     setModal(null);
-    show('أُرجعت السيارة، شكرًا لك');
+    show(`أُرجعت السيارة. مبلغ الضمان ${sar(car.deposit)} ${held ? 'محجوز للمراجعة' : 'قيد الرد'}`);
+  };
+
+  const again = (h: Past) => {
+    const length = Math.max(1, daysBetween(h.from, h.to));
+    setSearch({ branch: h.branch, from: todayIso(), to: addDays(todayIso(), length) });
+    go('car', h.carId);
   };
 
   const nav = { go, href };
   const lost = (title: string, hint: string) => (
     <div className={m.body}>
       <h1 className={m.h1}>{title}</h1>
-      <Empty
-        icon="car"
+      <Blank
         title={hint}
         action={
-          <Link to={href('browse')} go={() => go('browse')} className={`${s.btnPrimary} ${m.cta}`}>
-            تصفّح السيارات
+          <Link to={href('browse')} go={() => go('browse')} className={m.primary}>
+            اعرض السيارات
           </Link>
         }
       />
@@ -1160,7 +1406,7 @@ export default function Miftah() {
         return <BrowsePage search={search} setSearch={setSearch} chosen={chosen} {...nav} />;
       case 'car': {
         const car = findCar(param);
-        if (!car) return lost('سيارة غير موجودة', 'لم نعثر على هذه السيارة');
+        if (!car) return lost('سيارة غير موجودة', 'اختر سيارة من القائمة');
         return (
           <CarPage
             key={car.id}
@@ -1179,12 +1425,12 @@ export default function Miftah() {
       }
       case 'book': {
         const car = findCar(pick);
-        if (rental) return lost('إتمام الحجز', 'لديك إيجار نشط بالفعل');
-        if (!car || dateError(search) || !car.at.includes(search.branch)) return lost('إتمام الحجز', 'اختر سيارة وتاريخًا صالحًا أولًا');
+        if (rental) return lost('الحجز', 'أرجع سيارتك الحالية أولًا');
+        if (!car || dateError(search) || !car.at.includes(search.branch)) return lost('الحجز', 'اختر سيارة وتاريخًا صالحًا أولًا');
         return <BookPage car={car} paint={paintOf(car, chosen)} search={search} onDone={book} {...nav} />;
       }
       case 'rental':
-        return <RentalPage rental={rental} history={history} patch={patch} onExtend={() => setModal('extend')} onAskReturn={() => setModal('return')} show={show} {...nav} />;
+        return <RentalPage rental={rental} history={history} patch={patch} onExtend={() => setModal('extend')} onAskReturn={() => setModal('return')} show={show} onAskCancel={() => setModal('cancel')} onAgain={again} {...nav} />;
       case 'inspect':
         return <InspectPage key={param} rental={rental} initial={param === 'return' || rental?.inspected.pickup ? 'return' : 'pickup'} patch={patch} show={show} {...nav} />;
     }
@@ -1196,29 +1442,20 @@ export default function Miftah() {
     <PhoneStage
       className={m.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={m.aside}>
-          <KeyLogo />
-          <p className={m.asideName}>مفتاح</p>
-          <p>تأجير سيارات من الجوال: احجز، افتح السيارة، ووثّق حالتها دون أوراق.</p>
-          <ul>
-            <li>فاتورة مفصّلة، والتأمين المسترد خارج سعر الإيجار.</li>
-            <li>فحص الأضرار باللمس عند الاستلام وقبل الإرجاع.</li>
-            <li>تمديد الإيجار مع رؤية الفرق قبل الدفع.</li>
-          </ul>
-        </div>
-      }
       tabs={
-        <TabBar<Page>
-          items={[
-            { id: 'browse', label: 'السيارات', icon: 'search' },
-            { id: 'rental', label: 'إيجاري', icon: 'car', count: rental ? 1 : 0 },
-            { id: 'inspect', label: 'الفحص', icon: 'camera' },
-          ]}
-          current={tab}
-          href={(id) => href(id)}
-          go={(id) => go(id)}
-        />
+        <nav className={m.nav} aria-label="أقسام التطبيق">
+          {(
+            [
+              { id: 'browse', label: 'السيارات' },
+              { id: 'rental', label: rental ? 'إيجاري (1)' : 'إيجاري' },
+              { id: 'inspect', label: 'الفحص' },
+            ] as const
+          ).map((item) => (
+            <Link key={item.id} to={href(item.id)} go={() => go(item.id)} current={tab === item.id}>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
@@ -1230,12 +1467,36 @@ export default function Miftah() {
               onConfirm={(added) => {
                 patch({ to: addDays(rental.to, added), extendedDays: rental.extendedDays + added });
                 setModal(null);
-                show('تم تمديد الإيجار');
+                show(`مُدِّد الإيجار إلى ${gDate(addDays(rental.to, added))}`);
               }}
             />
           )}
-          {page === 'rental' && modal === 'return' && rental && (
+          {page === 'rental' && modal === 'cancel' && rental && (
+            <Dialog title="ألغِ الحجز" onClose={() => setModal(null)}>
+              <p>
+                يُلغى الحجز <span className={s.num}>{rental.code}</span> ولا تُحتسب رسوم.
+              </p>
+              <div className={m.actions}>
+                <button
+                  type="button"
+                  className={m.primary}
+                  onClick={() => {
+                    setRental(null);
+                    setModal(null);
+                    show(`أُلغي الحجز ${rental.code}`);
+                  }}
+                >
+                  ألغِ الحجز
+                </button>
+                <button type="button" className={m.btn} onClick={() => setModal(null)}>
+                  رجوع
+                </button>
+              </div>
+            </Dialog>
+          )}
+          {page === 'rental' && modal === 'return' && rental && rentedCar && (
             <ReturnDialog
+              car={rentedCar}
               rental={rental}
               onClose={() => setModal(null)}
               onReturn={giveBack}

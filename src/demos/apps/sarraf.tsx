@@ -1,27 +1,27 @@
-import '@fontsource/tajawal/400.css';
-import '@fontsource/tajawal/500.css';
-import '@fontsource/tajawal/700.css';
-import '@fontsource/tajawal/800.css';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, fmt, shortDate, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Bar, CountUp, Dialog, Link, s, Tag, Toast } from '../ui';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/rubik/700.css';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { addDays, daysBetween, fmt, monthName, shortDate, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Bar, Dialog, Link, Toast } from '../ui';
+import { arCount } from '../gulf';
 import w from './sarraf.module.css';
 
 /* ───────── البيانات التجريبية ───────── */
 type Cur = 'SYP' | 'USD';
 const curLabel: Record<Cur, string> = { SYP: 'ل.س', USD: '$' };
-const RATE = 13_100;
-const LARGE_SYP = 1_000_000;
+const DEFAULT_RATE = 131;
+const LARGE_SYP = 10_000;
 
 const categories = {
-  food: { label: 'طعام وتسوق', color: '#2f8a5f', icon: 'tag' },
-  bills: { label: 'فواتير', color: '#b07418', icon: 'receipt' },
-  transport: { label: 'مواصلات', color: '#2f6fb0', icon: 'truck' },
-  family: { label: 'عائلة وأصدقاء', color: '#a24a7c', icon: 'users' },
-  other: { label: 'أخرى', color: '#66736f', icon: 'swap' },
-  income: { label: 'دخل', color: '#0b5e55', icon: 'down' },
-} as const satisfies Record<string, { label: string; color: string; icon: IconName }>;
+  food: { label: 'طعام وتسوق' },
+  bills: { label: 'فواتير' },
+  transport: { label: 'مواصلات' },
+  family: { label: 'عائلة وأصدقاء' },
+  other: { label: 'أخرى' },
+  income: { label: 'دخل' },
+} as const;
 type Cat = keyof typeof categories;
 
 interface Tx {
@@ -31,7 +31,10 @@ interface Tx {
   cur: Cur;
   cat: Cat;
   at: string;
-  ref?: string;
+  ref: string;
+  status: 'done' | 'pending' | 'failed';
+  /** currency exchange between own cards: neither income nor spending */
+  xch?: boolean;
 }
 interface Payee {
   id: string;
@@ -43,9 +46,16 @@ interface Bill {
   id: string;
   name: string;
   provider: string;
+  sub: string;
   amount: number;
   due: string;
   paidAt?: string;
+}
+interface Profile {
+  name: string;
+  openSyp: number;
+  openUsd: number;
+  rate: number;
 }
 interface CardState {
   frozen: boolean;
@@ -54,293 +64,357 @@ interface CardState {
 }
 
 const t0 = todayIso();
+const makeRef = (iso: string, n = Math.floor(Math.random() * 1_000_000)) => `TRX-${iso.slice(2, 4)}${iso.slice(5, 7)}-${String(n).padStart(6, '0')}`;
+const seed = (id: string, days: number, n: number, title: string, amount: number, cat: Cat, more: Partial<Tx> = {}): Tx => {
+  const at = addDays(t0, -days);
+  return { id, title, amount, cur: 'SYP', cat, at, ref: makeRef(at, n), status: 'done', ...more };
+};
+const salary = (id: string, days: number, n: number) => seed(id, days, n, `راتب ${monthName(new Date(addDays(t0, -days)).getMonth())} · شركة النسيم للصناعات الغذائية`, 41_860, 'income');
 const seedTx: Tx[] = [
-  { id: 'a', title: 'راتب تشرين الثاني', amount: 3_200_000, cur: 'SYP', cat: 'income', at: addDays(t0, -12) },
-  { id: 'b', title: 'سوبرماركت الشام', amount: -186_500, cur: 'SYP', cat: 'food', at: addDays(t0, -10) },
-  { id: 'c', title: 'تحويل إلى ماما', amount: -400_000, cur: 'SYP', cat: 'family', at: addDays(t0, -8) },
-  { id: 'd', title: 'فاتورة الإنترنت', amount: -95_000, cur: 'SYP', cat: 'bills', at: addDays(t0, -6) },
-  { id: 'e', title: 'تكسي — المزة', amount: -42_000, cur: 'SYP', cat: 'transport', at: addDays(t0, -4) },
-  { id: 'f', title: 'تحويل من خالد', amount: 50, cur: 'USD', cat: 'income', at: addDays(t0, -3) },
-  { id: 'h', title: 'صيدلية الحياة', amount: -36_000, cur: 'SYP', cat: 'other', at: addDays(t0, -2) },
-  { id: 'g', title: 'مخبز الأمين', amount: -18_000, cur: 'SYP', cat: 'food', at: addDays(t0, -1) },
+  seed('g', 1, 48317, 'مخبز المزة الآلي', -86.5, 'food'),
+  seed('h', 2, 48102, 'صيدلية د. رنا قباني', -362.75, 'other'),
+  seed('p', 2, 48066, 'حوالة إلى محمد عبد الرحمن الشيخ علي (مؤجر البيت)', -9_500, 'other', { status: 'pending' }),
+  seed('f', 3, 47911, 'حوالة من خالد الحمصي', 50, 'income', { cur: 'USD' }),
+  seed('e', 4, 47730, 'تكسي المزة – البرامكة', -385, 'transport'),
+  seed('d', 6, 47384, 'تسديد ADSL 011-6624187', -962.4, 'bills'),
+  seed('c', 8, 46950, 'أم ليلى – مصروف البيت', -4_125, 'family'),
+  seed('b', 10, 46512, 'أسواق الخير – المزة', -1_284.5, 'food'),
+  salary('a', 12, 46127),
+  seed('i', 15, 45580, 'تعبئة رصيد الخلوي', -537.75, 'bills'),
+  seed('j', 18, 45021, 'محطة وقود كفرسوسة', -1_718.3, 'transport'),
+  seed('k', 21, 44388, 'تسديد الكهرباء · عداد 448-20917', -610, 'bills', { status: 'failed' }),
+  seed('l', 24, 43902, 'ملحمة الشيخ سعد', -2_140, 'food'),
+  seed('m', 27, 43255, 'دار الفكر · كتب', -735.25, 'other'),
+  seed('n', 31, 42610, 'حوالة إلى محمد عبد الرحمن الشيخ علي (مؤجر البيت)', -9_500, 'other'),
+  seed('o', 35, 41877, 'أسواق الخير – المزة', -2_036.75, 'food'),
+  salary('q', 42, 40544),
+  seed('r', 43, 40391, 'أم ليلى – مصروف البيت', -4_000, 'family'),
+  seed('s', 46, 39812, 'سمانة أبو رامي', -895.5, 'food'),
+  seed('t', 49, 39204, 'تسديد الهاتف الأرضي 011-6624187', -275, 'bills'),
 ];
 const seedPayees: Payee[] = [
-  { id: 'p1', name: 'ماما', phone: '0944123456', cat: 'family' },
-  { id: 'p2', name: 'خالد الحمصي', phone: '0933765432', cat: 'family' },
-  { id: 'p3', name: 'سمانة أبو رامي', phone: '0955001122', cat: 'food' },
-  { id: 'p4', name: 'تكسي الياسمين', phone: '0988223344', cat: 'transport' },
+  { id: 'p1', name: 'أم ليلى (سعاد القباني)', phone: '0944 218 735', cat: 'family' },
+  { id: 'p2', name: 'خالد عدنان الحمصي', phone: '0933 765 432', cat: 'family' },
+  { id: 'p5', name: 'محمد عبد الرحمن الشيخ علي (مؤجر البيت)', phone: '0991 406 582', cat: 'other' },
+  { id: 'p3', name: 'سمانة أبو رامي', phone: 'حساب 100-2284-7719', cat: 'food' },
+  { id: 'p4', name: 'مكتب تكسي الياسمين', phone: '0988 627 193', cat: 'transport' },
+  { id: 'p6', name: '0956 318 472', phone: '0956 318 472', cat: 'other' },
 ];
 const seedBills: Bill[] = [
-  { id: 'b1', name: 'الكهرباء', provider: 'الشركة العامة للكهرباء', amount: 64_000, due: addDays(t0, 2) },
-  { id: 'b2', name: 'المياه', provider: 'مؤسسة المياه', amount: 21_500, due: addDays(t0, 9) },
-  { id: 'b3', name: 'الهاتف الخلوي', provider: 'باقة شهرية', amount: 55_000, due: addDays(t0, 15) },
-  { id: 'b4', name: 'الإنترنت', provider: 'ADSL منزلي', amount: 95_000, due: addDays(t0, 24), paidAt: addDays(t0, -6) },
+  { id: 'b2', name: 'المياه', provider: 'مؤسسة المياه', sub: 'اشتراك 27-104655', amount: 215, due: addDays(t0, -5) },
+  { id: 'b1', name: 'الكهرباء', provider: 'الشركة العامة للكهرباء', sub: 'عداد 448-20917', amount: 640, due: addDays(t0, 2) },
+  { id: 'b3', name: 'الهاتف الخلوي', provider: 'باقة شهرية', sub: 'رقم 0944 000 321', amount: 550, due: addDays(t0, 15) },
+  { id: 'b4', name: 'الإنترنت', provider: 'ADSL منزلي', sub: 'رقم 011-6624187', amount: 950, due: addDays(t0, 24), paidAt: addDays(t0, -6) },
 ];
-const seedBudget: Record<Exclude<Cat, 'income'>, number> = { food: 600_000, bills: 300_000, transport: 150_000, family: 500_000, other: 200_000 };
-const seedCards: Record<Cur, CardState> = { SYP: { frozen: false, online: true, limit: 2_000_000 }, USD: { frozen: false, online: false, limit: 500 } };
+const seedBudget: Record<Exclude<Cat, 'income'>, number> = { food: 6_000, bills: 3_000, transport: 2_500, family: 5_000, other: 12_000 };
+const seedCards: Record<Cur, CardState> = { SYP: { frozen: false, online: true, limit: 50_000 }, USD: { frozen: false, online: false, limit: 500 } };
+const seedProfile: Profile = { name: 'ليلى الحسن', openSyp: 18_500, openUsd: 270, rate: DEFAULT_RATE };
+const WALLET = '0944 000 321';
 
-const pages = ['home', 'send', 'cards', 'bills', 'budget', 'activity', 'tx'] as const;
+const pages = ['home', 'send', 'cards', 'bills', 'budget', 'activity', 'tx', 'ledger'] as const;
 type Page = (typeof pages)[number];
-const pageTitle: Record<Page, string> = { home: 'الرئيسية', send: 'إرسال مال', cards: 'بطاقاتي', bills: 'الفواتير', budget: 'الميزانية', activity: 'الحركات', tx: 'تفاصيل الحركة' };
-const toSyp = (t: Tx) => (t.cur === 'SYP' ? t.amount : t.amount * RATE);
-const money = (n: number, cur: Cur) => (cur === 'USD' ? `$${fmt(n, 2)}` : `${fmt(n)} ل.س`);
-const refOf = (t: Tx) => t.ref ?? `SRF-${t.id.toUpperCase().padStart(6, '0')}`;
-const payeeColors = ['#0b5e55', '#b4693e', '#2f6fb0', '#a24a7c', '#2f8a5f'];
+const pageTitle: Record<Page, string> = { home: 'الرئيسية', send: 'حوالة', cards: 'بطاقاتي', bills: 'الفواتير', budget: 'الميزانية', activity: 'الحركات', tx: 'تفاصيل العملية', ledger: 'دفتري' };
+const toSyp = (t: Tx, rate: number) => (t.cur === 'SYP' ? t.amount : t.amount * rate);
+const money = (n: number, cur: Cur) => `${fmt(n, 2)} ${curLabel[cur]}`;
+const statusLabel = { done: 'مكتملة', pending: 'قيد التنفيذ', failed: 'مرفوضة' } as const;
+const statusClass = { done: w.ok, pending: w.warn, failed: w.bad } as const;
+const cardLast4: Record<Cur, string> = { SYP: '4402', USD: '9017' };
+const curName: Record<Cur, string> = { SYP: 'ليرة سورية', USD: 'دولار أمريكي' };
+const signed = (t: Tx) => `${t.amount > 0 ? '+' : '−'}${money(Math.abs(t.amount), t.cur)}`;
+const longDay = (iso: string) => new Date(iso).toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+const dueText = (left: number) =>
+  left < 0 ? `متأخرة ${arCount(-left, 'يوماً واحداً', 'يومين', 'أيام', 'يوماً')}` : left === 0 ? 'مستحقة اليوم' : `تستحق خلال ${arCount(left, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}`;
+// spending over the last 30 days from one card, exchanges and rejected operations excluded
+const spent30 = (all: Tx[], cur: Cur) =>
+  all.reduce((a, t) => (t.cur === cur && t.amount < 0 && !t.xch && t.status !== 'failed' && daysBetween(t.at, t0) < 30 ? a - t.amount : a), 0);
+const limitError = (all: Tx[], cards: Record<Cur, CardState>, cur: Cur, amount: number) => {
+  const left = Math.max(0, cards[cur].limit - spent30(all, cur));
+  return amount > left ? `المتبقي من حد الإنفاق ${money(left, cur)}، تنقصك ${money(amount - left, cur)}. ارفع الحد من البطاقات` : null;
+};
+const shortBalance = (have: number, need: number, cur: Cur) => `الرصيد ${money(have, cur)}، ينقصك ${money(need - have, cur)}`;
 
+function downloadCsv(list: Tx[]) {
+  // a leading quote keeps spreadsheet apps from reading a title as a formula
+  const text = (v: string) => (/^[=+@-]/.test(v) ? `'${v}` : v);
+  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = [['التاريخ', 'البيان', 'التصنيف', 'المبلغ', 'العملة', 'الحالة', 'رقم العملية'], ...list.map((t) => [t.at, text(t.title), categories[t.cat].label, t.amount.toFixed(2), curLabel[t.cur], statusLabel[t.status], t.ref])];
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sarraf-statement.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
 export default function Sarraf() {
   const { page, param, go, href } = useRoute('sarraf', pages, 'home');
-  const [tx, setTx] = usePersisted<Tx[]>('sarraf:tx', seedTx);
-  const [payees, setPayees] = usePersisted<Payee[]>('sarraf:payees', seedPayees);
-  const [bills, setBills] = usePersisted<Bill[]>('sarraf:bills', seedBills);
-  const [budget, setBudget] = usePersisted('sarraf:budget', seedBudget);
-  const [cards, setCards] = usePersisted('sarraf:cards', seedCards);
+  const [tx, setTx] = usePersisted<Tx[]>('sarraf:tx2', seedTx);
+  const [payees, setPayees] = usePersisted<Payee[]>('sarraf:payees2', seedPayees);
+  const [bills, setBills] = usePersisted<Bill[]>('sarraf:bills2', seedBills);
+  const [budget, setBudget] = usePersisted('sarraf:budget2', seedBudget);
+  const [cards, setCards] = usePersisted('sarraf:cards2', seedCards);
+  const [profile, setProfile] = usePersisted<Profile>('sarraf:profile', seedProfile);
   const [hide, setHide] = usePersisted('sarraf:hide', false);
-  const [dialog, setDialog] = useState<null | 'exchange' | 'receive'>(null);
-  const [sendTo, setSendTo] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<null | 'exchange' | 'receive' | 'entry'>(null);
+  const [billForm, setBillForm] = useState<Bill | null>(null);
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [toast, show] = useToast();
-  useTitle(`${pageTitle[page]} — صرّاف`);
+  useTitle(`${pageTitle[page]} · صرّاف`);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
+  // drop the seeded records and keep what the visitor added
+  useStartBlank(() => {
+    const seededTx = new Set(seedTx.map((t) => t.id));
+    const seededPayees = new Set(seedPayees.map((p) => p.id));
+    const seededBills = new Set(seedBills.map((b) => b.id));
+    const kept = tx.filter((t) => !seededTx.has(t.id));
+    // untouched opening balances are seeded too: zero them, but never leave the kept records below zero
+    const floor = (cur: Cur) => Math.max(0, -Math.round(kept.filter((t) => t.cur === cur && t.status !== 'failed').reduce((a, t) => a + t.amount, 0) * 100) / 100);
+    setTx(kept);
+    setPayees((all) => all.filter((p) => !seededPayees.has(p.id)));
+    setBills((all) => all.filter((b) => !seededBills.has(b.id)));
+    setProfile((p) => (p.openSyp === seedProfile.openSyp && p.openUsd === seedProfile.openUsd ? { ...p, openSyp: floor('SYP'), openUsd: floor('USD') } : p));
+    setUndo(null);
+    setDraft(null);
+    setDialog(null);
+    setBillForm(null);
+    go('home');
+  });
+
+  const rate = profile.rate;
   const balance = useMemo(() => {
-    const b: Record<Cur, number> = { SYP: 1_850_000, USD: 270 };
-    for (const t of tx) b[t.cur] += t.amount;
-    return b;
-  }, [tx]);
-  const add = (t: Omit<Tx, 'id' | 'at'>) => setTx((all) => [{ ...t, id: uid(), at: todayIso() }, ...all]);
+    const b: Record<Cur, number> = { SYP: profile.openSyp, USD: profile.openUsd };
+    for (const t of tx) if (t.status !== 'failed') b[t.cur] += t.amount;
+    return { SYP: Math.round(b.SYP * 100) / 100, USD: Math.round(b.USD * 100) / 100 };
+  }, [tx, profile]);
+  const sorted = useMemo(() => tx.slice().sort((a, b) => b.at.localeCompare(a.at)), [tx]);
+  const copy = (text: string, done: string) => {
+    if (!navigator.clipboard) return show('تعذر النسخ من هذا المتصفح', 'err');
+    navigator.clipboard.writeText(text).then(
+      () => show(done),
+      () => show('تعذر النسخ، حدد النص وانسخه يدوياً', 'err'),
+    );
+  };
 
-  const monthSpend = useMemo(() => {
-    const m = new Date().getMonth();
-    const out: Record<string, number> = {};
-    for (const t of tx) if (t.amount < 0 && new Date(t.at).getMonth() === m) out[t.cat] = (out[t.cat] ?? 0) - toSyp(t);
-    return out;
-  }, [tx]);
+  // rolling 30 days, so the figures are not empty at the start of a month
+  const recent = tx.filter((t) => !t.xch && t.status !== 'failed' && daysBetween(t.at, t0) < 30);
+  const monthSpend: Record<string, number> = {};
+  for (const t of recent) if (t.amount < 0) monthSpend[t.cat] = (monthSpend[t.cat] ?? 0) - toSyp(t, rate);
   const totalSpend = Object.values(monthSpend).reduce((a, b) => a + b, 0);
-  const income = tx.filter((t) => t.amount > 0 && new Date(t.at).getMonth() === new Date().getMonth()).reduce((a, t) => a + toSyp(t), 0);
+  const income = recent.filter((t) => t.amount > 0).reduce((a, t) => a + toSyp(t, rate), 0);
 
   const payBill = (b: Bill) => {
-    if (balance.SYP < b.amount) return show('الرصيد بالليرة غير كافٍ لدفع الفاتورة', 'err');
-    add({ title: `فاتورة ${b.name}`, amount: -b.amount, cur: 'SYP', cat: 'bills' });
+    if (cards.SYP.frozen) return show('بطاقة الليرة مجمّدة، فعّلها من البطاقات', 'err');
+    if (!cards.SYP.online) return show('الدفع عبر الإنترنت متوقف على بطاقة الليرة، فعّله من البطاقات', 'err');
+    if (balance.SYP < b.amount) return show(shortBalance(balance.SYP, b.amount, 'SYP'), 'err');
+    const over = limitError(tx, cards, 'SYP', b.amount);
+    if (over) return show(over, 'err');
+    const id = uid();
+    setTx((all) => [{ id, title: `تسديد ${b.name}${b.sub ? ` · ${b.sub}` : ''}`, amount: -b.amount, cur: 'SYP', cat: 'bills', at: todayIso(), ref: makeRef(t0), status: 'done' }, ...all]);
     setBills((all) => all.map((x) => (x.id === b.id ? { ...x, paidAt: todayIso(), due: addDays(x.due, 30) } : x)));
-    show(`دُفعت فاتورة ${b.name}`);
+    setUndo({
+      text: `سُدّدت فاتورة ${b.name}`,
+      run: () => {
+        setTx((all) => all.filter((t) => t.id !== id));
+        setBills((all) => all.map((x) => (x.id === b.id ? b : x)));
+      },
+    });
+  };
+  const deleteBill = (b: Bill) => {
+    setBills((all) => all.filter((x) => x.id !== b.id));
+    setUndo({ text: `حُذفت فاتورة ${b.name}`, run: () => setBills((all) => [...all, b]) });
   };
   const isPaid = (b: Bill) => !!b.paidAt && daysBetween(b.paidAt, t0) <= 20;
   const dueSoon = bills.filter((b) => !isPaid(b) && daysBetween(t0, b.due) <= 3);
   const mask = (v: string) => (hide ? '••••••' : v);
 
-  const L = ({ to, p, children, className }: { to: Page; p?: string; children: ReactNode; className?: string }) => (
-    <Link to={href(to, p)} go={() => go(to, p)} className={className} current={page === to || (to === 'activity' && page === 'tx')}>
-      {children}
-    </Link>
-  );
-  const nav: { id: Page; label: string; icon: IconName; count?: number }[] = [
-    { id: 'home', label: 'الرئيسية', icon: 'home' },
-    { id: 'send', label: 'تحويل', icon: 'send' },
-    { id: 'cards', label: 'البطاقات', icon: 'card' },
-    { id: 'activity', label: 'الحركات', icon: 'activity' },
-    { id: 'bills', label: 'الفواتير', icon: 'receipt', count: dueSoon.length },
-    { id: 'budget', label: 'الميزانية', icon: 'pie' },
+  // plain props and render helpers, so links and buttons are not remounted (and keep focus) on every render
+  const linkTo = (to: Page, p?: string) => ({
+    to: href(to, p),
+    go: () => {
+      if (to === 'send') setDraft(null);
+      go(to, p);
+    },
+    current: page === to || (to === 'activity' && page === 'tx'),
+  });
+  const nav: { id: Page; label: string; count?: number }[] = [
+    { id: 'home', label: 'الرئيسية' },
+    { id: 'send', label: 'تحويل' },
+    { id: 'cards', label: 'البطاقات' },
+    { id: 'activity', label: 'الحركات' },
+    { id: 'bills', label: 'الفواتير', count: dueSoon.length },
+    { id: 'budget', label: 'الميزانية' },
   ];
 
-  const TxRow = ({ t }: { t: Tx }) => (
-    <L to="tx" p={t.id} className={w.tx}>
-      <span className={w.txIcon} style={{ background: `${categories[t.cat].color}17`, color: categories[t.cat].color }}>
-        <Icon name={categories[t.cat].icon} size={18} />
-      </span>
-      <span className={s.grow}>
-        <b>{t.title}</b>
-        <span className={s.small} style={{ display: 'block', color: 'var(--text-muted)' }}>
-          {categories[t.cat].label} · {shortDate(t.at)}
+  const txRow = (t: Tx) => (
+    <tr key={t.id}>
+      <td className={w.titleCell}>
+        <Link {...linkTo('tx', t.id)} className={w.rowLink}>
+          {t.title}
+        </Link>
+        <span className={w.phoneSub}>
+          {shortDate(t.at)} · {categories[t.cat].label}
         </span>
-      </span>
-      <span className={`${w.txAmt} ${t.amount > 0 ? w.pos : ''}`}>
-        {t.amount > 0 ? '+' : '−'}
-        {money(Math.abs(t.amount), t.cur)}
-      </span>
-    </L>
+        {t.status !== 'done' && <span className={`${w.status} ${statusClass[t.status]}`}>{statusLabel[t.status]}</span>}
+      </td>
+      <td className={w.wide}>{shortDate(t.at)}</td>
+      <td className={w.wide}>{categories[t.cat].label}</td>
+      <td className={`${w.amt} ${t.amount > 0 ? w.ok : ''}`}>
+        <span className={w.num}>{mask(signed(t))}</span>
+      </td>
+    </tr>
   );
 
-  const Top = ({ title, sub, back }: { title: string; sub?: string; back?: Page }) => (
+  const top = (title: string, back?: Page, children?: ReactNode) => (
     <div className={w.top}>
-      <div className={s.row} style={{ flexWrap: 'nowrap' }}>
+      <div className={w.row}>
         {back && (
-          <L to={back} className={w.iconBtn}>
-            <Icon name="arrowR" />
-          </L>
+          <Link {...linkTo(back)} className={w.textBtn}>
+            رجوع
+          </Link>
         )}
-        <div>
-          <h1>{title}</h1>
-          {sub && <p>{sub}</p>}
-        </div>
+        <h1>{title}</h1>
       </div>
-      <button className={w.iconBtn} aria-label="الإشعارات" onClick={() => go('bills')}>
-        <Icon name="bell" />
-        {dueSoon.length > 0 && <em />}
-      </button>
+      {children}
     </div>
   );
 
+  const unpaid = bills.filter((b) => !isPaid(b));
+  const budgetTotal = Object.values(budget).reduce((a, b) => a + b, 0);
+
   return (
     <div className={w.theme}>
-      <aside className={w.side}>
-        <div className={w.brand}>
-          <span className={w.mark}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 9c3-4 13-4 16 0M4 15c3 4 13 4 16 0" />
-              <circle cx="12" cy="12" r="2.4" fill="#e8b48f" stroke="none" />
-            </svg>
-          </span>
-          صرّاف
+      <header className={w.header}>
+        <div className={w.headRow}>
+          <span className={w.brand}>صرّاف</span>
+          <Link {...linkTo('ledger')} className={w.account}>
+            {profile.name}
+          </Link>
         </div>
-        <span className={w.sectionLabel}>الحساب</span>
-        {nav.map((n) => (
-          <L key={n.id} to={n.id}>
-            <Icon name={n.icon} />
-            {n.label}
-            {!!n.count && <em>{n.count}</em>}
-          </L>
-        ))}
-        <div className={w.sideFoot}>
-          <span className={w.ava}>ل</span>
-          <div>
-            <b style={{ display: 'block' }}>ليلى الحسن</b>
-            <span style={{ color: 'var(--text-muted)' }}>حساب موثّق ✓</span>
-          </div>
-        </div>
-      </aside>
+        <nav aria-label="أقسام المحفظة">
+          {nav.map((n) => (
+            <Link key={n.id} {...linkTo(n.id)}>
+              {n.label}
+              {!!n.count && <em>{n.count}</em>}
+            </Link>
+          ))}
+        </nav>
+      </header>
 
       <main className={w.main}>
-        <div className={`${w.inner} ${s.enter}`} key={page + param}>
+        <div className={w.inner} key={page + param}>
           {page === 'home' && (
             <>
-              <Top title="مساء الخير، ليلى" sub={new Date().toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' })} />
-              <div className={w.split}>
-                <div className={s.stack} style={{ gap: 18 }}>
-                  <div className={w.hero}>
-                    <div className={s.spread}>
-                      <small>الرصيد الكلي</small>
-                      <button className={w.hideBtn} onClick={() => setHide(!hide)}>
-                        {hide ? 'إظهار' : 'إخفاء'}
-                      </button>
-                    </div>
-                    <strong className={w.balance}>
-                      <span dir="ltr">{hide ? '••••••' : <CountUp value={balance.SYP + balance.USD * RATE} />}</span> <span style={{ fontSize: '1.1rem', fontWeight: 500 }}>ل.س</span>
-                    </strong>
-                    <p className={w.balanceSub}>
-                      يشمل <span className={s.num}>{mask(money(balance.USD, 'USD'))}</span> بسعر {fmt(RATE)} ل.س للدولار
-                    </p>
-                    <div className={w.actions}>
-                      <L to="send" className={w.action}>
-                        <span>
-                          <Icon name="send" />
-                        </span>
-                        إرسال
-                      </L>
-                      <button className={w.action} onClick={() => setDialog('receive')}>
-                        <span>
-                          <Icon name="down" />
-                        </span>
-                        استلام
-                      </button>
-                      <button className={w.action} onClick={() => setDialog('exchange')}>
-                        <span>
-                          <Icon name="swap" />
-                        </span>
-                        تصريف
-                      </button>
-                      <L to="bills" className={w.action}>
-                        <span>
-                          <Icon name="receipt" />
-                        </span>
-                        فواتير
-                      </L>
-                    </div>
-                  </div>
-                  <div className={w.box}>
-                    <h3>إرسال سريع</h3>
-                    <div className={w.payees}>
-                      {payees.slice(0, 6).map((p, i) => (
-                        <button key={p.id} onClick={() => (setSendTo(p.id), go('send'))}>
-                          <i style={{ background: `${payeeColors[i % payeeColors.length]}17`, color: payeeColors[i % payeeColors.length] }}>{p.name[0]}</i>
-                          {p.name.split(' ')[0]}
-                        </button>
-                      ))}
-                      <button onClick={() => (setSendTo('new'), go('send'))}>
-                        <i style={{ background: 'var(--bg)', color: 'var(--text-muted)', border: '1px dashed var(--border-strong)' }}>
-                          <Icon name="plus" />
-                        </i>
-                        جديد
-                      </button>
-                    </div>
-                  </div>
-                  <div className={w.box}>
-                    <h3>
-                      آخر الحركات <L to="activity">عرض الكل</L>
-                    </h3>
-                    <div className={s.stagger}>
-                      {tx.slice(0, 6).map((t, i) => (
-                        <div key={t.id} style={{ '--i': i } as CSSProperties}>
-                          <TxRow t={t} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+              <h1 className={w.srOnly}>الرئيسية</h1>
+              <section className={w.balanceLine} aria-label="الرصيد">
+                <div>
+                  <span className={w.muted}>الرصيد الكلي</span>
+                  <strong className={w.balance}>
+                    <span className={w.num}>{mask(money(balance.SYP + balance.USD * rate, 'SYP'))}</span>
+                  </strong>
                 </div>
-                <div className={s.stack} style={{ gap: 18 }}>
-                  {(['SYP', 'USD'] as Cur[]).map((c) => (
-                    <L key={c} to="cards">
-                      <VCard cur={c} balance={mask(money(balance[c], c))} frozen={cards[c].frozen} />
-                    </L>
-                  ))}
-                  {dueSoon.length > 0 && (
-                    <div className={w.box} style={{ borderColor: 'color-mix(in srgb, var(--copper) 45%, transparent)', background: 'color-mix(in srgb, var(--copper) 5%, var(--surface))' }}>
-                      <h3>
-                        فواتير تستحق قريباً <L to="bills">ادفع</L>
-                      </h3>
-                      {dueSoon.map((b) => (
-                        <div key={b.id} className={s.spread} style={{ padding: '6px 0' }}>
-                          <span>{b.name}</span>
-                          <Tag t="warn">{daysBetween(t0, b.due) <= 0 ? 'اليوم' : `خلال ${daysBetween(t0, b.due)} يوم`}</Tag>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div className={w.box}>
-                    <h3>
-                      هذا الشهر <L to="budget">الميزانية</L>
-                    </h3>
-                    <div className={s.spread}>
-                      <span style={{ color: 'var(--text-muted)' }}>دخل</span>
-                      <b className={`${s.num} ${w.pos}`}>+{fmt(income)}</b>
-                    </div>
-                    <div className={s.spread} style={{ marginTop: 6 }}>
-                      <span style={{ color: 'var(--text-muted)' }}>إنفاق</span>
-                      <b className={s.num}>−{fmt(totalSpend)}</b>
-                    </div>
-                    <div style={{ display: 'flex', height: 10, borderRadius: 99, overflow: 'hidden', marginTop: 12, background: 'var(--ornament-soft)' }}>
-                      {Object.entries(monthSpend).map(([c, v]) => (
-                        <i key={c} style={{ width: `${(v / Math.max(1, totalSpend)) * 100}%`, background: categories[c as Cat].color }} />
-                      ))}
-                    </div>
-                  </div>
+                <p>
+                  <span className={w.num}>{mask(money(balance.SYP, 'SYP'))}</span> و <span className={w.num}>{mask(money(balance.USD, 'USD'))}</span>، سعر الدولار <span className={w.num}>{fmt(rate, 2)}</span> ل.س
+                  <br />
+                  <span className={w.muted}>
+                    رصيد افتتاحي <span className={w.num}>{mask(money(profile.openSyp, 'SYP'))}</span> و <span className={w.num}>{mask(money(profile.openUsd, 'USD'))}</span>
+                  </span>
+                </p>
+                <button type="button" className={w.textBtn} onClick={() => setHide(!hide)}>
+                  {hide ? 'إظهار المبالغ' : 'إخفاء المبالغ'}
+                </button>
+              </section>
+              <div className={w.transferRow}>
+                <TransferBar
+                  payees={payees}
+                  onGo={(d) => {
+                    setDraft(d);
+                    go('send');
+                  }}
+                />
+                <div className={w.row}>
+                  <button type="button" className={w.textBtn} onClick={() => setDialog('receive')}>
+                    استلام
+                  </button>
+                  <button type="button" className={w.textBtn} onClick={() => setDialog('exchange')}>
+                    تصريف
+                  </button>
+                  <button type="button" className={w.textBtn} onClick={() => setDialog('entry')}>
+                    تسجيل حركة
+                  </button>
                 </div>
               </div>
+              {dueSoon.length > 0 && (
+                <p className={w.dueLine}>
+                  <span>
+                    <b>فواتير تستحق قريباً:</b> {dueSoon.map((b) => `${b.name} (${dueText(daysBetween(t0, b.due))})`).join('، ')}
+                  </span>
+                  <Link {...linkTo('bills')} className={w.textBtn}>
+                    سدّد
+                  </Link>
+                </p>
+              )}
+              <section>
+                <div className={w.sectionHead}>
+                  <h2>آخر الحركات</h2>
+                  <Link {...linkTo('activity')} className={w.textBtn}>
+                    عرض الكل
+                  </Link>
+                </div>
+                {sorted.length === 0 ? (
+                  <p className={w.empty}>سجّل أول مصروف</p>
+                ) : (
+                  <div className={w.tableWrap}>
+                    <table className={w.table}>
+                      <TxHead />
+                      <tbody>{sorted.slice(0, 7).map(txRow)}</tbody>
+                      <tfoot>
+                        <tr>
+                          <td colSpan={4}>
+                            <div className={w.footLine}>
+                              <span>
+                                دخل آخر 30 يوماً <b className={`${w.num} ${w.ok}`}>{mask(`+${money(income, 'SYP')}`)}</b>
+                              </span>
+                              <span>
+                                إنفاق آخر 30 يوماً <b className={w.num}>{mask(`−${money(totalSpend, 'SYP')}`)}</b>
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </section>
             </>
           )}
 
           {page === 'send' && (
             <>
-              <Top title="إرسال مال" sub="فوري ومجاني بين حسابات صرّاف" back="home" />
+              {top('حوالة', 'home')}
               <SendMoney
-                key={sendTo ?? 'x'}
-                initial={sendTo}
+                key={JSON.stringify(draft)}
+                draft={draft}
                 payees={payees}
                 balance={balance}
-                frozen={cards}
+                cards={cards}
+                tx={tx}
+                rate={rate}
+                onEditPayee={(p) => setPayees((all) => all.map((x) => (x.id === p.id ? p : x)))}
+                onDeletePayee={(p) => {
+                  setPayees((all) => all.filter((x) => x.id !== p.id));
+                  setUndo({ text: `حُذف المستفيد ${p.name}`, run: () => setPayees((all) => [...all, p]) });
+                }}
                 onAddPayee={(p) => setPayees((all) => [p, ...all])}
                 onSend={(p, amount, cur, note) => {
                   const id = uid();
-                  setTx((all) => [{ id, title: note || `تحويل إلى ${p.name}`, amount: -amount, cur, cat: p.cat, at: todayIso() }, ...all]);
-                  show(`أُرسل ${money(amount, cur)} إلى ${p.name}`);
-                  setSendTo(null);
+                  setTx((all) => [{ id, title: note || `حوالة إلى ${p.name}`, amount: -amount, cur, cat: p.cat, at: todayIso(), ref: makeRef(t0), status: 'done' }, ...all]);
+                  show(`حُوّل ${money(amount, cur)} إلى ${p.name}`);
+                  setDraft(null);
                   go('tx', id);
                 }}
                 err={(m) => show(m, 'err')}
@@ -350,305 +424,711 @@ export default function Sarraf() {
 
           {page === 'cards' && (
             <>
-              <Top title="بطاقاتي" sub="بطاقة افتراضية لكل عملة، تتحكم بها لحظياً" />
-              <div className={s.grid}>
-                {(['SYP', 'USD'] as Cur[]).map((c) => {
-                  const st = cards[c];
-                  const set = (patch: Partial<CardState>) => setCards({ ...cards, [c]: { ...st, ...patch } });
-                  return (
-                    <div key={c} className={s.stack}>
-                      <VCard cur={c} balance={mask(money(balance[c], c))} frozen={st.frozen} />
-                      <div className={w.box}>
-                        <Setting label="تجميد البطاقة" hint="يوقف كل عمليات الدفع فوراً" on={st.frozen} onChange={(v) => (set({ frozen: v }), show(v ? 'جُمّدت البطاقة' : 'أُعيد تفعيل البطاقة'))} />
-                        <Setting label="الدفع عبر الإنترنت" hint="للمتاجر الإلكترونية" on={st.online} onChange={(v) => set({ online: v })} />
-                        <label className={s.field} style={{ marginTop: 12 }}>
-                          <span>
-                            حد الإنفاق الشهري: <b className={s.num}>{money(st.limit, c)}</b>
-                          </span>
-                          <input type="range" min={c === 'SYP' ? 100_000 : 50} max={c === 'SYP' ? 5_000_000 : 2000} step={c === 'SYP' ? 100_000 : 50} value={st.limit} onChange={(e) => set({ limit: Number(e.target.value) })} style={{ accentColor: 'var(--brand)', direction: 'ltr' }} />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })}
+              {top('بطاقاتي')}
+              <div className={w.tableWrap}>
+                <table className={`${w.table} ${w.stacked}`}>
+                  <thead>
+                    <tr>
+                      <th>العملة</th>
+                      <th>رقم البطاقة</th>
+                      <th>الرصيد</th>
+                      <th>تجميد</th>
+                      <th>الدفع عبر الإنترنت</th>
+                      <th>حد الإنفاق خلال 30 يوماً</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(['SYP', 'USD'] as Cur[]).map((c) => {
+                      const st = cards[c];
+                      const set = (patch: Partial<CardState>) => setCards({ ...cards, [c]: { ...st, ...patch } });
+                      return (
+                        <tr key={c}>
+                          <td data-l="العملة">
+                            <b>{curName[c]}</b>
+                            {st.frozen && <span className={`${w.status} ${w.bad}`}>مجمّدة</span>}
+                          </td>
+                          <td data-l="رقم البطاقة">
+                            <span className={w.num}>•••• {cardLast4[c]}</span>
+                          </td>
+                          <td data-l="الرصيد" className={w.amt}>
+                            <span className={w.num}>{mask(money(balance[c], c))}</span>
+                          </td>
+                          <td data-l="تجميد">
+                            <button type="button" className={w.toggle} role="switch" aria-checked={st.frozen} aria-label={`تجميد بطاقة ${curName[c]}`} onClick={() => (set({ frozen: !st.frozen }), show(st.frozen ? 'أُعيد تفعيل البطاقة' : 'جُمّدت البطاقة'))} />
+                          </td>
+                          <td data-l="الدفع عبر الإنترنت">
+                            <button type="button" className={w.toggle} role="switch" aria-checked={st.online} aria-label={`الدفع عبر الإنترنت لبطاقة ${curName[c]}`} onClick={() => set({ online: !st.online })} />
+                          </td>
+                          <td data-l="حد الإنفاق خلال 30 يوماً">
+                            <div className={w.limit}>
+                              <span className={w.num}>{money(st.limit, c)}</span>
+                              <input
+                                type="range"
+                                aria-label={`حد الإنفاق لبطاقة ${curName[c]}`}
+                                min={c === 'SYP' ? 1_000 : 50}
+                                max={c === 'SYP' ? 100_000 : 2000}
+                                step={c === 'SYP' ? 1_000 : 50}
+                                value={st.limit}
+                                onChange={(e) => set({ limit: Number(e.target.value) })}
+                              />
+                              <span className={w.muted}>
+                                المنفق <span className={w.num}>{mask(money(spent30(tx, c), c))}</span>
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
+              <p className={w.note}>التجميد يمنع الحوالة والتسديد والتصريف من البطاقة. تسديد الفواتير يحتاج الدفع عبر الإنترنت على بطاقة الليرة.</p>
             </>
           )}
 
-          {page === 'activity' && <Activity tx={tx} row={(t) => <TxRow key={t.id} t={t} />} top={<Top title="الحركات" sub={`${tx.length} حركة`} />} />}
+          {page === 'activity' && (
+            <Activity
+              tx={sorted}
+              rate={rate}
+              mask={mask}
+              row={txRow}
+              top={top('كشف الحساب')}
+              onAdd={() => setDialog('entry')}
+            />
+          )}
 
           {page === 'tx' &&
             (() => {
               const t = tx.find((x) => x.id === param);
-              if (!t) return <Top title="الحركة غير موجودة" back="activity" />;
+              if (!t) return top('العملية غير موجودة', 'activity');
+              const amount = signed(t);
+              const day = new Date(t.at).toLocaleDateString('ar-SY-u-nu-latn', { dateStyle: 'full' });
               return (
                 <>
-                  <Top title="تفاصيل الحركة" back="activity" />
-                  <div className={w.box} style={{ textAlign: 'center', padding: '28px 20px' }}>
-                    <span className={w.txIcon} style={{ background: `${categories[t.cat].color}17`, color: categories[t.cat].color, margin: '0 auto 12px', width: 60, height: 60, borderRadius: 18 }}>
-                      <Icon name={categories[t.cat].icon} size={24} />
-                    </span>
-                    <p style={{ color: 'var(--text-muted)' }}>{t.title}</p>
-                    <strong className={`${w.balance} ${t.amount > 0 ? w.pos : ''}`} style={{ margin: '6px 0' }}>
-                      <span className={s.num}>
-                        {t.amount > 0 ? '+' : '−'}
-                        {money(Math.abs(t.amount), t.cur)}
-                      </span>
-                    </strong>
-                    <Tag t="ok">مكتملة</Tag>
-                  </div>
-                  <div className={w.box}>
-                    {[
-                      ['التاريخ', new Date(t.at).toLocaleDateString('ar-SY-u-nu-latn', { dateStyle: 'full' })],
-                      ['التصنيف', categories[t.cat].label],
-                      ['البطاقة', t.cur === 'SYP' ? 'بطاقة الليرة •••• 4402' : 'بطاقة الدولار •••• 9017'],
-                      ['الرقم المرجعي', refOf(t)],
-                      ['ما يعادله بالليرة', `${fmt(Math.abs(toSyp(t)))} ل.س`],
-                    ].map(([k, v]) => (
-                      <div key={k} className={s.spread} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>{k}</span>
-                        <b>{v}</b>
-                      </div>
-                    ))}
-                    <div className={s.row} style={{ marginTop: 14 }}>
-                      <button className={s.btn} onClick={() => show('أُرسل الإيصال إلى بريدك (محاكاة)')}>
-                        مشاركة الإيصال
-                      </button>
-                      <button className={s.btnDanger} onClick={() => show('فُتح بلاغ للدعم بهذه الحركة (محاكاة)')}>
-                        الإبلاغ عن مشكلة
-                      </button>
+                  {top('تفاصيل العملية', 'activity')}
+                  <article className={w.receipt}>
+                    <div className={w.slip}>
+                      <p className={w.payee}>{t.title}</p>
+                      <strong className={`${w.balance} ${t.amount > 0 ? w.ok : ''}`}>
+                        <span className={w.num}>{mask(amount)}</span>
+                      </strong>
+                      <span className={`${w.status} ${statusClass[t.status]}`}>{statusLabel[t.status]}</span>
+                      <dl>
+                        {[
+                          ['التاريخ', day],
+                          ['التصنيف', categories[t.cat].label],
+                          ['البطاقة', `${curName[t.cur]} •••• ${cardLast4[t.cur]}`],
+                          ['ما يعادله بالليرة', mask(money(Math.abs(toSyp(t, rate)), 'SYP'))],
+                        ].map(([k, v]) => (
+                          <div key={k}>
+                            <dt>{k}</dt>
+                            <dd>{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
-                  </div>
+                    <div className={w.stub}>
+                      <span className={w.muted}>رقم العملية</span>
+                      <b className={w.num}>{t.ref}</b>
+                      <span className={w.muted}>المبلغ</span>
+                      <b className={w.num}>{mask(amount)}</b>
+                    </div>
+                  </article>
+                  <button type="button" className={`${w.btn} ${w.start}`} onClick={() => copy(`إيصال صرّاف\n${t.title}\nالمبلغ: ${amount}\nالتاريخ: ${day}\nالحالة: ${statusLabel[t.status]}\nرقم العملية: ${t.ref}`, 'نُسخ الإيصال')}>
+                    نسخ الإيصال
+                  </button>
                 </>
               );
             })()}
 
+          {page === 'ledger' && (
+            <>
+              {top('دفتري', 'home')}
+              <Ledger
+                key={JSON.stringify(profile)}
+                profile={profile}
+                onSave={(p) => {
+                  setProfile(p);
+                  show('حُفظت البيانات');
+                }}
+              />
+            </>
+          )}
+
           {page === 'bills' && (
             <>
-              <Top title="الفواتير" sub="تذكير قبل الاستحقاق ودفع بلمسة" />
-              {bills
-                .slice()
-                .sort((a, b) => a.due.localeCompare(b.due))
-                .map((b) => {
-                  const paid = isPaid(b);
-                  const left = daysBetween(t0, b.due);
-                  return (
-                    <div key={b.id} className={w.box}>
-                      <div className={s.spread}>
-                        <div className={s.row} style={{ flexWrap: 'nowrap' }}>
-                          <span className={w.txIcon} style={{ background: `${categories.bills.color}17`, color: categories.bills.color }}>
-                            <Icon name="receipt" />
-                          </span>
-                          <div>
-                            <b>{b.name}</b>
-                            <div className={s.small} style={{ color: 'var(--text-muted)' }}>
-                              {b.provider}
-                            </div>
+              {top(
+                'الفواتير',
+                undefined,
+                <button type="button" className={w.btn} onClick={() => setBillForm({ id: '', name: '', provider: '', sub: '', amount: 0, due: addDays(t0, 30) })}>
+                  إضافة فاتورة
+                </button>,
+              )}
+              {bills.length === 0 ? (
+                <p className={w.empty}>لا فواتير مسجلة.</p>
+              ) : (
+                <div className={w.tableWrap}>
+                  <table className={`${w.table} ${w.stacked}`}>
+                    <thead>
+                      <tr>
+                        <th>الفاتورة</th>
+                        <th>الجهة</th>
+                        <th>الاستحقاق</th>
+                        <th className={w.amt}>المبلغ</th>
+                        <th>
+                          <span className={w.srOnly}>إجراءات</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bills
+                        .slice()
+                        .sort((a, b) => a.due.localeCompare(b.due))
+                        .map((b) => {
+                          const paid = isPaid(b);
+                          const left = daysBetween(t0, b.due);
+                          return (
+                            <tr key={b.id}>
+                              <td data-l="الفاتورة">
+                                <b>{b.name}</b>
+                                <span className={w.sub}>{b.sub}</span>
+                              </td>
+                              <td data-l="الجهة">{b.provider || '·'}</td>
+                              <td data-l="الاستحقاق">
+                                {shortDate(b.due)}
+                                <span className={`${w.status} ${paid ? w.ok : left <= 3 ? w.bad : w.warn}`}>{paid ? 'مسدّدة' : dueText(left)}</span>
+                              </td>
+                              <td data-l="المبلغ" className={w.amt}>
+                                <span className={w.num}>{money(b.amount, 'SYP')}</span>
+                              </td>
+                              <td>
+                                <div className={w.actionsCell}>
+                                  <button type="button" className={w.primary} disabled={paid} onClick={() => payBill(b)}>
+                                    سدّد
+                                  </button>
+                                  <button type="button" className={w.textBtn} onClick={() => setBillForm(b)}>
+                                    تعديل
+                                  </button>
+                                  <button type="button" className={w.textBtn} onClick={() => deleteBill(b)}>
+                                    حذف
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={5}>
+                          <div className={w.footLine}>
+                            <span>
+                              غير المسدّد <b className={w.num}>{money(unpaid.reduce((a, b) => a + b.amount, 0), 'SYP')}</b>
+                            </span>
+                            <span>{unpaid.length ? arCount(unpaid.length, 'فاتورة واحدة', 'فاتورتان', 'فواتير', 'فاتورة') : 'كل الفواتير مسدّدة'}</span>
                           </div>
-                        </div>
-                        <b className={s.num}>
-                          {fmt(b.amount)} ل.س
-                        </b>
-                      </div>
-                      <div className={s.spread} style={{ marginTop: 12 }}>
-                        {paid ? <Tag t="ok">مدفوعة · التالية {shortDate(b.due)}</Tag> : <Tag t={left <= 3 ? 'bad' : 'warn'}>{left <= 0 ? 'مستحقة اليوم' : `تستحق خلال ${left} أيام`}</Tag>}
-                        <button className={`${s.btnPrimary} ${s.sm}`} disabled={paid} onClick={() => payBill(b)}>
-                          ادفع الآن
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
             </>
           )}
 
           {page === 'budget' && (
             <>
-              <Top title="الميزانية" sub={`${new Date().toLocaleString('ar-SY', { month: 'long' })} · تصنيف تلقائي لكل حركة`} />
-              <div className={w.hero}>
-                <small>أنفقت هذا الشهر</small>
-                <strong className={`${w.balance} ${s.num}`}>{fmt(totalSpend)} ل.س</strong>
-                <Bar value={(totalSpend / Object.values(budget).reduce((a, b) => a + b, 0)) * 100} color="var(--copper)" />
-              </div>
-              <div className={s.grid}>
-                {(Object.keys(budget) as (keyof typeof budget)[]).map((c) => {
-                  const spent = monthSpend[c] ?? 0;
-                  const pct = (spent / budget[c]) * 100;
-                  return (
-                    <div key={c} className={w.box}>
-                      <div className={s.spread}>
-                        <div className={s.row} style={{ flexWrap: 'nowrap' }}>
-                          <span className={w.txIcon} style={{ background: `${categories[c].color}17`, color: categories[c].color, width: 36, height: 36, borderRadius: 11 }}>
-                            <Icon name={categories[c].icon} size={16} />
+              {top('الميزانية')}
+              <p className={w.note}>الإنفاق خلال آخر 30 يوماً مقارنة بالحد الذي تضعه لكل تصنيف.</p>
+              <div className={w.tableWrap}>
+                <table className={`${w.table} ${w.stacked}`}>
+                  <thead>
+                    <tr>
+                      <th>التصنيف</th>
+                      <th>المنفق</th>
+                      <th>الحد (ل.س)</th>
+                      <th>المتبقي</th>
+                      <th>النسبة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(Object.keys(budget) as (keyof typeof budget)[]).map((c) => {
+                      const spent = monthSpend[c] ?? 0;
+                      const left = budget[c] - spent;
+                      const pct = (spent / Math.max(1, budget[c])) * 100;
+                      return (
+                        <tr key={c}>
+                          <td data-l="التصنيف">
+                            <b>{categories[c].label}</b>
+                          </td>
+                          <td data-l="المنفق">
+                            <span className={w.num}>{mask(money(spent, 'SYP'))}</span>
+                          </td>
+                          <td data-l="الحد (ل.س)">
+                            <input
+                              className={`${w.input} ${w.limitInput}`}
+                              dir="ltr"
+                              type="number"
+                              min={0}
+                              step={100}
+                              aria-label={`حد ${categories[c].label}`}
+                              value={budget[c]}
+                              onChange={(e) => setBudget({ ...budget, [c]: Math.max(0, Number(e.target.value) || 0) })}
+                            />
+                          </td>
+                          <td data-l="المتبقي" className={left < 0 ? w.bad : undefined}>
+                            <span className={w.num}>{mask(money(Math.abs(left), 'SYP'))}</span>
+                            {left < 0 && <span className={w.sub}>تجاوزت الحد</span>}
+                          </td>
+                          <td data-l="النسبة" className={w.barCell}>
+                            <Bar value={pct} color={pct > 100 ? 'var(--danger)' : pct > 80 ? 'var(--warn)' : 'var(--brand-deep)'} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={5}>
+                        <div className={w.footLine}>
+                          <span>
+                            المنفق <b className={w.num}>{mask(money(totalSpend, 'SYP'))}</b>
                           </span>
-                          <b>{categories[c].label}</b>
+                          <span>
+                            مجموع الحدود <b className={w.num}>{money(budgetTotal, 'SYP')}</b>
+                          </span>
+                          <span>
+                            {totalSpend > budgetTotal ? 'التجاوز' : 'المتبقي'} <b className={w.num}>{mask(money(Math.abs(budgetTotal - totalSpend), 'SYP'))}</b>
+                          </span>
                         </div>
-                        {pct > 100 ? <Tag t="bad">تجاوزت</Tag> : pct > 80 ? <Tag t="warn">قاربت</Tag> : null}
-                      </div>
-                      <div style={{ margin: '12px 0 8px' }}>
-                        <Bar value={pct} color={pct > 100 ? 'var(--danger)' : categories[c].color} />
-                      </div>
-                      <div className={s.spread}>
-                        <span className={`${s.small} ${s.num}`}>{fmt(spent)} ل.س</span>
-                        <input
-                          className={s.input}
-                          style={{ width: 120, padding: '0.25rem 0.5rem' }}
-                          type="number"
-                          min={0}
-                          step={10000}
-                          aria-label={`حد ${categories[c].label}`}
-                          value={budget[c]}
-                          onChange={(e) => setBudget({ ...budget, [c]: Math.max(0, Number(e.target.value) || 0) })}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
             </>
           )}
         </div>
       </main>
 
-      <nav className={w.tabbar} aria-label="أقسام المحفظة">
-        {nav
-          .filter((n) => n.id !== 'budget')
-          .map((n) => (
-            <L key={n.id} to={n.id}>
-              <Icon name={n.icon} size={22} />
-              {n.label}
-            </L>
-          ))}
-      </nav>
-
       {dialog === 'exchange' && (
         <Exchange
           balance={balance}
+          rate={rate}
           onClose={() => setDialog(null)}
           onDone={(from, amount) => {
+            if (cards[from].frozen) return show(`بطاقة ${from === 'SYP' ? 'الليرة' : 'الدولار'} مجمّدة، فعّلها من البطاقات`, 'err');
             const to: Cur = from === 'SYP' ? 'USD' : 'SYP';
-            const got = from === 'SYP' ? amount / RATE : amount * RATE;
+            const got = Math.floor((from === 'SYP' ? amount / rate : amount * rate) * 100) / 100;
+            const base = { cat: 'other', at: todayIso(), status: 'done', xch: true } as const;
             setTx((all) => [
-              { id: uid(), title: `تصريف إلى ${to === 'USD' ? 'الدولار' : 'الليرة'}`, amount: to === 'USD' ? Math.floor(got * 100) / 100 : Math.floor(got), cur: to, cat: 'other', at: todayIso() },
-              { id: uid(), title: `تصريف من ${from === 'USD' ? 'الدولار' : 'الليرة'}`, amount: -amount, cur: from, cat: 'other', at: todayIso() },
+              { ...base, id: uid(), ref: makeRef(t0), title: `تصريف إلى ${to === 'USD' ? 'الدولار' : 'الليرة'}`, amount: got, cur: to },
+              { ...base, id: uid(), ref: makeRef(t0), title: `تصريف من ${from === 'USD' ? 'الدولار' : 'الليرة'}`, amount: -amount, cur: from },
               ...all,
             ]);
             setDialog(null);
-            show('تم التصريف');
+            show('صُرّف المبلغ');
           }}
         />
       )}
       {dialog === 'receive' && (
-        <Dialog title="استلام المال" onClose={() => setDialog(null)}>
-          <div className={s.stack} style={{ justifyItems: 'center', textAlign: 'center' }}>
-            <PseudoQr seed="sarraf-wallet-0944" />
-            <p>
-              اعرض الرمز للمرسل، أو شارك رقمك: <b className={s.num}>0944 000 321</b>
-            </p>
-            <button className={s.btn} onClick={() => setDialog(null)}>
-              تم
+        <Dialog title="استلام حوالة" onClose={() => setDialog(null)}>
+          <div className={w.stack}>
+            <p>رقم المحفظة</p>
+            <b className={`${w.num} ${w.wallet}`}>{WALLET}</b>
+            <button className={w.primary} onClick={() => copy(WALLET.replace(/ /g, ''), 'نُسخ الرقم')}>
+              انسخ
+            </button>
+            <button className={w.btn} onClick={() => setDialog(null)}>
+              إغلاق
             </button>
           </div>
         </Dialog>
       )}
-      <Toast toast={toast} />
-    </div>
-  );
-}
-
-function VCard({ cur, balance, frozen }: { cur: Cur; balance: string; frozen: boolean }) {
-  return (
-    <div className={`${w.vcard} ${frozen ? w.frozen : ''}`} style={{ background: cur === 'SYP' ? 'linear-gradient(135deg, #0e6b61, #073f39 70%)' : 'linear-gradient(135deg, #c27a4c, #7a3f1f 70%)' }}>
-      <div className={s.spread} style={{ position: 'relative', zIndex: 1 }}>
-        <b style={{ fontSize: '1.1rem' }}>صرّاف</b>
-        <span style={{ opacity: 0.8, fontSize: '0.8rem' }}>{frozen ? '❄ مجمّدة' : cur === 'SYP' ? 'ليرة سورية' : 'دولار أمريكي'}</span>
-      </div>
-      <div className={w.chip} />
-      <div style={{ position: 'relative', zIndex: 1 }}>
-        <div className={w.pan}>•••• •••• •••• {cur === 'SYP' ? '4402' : '9017'}</div>
-        <div className={s.spread} style={{ marginTop: 6 }}>
-          <span style={{ opacity: 0.85 }}>ليلى الحسن</span>
-          <b className={s.num}>{balance}</b>
+      {dialog === 'entry' && (
+        <Entry
+          onClose={() => setDialog(null)}
+          onSave={(e) => {
+            setTx((all) => [{ ...e, id: uid(), ref: makeRef(e.at), status: 'done' }, ...all]);
+            setDialog(null);
+            show('سُجّلت الحركة');
+          }}
+        />
+      )}
+      {billForm && (
+        <BillForm
+          bill={billForm}
+          onClose={() => setBillForm(null)}
+          onSave={(b) => {
+            setBills((all) => (b.id ? all.map((x) => (x.id === b.id ? b : x)) : [...all, { ...b, id: uid() }]));
+            setBillForm(null);
+            show('حُفظت الفاتورة');
+          }}
+        />
+      )}
+      {undo && (
+        <div className={w.undo} role="status">
+          <span>{undo.text}</span>
+          <button
+            type="button"
+            onClick={() => {
+              undo.run();
+              setUndo(null);
+            }}
+          >
+            تراجع
+          </button>
         </div>
+      )}
+      <div className={toast?.tone === 'err' ? w.toastErr : w.toastOk}>
+        <Toast toast={toast} />
       </div>
     </div>
   );
 }
 
-function Setting({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
+interface Draft {
+  to: string;
+  amount: string;
+  cur: Cur;
+}
+
+function TransferBar({ payees, onGo }: { payees: Payee[]; onGo: (d: Draft) => void }) {
+  const [to, setTo] = useState(payees[0]?.id ?? 'new');
+  const [amount, setAmount] = useState('');
+  const [cur, setCur] = useState<Cur>('SYP');
   return (
-    <div className={s.spread} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-      <div>
-        <b>{label}</b>
-        <div className={s.small} style={{ color: 'var(--text-muted)' }}>
-          {hint}
-        </div>
-      </div>
-      <button className={w.toggle} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
-    </div>
+    <form
+      className={w.transfer}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onGo({ to, amount, cur });
+      }}
+    >
+      <label className={w.field}>
+        <span>حوالة إلى</span>
+        <select className={w.input} value={to} onChange={(e) => setTo(e.target.value)}>
+          {payees.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+          <option value="new">مستفيد جديد</option>
+        </select>
+      </label>
+      <label className={w.field}>
+        <span>المبلغ</span>
+        <input className={w.input} dir="ltr" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+      </label>
+      <label className={w.field}>
+        <span>العملة</span>
+        <select className={w.input} value={cur} onChange={(e) => setCur(e.target.value as Cur)}>
+          <option value="SYP">ل.س</option>
+          <option value="USD">$</option>
+        </select>
+      </label>
+      <button className={w.primary}>متابعة</button>
+    </form>
   );
 }
 
-function Activity({ tx, row, top }: { tx: Tx[]; row: (t: Tx) => ReactNode; top: ReactNode }) {
+function TxHead() {
+  return (
+    <thead>
+      <tr>
+        <th>البيان</th>
+        <th className={w.wide}>التاريخ</th>
+        <th className={w.wide}>التصنيف</th>
+        <th className={w.amt}>المبلغ</th>
+      </tr>
+    </thead>
+  );
+}
+
+function Activity({ tx, rate, mask, row, top, onAdd }: { tx: Tx[]; rate: number; mask: (v: string) => string; row: (t: Tx) => ReactNode; top: ReactNode; onAdd: () => void }) {
   const [cat, setCat] = useState<Cat | 'all'>('all');
+  const [month, setMonth] = useState('all');
   const [q, setQ] = useState('');
-  const list = tx.filter((t) => (cat === 'all' || t.cat === cat) && (!q || t.title.includes(q)));
+  const months = [...new Set(tx.map((t) => t.at.slice(0, 7)))].sort().reverse();
+  const list = tx.filter((t) => (cat === 'all' || t.cat === cat) && (month === 'all' || t.at.startsWith(month)) && (!q || t.title.includes(q) || t.ref.includes(q)));
+  const counted = list.filter((t) => !t.xch && t.status !== 'failed');
+  const inSum = counted.reduce((a, t) => (t.amount > 0 ? a + toSyp(t, rate) : a), 0);
+  const outSum = counted.reduce((a, t) => (t.amount < 0 ? a - toSyp(t, rate) : a), 0);
   const groups = list.reduce<Record<string, Tx[]>>((acc, t) => ((acc[t.at] ??= []).push(t), acc), {});
   return (
     <>
       {top}
-      <input className={s.input} placeholder="ابحث في الحركات…" value={q} onChange={(e) => setQ(e.target.value)} style={{ minHeight: 46, borderRadius: 14 }} />
-      <div className={w.chips}>
-        <button aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
-          الكل
+      <div className={w.tools}>
+        <input className={`${w.input} ${w.search}`} type="search" aria-label="بحث في الحركات" placeholder="البيان أو رقم العملية" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className={w.input} aria-label="التصنيف" value={cat} onChange={(e) => setCat(e.target.value as Cat | 'all')}>
+          <option value="all">كل التصنيفات</option>
+          {(Object.keys(categories) as Cat[]).map((c) => (
+            <option key={c} value={c}>
+              {categories[c].label}
+            </option>
+          ))}
+        </select>
+        <select className={w.input} aria-label="الشهر" value={month} onChange={(e) => setMonth(e.target.value)}>
+          <option value="all">كل الأشهر</option>
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {monthName(Number(m.slice(5)) - 1)} {m.slice(0, 4)}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={w.btn} disabled={list.length === 0} onClick={() => downloadCsv(list)}>
+          تصدير CSV
         </button>
-        {(Object.keys(categories) as Cat[]).map((c) => (
-          <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>
-            {categories[c].label}
-          </button>
-        ))}
+        <button type="button" className={w.primary} onClick={onAdd}>
+          تسجيل حركة
+        </button>
       </div>
-      {Object.keys(groups).length === 0 && <p className={s.empty}>لا حركات مطابقة.</p>}
-      {Object.entries(groups)
-        .sort(([a], [b]) => b.localeCompare(a))
-        .map(([day, items]) => (
-          <div key={day} className={w.box}>
-            <h3 style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{new Date(day).toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-            {items.map(row)}
-          </div>
-        ))}
+      {list.length === 0 ? (
+        <div className={w.empty}>
+          <p>{tx.length === 0 ? 'سجّل أول مصروف' : 'لا توجد حركات بهذا البحث'}</p>
+          {tx.length > 0 && (
+            <button
+              type="button"
+              className={w.btn}
+              onClick={() => {
+                setQ('');
+                setCat('all');
+                setMonth('all');
+              }}
+            >
+              مسح البحث
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={w.tableWrap}>
+          <table className={w.table}>
+            <TxHead />
+            {Object.entries(groups).map(([day, items]) => (
+              <tbody key={day}>
+                <tr className={w.dayRow}>
+                  <th colSpan={4} scope="rowgroup">
+                    {longDay(day)}
+                  </th>
+                </tr>
+                {items.map(row)}
+              </tbody>
+            ))}
+            <tfoot>
+              <tr>
+                <td colSpan={4}>
+                  <div className={w.footLine}>
+                    <span>{arCount(list.length, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية')}</span>
+                    {[
+                      { k: 'وارد', v: inSum },
+                      { k: 'صادر', v: outSum },
+                      { k: 'الصافي', v: inSum - outSum },
+                    ].map(({ k, v }) => (
+                      <span key={k}>
+                        {k} <b className={w.num}>{mask(money(v, 'SYP'))}</b>
+                      </span>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Entry({ onClose, onSave }: { onClose: () => void; onSave: (e: Pick<Tx, 'title' | 'amount' | 'cur' | 'cat' | 'at'>) => void }) {
+  const [kind, setKind] = useState<'out' | 'in'>('out');
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [cur, setCur] = useState<Cur>('SYP');
+  const [cat, setCat] = useState<Cat>('food');
+  const [at, setAt] = useState(t0);
+  const [error, setError] = useState('');
+  return (
+    <Dialog title="تسجيل حركة" onClose={onClose}>
+      <form
+        className={w.stack}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = Math.round(Number(amount) * 100) / 100;
+          if (!(v > 0)) return setError('أدخل مبلغاً أكبر من صفر');
+          if (!at || at > t0) return setError('اختر تاريخاً لا يتجاوز اليوم');
+          const c: Cat = kind === 'in' ? 'income' : cat;
+          onSave({ title: title.trim() || categories[c].label, amount: kind === 'in' ? v : -v, cur, cat: c, at });
+        }}
+      >
+        <div className={w.seg}>
+          <button type="button" aria-pressed={kind === 'out'} onClick={() => setKind('out')}>
+            مصروف
+          </button>
+          <button type="button" aria-pressed={kind === 'in'} onClick={() => setKind('in')}>
+            دخل
+          </button>
+        </div>
+        <label className={w.field}>
+          <span>المبلغ</span>
+          <input className={w.input} dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+        </label>
+        <label className={w.field}>
+          <span>العملة</span>
+          <select className={w.input} value={cur} onChange={(e) => setCur(e.target.value as Cur)}>
+            <option value="SYP">ل.س</option>
+            <option value="USD">$</option>
+          </select>
+        </label>
+        {kind === 'out' && (
+          <label className={w.field}>
+            <span>التصنيف</span>
+            <select className={w.input} value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
+              {(Object.keys(categories) as Cat[])
+                .filter((c) => c !== 'income')
+                .map((c) => (
+                  <option key={c} value={c}>
+                    {categories[c].label}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        <label className={w.field}>
+          <span>البيان</span>
+          <input className={w.input} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className={w.field}>
+          <span>التاريخ</span>
+          <input className={w.input} type="date" max={t0} value={at} onChange={(e) => setAt(e.target.value)} />
+        </label>
+        {error && <p className={w.error} role="alert">{error}</p>}
+        <button className={w.primary}>سجّل</button>
+      </form>
+    </Dialog>
+  );
+}
+
+function BillForm({ bill, onClose, onSave }: { bill: Bill; onClose: () => void; onSave: (b: Bill) => void }) {
+  const [name, setName] = useState(bill.name);
+  const [sub, setSub] = useState(bill.sub);
+  const [amount, setAmount] = useState(bill.amount ? String(bill.amount) : '');
+  const [due, setDue] = useState(bill.due);
+  const [error, setError] = useState('');
+  return (
+    <Dialog title={bill.id ? 'تعديل فاتورة' : 'إضافة فاتورة'} onClose={onClose}>
+      <form
+        className={w.stack}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = Math.round(Number(amount) * 100) / 100;
+          if (name.trim().length < 2) return setError('أدخل اسم الفاتورة');
+          if (!(v > 0)) return setError('أدخل مبلغاً أكبر من صفر');
+          if (!due) return setError('اختر تاريخ الاستحقاق');
+          onSave({ ...bill, name: name.trim(), sub: sub.trim(), amount: v, due });
+        }}
+      >
+        <label className={w.field}>
+          <span>الاسم</span>
+          <input className={w.input} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className={w.field}>
+          <span>رقم المشترك أو العداد</span>
+          <input className={w.input} value={sub} onChange={(e) => setSub(e.target.value)} />
+        </label>
+        <label className={w.field}>
+          <span>المبلغ (ل.س)</span>
+          <input className={w.input} dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+        </label>
+        <label className={w.field}>
+          <span>تاريخ الاستحقاق</span>
+          <input className={w.input} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        {error && <p className={w.error} role="alert">{error}</p>}
+        <button className={w.primary}>حفظ</button>
+      </form>
+    </Dialog>
+  );
+}
+
+function Ledger({ profile, onSave }: { profile: Profile; onSave: (p: Profile) => void }) {
+  const [name, setName] = useState(profile.name);
+  const [syp, setSyp] = useState(String(profile.openSyp));
+  const [usd, setUsd] = useState(String(profile.openUsd));
+  const [rate, setRate] = useState(String(profile.rate));
+  const [error, setError] = useState('');
+  const read = (): Profile | null => {
+    const p = { name: name.trim(), openSyp: Number(syp), openUsd: Number(usd), rate: Number(rate) };
+    const msg = !p.name ? 'أدخل الاسم' : !(p.openSyp >= 0 && p.openUsd >= 0) ? 'الأرصدة أرقام من صفر فما فوق' : !(p.rate > 0) ? 'سعر الصرف أكبر من صفر' : '';
+    setError(msg);
+    return msg ? null : p;
+  };
+  const field = (label: string, value: string, set: (v: string) => void, numeric = true) => (
+    <label className={w.field}>
+      <span>{label}</span>
+      <input className={w.input} dir={numeric ? 'ltr' : undefined} inputMode={numeric ? 'decimal' : undefined} value={value} onChange={(e) => set(numeric ? e.target.value.replace(/[^\d.]/g, '') : e.target.value)} />
+    </label>
+  );
+  return (
+    <>
+      <form
+        className={`${w.ledger} ${w.stack}`}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const p = read();
+          if (p) onSave(p);
+        }}
+      >
+        {field('الاسم', name, setName, false)}
+        {field('رصيد الليرة الافتتاحي (ل.س)', syp, setSyp)}
+        {field('رصيد الدولار الافتتاحي ($)', usd, setUsd)}
+        {field('سعر الصرف (ل.س لكل دولار)', rate, setRate)}
+        {error && <p className={w.error} role="alert">{error}</p>}
+        <button className={w.primary}>حفظ</button>
+      </form>
     </>
   );
 }
 
 function SendMoney({
-  initial,
+  draft,
   payees,
   balance,
-  frozen,
+  cards,
+  tx,
+  rate,
   onSend,
   onAddPayee,
+  onEditPayee,
+  onDeletePayee,
   err,
 }: {
-  initial: string | null;
+  draft: Draft | null;
   payees: Payee[];
   balance: Record<Cur, number>;
-  frozen: Record<Cur, CardState>;
+  cards: Record<Cur, CardState>;
+  tx: Tx[];
+  rate: number;
+  onEditPayee: (p: Payee) => void;
+  onDeletePayee: (p: Payee) => void;
   onSend: (p: Payee, amount: number, cur: Cur, note: string) => void;
   onAddPayee: (p: Payee) => void;
   err: (m: string) => void;
 }) {
-  const [payeeId, setPayeeId] = useState(initial ?? payees[0]?.id ?? '');
+  const [payeeId, setPayeeId] = useState(draft?.to ?? payees[0]?.id ?? 'new');
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [cur, setCur] = useState<Cur>('SYP');
+  const [amount, setAmount] = useState(draft?.amount ?? '');
+  const [cur, setCur] = useState<Cur>(draft?.cur ?? 'SYP');
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState<{ code: string; typed: string } | null>(null);
+  const [editing, setEditing] = useState<Payee | null>(null);
   const isNew = payeeId === 'new';
   const value = Number(amount);
   const phoneOk = /^09\d{8}$/.test(phone.replace(/\s/g, ''));
-  const large = (cur === 'SYP' ? value : value * RATE) >= LARGE_SYP;
+  const large = (cur === 'SYP' ? value : value * rate) >= LARGE_SYP;
 
   const resolvePayee = (): Payee | null => {
     if (!isNew) return payees.find((p) => p.id === payeeId) ?? null;
@@ -662,80 +1142,125 @@ function SendMoney({
   };
   const submit = () => {
     const p = resolvePayee();
-    if (!p) return err(isNew ? 'أدخل اسماً ورقم هاتف سورياً صحيحاً يبدأ بـ09' : 'اختر مستفيداً');
-    if (frozen[cur].frozen) return err('بطاقة هذه العملة مجمّدة — فعّلها من «البطاقات»');
+    if (!p) return err(isNew ? 'أدخل الاسم ورقم خلوي من 10 خانات يبدأ بـ09' : 'اختر مستفيداً');
+    if (cards[cur].frozen) return err('بطاقة هذه العملة مجمّدة، فعّلها من البطاقات');
     if (!(value > 0)) return err('أدخل مبلغاً صحيحاً');
-    if (value > balance[cur]) return err(`الرصيد غير كافٍ: المتاح ${money(balance[cur], cur)}`);
+    if (value > balance[cur]) return err(shortBalance(balance[cur], value, cur));
+    const over = limitError(tx, cards, cur, value);
+    if (over) return err(over);
     if (large) return setConfirming({ code: String(1000 + Math.floor(Math.random() * 9000)), typed: '' });
     finish();
   };
 
   return (
-    <div className={w.split}>
+    <>
       <form
-        className={`${w.box} ${s.stack}`}
+        className={w.sendForm}
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <div className={s.segmented} style={{ alignSelf: 'center' }}>
-          {(['SYP', 'USD'] as Cur[]).map((c) => (
-            <button type="button" key={c} aria-pressed={cur === c} onClick={() => setCur(c)}>
-              {c === 'SYP' ? 'ليرة' : 'دولار'}
-            </button>
+        <fieldset className={w.payees}>
+          <legend>المستفيد</legend>
+          {payees.map((p) => (
+            <label key={p.id} className={w.payeeRow}>
+              <input type="radio" name="payee" checked={payeeId === p.id} onChange={() => setPayeeId(p.id)} />
+              <b>{p.name}</b>
+              {p.phone !== p.name && (
+                <span>
+                  {p.phone.startsWith('حساب ') && 'حساب '}
+                  <span className={w.num}>{p.phone.replace('حساب ', '')}</span>
+                </span>
+              )}
+            </label>
           ))}
-        </div>
-        <input className={w.amountInput} inputMode="decimal" placeholder={cur === 'USD' ? '$0' : '0'} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} aria-label="المبلغ" autoFocus />
-        <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-          المتاح <span className={s.num}>{money(balance[cur], cur)}</span>
-          {large && ' · سيُطلب رمز تأكيد'}
-        </p>
-        <label className={s.field}>
-          <span>ملاحظة (اختياري)</span>
-          <input className={s.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: إيجار الشهر" />
-        </label>
-        <button className={s.btnPrimary} style={{ padding: '0.85rem' }}>
-          متابعة
-        </button>
-      </form>
-      <div className={w.box}>
-        <h3>إلى</h3>
-        <div className={s.stack} style={{ gap: 6 }}>
-          {payees.map((p, i) => (
+          <label className={w.payeeRow}>
+            <input type="radio" name="payee" checked={isNew} onChange={() => setPayeeId('new')} />
+            <b>مستفيد جديد</b>
+          </label>
+        </fieldset>
+        {payees.some((p) => p.id === payeeId) && (
+          <div className={w.row}>
+            <button type="button" className={w.textBtn} onClick={() => setEditing(payees.find((p) => p.id === payeeId) ?? null)}>
+              تعديل المستفيد
+            </button>
             <button
               type="button"
-              key={p.id}
-              onClick={() => setPayeeId(p.id)}
-              className={w.tx}
-              style={{ border: payeeId === p.id ? '1px solid var(--brand)' : '1px solid transparent', background: payeeId === p.id ? 'var(--bg)' : 'none', textAlign: 'start', width: '100%', marginInline: 0, font: 'inherit' }}
+              className={w.textBtn}
+              onClick={() => {
+                const p = payees.find((x) => x.id === payeeId);
+                if (p) onDeletePayee(p);
+                setPayeeId('new');
+              }}
             >
-              <span className={w.txIcon} style={{ background: `${payeeColors[i % payeeColors.length]}17`, color: payeeColors[i % payeeColors.length], borderRadius: '50%', fontWeight: 700 }}>
-                {p.name[0]}
-              </span>
-              <span className={s.grow}>
-                <b>{p.name}</b>
-                <span className={`${s.small} ${s.num}`} style={{ display: 'block', color: 'var(--text-muted)', textAlign: 'right' }}>
-                  {p.phone}
-                </span>
-              </span>
+              حذف
             </button>
-          ))}
-          <button type="button" className={`${isNew ? s.btnPrimary : s.btn}`} onClick={() => setPayeeId('new')}>
-            + مستفيد جديد
-          </button>
-          {isNew && (
-            <div className={s.stack}>
-              <input className={s.input} placeholder="الاسم" value={name} onChange={(e) => setName(e.target.value)} />
-              <input className={s.input} dir="ltr" inputMode="tel" placeholder="09XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </div>
-          )}
+          </div>
+        )}
+        {isNew && (
+          <div className={w.pair}>
+            <label className={w.field}>
+              <span>اسم المستفيد</span>
+              <input className={w.input} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className={w.field}>
+              <span>رقم الخلوي</span>
+              <input className={w.input} dir="ltr" inputMode="tel" placeholder="09XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+          </div>
+        )}
+        <div className={w.pair}>
+          <label className={w.field}>
+            <span>المبلغ</span>
+            <input className={`${w.input} ${w.amountInput}`} dir="ltr" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+          </label>
+          <label className={w.field}>
+            <span>العملة</span>
+            <select className={`${w.input} ${w.amountInput}`} value={cur} onChange={(e) => setCur(e.target.value as Cur)}>
+              <option value="SYP">ل.س</option>
+              <option value="USD">$</option>
+            </select>
+          </label>
         </div>
-      </div>
+        <p className={w.muted}>
+          المتاح <span className={w.num}>{money(balance[cur], cur)}</span>
+          {large && ' · سيُطلب رمز تأكيد'}
+        </p>
+        <label className={w.field}>
+          <span>ملاحظة (اختياري)</span>
+          <input className={w.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: إيجار الشهر" />
+        </label>
+        <button className={w.primary}>حوّل</button>
+      </form>
+      {editing && (
+        <Dialog title="تعديل المستفيد" onClose={() => setEditing(null)}>
+          <form
+            className={w.stack}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (editing.name.trim().length < 2 || !editing.phone.trim()) return err('أدخل الاسم ورقم الخلوي أو الحساب');
+              onEditPayee({ ...editing, name: editing.name.trim(), phone: editing.phone.trim() });
+              setEditing(null);
+            }}
+          >
+            <label className={w.field}>
+              <span>الاسم</span>
+              <input className={w.input} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            </label>
+            <label className={w.field}>
+              <span>رقم الخلوي أو الحساب</span>
+              <input className={w.input} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
+            </label>
+            <button className={w.primary}>حفظ</button>
+          </form>
+        </Dialog>
+      )}
       {confirming && (
         <Dialog title="تأكيد التحويل" onClose={() => setConfirming(null)}>
           <form
-            className={s.stack}
+            className={w.stack}
             onSubmit={(e) => {
               e.preventDefault();
               if (confirming.typed !== confirming.code) return err('الرمز غير صحيح');
@@ -744,32 +1269,32 @@ function SendMoney({
             }}
           >
             <p>
-              تحويل <b className={s.num}>{money(value, cur)}</b> إلى <b>{resolvePayee()?.name}</b>.
+              تحويل <b className={w.num}>{money(value, cur)}</b> إلى <b>{resolvePayee()?.name}</b>.
             </p>
-            <p className={s.small} style={{ color: 'var(--text-muted)' }}>
-              في التطبيق الحقيقي يصل الرمز برسالة نصية. رمز هذا النموذج: <b className={s.num}>{confirming.code}</b>
+            <p className={w.small} style={{ color: 'var(--text-muted)' }}>
+              رمز التأكيد: <b className={w.num}>{confirming.code}</b>
             </p>
-            <input className={s.input} dir="ltr" inputMode="numeric" maxLength={4} placeholder="••••" value={confirming.typed} onChange={(e) => setConfirming({ ...confirming, typed: e.target.value.replace(/\D/g, '') })} />
-            <button className={s.btnPrimary} disabled={confirming.typed.length !== 4}>
-              تأكيد وإرسال
+            <input className={w.input} dir="ltr" inputMode="numeric" maxLength={4} aria-label="رمز التأكيد" placeholder="••••" value={confirming.typed} onChange={(e) => setConfirming({ ...confirming, typed: e.target.value.replace(/\D/g, '') })} />
+            <button className={w.primary} disabled={confirming.typed.length !== 4}>
+              أكّد وحوّل
             </button>
           </form>
         </Dialog>
       )}
-    </div>
+    </>
   );
 }
 
-function Exchange({ balance, onClose, onDone }: { balance: Record<Cur, number>; onClose: () => void; onDone: (from: Cur, amount: number) => void }) {
+function Exchange({ balance, rate, onClose, onDone }: { balance: Record<Cur, number>; rate: number; onClose: () => void; onDone: (from: Cur, amount: number) => void }) {
   const [from, setFrom] = useState<Cur>('USD');
   const [amount, setAmount] = useState('');
-  const v = Number(amount);
-  const got = from === 'SYP' ? v / RATE : v * RATE;
-  const ok = v > 0 && v <= balance[from];
+  const v = Math.round(Number(amount) * 100) / 100;
+  const got = from === 'SYP' ? v / rate : v * rate;
+  const ok = v > 0 && got >= 0.01 && v <= balance[from];
   return (
     <Dialog title="تصريف العملات" onClose={onClose}>
-      <div className={s.stack}>
-        <div className={s.segmented}>
+      <div className={w.stack}>
+        <div className={w.seg}>
           <button aria-pressed={from === 'USD'} onClick={() => setFrom('USD')}>
             دولار ← ليرة
           </button>
@@ -777,52 +1302,23 @@ function Exchange({ balance, onClose, onDone }: { balance: Record<Cur, number>; 
             ليرة ← دولار
           </button>
         </div>
-        <label className={s.field}>
+        <label className={w.field}>
           <span>
-            المبلغ ({curLabel[from]}) — المتاح {money(balance[from], from)}
+            المبلغ ({curLabel[from]}) · المتاح <span className={w.num}>{money(balance[from], from)}</span>
           </span>
-          <input className={s.input} dir="ltr" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input className={w.input} dir="ltr" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <p style={{ color: 'var(--text-muted)' }}>
-          السعر التجريبي: <span className={s.num}>1$ = {fmt(RATE)} ل.س</span>
+          سعر الصرف: <span className={w.num}>1.00 $ = {money(rate, 'SYP')}</span>
         </p>
         <p>
-          ستحصل على: <b className={s.num}>{v > 0 ? money(got, from === 'SYP' ? 'USD' : 'SYP') : '—'}</b>
+          ستحصل على: <b className={w.num}>{v > 0 ? money(got, from === 'SYP' ? 'USD' : 'SYP') : money(0, from === 'SYP' ? 'USD' : 'SYP')}</b>
         </p>
-        {v > balance[from] && <Tag t="bad">الرصيد غير كافٍ</Tag>}
-        <button className={s.btnPrimary} disabled={!ok} onClick={() => onDone(from, v)}>
-          تصريف
+        {v > balance[from] && <p className={w.error} role="alert">{shortBalance(balance[from], v, from)}</p>}
+        <button className={w.primary} disabled={!ok} onClick={() => onDone(from, v)}>
+          صرّف
         </button>
       </div>
     </Dialog>
-  );
-}
-
-function PseudoQr({ seed }: { seed: string }) {
-  let h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const n = 21;
-  const cells: [number, number][] = [];
-  const finder = (x: number, y: number) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      h = (h * 1103515245 + 12345) >>> 0;
-      if (!finder(x, y) && h % 100 < 48) cells.push([x, y]);
-    }
-  const eye = (x: number, y: number) => (
-    <g key={`${x}${y}`}>
-      <rect x={x} y={y} width={7} height={7} fill="#0b0b0f" />
-      <rect x={x + 1} y={y + 1} width={5} height={5} fill="#fff" />
-      <rect x={x + 2} y={y + 2} width={3} height={3} fill="#0b0b0f" />
-    </g>
-  );
-  return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} width={190} height={190} style={{ background: '#fff', borderRadius: 16 }} role="img" aria-label="رمز الاستلام">
-      {cells.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#0b0b0f" />
-      ))}
-      {eye(0, 0)}
-      {eye(n - 7, 0)}
-      {eye(0, n - 7)}
-    </svg>
   );
 }

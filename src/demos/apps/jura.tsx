@@ -1,20 +1,20 @@
-import '@fontsource/readex-pro/300.css';
-import '@fontsource/readex-pro/400.css';
-import '@fontsource/readex-pro/500.css';
-import '@fontsource/readex-pro/700.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/rubik/700.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import x from './jura.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, timeLabel, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, Sheet, arCount, gDate, timeLabel, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['today', 'box', 'meds', 'med', 'add', 'log'] as const;
 type Page = (typeof PAGES)[number];
 
 /* ───────── types and seed ───────── */
 type Shape = 'round' | 'capsule' | 'oval' | 'square';
-type Color = 'blue' | 'amber' | 'coral' | 'mint' | 'violet' | 'white';
+type Color = 'blue' | 'amber' | 'coral' | 'mint' | 'rose' | 'white';
 interface Profile {
   id: string;
   name: string;
@@ -33,11 +33,16 @@ interface Med {
   stock: number;
   note: string;
   start: string;
+  /** minute of the start day the medicine was added; earlier times that day do not count */
+  from?: number;
 }
 interface Entry {
   status: 'taken' | 'skipped' | 'snoozed';
-  at: number;
+  /** minute of day it was recorded; unknown when a past day is filled in later */
+  at?: number;
   until?: number;
+  /** quantity deducted from stock, so undo restores exactly that */
+  qty?: number;
 }
 type Logs = Record<string, Entry>;
 type State = 'taken' | 'skipped' | 'snoozed' | 'due' | 'late' | 'missed' | 'upcoming';
@@ -48,10 +53,12 @@ interface Dose {
   time: number;
   state: State;
   until?: number;
+  at?: number;
 }
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const DAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const PERIODS = [
   { label: 'صباح', from: 0 },
   { label: 'ظهر', from: 11 * 60 },
@@ -69,14 +76,14 @@ const COLORS: { id: Color; label: string; hex: string }[] = [
   { id: 'amber', label: 'أصفر', hex: '#ffca28' },
   { id: 'coral', label: 'مرجاني', hex: '#ef6a5b' },
   { id: 'mint', label: 'أخضر', hex: '#39b58a' },
-  { id: 'violet', label: 'بنفسجي', hex: '#8a6fd1' },
+  { id: 'rose', label: 'وردي', hex: '#d98a9b' },
   { id: 'white', label: 'أبيض', hex: '#f4f6fa' },
 ];
 const UNITS = ['حبة', 'كبسولة', 'قرص مضغ'];
 const hexOf = (c: Color) => COLORS.find((k) => k.id === c)?.hex ?? '#1565c0';
 const STATE_LABEL: Record<State, string> = {
-  taken: 'تم أخذها',
-  skipped: 'تم تخطيها',
+  taken: 'أُخذت',
+  skipped: 'تخطي',
   snoozed: 'مؤجلة',
   due: 'حان وقتها',
   late: 'متأخرة',
@@ -85,20 +92,23 @@ const STATE_LABEL: Record<State, string> = {
 };
 
 const SEED_PROFILES: Profile[] = [
-  { id: 'me', name: 'سلمان', relation: 'أنا' },
-  { id: 'mom', name: 'أم سلمان', relation: 'والدتي' },
-  { id: 'kid', name: 'ريم', relation: 'ابنتي' },
+  { id: 'me', name: 'عبدالعزيز الشهري', relation: 'أنا' },
+  { id: 'mom', name: 'نورة القحطاني', relation: 'والدتي' },
+  { id: 'kid', name: 'جود', relation: 'ابنتي' },
 ];
 
 function seedMeds(): Med[] {
-  const start = addDays(todayIso(), -34);
+  const older = addDays(todayIso(), -34);
+  const recent = addDays(todayIso(), -19);
+  const newest = addDays(todayIso(), -6);
   return [
-    { id: 'm-press', pid: 'me', name: 'دواء الضغط', per: 1, unit: 'حبة', times: [480], days: ALL_DAYS, shape: 'round', color: 'blue', stock: 9, note: 'بعد الفطور', start },
-    { id: 'm-vitd', pid: 'me', name: 'فيتامين د', per: 1, unit: 'كبسولة', times: [780], days: [0, 2, 4], shape: 'capsule', color: 'amber', stock: 22, note: 'مع وجبة الغداء', start },
-    { id: 'm-mag', pid: 'me', name: 'مغنيسيوم', per: 2, unit: 'حبة', times: [1290], days: ALL_DAYS, shape: 'oval', color: 'violet', stock: 46, note: '', start },
-    { id: 'm-iron', pid: 'mom', name: 'مكمل الحديد', per: 1, unit: 'حبة', times: [600], days: ALL_DAYS, shape: 'oval', color: 'coral', stock: 6, note: 'بعيداً عن القهوة', start },
-    { id: 'm-calc', pid: 'mom', name: 'الكالسيوم', per: 1, unit: 'قرص مضغ', times: [540, 1140], days: ALL_DAYS, shape: 'square', color: 'white', stock: 38, note: '', start },
-    { id: 'm-kids', pid: 'kid', name: 'فيتامينات الأطفال', per: 1, unit: 'قرص مضغ', times: [435], days: [0, 1, 2, 3, 4], shape: 'round', color: 'mint', stock: 27, note: 'قبل المدرسة', start },
+    { id: 'm-press', pid: 'me', name: 'أملوديبين 5 ملغ', per: 1, unit: 'حبة', times: [480], days: ALL_DAYS, shape: 'round', color: 'blue', stock: 9, note: 'بعد الفطور', start: older },
+    { id: 'm-vitd', pid: 'me', name: 'فيتامين د3 50,000 وحدة', per: 1, unit: 'كبسولة', times: [780], days: [4], shape: 'capsule', color: 'amber', stock: 3, note: '', start: older },
+    { id: 'm-mag', pid: 'me', name: 'ميتفورمين 500 ملغ', per: 1, unit: 'حبة', times: [450, 1170], days: ALL_DAYS, shape: 'oval', color: 'white', stock: 47, note: 'مع الأكل', start: recent },
+    { id: 'm-levo', pid: 'mom', name: 'ليفوثيروكسين 50 مكغ', per: 1, unit: 'حبة', times: [360], days: ALL_DAYS, shape: 'round', color: 'rose', stock: 71, note: 'على الريق', start: older },
+    { id: 'm-iron', pid: 'mom', name: 'فومارات الحديدوز 200 ملغ', per: 1, unit: 'حبة', times: [600], days: ALL_DAYS, shape: 'oval', color: 'coral', stock: 6, note: 'بعيداً عن القهوة', start: newest },
+    { id: 'm-calc', pid: 'mom', name: 'كربونات الكالسيوم 600 ملغ + د3', per: 1, unit: 'حبة', times: [780, 1260], days: ALL_DAYS, shape: 'square', color: 'white', stock: 33, note: '', start: recent },
+    { id: 'm-kids', pid: 'kid', name: 'فيتامين متعدد للأطفال (جيلي)', per: 1, unit: 'قرص مضغ', times: [435], days: [0, 1, 2, 3, 4], shape: 'round', color: 'mint', stock: 27, note: 'قبل المدرسة', start: recent },
   ];
 }
 
@@ -118,15 +128,31 @@ function seedLogs(): Logs {
   const logs: Logs = {};
   const today = todayIso();
   const now = nowMinutes();
-  seedMeds().forEach((m, mi) => {
+  // days back to the most recent Friday, so gaps fall on weekends
+  const fri = (weekday(today) + 2) % 7 || 7;
+  const missed = new Set([
+    `m-mag|${fri}|1170`,
+    `m-mag|${fri + 6}|1170`,
+    `m-calc|${fri - 1}|1260`,
+    `m-calc|${fri + 7}|1260`,
+    `m-press|${fri + 13}|480`,
+    `m-press|${fri + 27}|480`,
+    'm-calc|3|1260',
+    'm-iron|2|600',
+  ]);
+  const skipped = `m-calc|${fri + 6}|780`;
+  const delays = [3, 11, -6, 24, 2, 9, 17, -4, 38, 7, 5, 13, -2, 29, 8, 4, 21];
+  let n = 0;
+  seedMeds().forEach((m) => {
     for (let back = 34; back >= 0; back--) {
       const iso = addDays(today, -back);
-      if (!m.days.includes(weekday(iso))) continue;
-      m.times.forEach((t, ti) => {
+      if (iso < m.start || !m.days.includes(weekday(iso))) continue;
+      m.times.forEach((t) => {
         if (back === 0 && t > now - 180) return;
-        const roll = (back * 7 + mi * 13 + ti * 5) % 23;
-        if (roll === 4 && back > 2) return;
-        logs[keyOf(m, iso, t)] = { status: roll === 11 && back > 3 ? 'skipped' : 'taken', at: t + (roll % 9) };
+        const id = `${m.id}|${back}|${t}`;
+        if (missed.has(id)) return;
+        const skip = id === skipped;
+        logs[keyOf(m, iso, t)] = { status: skip ? 'skipped' : 'taken', at: t + delays[n++ % delays.length], qty: skip ? undefined : m.per };
       });
     }
   });
@@ -138,7 +164,7 @@ function dosesOn(meds: Med[], logs: Logs, iso: string, now: number): Dose[] {
   return meds
     .filter((m) => iso >= m.start && m.days.includes(weekday(iso)))
     .flatMap((med) =>
-      med.times.map((time): Dose => {
+      med.times.filter((time) => iso > med.start || time >= (med.from ?? 0)).map((time): Dose => {
         const key = keyOf(med, iso, time);
         const e = logs[key];
         let state: State;
@@ -149,7 +175,7 @@ function dosesOn(meds: Med[], logs: Logs, iso: string, now: number): Dose[] {
         else if (now >= time + 60) state = 'late';
         else if (now >= time - 15) state = 'due';
         else state = 'upcoming';
-        return { key, med, iso, time, state, until: e?.until };
+        return { key, med, iso, time, state, until: e?.until, at: e?.at };
       }),
     )
     .sort((a, b) => a.time - b.time);
@@ -168,9 +194,9 @@ function daysLeft(m: Med) {
   return 730;
 }
 const isLow = (m: Med) => daysLeft(m) <= 10;
-const daysText = (n: number) => (n === 0 ? 'أقل من يوم' : arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً'));
-/** noun that follows a number shown on its own */
-const dayWord = (n: number) => (n === 2 ? 'يومان' : n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : n % 100 >= 11 ? 'يوماً' : 'يوم');
+const daysText = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
+/** how long the stock lasts, as the object of the verb */
+const lasts = (n: number) => (n === 0 ? 'أقل من يوم' : n === 2 ? 'يومين' : daysText(n));
 const UNIT_FORMS: Record<string, [string, string, string, string]> = {
   حبة: ['حبة واحدة', 'حبتان', 'حبات', 'حبة'],
   كبسولة: ['كبسولة واحدة', 'كبسولتان', 'كبسولات', 'كبسولة'],
@@ -178,6 +204,10 @@ const UNIT_FORMS: Record<string, [string, string, string, string]> = {
 };
 const unitCount = (n: number, unit: string) => arCount(n, ...(UNIT_FORMS[unit] ?? UNIT_FORMS['حبة']));
 const doseText = (m: Med) => unitCount(m.per, m.unit);
+const PLURAL: Record<string, string> = { حبة: 'الحبات', كبسولة: 'الكبسولات', 'قرص مضغ': 'الأقراص' };
+const stockText = (m: Med) => (m.stock === 0 ? 'نفد' : unitCount(m.stock, m.unit));
+/** first day the remaining stock cannot cover */
+const runOut = (m: Med) => gDate(addDays(todayIso(), daysLeft(m) + 1), { weekday: 'long', day: 'numeric', month: 'long' });
 const scheduleText = (days: number[]) => (days.length === 7 ? 'كل يوم' : days.map((d) => DAYS[d]).join('، '));
 
 /** share of past-due doses that were taken; null when nothing was due */
@@ -185,6 +215,70 @@ function score(doses: Dose[]) {
   const counted = doses.filter((d) => d.state === 'taken' || d.state === 'skipped' || d.state === 'missed' || d.state === 'late');
   if (!counted.length) return null;
   return Math.round((counted.filter((d) => d.state === 'taken').length / counted.length) * 100);
+}
+
+/* ───────── calendar file and shareable list ───────── */
+const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const icsEscape = (v: string) => v.replace(/[\\;,]/g, (c) => `\\${c}`);
+/** RFC 5545 lines are limited to 75 octets */
+function fold(line: string) {
+  const bytes = new TextEncoder();
+  let out = '';
+  let size = 0;
+  for (const ch of line) {
+    const len = bytes.encode(ch).length;
+    if (size + len > 74) {
+      out += '\r\n ';
+      size = 1;
+    }
+    out += ch;
+    size += len;
+  }
+  return out;
+}
+
+function calendarFile(owner: Profile, meds: Med[]) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
+  const events = meds.flatMap((m) =>
+    m.times.flatMap((t) => {
+      let iso = todayIso();
+      while (m.days.length && !m.days.includes(weekday(iso))) iso = addDays(iso, 1);
+      const title = icsEscape(`${owner.name.split(' ')[0]}: ${m.name}، ${m.per === 1 ? m.unit : doseText(m)}`);
+      return [
+        'BEGIN:VEVENT',
+        `UID:${m.id}-${t}@jura`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART:${iso.replace(/-/g, '')}T${pad(Math.floor(t / 60))}${pad(t % 60)}00`,
+        'DURATION:PT5M',
+        `RRULE:FREQ=WEEKLY;BYDAY=${m.days.map((d) => ICS_DAYS[d]).join(',')}`,
+        `SUMMARY:${title}`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${title}`,
+        'TRIGGER:PT0S',
+        'END:VALARM',
+        'END:VEVENT',
+      ];
+    }),
+  );
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//jura//medicines//AR', ...events, 'END:VCALENDAR'].map(fold).join('\r\n');
+}
+
+function listText(owner: Profile, meds: Med[], logs: Logs, now: number) {
+  const today = todayIso();
+  const lines = [`قائمة أدوية ${owner.name}`, gDate(today, { day: 'numeric', month: 'long', year: 'numeric' }), ''];
+  meds.forEach((m) => {
+    lines.push(`- ${m.name}`, `  ${doseText(m)}، ${m.times.map(timeLabel).join(' و ')}، ${scheduleText(m.days)}`);
+    lines.push(m.stock === 0 ? '  المخزون: نفد' : `  المخزون: ${stockText(m)}، ينفد ${runOut(m)}`);
+  });
+  const missed = Array.from({ length: 14 }, (_, i) => addDays(today, -i))
+    .flatMap((iso) => dosesOn(meds, logs, iso, now))
+    .filter((d) => d.state === 'missed' || d.state === 'late');
+  lines.push('', 'جرعات فائتة خلال آخر 14 يوماً:');
+  if (!missed.length) lines.push('لا يوجد');
+  missed.forEach((d) => lines.push(`- ${gDate(d.iso)}، ${timeLabel(d.time)}: ${d.med.name}`));
+  return lines.join('\n');
 }
 
 /* ───────── pieces ───────── */
@@ -207,7 +301,6 @@ function Pill({ shape, color, size = 36 }: { shape: Shape; color: Color; size?: 
       )}
       {shape === 'oval' && <ellipse cx="20" cy="20" rx="17" ry="11" transform="rotate(-25 20 20)" fill={fill} stroke={line} strokeWidth="1.5" />}
       {shape === 'square' && <rect x="7" y="7" width="26" height="26" rx="8" transform="rotate(10 20 20)" fill={fill} stroke={line} strokeWidth="1.5" />}
-      <path d="M12 15c2-3 5-4.500 8-4.500" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -221,41 +314,37 @@ interface DoseActions {
 
 function DoseRow({ d, act, href, open }: { d: Dose; act: DoseActions; href: string; open: () => void }) {
   const done = d.state === 'taken' || d.state === 'skipped';
-  const future = d.iso > todayIso();
+  const actionable = d.iso <= todayIso() && (d.state === 'due' || d.state === 'late' || d.state === 'snoozed' || d.state === 'missed');
   const short = d.med.stock < d.med.per;
   return (
-    <div className={`${x.dose} ${x[d.state]}`}>
-      <div className={x.doseTop}>
-        <Pill shape={d.med.shape} color={d.med.color} />
-        <div className={s.grow}>
-          <Link to={href} go={open} className={x.doseName}>{d.med.name}</Link>
-          <small>
-            {doseText(d.med)}
-            {d.med.note && `، ${d.med.note}`}
-          </small>
-        </div>
-        <span className={x.badge}>
-          {d.state === 'taken' && <Icon name="check" size={14} />}
-          {(d.state === 'missed' || d.state === 'late') && <Icon name="alert" size={14} />}
-          {d.state === 'snoozed' && d.until !== undefined ? `مؤجلة إلى ${timeLabel(d.until)}` : STATE_LABEL[d.state]}
-        </span>
+    <li className={`${x.dose} ${x[d.state]}`}>
+      <span className={x.time}>{timeLabel(d.time)}</span>
+      <Pill shape={d.med.shape} color={d.med.color} size={32} />
+      <div className={x.grow}>
+        <Link to={href} go={open} className={x.doseName}>{d.med.name}</Link>
+        <small>
+          {doseText(d.med)}
+          {d.med.note && `، ${d.med.note}`}
+        </small>
       </div>
-      {!future && (
+      <span className={x.status}>
+        {d.state === 'taken' && <Icon name="check" size={14} />}
+        {(d.state === 'missed' || d.state === 'late') && <Icon name="alert" size={14} />}
+        {d.state === 'snoozed' && d.until !== undefined ? `مؤجلة إلى ${timeLabel(d.until)}` : d.state === 'taken' && d.at !== undefined ? `أُخذت ${timeLabel(d.at)}` : STATE_LABEL[d.state]}
+        {done && (
+          <button type="button" className={x.undo} onClick={() => act.undo(d)}>تراجع</button>
+        )}
+      </span>
+      {actionable && (
         <div className={x.doseActions}>
-          {done ? (
-            <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => act.undo(d)}>تراجع</button>
-          ) : (
-            <>
-              <button type="button" className={`${s.btn} ${s.btnPrimary} ${x.takeBtn}`} onClick={() => act.take(d)} disabled={short}>{short ? 'المخزون لا يكفي' : 'أخذتها'}</button>
-              {d.iso === todayIso() && (
-                <button type="button" className={s.btn} onClick={() => act.snooze(d)}>تأجيل</button>
-              )}
-              <button type="button" className={s.btn} onClick={() => act.skip(d)}>تخطي</button>
-            </>
+          <button type="button" className={`${x.btn} ${d.state === 'missed' ? '' : x.urgent}`} onClick={() => act.take(d)} disabled={short}>{short ? 'المخزون لا يكفي' : 'أخذتها'}</button>
+          {(d.state === 'due' || d.state === 'late') && (
+            <button type="button" className={x.btn} onClick={() => act.snooze(d)}>تأجيل</button>
           )}
+          <button type="button" className={x.btn} onClick={() => act.skip(d)}>تخطي</button>
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -264,13 +353,55 @@ function ProfileBar({ profiles, pid, onPick }: { profiles: Profile[]; pid: strin
     <div className={x.profiles} role="group" aria-label="ملف فرد العائلة">
       {profiles.map((p) => (
         <button key={p.id} type="button" className={x.profile} aria-pressed={p.id === pid} onClick={() => onPick(p.id)}>
-          <span aria-hidden="true">{p.name.trim()[0]}</span>
           {p.name}
         </button>
       ))}
     </div>
   );
 }
+
+/** the open ten-pocket blister strip; used pockets stay as torn outlines */
+function Blister({ med }: { med: Med }) {
+  const rest = med.stock % 10;
+  const full = Math.floor(med.stock / 10);
+  const open = rest || (med.stock ? 10 : 0);
+  const caption = med.stock === 0
+    ? 'الشريط فارغ'
+    : [full && arCount(full, 'شريط كامل', 'شريطان كاملان', 'أشرطة كاملة', 'شريطاً كاملاً'), rest && unitCount(rest, med.unit)].filter(Boolean).join(' و');
+  return (
+    <figure className={x.blister}>
+      <div className={x.foil} role="img" aria-label={`الشريط المفتوح: ${open} من 10 خانات ممتلئة، المخزون ${stockText(med)}`}>
+        {Array.from({ length: 10 }, (_, i) =>
+          i >= 10 - open ? (
+            <span key={i} className={x.pocket}>
+              <Pill shape={med.shape} color={med.color} size={34} />
+            </span>
+          ) : (
+            <span key={i} className={`${x.pocket} ${x.used}`} />
+          ),
+        )}
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+const TABS: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'today', label: 'اليوم', icon: 'clock' },
+  { id: 'box', label: 'العلبة', icon: 'grid' },
+  { id: 'meds', label: 'أدويتي', icon: 'heart' },
+  { id: 'log', label: 'السجل', icon: 'calendar' },
+];
 
 /* ───────── add / edit form ───────── */
 type Draft = Omit<Med, 'id' | 'pid' | 'start' | 'per' | 'stock'> & { per: string; stock: string };
@@ -308,24 +439,26 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
   return (
     <form className={x.form} onSubmit={submit} noValidate>
       <div className={x.preview}>
-        <Pill shape={d.shape} color={d.color} size={72} />
-        <strong>{d.name.trim() || 'دواء جديد'}</strong>
-        <small>في ملف {owner}</small>
+        <Pill shape={d.shape} color={d.color} size={44} />
+        <div className={x.grow}>
+          <strong>{d.name.trim() || 'دواء جديد'}</strong>
+          <small>في ملف {owner}</small>
+        </div>
       </div>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>اسم الدواء</span>
-        <input className={s.input} value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} aria-invalid={tried && !!errors.name} />
+        <input className={x.input} value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} aria-invalid={tried && !!errors.name} />
         {err(errors.name)}
       </label>
       <div className={x.two}>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>الجرعة في المرة</span>
-          <input className={s.input} type="text" inputMode="numeric" maxLength={2} value={d.per} onChange={(e) => set({ per: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.per} />
+          <input className={x.input} type="text" inputMode="numeric" maxLength={2} value={d.per} onChange={(e) => set({ per: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.per} />
           {err(errors.per)}
         </label>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>الوحدة</span>
-          <select className={s.input} value={d.unit} onChange={(e) => set({ unit: e.target.value })}>
+          <select className={x.input} value={d.unit} onChange={(e) => set({ unit: e.target.value })}>
             {UNITS.map((u) => (
               <option key={u}>{u}</option>
             ))}
@@ -343,22 +476,21 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
           ))}
         </div>
         <div className={x.addTime}>
-          <select className={s.input} value={time} onChange={(e) => setTime(Number(e.target.value))} aria-label="وقت جديد">
+          <select className={x.input} value={time} onChange={(e) => setTime(Number(e.target.value))} aria-label="وقت جديد">
             {TIME_OPTIONS.map((t) => (
               <option key={t} value={t}>{timeLabel(t)}</option>
             ))}
           </select>
-          <button type="button" className={s.btn} onClick={addTime}>أضف الوقت</button>
+          <button type="button" className={x.btn} onClick={addTime}>أضف الوقت</button>
         </div>
         {err(errors.times)}
       </fieldset>
       <fieldset className={x.set}>
         <legend>الأيام</legend>
-        <div className={x.chips}>
+        <div className={x.days}>
           {DAYS.map((name, i) => (
-            <button key={name} type="button" className={x.chip} aria-pressed={d.days.includes(i)} onClick={() => set({ days: d.days.includes(i) ? d.days.filter((n) => n !== i) : [...d.days, i].sort() })}>
-              {d.days.includes(i) && <Icon name="check" size={14} />}
-              {name}
+            <button key={name} type="button" className={x.day} aria-pressed={d.days.includes(i)} aria-label={name} onClick={() => set({ days: d.days.includes(i) ? d.days.filter((n) => n !== i) : [...d.days, i].sort() })}>
+              {DAY_SHORT[i]}
             </button>
           ))}
         </div>
@@ -386,16 +518,16 @@ function MedForm({ initial, owner, onSave, editing }: { initial?: Med; owner: st
           ))}
         </div>
       </fieldset>
-      <label className={s.field}>
-        <span>المخزون الحالي (عدد الحبات)</span>
-        <input className={s.input} type="text" inputMode="numeric" maxLength={3} value={d.stock} onChange={(e) => set({ stock: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.stock} />
+      <label className={x.field}>
+        <span>المخزون الحالي (عدد {PLURAL[d.unit] ?? 'الحبات'})</span>
+        <input className={x.input} type="text" inputMode="numeric" maxLength={3} value={d.stock} onChange={(e) => set({ stock: latinDigits(e.target.value) })} aria-invalid={tried && !!errors.stock} />
         {err(errors.stock)}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>ملاحظة (اختياري)</span>
-        <input className={s.input} value={d.note} onChange={(e) => set({ note: e.target.value })} maxLength={60} placeholder="مثال: بعد الأكل" />
+        <input className={x.input} value={d.note} onChange={(e) => set({ note: e.target.value })} maxLength={60} placeholder="مثال: بعد الأكل" />
       </label>
-      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : editing ? 'حفظ التعديلات' : 'أضف الدواء'}</button>
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : editing ? 'حفظ التعديلات' : 'أضف الدواء'}</button>
     </form>
   );
 }
@@ -406,15 +538,17 @@ type Overlay =
   | { kind: 'cell'; iso: string; period: number }
   | { kind: 'refill'; id: string }
   | { kind: 'delete'; id: string }
-  | { kind: 'profile' }
+  | { kind: 'profile'; id?: string }
+  | { kind: 'drop-profile'; id: string }
   | null;
 
 export default function Jura() {
   const { page, param, go, href } = useRoute<Page>('jura', PAGES, 'today');
-  const [profiles, setProfiles] = usePersisted<Profile[]>('jura:profiles', SEED_PROFILES);
-  const [meds, setMeds] = usePersisted<Med[]>('jura:meds', seedMeds);
-  const [logs, setLogs] = usePersisted<Logs>('jura:logs', seedLogs);
-  const [pid, setPid] = usePersisted<string>('jura:pid', 'me');
+  const [profiles, setProfiles] = usePersisted<Profile[]>('jura:profiles:v2', SEED_PROFILES);
+  const [meds, setMeds] = usePersisted<Med[]>('jura:meds:v2', seedMeds);
+  const [logs, setLogs] = usePersisted<Logs>('jura:logs:v2', seedLogs);
+  const [pid, setPid] = usePersisted<string>('jura:pid:v2', 'me');
+  const [removed, setRemoved] = useState<{ label: string; meds: Med[]; logs: Logs; profile?: Profile } | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState(todayIso);
@@ -422,10 +556,34 @@ export default function Jura() {
   const [now, setNow] = useState(nowMinutes);
   const [toast, show] = useToast();
 
+  useStartBlank(() => {
+    const seededMeds = new Set(seedMeds().map((m) => m.id));
+    const seededNames = new Map(SEED_PROFILES.map((p) => [p.id, p.name]));
+    const keptMeds = meds.filter((m) => !seededMeds.has(m.id));
+    const owners = new Set(keptMeds.map((m) => m.pid));
+    // Keep profiles the visitor added or renamed, and any profile that holds their medicines.
+    const kept = profiles
+      .filter((p) => p.id === 'me' || owners.has(p.id) || seededNames.get(p.id) !== p.name)
+      .map((p) => (p.id === 'me' && p.name === seededNames.get('me') ? { ...p, name: 'أنا' } : p));
+    const next = kept.length ? kept : [{ id: 'me', name: 'أنا', relation: 'أنا' }];
+    setProfiles(next);
+    setMeds(keptMeds);
+    setLogs((all) => Object.fromEntries(Object.entries(all).filter(([key]) => !seededMeds.has(key.split('|')[0]))));
+    setPid(next[0].id);
+    setRemoved(null);
+    setOverlay(null);
+  });
+
   useEffect(() => {
     const t = setInterval(() => setNow(nowMinutes()), 30_000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 8000);
+    return () => clearTimeout(t);
+  }, [removed]);
 
   const today = todayIso();
   const profile = profiles.find((p) => p.id === pid) ?? profiles[0];
@@ -438,24 +596,25 @@ export default function Jura() {
   const current = meds.find((m) => m.id === param);
 
   const titles: Record<Page, string> = { today: 'اليوم', box: 'علبة الأسبوع', meds: 'أدويتي', med: 'تفاصيل الدواء', add: param ? 'تعديل دواء' : 'دواء جديد', log: 'سجل الالتزام' };
-  useTitle(`${titles[page]} — جرعة`);
+  useTitle(`${titles[page]} | جرعة`);
 
   const adjust = (id: string, by: number) => setMeds((all) => all.map((m) => (m.id === id ? { ...m, stock: Math.max(0, m.stock + by) } : m)));
   const act: DoseActions = {
     take: (d) => {
       const med = meds.find((m) => m.id === d.med.id);
       if (!med || med.stock < med.per || logs[d.key]?.status === 'taken') return;
-      setLogs((l) => ({ ...l, [d.key]: { status: 'taken', at: now } }));
+      setLogs((l) => ({ ...l, [d.key]: { status: 'taken', at: d.iso === today ? now : undefined, qty: med.per } }));
       adjust(med.id, -med.per);
       show(`سُجلت جرعة ${med.name}`);
     },
     skip: (d) => {
       setLogs((l) => ({ ...l, [d.key]: { status: 'skipped', at: now } }));
-      show(`تم تخطي جرعة ${d.med.name}`);
+      show(`تخطي: ${d.med.name}`);
     },
     snooze: (d) => setOverlay({ kind: 'snooze', dose: d }),
     undo: (d) => {
-      if (logs[d.key]?.status === 'taken') adjust(d.med.id, d.med.per);
+      const entry = logs[d.key];
+      if (entry?.status === 'taken') adjust(d.med.id, entry.qty ?? d.med.per);
       setLogs((l) => {
         const copy = { ...l };
         delete copy[d.key];
@@ -468,7 +627,7 @@ export default function Jura() {
     const until = Math.min(1439, now + mins);
     setLogs((l) => ({ ...l, [d.key]: { status: 'snoozed', at: now, until } }));
     setOverlay(null);
-    show(`سنذكرك الساعة ${timeLabel(until)}`);
+    show(`مؤجلة إلى ${timeLabel(until)}`);
   };
   const pick = (id: string) => {
     setPid(id);
@@ -482,21 +641,57 @@ export default function Jura() {
       go('med', current.id);
     } else {
       const id = uid();
-      setMeds((all) => [...all, { ...data, id, pid: profile.id, start: today }]);
-      show('أُضيف الدواء إلى جدولك');
+      setMeds((all) => [...all, { ...data, id, pid: profile.id, start: today, from: now }]);
+      show('أُضيف الدواء');
       go('med', id);
     }
   };
-  const remove = (id: string) => {
-    setMeds((all) => all.filter((m) => m.id !== id));
+  /** delete medicines with their log entries, keeping a copy for the undo bar */
+  const drop = (ids: string[], label: string, gone?: Profile) => {
+    const owns = (key: string) => ids.includes(key.split('|')[0]);
+    setRemoved({ label, meds: meds.filter((m) => ids.includes(m.id)), logs: Object.fromEntries(Object.entries(logs).filter(([k]) => owns(k))), profile: gone });
+    setMeds((all) => all.filter((m) => !ids.includes(m.id)));
+    setLogs((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !owns(k))));
     setOverlay(null);
-    show('حُذف الدواء');
+  };
+  const restore = () => {
+    if (!removed) return;
+    const gone = removed.profile;
+    if (gone) setProfiles((all) => [...all, gone]);
+    setMeds((all) => [...all, ...removed.meds]);
+    setLogs((l) => ({ ...l, ...removed.logs }));
+    setRemoved(null);
+  };
+  const remove = (med: Med) => {
+    drop([med.id], `حُذف ${med.name}`);
     go('meds');
+  };
+  const removeProfile = (p: Profile) => {
+    drop(meds.filter((m) => m.pid === p.id).map((m) => m.id), `حُذف ملف ${p.name}`, p);
+    setProfiles((all) => all.filter((a) => a.id !== p.id));
+    if (pid === p.id) setPid(profiles.find((a) => a.id !== p.id)?.id ?? 'me');
+  };
+  const exportCalendar = () => {
+    const url = URL.createObjectURL(new Blob([calendarFile(profile, mine)], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `jura-${profile.id}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    show('نزل ملف التقويم، افتحه لإضافة المواعيد');
+  };
+  const copyList = async () => {
+    try {
+      await navigator.clipboard.writeText(listText(profile, mine, logs, now));
+      show('نُسخت القائمة');
+    } catch {
+      show('تعذر النسخ من هذا المتصفح', 'err');
+    }
   };
 
   const row = (d: Dose) => <DoseRow key={d.key} d={d} act={act} href={href('med', d.med.id)} open={() => { setOverlay(null); go('med', d.med.id); }} />;
   const addLink = (
-    <Link to={href('add')} go={() => go('add')} className={`${s.btn} ${s.btnPrimary}`}>
+    <Link to={href('add')} go={() => go('add')} className={`${x.btn} ${x.primary}`}>
       <Icon name="plus" size={18} />
       أضف دواء
     </Link>
@@ -510,60 +705,57 @@ export default function Jura() {
   const notFound = (
     <div className={x.page}>
       <h1 className={x.h1}>غير موجود</h1>
-      <Empty icon="search" title="هذا الدواء لم يعد في القائمة" action={back('meds', 'العودة إلى أدويتي')} />
+      <Blank title="هذا الدواء لم يعد في القائمة" action={back('meds', 'العودة إلى أدويتي')} />
     </div>
   );
 
   /* ── today ── */
+  const nextNow = next?.state === 'due' || next?.state === 'late';
+  const rest = todays.filter((d) => d !== next);
   const renderToday = () => (
     <div className={x.page}>
-      <header className={x.head}>
-        <div>
-          <h1 className={x.h1}>جرعات اليوم</h1>
-          <p>{gDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        </div>
-        <span className={x.tally} aria-label={`أُخذت ${takenCount} من ${todays.length}`}>
-          <b className={s.num}>{takenCount}/{todays.length}</b>
-        </span>
+      <header>
+        <h1 className={x.h1}>جرعات اليوم</h1>
+        <p className={x.dateLine}>
+          <span>{gDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          {todays.length > 0 && <strong>أخذت {takenCount} من {todays.length}</strong>}
+        </p>
       </header>
       <ProfileBar profiles={profiles} pid={profile.id} onPick={pick} />
       {next ? (
-        <section className={x.next} aria-label="الجرعة التالية">
-          <div className={x.nextPill}><Pill shape={next.med.shape} color={next.med.color} size={64} /></div>
-          <div>
-            <small>{next.state === 'late' ? 'فات وقتها، ما زال بإمكانك تسجيلها' : next.state === 'due' ? 'حان وقتها الآن' : 'الجرعة التالية'}</small>
-            <strong>{next.med.name}</strong>
-            <span>{timeLabel(next.state === 'snoozed' && next.until !== undefined ? next.until : next.time)}، {doseText(next.med)}</span>
-          </div>
-          <button type="button" className={x.nextBtn} onClick={() => act.take(next)} disabled={next.med.stock < next.med.per}>
+        <section className={`${x.next} ${nextNow ? x.nextNow : ''}`} aria-label="الجرعة التالية">
+          <p>{next.state === 'late' ? 'فات وقتها، ما زال بإمكانك تسجيلها' : next.state === 'due' ? 'حان وقتها الآن' : next.state === 'snoozed' ? 'مؤجلة' : 'الجرعة التالية'}</p>
+          <Link to={href('med', next.med.id)} go={() => go('med', next.med.id)} className={x.nextName}>{next.med.name}</Link>
+          <p>
+            {timeLabel(next.state === 'snoozed' && next.until !== undefined ? next.until : next.time)}، {doseText(next.med)}
+            {next.med.note && `، ${next.med.note}`}
+          </p>
+          <button type="button" className={x.take} onClick={() => act.take(next)} disabled={next.med.stock < next.med.per}>
             {next.med.stock < next.med.per ? 'المخزون لا يكفي' : 'أخذتها'}
           </button>
+          <div className={x.nextMore}>
+            {nextNow && <button type="button" className={x.btn} onClick={() => act.snooze(next)}>تأجيل</button>}
+            <button type="button" className={x.btn} onClick={() => act.skip(next)}>تخطي</button>
+          </div>
         </section>
       ) : todays.length ? (
-        <section className={x.allDone}>
-          <Icon name="check" size={28} />
-          <strong>اكتملت جرعات اليوم</strong>
-        </section>
+        <p className={x.allDone}>
+          <Icon name="check" size={20} />
+          لا جرعات متبقية اليوم
+        </p>
+      ) : null}
+      {todays.length === 0 ? (
+        <Blank title="لا جرعات اليوم" hint={mine.length ? 'جدول هذا الملف لا يتضمن اليوم.' : 'أضف أول دواء ليظهر هنا.'} action={addLink} />
+      ) : rest.length > 0 ? (
+        <ul className={x.list}>{rest.map(row)}</ul>
       ) : null}
       {lowMeds.map((m) => (
         <Link key={m.id} to={href('med', m.id)} go={() => go('med', m.id)} className={x.refillNote}>
           <Icon name="alert" size={18} />
-          <span>{m.name}: يكفي {daysText(daysLeft(m))}</span>
+          <span>{m.name}: {m.stock === 0 ? 'نفد' : `ينفد ${runOut(m)}`}</span>
           <Icon name="chevL" size={16} />
         </Link>
       ))}
-      {todays.length === 0 ? (
-        <Empty icon="calendar" title="لا جرعات اليوم" hint={mine.length ? 'جدول هذا الملف لا يتضمن اليوم.' : 'أضف أول دواء ليظهر هنا.'} action={addLink} />
-      ) : (
-        <ol className={x.timeline}>
-          {[...new Set(todays.map((d) => d.time))].map((t) => (
-            <li key={t}>
-              <h2 className={x.time}>{timeLabel(t)}</h2>
-              {todays.filter((d) => d.time === t).map(row)}
-            </li>
-          ))}
-        </ol>
-      )}
     </div>
   );
 
@@ -580,12 +772,12 @@ export default function Jura() {
       </header>
       <ProfileBar profiles={profiles} pid={profile.id} onPick={pick} />
       <div className={x.weekNav}>
-        <button type="button" className={s.btn} onClick={() => setWeek(week - 1)} disabled={week <= -4} aria-label="الأسبوع السابق"><Icon name="chevR" size={18} /></button>
-        <button type="button" className={s.btn} onClick={() => setWeek(0)} disabled={week === 0}>هذا الأسبوع</button>
-        <button type="button" className={s.btn} onClick={() => setWeek(week + 1)} disabled={week >= 1} aria-label="الأسبوع التالي"><Icon name="chevL" size={18} /></button>
+        <button type="button" className={x.btn} onClick={() => setWeek(week - 1)} disabled={week <= -4} aria-label="الأسبوع السابق"><Icon name="chevR" size={18} /></button>
+        <button type="button" className={x.btn} onClick={() => setWeek(0)} disabled={week === 0}>هذا الأسبوع</button>
+        <button type="button" className={x.btn} onClick={() => setWeek(week + 1)} disabled={week >= 1} aria-label="الأسبوع التالي"><Icon name="chevL" size={18} /></button>
       </div>
       {mine.length === 0 ? (
-        <Empty icon="grid" title="العلبة فارغة" hint="أضف دواءً لتمتلئ الخانات." action={addLink} />
+        <Blank title="العلبة فارغة" hint="أضف دواءً لتمتلئ الخانات." action={addLink} />
       ) : (
         <>
           <div className={x.organizer}>
@@ -601,12 +793,12 @@ export default function Jura() {
                 <div key={iso} className={`${x.orgRow} ${iso === today ? x.orgToday : ''}`}>
                   <span className={x.orgDay}>
                     <b>{DAYS[weekday(iso)]}</b>
-                    <small className={s.num}>{Number(iso.slice(8))}</small>
+                    <small className={x.num}>{Number(iso.slice(8))}</small>
                   </span>
                   {PERIODS.map((p, pi) => {
                     const cell = doses.filter((d) => periodOf(d.time) === pi);
                     const label = `${DAYS[weekday(iso)]} ${p.label}`;
-                    if (!cell.length) return <span key={p.label} className={x.hole} role="img" aria-label={`${label}: خانة فارغة`} />;
+                    if (!cell.length) return <span key={p.label} className={x.hole} role="img" aria-label={`${label}: خانة فارغة`}>-</span>;
                     const taken = cell.every((d) => d.state === 'taken');
                     const bad = cell.some((d) => d.state === 'missed' || d.state === 'late');
                     const skipped = !bad && cell.every((d) => d.state === 'taken' || d.state === 'skipped') && !taken;
@@ -634,7 +826,6 @@ export default function Jura() {
               );
             })}
           </div>
-          <p className={x.hint}>المس أي خانة لفتح غطائها وتسجيل ما فيها.</p>
         </>
       )}
     </div>
@@ -647,35 +838,43 @@ export default function Jura() {
       <header className={x.head}>
         <div>
           <h1 className={x.h1}>أدويتي</h1>
-          <p>{arCount(mine.length, 'دواء واحد', 'دواءان', 'أدوية', 'دواءً')} في ملف {profile.name}</p>
+          <p>{mine.length ? arCount(mine.length, 'دواء واحد', 'دواءان', 'أدوية', 'دواءً') : 'لا أدوية'} في ملف {profile.name}</p>
         </div>
+        {addLink}
       </header>
       <ProfileBar profiles={profiles} pid={profile.id} onPick={pick} />
-      {addLink}
-      {mine.length > 0 && <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث باسم الدواء" aria-label="ابحث باسم الدواء" />}
+      {mine.length > 0 && <input className={x.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث باسم الدواء" aria-label="ابحث باسم الدواء" />}
       {mine.length === 0 ? (
-        <Empty icon="heart" title="لا أدوية في هذا الملف" hint="أضف دواءً مع أوقاته ومخزونه." />
+        <Blank title="لا أدوية في هذا الملف" hint="أضف دواءً مع أوقاته ومخزونه." />
       ) : found.length === 0 ? (
-        <Empty icon="search" title="لا نتائج مطابقة" action={<button type="button" className={s.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
+        <Blank title="لا نتائج مطابقة" action={<button type="button" className={x.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
       ) : (
-        <ul className={x.medList}>
+        <ul className={x.list}>
           {found.map((m) => (
             <li key={m.id}>
-              <Link to={href('med', m.id)} go={() => go('med', m.id)} className={x.medCard}>
-                <Pill shape={m.shape} color={m.color} size={48} />
-                <span className={s.grow}>
+              <Link to={href('med', m.id)} go={() => go('med', m.id)} className={x.medRow}>
+                <Pill shape={m.shape} color={m.color} size={36} />
+                <span className={x.grow}>
                   <strong>{m.name}</strong>
                   <small>{doseText(m)}، {m.times.map(timeLabel).join(' و ')}</small>
                   <small>{scheduleText(m.days)}</small>
                 </span>
-                <span className={`${x.count} ${isLow(m) ? x.countLow : ''}`}>
-                  <b className={s.num}>{daysLeft(m)}</b>
-                  <small>{isLow(m) ? `${dayWord(daysLeft(m))}، أعد الشراء` : dayWord(daysLeft(m))}</small>
+                <span className={`${x.count} ${m.stock === 0 ? x.countOut : isLow(m) ? x.countLow : ''}`}>
+                  {m.stock === 0 ? 'نفد' : `يكفي ${lasts(daysLeft(m))}`}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
+      )}
+      {mine.length > 0 && (
+        <div className={x.tools}>
+          <button type="button" className={x.btn} onClick={exportCalendar}>
+            <Icon name="calendar" size={18} />
+            أضف إلى تقويم الجوال
+          </button>
+          <button type="button" className={x.btn} onClick={copyList}>نسخ القائمة</button>
+        </div>
       )}
     </div>
   );
@@ -688,29 +887,21 @@ export default function Jura() {
     return (
       <div className={x.page}>
         {back('meds', 'أدويتي')}
-        <section className={x.hero}>
-          <Pill shape={current.shape} color={current.color} size={88} />
-          <h1 className={x.h1}>{current.name}</h1>
-          <p>ملف {owner?.name}</p>
-        </section>
-        <section className={x.panel}>
-          <h2>العد التنازلي لإعادة الشراء</h2>
-          <p className={x.bigNum}>{current.stock === 1 || current.stock === 2 ? (
-            <b>{current.stock === 1 ? 'حبة واحدة متبقية' : 'حبتان متبقيتان'}</b>
-          ) : (
-            <>
-              <b className={s.num}>{current.stock}</b> {current.stock % 100 >= 3 && current.stock % 100 <= 10 ? 'حبات' : 'حبة'} متبقية
-            </>
-          )}، تكفي {daysText(left)}</p>
-          <div className={x.meter} role="img" aria-label={`المخزون يكفي ${daysText(left)} من أصل 30`} dir="ltr">
-            {Array.from({ length: 30 }, (_, i) => (
-              <i key={i} className={i < left ? (isLow(current) ? x.segLow : x.segOn) : ''} />
-            ))}
+        <header className={x.hero}>
+          <Pill shape={current.shape} color={current.color} size={52} />
+          <div className={x.grow}>
+            <h1 className={x.h1}>{current.name}</h1>
+            <p>ملف {owner?.name}</p>
           </div>
-          <p className={x.muted}>{left > 0 ? `ينفد تقريباً ${gDate(addDays(today, left + 1))}` : 'أعد الشراء اليوم'}</p>
-          <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setOverlay({ kind: 'refill', id: current.id })}>
+        </header>
+        <section className={x.panel}>
+          <h2>المخزون</h2>
+          <p className={x.bigNum}>{stockText(current)}</p>
+          <Blister med={current} />
+          <p className={x.muted}>{current.stock === 0 ? 'يلزم صرف جديد' : `يكفي ${lasts(left)}، وينفد ${runOut(current)}`}</p>
+          <button type="button" className={`${x.btn} ${x.primary}`} onClick={() => setOverlay({ kind: 'refill', id: current.id })}>
             <Icon name="plus" size={18} />
-            أضف إلى المخزون
+            أضف للمخزون
           </button>
         </section>
         <section className={x.panel}>
@@ -733,11 +924,11 @@ export default function Jura() {
           </dl>
         </section>
         <div className={x.two}>
-          <Link to={href('add', current.id)} go={() => go('add', current.id)} className={s.btn}>
+          <Link to={href('add', current.id)} go={() => go('add', current.id)} className={x.btn}>
             <Icon name="edit" size={18} />
             تعديل
           </Link>
-          <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => setOverlay({ kind: 'delete', id: current.id })}>
+          <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => setOverlay({ kind: 'delete', id: current.id })}>
             <Icon name="trash" size={18} />
             حذف
           </button>
@@ -780,7 +971,7 @@ export default function Jura() {
             <h1 className={x.h1}>سجل الالتزام</h1>
             <p>
               {month === null ? 'لا توجد جرعات مسجلة بعد' : `التزام ${month}% خلال آخر خمسة أسابيع`}
-              {streak > 0 && `، و${daysText(streak)} متتالية بلا نقص`}
+              {streak > 0 && `، و${arCount(streak, 'يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يوماً متتالياً')} دون جرعة فائتة`}
             </p>
           </div>
         </header>
@@ -790,30 +981,30 @@ export default function Jura() {
             <span key={d} className={x.calHead} aria-hidden="true">{d === 'الاثنين' ? 'ن' : d === 'الأربعاء' ? 'ر' : d[2]}</span>
           ))}
           {cells.map((c) => {
-            const level = c.value === null ? '' : c.value === 100 ? x.full : c.value >= 50 ? x.part : x.low;
+            const mark = c.value === null ? '' : c.value === 100 ? x.full : c.value >= 50 ? x.part : x.low;
             return (
               <button
                 key={c.iso}
                 type="button"
-                className={`${x.calDay} ${level}`}
+                className={x.calDay}
                 aria-pressed={c.iso === day}
                 disabled={c.iso > today}
                 onClick={() => setDay(c.iso)}
                 aria-label={`${gDate(c.iso)}: ${c.value === null ? 'لا جرعات' : `${c.value}%`}`}
               >
                 <b>{Number(c.iso.slice(8))}</b>
-                <i aria-hidden="true">{c.value === null ? '' : c.value === 100 ? '●' : c.value >= 50 ? '◐' : '○'}</i>
+                <i className={`${x.mark} ${mark}`} aria-hidden="true" />
               </button>
             );
           })}
         </div>
         <p className={x.legend}>
-          <span>● كاملة</span>
-          <span>◐ ناقصة</span>
-          <span>○ أقل من النصف</span>
+          <span><i className={`${x.mark} ${x.full}`} />كاملة</span>
+          <span><i className={`${x.mark} ${x.part}`} />ناقصة</span>
+          <span><i className={`${x.mark} ${x.low}`} />أقل من النصف</span>
         </p>
         <h2 className={x.sub}>{day === today ? 'اليوم' : gDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-        {selected.length ? selected.map(row) : <Empty icon="calendar" title="لا جرعات في هذا اليوم" />}
+        {selected.length ? <ul className={x.list}>{selected.map(row)}</ul> : <Blank title="لا جرعات في هذا اليوم" />}
         <h2 className={x.sub}>العائلة</h2>
         <ul className={x.family}>
           {profiles.map((p) => {
@@ -828,11 +1019,14 @@ export default function Jura() {
                   </span>
                   <span>{list.length ? `${got} من ${list.length} اليوم` : 'لا جرعات اليوم'}</span>
                 </button>
+                <button type="button" className={x.editProfile} onClick={() => setOverlay({ kind: 'profile', id: p.id })} aria-label={`تعديل ملف ${p.name}`}>
+                  <Icon name="edit" size={18} />
+                </button>
               </li>
             );
           })}
         </ul>
-        <button type="button" className={s.btn} onClick={() => setOverlay({ kind: 'profile' })}>
+        <button type="button" className={x.btn} onClick={() => setOverlay({ kind: 'profile' })}>
           <Icon name="users" size={18} />
           أضف فرداً من العائلة
         </button>
@@ -844,6 +1038,8 @@ export default function Jura() {
 
   const refillMed = overlay?.kind === 'refill' ? meds.find((m) => m.id === overlay.id) : undefined;
   const deleteMed = overlay?.kind === 'delete' ? meds.find((m) => m.id === overlay.id) : undefined;
+  const editProfile = overlay?.kind === 'profile' ? profiles.find((p) => p.id === overlay.id) : undefined;
+  const dropProfile = overlay?.kind === 'drop-profile' ? profiles.find((p) => p.id === overlay.id) : undefined;
   const close = () => setOverlay(null);
 
   return (
@@ -853,26 +1049,25 @@ export default function Jura() {
       aside={
         <div className={x.aside}>
           <b>جرعة</b>
-          <p>منبّه أدوية لكل العائلة. علبة أسبوعية رقمية تعرف ما أُخذ وما بقي.</p>
-          <div className={x.asidePills}>
-            <Pill shape="capsule" color="amber" size={64} />
-            <Pill shape="round" color="blue" size={52} />
-            <Pill shape="oval" color="coral" size={58} />
-          </div>
+          <p>تذكير بمواعيد الأدوية ومخزونها لأفراد العائلة</p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          current={page === 'med' || page === 'add' ? 'meds' : page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'today', label: 'اليوم', icon: 'clock', count: todays.filter((d) => d.state === 'due' || d.state === 'late').length },
-            { id: 'box', label: 'العلبة', icon: 'grid' },
-            { id: 'meds', label: 'أدويتي', icon: 'heart', count: lowMeds.length },
-            { id: 'log', label: 'السجل', icon: 'calendar' },
-          ]}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {TABS.map((tab) => {
+            const active = tab.id === (page === 'med' || page === 'add' ? 'meds' : page);
+            const count = tab.id === 'today' ? todays.filter((d) => d.state === 'due' || d.state === 'late').length : tab.id === 'meds' ? lowMeds.length : 0;
+            return (
+              <Link key={tab.id} to={href(tab.id)} go={() => go(tab.id)} current={active} className={x.tab}>
+                <Icon name={tab.icon} size={22} />
+                <span>
+                  {tab.label}
+                  {count > 0 && <b className={x.tabCount}>{count}</b>}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
       }
       overlay={
         <>
@@ -880,7 +1075,7 @@ export default function Jura() {
             <Sheet title={`تأجيل ${overlay.dose.med.name}`} onClose={close}>
               <div className={x.sheetList}>
                 {[10, 30, 60].map((m) => (
-                  <button key={m} type="button" className={`${s.btn} ${x.big}`} onClick={() => snoozeBy(overlay.dose, m)}>بعد {m} دقيقة</button>
+                  <button key={m} type="button" className={`${x.btn} ${x.big}`} onClick={() => snoozeBy(overlay.dose, m)}>بعد {arCount(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}</button>
                 ))}
               </div>
             </Sheet>
@@ -889,48 +1084,73 @@ export default function Jura() {
             <Sheet title={`${DAYS[weekday(overlay.iso)]}، ${PERIODS[overlay.period].label}`} onClose={close}>
               <div className={x.sheetList}>
                 {overlay.iso > today && <p className={x.muted}>لا يمكن تسجيل جرعة قبل يومها.</p>}
-                {dosesOn(mine, logs, overlay.iso, now)
-                  .filter((d) => periodOf(d.time) === overlay.period)
-                  .map((d) => (
-                    <div key={d.key}>
-                      <p className={x.muted}>{timeLabel(d.time)}</p>
-                      {row(d)}
-                    </div>
-                  ))}
+                <ul className={x.list}>
+                  {dosesOn(mine, logs, overlay.iso, now)
+                    .filter((d) => periodOf(d.time) === overlay.period)
+                    .map(row)}
+                </ul>
               </div>
             </Sheet>
           )}
           {refillMed && (
             <Sheet title={`مخزون ${refillMed.name}`} onClose={close}>
               <RefillForm
+                unit={refillMed.unit}
                 onAdd={(n) => {
                   adjust(refillMed.id, n);
                   close();
-                  show(`أضيف إلى المخزون: ${unitCount(n, 'حبة')}`);
+                  show(`أضيف إلى المخزون: ${unitCount(n, refillMed.unit)}`);
                 }}
               />
             </Sheet>
           )}
           {overlay?.kind === 'profile' && (
-            <Sheet title="فرد جديد" onClose={close}>
+            <Sheet title={editProfile ? 'تعديل الملف' : 'فرد جديد'} onClose={close}>
               <ProfileForm
+                initial={editProfile}
                 onAdd={(name, relation) => {
+                  if (editProfile) {
+                    setProfiles((all) => all.map((p) => (p.id === editProfile.id ? { ...p, name, relation } : p)));
+                    close();
+                    show('حُفظت التعديلات');
+                    return;
+                  }
                   const id = uid();
                   setProfiles((all) => [...all, { id, name, relation }]);
                   pick(id);
                   show(`أُنشئ ملف ${name}`);
                 }}
               />
+              {editProfile && profiles.length > 1 && (
+                <button type="button" className={`${x.btn} ${x.danger} ${x.big}`} onClick={() => setOverlay({ kind: 'drop-profile', id: editProfile.id })}>
+                  حذف الملف
+                </button>
+              )}
+            </Sheet>
+          )}
+          {dropProfile && (
+            <Sheet title={`حذف ملف ${dropProfile.name}؟`} onClose={close}>
+              <div className={x.sheetList}>
+                <p>تُحذف أدوية هذا الملف وسجله.</p>
+                <button type="button" className={x.btn} onClick={close}>إبقاؤه</button>
+                <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => removeProfile(dropProfile)}>حذف الملف</button>
+              </div>
             </Sheet>
           )}
           {deleteMed && (
-            <Dialog title={`حذف ${deleteMed.name}؟`} onClose={close}>
-              <p>سيختفي الدواء من الجدول والعلبة والسجل.</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => remove(deleteMed.id)}>حذف الدواء</button>
-                <button type="button" className={s.btn} onClick={close}>إبقاؤه</button>
+            <Sheet title={`حذف ${deleteMed.name}؟`} onClose={close}>
+              <div className={x.sheetList}>
+                <p>يُحذف الدواء من الجدول والعلبة والسجل.</p>
+                <button type="button" className={x.btn} onClick={close}>إبقاؤه</button>
+                <button type="button" className={`${x.btn} ${x.danger}`} onClick={() => remove(deleteMed)}>حذف الدواء</button>
               </div>
-            </Dialog>
+            </Sheet>
+          )}
+          {removed && (
+            <div className={x.undoBar} role="status">
+              <span>{removed.label}</span>
+              <button type="button" onClick={restore}>تراجع</button>
+            </div>
           )}
           <Toast toast={toast} />
         </>
@@ -941,7 +1161,7 @@ export default function Jura() {
   );
 }
 
-function RefillForm({ onAdd }: { onAdd: (n: number) => void }) {
+function RefillForm({ unit, onAdd }: { unit: string; onAdd: (n: number) => void }) {
   const [value, setValue] = useState('30');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
@@ -957,21 +1177,21 @@ function RefillForm({ onAdd }: { onAdd: (n: number) => void }) {
         if (!bad) run(() => onAdd(n), 500);
       }}
     >
-      <label className={s.field}>
-        <span>عدد الحبات الجديدة</span>
-        <input className={s.input} type="text" inputMode="numeric" maxLength={3} value={value} onChange={(e) => setValue(latinDigits(e.target.value))} aria-invalid={tried && bad} />
+      <label className={x.field}>
+        <span>عدد {PLURAL[unit] ?? 'الحبات'} المصروفة</span>
+        <input className={x.input} type="text" inputMode="numeric" maxLength={3} value={value} onChange={(e) => setValue(latinDigits(e.target.value))} aria-invalid={tried && bad} />
         {tried && bad && (
           <small className={x.error} role="alert">أدخل عدداً من 1 إلى 500</small>
         )}
       </label>
-      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الإضافة' : 'أضف إلى المخزون'}</button>
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الإضافة' : 'أضف للمخزون'}</button>
     </form>
   );
 }
 
-function ProfileForm({ onAdd }: { onAdd: (name: string, relation: string) => void }) {
-  const [name, setName] = useState('');
-  const [relation, setRelation] = useState('والدي');
+function ProfileForm({ initial, onAdd }: { initial?: Profile; onAdd: (name: string, relation: string) => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [relation, setRelation] = useState(initial?.relation ?? 'والدي');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const bad = name.trim().length < 2;
@@ -985,22 +1205,22 @@ function ProfileForm({ onAdd }: { onAdd: (name: string, relation: string) => voi
         if (!bad) run(() => onAdd(name.trim(), relation), 500);
       }}
     >
-      <label className={s.field}>
+      <label className={x.field}>
         <span>الاسم</span>
-        <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={20} aria-invalid={tried && bad} />
+        <input className={x.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} aria-invalid={tried && bad} />
         {tried && bad && (
           <small className={x.error} role="alert">اكتب اسماً من حرفين على الأقل</small>
         )}
       </label>
-      <label className={s.field}>
+      {relation !== 'أنا' && <label className={x.field}>
         <span>صلة القرابة</span>
-        <select className={s.input} value={relation} onChange={(e) => setRelation(e.target.value)}>
+        <select className={x.input} value={relation} onChange={(e) => setRelation(e.target.value)}>
           {['والدي', 'والدتي', 'زوجتي', 'زوجي', 'ابني', 'ابنتي'].map((r) => (
             <option key={r}>{r}</option>
           ))}
         </select>
-      </label>
-      <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الإنشاء' : 'أنشئ الملف'}</button>
+      </label>}
+      <button type="submit" className={`${x.btn} ${x.primary} ${x.big}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : initial ? 'حفظ' : 'أنشئ الملف'}</button>
     </form>
   );
 }

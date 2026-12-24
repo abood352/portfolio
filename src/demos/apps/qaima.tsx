@@ -1,12 +1,12 @@
-import '@fontsource/readex-pro/400.css';
-import '@fontsource/readex-pro/500.css';
-import '@fontsource/readex-pro/700.css';
-import '@fontsource/el-messiri/700.css';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/noto-naskh-arabic/700.css';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { arCount, gDate, sar, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { addDays, fmt, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast } from '../ui';
+import { Icon } from '../icons';
+import { addDays, daysBetween, fmt, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 import x from './qaima.module.css';
 
 const pages = ['menu', 'design', 'tables', 'stats'] as const;
@@ -22,6 +22,7 @@ interface Item {
   name: string;
   desc: string;
   price: number;
+  kcal?: number;
   soldOut: boolean;
 }
 interface Menu {
@@ -40,7 +41,11 @@ interface Table {
   n: number;
   zone: string;
 }
-type Views = Record<string, number[]>;
+/** data[id] holds 7 daily counts; the last one belongs to `date` */
+interface Views {
+  date: string;
+  data: Record<string, number[]>;
+}
 
 const seedMenu: Menu = {
   cats: [
@@ -50,39 +55,105 @@ const seedMenu: Menu = {
     { id: 'sweet', name: 'الحلويات' },
   ],
   items: [
-    { id: 'qahwa', cat: 'hot', name: 'قهوة سعودية', desc: 'دلة صغيرة مع تمر سكري', price: 24, soldOut: false },
-    { id: 'karak', cat: 'hot', name: 'كرك بالزعفران', desc: 'شاي بالحليب والهيل وخيوط الزعفران', price: 12, soldOut: false },
-    { id: 'flat', cat: 'hot', name: 'فلات وايت', desc: 'جرعتان من الإسبريسو مع حليب ناعم', price: 18, soldOut: false },
-    { id: 'mint', cat: 'cold', name: 'ليمون بالنعناع', desc: 'ليمون طازج ونعناع من الحديقة', price: 19, soldOut: false },
-    { id: 'icedk', cat: 'cold', name: 'كرك مثلج', desc: 'على الثلج مع رغوة الحليب', price: 17, soldOut: true },
-    { id: 'rumman', cat: 'cold', name: 'عصير رمان', desc: 'معصور عند الطلب', price: 22, soldOut: false },
-    { id: 'shak', cat: 'break', name: 'شكشوكة البيت', desc: 'بيض وطماطم وفلفل مع خبز تنور', price: 34, soldOut: false },
-    { id: 'ful', cat: 'break', name: 'فول بالطحينة', desc: 'مع زيت الزيتون والكمون', price: 22, soldOut: false },
-    { id: 'masoob', cat: 'break', name: 'معصوب بالقشطة', desc: 'موز وخبز وعسل وقشطة', price: 29, soldOut: false },
-    { id: 'luq', cat: 'sweet', name: 'لقيمات بالدبس', desc: 'عشر حبات مقرمشة مع السمسم', price: 21, soldOut: false },
-    { id: 'kunafa', cat: 'sweet', name: 'كنافة بالقشطة', desc: 'تقدم ساخنة مع القطر', price: 32, soldOut: false },
+    { id: 'qahwa', cat: 'hot', name: 'قهوة سعودية', desc: 'دلة وسط (6 فناجيل) مع تمر خلاص', price: 28.75, soldOut: false },
+    { id: 'karak', cat: 'hot', name: 'كرك بالزعفران', desc: 'شاي بالحليب والهيل والزعفران', price: 12.5, kcal: 180, soldOut: false },
+    { id: 'flat', cat: 'hot', name: 'فلات وايت', desc: '', price: 17, kcal: 120, soldOut: false },
+    { id: 'mint', cat: 'cold', name: 'ليمون بالنعناع', desc: 'كوب 350 مل', price: 19, kcal: 110, soldOut: false },
+    { id: 'icedk', cat: 'cold', name: 'كرك مثلج', desc: '', price: 17, kcal: 210, soldOut: true },
+    { id: 'rumman', cat: 'cold', name: 'عصير رمان', desc: 'كوب 350 مل', price: 23, kcal: 160, soldOut: false },
+    { id: 'shak', cat: 'break', name: 'شكشوكة بالجبن البلدي مع خبز تنور وزيتون', desc: 'بيض وطماطم وفلفل', price: 34, kcal: 520, soldOut: false },
+    { id: 'ful', cat: 'break', name: 'فول بالطحينة', desc: 'مع زيت الزيتون والكمون', price: 22, kcal: 380, soldOut: false },
+    { id: 'masoob', cat: 'break', name: 'معصوب بالقشطة', desc: 'موز وخبز وعسل وقشطة', price: 29, kcal: 690, soldOut: true },
+    { id: 'luq', cat: 'sweet', name: 'لقيمات', desc: '12 حبة، دبس وسمسم', price: 19.5, kcal: 640, soldOut: false },
+    { id: 'kunafa', cat: 'sweet', name: 'كنافة بالقشطة', desc: 'صحن لشخصين مع القطر', price: 32, soldOut: false },
+    { id: 'datecake', cat: 'sweet', name: 'كيكة التمر', desc: 'قطعة مع صوص التوفي', price: 24, kcal: 430, soldOut: false },
   ],
 };
-const seedBrand: Brand = { name: 'بيت النخلة', welcome: 'حياكم الله، اختاروا ما يطيب لكم', theme: 'garden', layout: 'list', showPrices: true };
-const zones = ['الحديقة', 'الصالة', 'قسم العائلات'];
-const seedTables: Table[] = Array.from({ length: 9 }, (_, i) => ({ n: i + 1, zone: zones[Math.floor(i / 3)] }));
-const seedViews = (): Views =>
-  Object.fromEntries(
-    seedMenu.items.map((it, i) => [it.id, Array.from({ length: 7 }, (_, d) => 6 + ((i * 17 + d * 11 + i * d * 3) % 38) + (i === 1 || i === 9 ? 20 : 0))]),
+const seedBrand: Brand = { name: 'مقهى درب الوشم', welcome: 'الفطور يومياً من 6:30 إلى 11:30', theme: 'garden', layout: 'list', showPrices: true };
+const zones = ['الصالة', 'العائلات', 'الحوش'];
+const seedTables: Table[] = [1, 2, 3, 5, 6, 7, 8, 11, 12, 14].map((n) => ({ n, zone: zones[n <= 3 ? 0 : n <= 8 ? 1 : 2] }));
+// typical weekday views per item; a new item has none yet
+const baseViews: Record<string, number> = { qahwa: 31, karak: 47, flat: 26, mint: 1, icedk: 8, rumman: 12, shak: 38, ful: 17, masoob: 22, luq: 29, kunafa: 13 };
+const seedViews = (): Views => {
+  const date = todayIso();
+  const data = Object.fromEntries(
+    Object.entries(baseViews).map(([id, base], i) => [
+      id,
+      Array.from({ length: 7 }, (_, d) => {
+        const day = new Date(addDays(date, d - 6)).getUTCDay();
+        const peak = day === 4 ? 1.5 : day === 5 ? 1.8 : 1;
+        const jitter = ((i * 7 + d * 5 + i * d) % 9) - 4;
+        return base === 1 ? Number(d === 2 || d === 5) : Math.max(1, Math.round(base * peak) + jitter);
+      }),
+    ]),
   );
+  return { date, data };
+};
+/** Shift stored days so the last column is always today */
+function rollViews(v: Views): Views {
+  const today = todayIso();
+  const gap = Math.min(7, daysBetween(v.date, today));
+  if (gap <= 0) return v;
+  return { date: today, data: Object.fromEntries(Object.entries(v.data).map(([id, days]) => [id, [...days.slice(gap), ...Array<number>(gap).fill(0)]])) };
+}
 
-const themes: { id: ThemeId; name: string; note: string }[] = [
-  { id: 'garden', name: 'الحديقة', note: 'أخضر غامق على ورق فاتح' },
-  { id: 'saffron', name: 'الزعفران', note: 'رأس أصفر دافئ وحبر أخضر' },
-  { id: 'night', name: 'السمر', note: 'خلفية داكنة للإضاءة الخافتة' },
-  { id: 'paper', name: 'الورقي', note: 'أبيض هادئ بحد رفيع' },
+const price = (n: number) => sar(n, Number.isInteger(n) ? 0 : 2);
+const toLatin = (v: string) => v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf));
+const toNum = (v: string) => {
+  const clean = toLatin(v.trim()).replace(/[,٫]/g, '.');
+  return clean ? Number(clean) : NaN;
+};
+const fold = (v: string) => v.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
+
+/** One line per entry: a line that ends with a price is an item, otherwise it names a category */
+function parseList(text: string): { menu: Menu; skipped: string[] } {
+  const menu: Menu = { cats: [], items: [] };
+  const skipped: string[] = [];
+  let current = '';
+  const useCat = (name: string) => {
+    let found = menu.cats.find((c) => c.name === name);
+    if (!found) {
+      found = { id: uid(), name };
+      menu.cats.push(found);
+    }
+    current = found.id;
+  };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = toLatin(line).match(/^(.*?)(?:\s*[-–:]\s*|\s+)(\d+(?:[.,٫]\d+)?)\s*(?:ر\.?\s?س\.?|ريال)?$/);
+    if (m) {
+      const name = m[1].trim();
+      const value = toNum(m[2]);
+      if (name.length < 2 || name.length > 60 || !(value > 0 && value <= 999)) skipped.push(line);
+      else {
+        if (!current) useCat('الأصناف');
+        menu.items.push({ id: uid(), cat: current, name, desc: '', price: value, soldOut: false });
+      }
+    } else if (/^\d+([.,٫]\d+)?$/.test(toLatin(line)) || line.length < 2 || line.length > 30) skipped.push(line);
+    else useCat(line);
+  }
+  return { menu, skipped };
+}
+
+/** Put a deleted record back where it was, unless it already exists */
+function insertAt<T>(list: T[], item: T, at: number, same: (a: T) => boolean): T[] {
+  return list.some(same) ? list : [...list.slice(0, at), item, ...list.slice(at)];
+}
+const merge = <T,>(now: T[], old: T[], key: (a: T) => string | number) => [...old.filter((o) => !now.some((n) => key(n) === key(o))), ...now];
+
+const themes: { id: ThemeId; name: string }[] = [
+  { id: 'garden', name: 'أخضر' },
+  { id: 'saffron', name: 'أصفر' },
+  { id: 'night', name: 'ليلي' },
+  { id: 'paper', name: 'أبيض' },
 ];
 
-const navItems: { id: Page; label: string; icon: IconName }[] = [
-  { id: 'menu', label: 'المنيو', icon: 'book' },
-  { id: 'design', label: 'المظهر', icon: 'sliders' },
-  { id: 'tables', label: 'رموز الطاولات', icon: 'grid' },
-  { id: 'stats', label: 'المشاهدات', icon: 'chart' },
+const navItems: { id: Page; label: string }[] = [
+  { id: 'menu', label: 'المنيو' },
+  { id: 'design', label: 'الشكل' },
+  { id: 'tables', label: 'الطاولات' },
+  { id: 'stats', label: 'المشاهدات' },
 ];
 
 const total = (v: number[] | undefined) => (v ? v.reduce((a, b) => a + b, 0) : 0);
@@ -104,44 +175,8 @@ function moveItem(menu: Menu, id: string, overId: string): Menu {
   return { ...menu, items: move(menu.items, from, to) };
 }
 
-/* ───────── رمز زخرفي (لا يُمسح) ───────── */
-const CODE = 25;
-function codeCells(seed: number) {
-  const cells: [number, number][] = [];
-  const finder = (r: number, c: number) => (r < 8 && c < 8) || (r < 8 && c > CODE - 9) || (r > CODE - 9 && c < 8);
-  let h = seed * 9301 + 49297;
-  for (let r = 0; r < CODE; r++) {
-    for (let c = 0; c < CODE; c++) {
-      h = (h * 9301 + 49297) % 233280;
-      if (!finder(r, c) && h / 233280 > 0.52) cells.push([r, c]);
-    }
-  }
-  return cells;
-}
-
-function TableCode({ n }: { n: number }) {
-  return (
-    <svg className={x.code} viewBox={`-1 -1 ${CODE + 2} ${CODE + 2}`} role="img" aria-label={`رمز توضيحي للطاولة ${n}، لا يمكن مسحه`}>
-      <rect x="-1" y="-1" width={CODE + 2} height={CODE + 2} rx="1.5" fill="#fff" />
-      {codeCells(n).map(([r, c]) => (
-        <rect key={`${r}-${c}`} x={c} y={r} width="0.92" height="0.92" rx="0.3" fill="#10240f" />
-      ))}
-      {[
-        [0, 0],
-        [CODE - 7, 0],
-        [0, CODE - 7],
-      ].map(([cx, cy]) => (
-        <g key={`${cx}-${cy}`} fill="none">
-          <rect x={cx + 0.5} y={cy + 0.5} width="6" height="6" rx="1.6" stroke="#1b5e20" />
-          <rect x={cx + 2} y={cy + 2} width="3" height="3" rx="0.8" fill="#1b5e20" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 /* ───────── معاينة هاتف الزبون ───────── */
-function Phone({ menu, brand, table, onView }: { menu: Menu; brand: Brand; table: number | null; onView: (id: string) => void }) {
+function Phone({ menu, brand, table, onView, onClearTable }: { menu: Menu; brand: Brand; table: number | null; onView: (id: string) => void; onClearTable: () => void }) {
   const [cat, setCat] = useState('');
   const [open, setOpen] = useState('');
   const active = menu.cats.some((c) => c.id === cat) ? cat : (menu.cats[0]?.id ?? '');
@@ -151,9 +186,16 @@ function Phone({ menu, brand, table, onView }: { menu: Menu; brand: Brand; table
     <section className={x.device} aria-label="معاينة منيو الزبون">
       <div className={x.screen} data-look={brand.theme}>
         <header className={x.mHead}>
-          <h2>{brand.name}</h2>
+          <h2>{brand.name || 'اسم المكان'}</h2>
           <p>{brand.welcome}</p>
-          {table !== null && <span>طاولة {table}</span>}
+          {table !== null && (
+            <span className={x.mTable}>
+              طاولة {table}
+              <button type="button" aria-label="أزل رقم الطاولة" onClick={onClearTable}>
+                ×
+              </button>
+            </span>
+          )}
         </header>
         <div className={x.mCats} role="group" aria-label="أقسام المنيو">
           {menu.cats.map((c) => (
@@ -172,21 +214,34 @@ function Phone({ menu, brand, table, onView }: { menu: Menu; brand: Brand; table
                   onView(i.id);
                 }}
               >
-                <span className={x.mName}>{i.name}</span>
-                <span className={x.mDesc}>{i.desc}</span>
-                {i.soldOut ? <span className={x.mOut}>نفدت الكمية</span> : brand.showPrices && <span className={x.mPrice}>{sar(i.price)}</span>}
+                <span className={x.mLine}>
+                  <span className={x.mName}>{i.name}</span>
+                  {i.soldOut ? (
+                    <span className={x.mOut}>نفد</span>
+                  ) : (
+                    brand.showPrices && (
+                      <>
+                        <span className={x.leader} aria-hidden="true" />
+                        <span className={x.mPrice}>{price(i.price)}</span>
+                      </>
+                    )
+                  )}
+                </span>
+                {i.desc && <span className={x.mDesc}>{i.desc}</span>}
+                {i.kcal !== undefined && <span className={x.mKcal}>{i.kcal} سعرة</span>}
               </button>
             </li>
           ))}
         </ul>
         {list.length === 0 && <p className={x.mEmpty}>لا توجد أصناف في هذا القسم بعد.</p>}
-        <p className={x.mVat}>الأسعار تشمل ضريبة القيمة المضافة 15%</p>
+        {brand.showPrices && <p className={x.mVat}>الأسعار تشمل ضريبة القيمة المضافة 15%</p>}
       </div>
       {item && (
         <div className={x.peek} data-look={brand.theme} role="group" aria-label={`تفاصيل ${item.name}`}>
           <h3>{item.name}</h3>
-          <p>{item.desc}</p>
-          <strong>{item.soldOut ? 'نفدت الكمية اليوم' : brand.showPrices ? sar(item.price) : 'السعر عند النادل'}</strong>
+          {item.desc && <p>{item.desc}</p>}
+          {item.kcal !== undefined && <p>{item.kcal} سعرة</p>}
+          <strong>{item.soldOut ? 'نفدت الكمية اليوم' : brand.showPrices ? price(item.price) : 'السعر عند النادل'}</strong>
           <button type="button" onClick={() => setOpen('')}>
             إغلاق
           </button>
@@ -210,10 +265,7 @@ function Split({ children, phone, preview }: { children: ReactNode; phone: React
         </button>
       </div>
       <div className={x.editCol}>{children}</div>
-      <div className={x.phoneCol}>
-        {phone}
-        <p className={x.phoneNote}>هكذا يراها الزبون. اضغط على صنف لتسجيل مشاهدة.</p>
-      </div>
+      <div className={x.phoneCol}>{phone}</div>
     </div>
   );
 }
@@ -222,53 +274,59 @@ function Split({ children, phone, preview }: { children: ReactNode; phone: React
 function ItemDialog({ item, cats, cat, onSave, onClose }: { item: Item | null; cats: Category[]; cat: string; onSave: (i: Item) => void; onClose: () => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [desc, setDesc] = useState(item?.desc ?? '');
-  const [price, setPrice] = useState(item ? String(item.price) : '');
+  const [cost, setCost] = useState(item ? String(item.price) : '');
+  const [kcal, setKcal] = useState(item?.kcal !== undefined ? String(item.kcal) : '');
   const [catId, setCatId] = useState(item?.cat ?? cat);
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
-  const value = Number(price);
+  const value = toNum(cost);
+  const cal = toNum(kcal);
+  const kcalErr = kcal.trim() && !(Number.isInteger(cal) && cal >= 0 && cal <= 3000) ? 'أدخل السعرات بالأرقام بين 0 و3000.' : '';
   const nameErr = name.trim().length < 2 ? 'اكتب اسم الصنف بحرفين على الأقل.' : '';
-  const priceErr = !price.trim() || !Number.isFinite(value) || value <= 0 || value > 999 ? 'أدخل سعراً بالأرقام بين 1 و999.' : '';
+  const priceErr = !Number.isFinite(value) || value <= 0 || value > 999 ? 'أدخل سعراً بالأرقام بين 1 و999.' : '';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (nameErr || priceErr) return;
-    run(() => onSave({ id: item?.id ?? uid(), cat: catId, name: name.trim(), desc: desc.trim(), price: value, soldOut: item?.soldOut ?? false }), 450);
+    if (nameErr || priceErr || kcalErr) return;
+    run(() => onSave({ id: item?.id ?? uid(), cat: catId, name: name.trim(), desc: desc.trim(), price: value, kcal: kcal.trim() ? cal : undefined, soldOut: item?.soldOut ?? false }), 450);
   };
   return (
     <Dialog title={item ? 'تعديل الصنف' : 'صنف جديد'} onClose={onClose}>
-      <form className={s.stack} onSubmit={submit} noValidate>
-        <label className={s.field}>
+      <form className={x.stack} onSubmit={submit} noValidate>
+        <label className={x.field}>
           <span>اسم الصنف</span>
-          <input className={s.input} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameErr} />
+          <input className={x.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameErr} />
           {tried && nameErr && <em className={x.err}>{nameErr}</em>}
         </label>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>وصف قصير (اختياري)</span>
-          <input className={s.input} value={desc} maxLength={80} onChange={(e) => setDesc(e.target.value)} />
+          <input className={x.input} value={desc} maxLength={80} onChange={(e) => setDesc(e.target.value)} />
         </label>
-        <div className={x.two}>
-          <label className={s.field}>
-            <span>السعر بالريال</span>
-            <input className={s.input} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={tried && !!priceErr} />
-            {tried && priceErr && <em className={x.err}>{priceErr}</em>}
-          </label>
-          <label className={s.field}>
-            <span>القسم</span>
-            <select className={s.input} value={catId} onChange={(e) => setCatId(e.target.value)}>
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className={s.row}>
-          <button type="submit" className={s.btnPrimary} disabled={pending}>
-            {pending ? 'جارٍ الحفظ…' : 'حفظ الصنف'}
+        <label className={x.field}>
+          <span>السعر بالريال</span>
+          <input className={x.input} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} aria-invalid={tried && !!priceErr} />
+          {tried && priceErr && <em className={x.err}>{priceErr}</em>}
+        </label>
+        <label className={x.field}>
+          <span>القسم</span>
+          <select className={x.input} value={catId} onChange={(e) => setCatId(e.target.value)}>
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={x.field}>
+          <span>السعرات (اختياري)</span>
+          <input className={x.input} inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value)} aria-invalid={tried && !!kcalErr} />
+          {tried && kcalErr && <em className={x.err}>{kcalErr}</em>}
+        </label>
+        <div className={x.row}>
+          <button type="submit" className={x.btnPrimary} disabled={pending}>
+            {pending ? 'جارٍ الحفظ…' : 'احفظ'}
           </button>
-          <button type="button" className={s.btn} onClick={onClose}>
+          <button type="button" className={x.btn} onClick={onClose}>
             إلغاء
           </button>
         </div>
@@ -285,7 +343,7 @@ function CatDialog({ cat, taken, onSave, onClose }: { cat: Category | null; take
   return (
     <Dialog title={cat ? 'تسمية القسم' : 'قسم جديد'} onClose={onClose}>
       <form
-        className={s.stack}
+        className={x.stack}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -293,16 +351,16 @@ function CatDialog({ cat, taken, onSave, onClose }: { cat: Category | null; take
           if (!err) onSave(clean);
         }}
       >
-        <label className={s.field}>
+        <label className={x.field}>
           <span>اسم القسم</span>
-          <input className={s.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!err} />
+          <input className={x.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!err} />
           {tried && err && <em className={x.err}>{err}</em>}
         </label>
-        <div className={s.row}>
-          <button type="submit" className={s.btnPrimary}>
-            حفظ القسم
+        <div className={x.row}>
+          <button type="submit" className={x.btnPrimary}>
+            احفظ
           </button>
-          <button type="button" className={s.btn} onClick={onClose}>
+          <button type="button" className={x.btn} onClick={onClose}>
             إلغاء
           </button>
         </div>
@@ -331,16 +389,20 @@ interface EditorProps {
   catId: string;
   href: (p: Page, param?: string) => string;
   go: (p: Page, param?: string) => void;
-  notify: (text: string) => void;
-  onDeleted: (snapshot: Menu, label: string) => void;
+  notify: (text: string, tone?: 'ok' | 'err') => void;
+  onDeleted: (label: string, restore: () => void) => void;
+  brand: Brand;
 }
 
-function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorProps) {
+function Editor({ menu, setMenu, catId, href, go, notify, onDeleted, brand }: EditorProps) {
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [catForm, setCatForm] = useState<'new' | 'rename' | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [q, setQ] = useState('');
   const [drag, setDrag] = useState('');
+  const [paste, setPaste] = useState('');
+  const [pasteTried, setPasteTried] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const setter = useRef(setMenu);
   setter.current = setMenu;
 
@@ -365,7 +427,7 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
   const catIndex = menu.cats.findIndex((c) => c.id === catId);
   const all = menu.items.filter((i) => i.cat === catId);
   const term = q.trim();
-  const found = term ? menu.items.filter((i) => `${i.name} ${i.desc}`.includes(term)) : all;
+  const found = term ? menu.items.filter((i) => fold(`${i.name} ${i.desc}`).includes(fold(term))) : all;
   const soldOut = menu.items.filter((i) => i.soldOut).length;
 
   const save = (item: Item) => {
@@ -375,40 +437,91 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
       return { ...m, items: [...m.items.filter((i) => i.id !== item.id), item] };
     });
     setEditing(null);
-    notify(`حُفظ الصنف «${item.name}» وظهر في المعاينة`);
+    notify(`حُفظ «${item.name}»`);
     if (item.cat !== catId) go('menu', item.cat);
+  };
+
+  const copyForChat = async () => {
+    const blocks = menu.cats.flatMap((c) => {
+      const lines = menu.items.filter((i) => i.cat === c.id && !i.soldOut).map((i) => (brand.showPrices ? `${i.name}: ${price(i.price)}` : i.name));
+      return lines.length ? [[`*${c.name}*`, ...lines].join('\n')] : [];
+    });
+    try {
+      await navigator.clipboard.writeText([brand.name, ...blocks].filter(Boolean).join('\n\n'));
+      notify('نُسخ المنيو');
+    } catch {
+      notify('تعذر النسخ. اسمح للمتصفح بالوصول إلى الحافظة.', 'err');
+    }
+  };
+
+  const importList = () => {
+    setPasteTried(true);
+    const result = parseList(paste);
+    setSkipped(result.skipped);
+    if (!result.menu.cats.length) return;
+    setMenu(() => result.menu);
+    setPaste('');
+    setPasteTried(false);
+    go('menu', result.menu.cats[0].id);
+    const added = result.menu.items.length;
+    notify(added ? `أضيف ${arCount(added, 'صنف واحد', 'صنفان', 'أصناف', 'صنفاً')}` : 'أضيفت الأقسام');
   };
 
   return (
     <>
       <div className={x.head}>
-        <div>
-          <h1>محرر المنيو</h1>
-          <p>
+        <div className={x.titleLine}>
+          <h1>الأصناف</h1>
+          {menu.items.length > 0 && <p>
             {arCount(menu.items.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفاً')} في {arCount(menu.cats.length, 'قسم واحد', 'قسمين', 'أقسام', 'قسماً')}
-            {soldOut > 0 && `، منها ${fmt(soldOut)} غير متوفر الآن`}
-          </p>
+            {soldOut > 0 && `، نفد منها ${fmt(soldOut)}`}
+          </p>}
         </div>
-        <button type="button" className={s.btn} onClick={() => setCatForm('new')}>
-          <Icon name="plus" size={16} /> قسم جديد
-        </button>
+        <div className={x.headActions}>
+          <button type="button" className={x.btn} disabled={menu.items.length === 0} onClick={() => window.print()}>
+            طباعة المنيو
+          </button>
+          <button type="button" className={x.btn} disabled={menu.items.length === 0} onClick={copyForChat}>
+            نسخ للواتساب
+          </button>
+          <button type="button" className={x.btn} onClick={() => setCatForm('new')}>
+            <Icon name="plus" size={16} /> قسم جديد
+          </button>
+        </div>
       </div>
+
+      {skipped.length > 0 && (
+        <div className={x.undo} role="status">
+          <span>أسطر لم تُضف: {skipped.join('، ')}</span>
+          <button type="button" className={x.btn} onClick={() => setSkipped([])}>
+            إغلاق
+          </button>
+        </div>
+      )}
 
       {menu.cats.length === 0 ? (
         <div className={x.blank}>
           <strong>المنيو فارغ</strong>
-          <p>ابدأ بقسم مثل «المشروبات» ثم أضف الأصناف إليه.</p>
-          <button type="button" className={s.btnPrimary} onClick={() => setCatForm('new')}>
+          <p>اكتب كل قسم في سطر، وتحته أصنافه بأسعارها.</p>
+          <label className={`${x.field} ${x.paste}`}>
+            <span>الصق الأصناف</span>
+            <textarea className={x.input} rows={7} value={paste} placeholder={'القهوة\nلاتيه 18\nكابتشينو - 17.5'} onChange={(e) => setPaste(e.target.value)} />
+            {pasteTried && <em className={x.err}>لم نجد سطراً صالحاً. مثال: لاتيه 18</em>}
+          </label>
+          <button type="button" className={x.btnPrimary} disabled={!paste.trim()} onClick={importList}>
+            أضف الأصناف
+          </button>
+          <button type="button" className={x.btn} onClick={() => setCatForm('new')}>
             أضف أول قسم
           </button>
         </div>
       ) : (
-        <>
+        <div>
           <nav className={x.cats} aria-label="أقسام المحرر">
             {menu.cats.map((c) => (
               <Link key={c.id} to={href('menu', c.id)} go={() => (setQ(''), go('menu', c.id))} current={c.id === catId}>
                 {c.name}
-                <b>{menu.items.filter((i) => i.cat === c.id).length}</b>
+                <span>({menu.items.filter((i) => i.cat === c.id).length})</span>
               </Link>
             ))}
           </nav>
@@ -417,13 +530,13 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
             <div className={x.blank}>
               <strong>هذا القسم غير موجود</strong>
               <p>ربما حُذف. اختر قسماً من الشريط أعلاه.</p>
-              <button type="button" className={s.btn} onClick={() => go('menu', menu.cats[0].id)}>
-                العودة إلى أول قسم
+              <button type="button" className={x.btn} onClick={() => go('menu', menu.cats[0].id)}>
+                ارجع إلى أول قسم
               </button>
             </div>
           ) : (
             <section className={x.panel} aria-label={`أصناف ${cat.name}`}>
-              <div className={x.tools}>
+              <div className={x.panelHead}>
                 <h2>{term ? 'نتائج البحث' : cat.name}</h2>
                 <div className={x.catActions}>
                   <button type="button" className={x.icon} aria-label="قدّم القسم" disabled={catIndex === 0} onClick={() => setMenu((m) => ({ ...m, cats: move(m.cats, catIndex, catIndex - 1) }))}>
@@ -445,7 +558,7 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                   <Icon name="search" size={16} />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في كل الأصناف" aria-label="ابحث في كل الأصناف" />
                 </label>
-                <button type="button" className={s.btnPrimary} onClick={() => setEditing('new')}>
+                <button type="button" className={x.btnPrimary} onClick={() => setEditing('new')}>
                   <Icon name="plus" size={16} /> أضف صنفاً
                 </button>
               </div>
@@ -454,7 +567,7 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                 (term ? (
                   <div className={x.blank}>
                     <p>لا يوجد صنف يطابق «{term}».</p>
-                    <button type="button" className={s.btn} onClick={() => setQ('')}>
+                    <button type="button" className={x.btn} onClick={() => setQ('')}>
                       امسح البحث
                     </button>
                   </div>
@@ -464,12 +577,23 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                   </div>
                 ))}
 
+              {found.length > 0 && (
+                <div className={x.rowHead} aria-hidden="true">
+                  <span />
+                  <span>الصنف</span>
+                  <span>السعر</span>
+                  <span>الحالة</span>
+                  <span />
+                </div>
+              )}
               <ul className={x.rows}>
                 {found.map((i) => {
                   const idx = all.findIndex((a) => a.id === i.id);
                   return (
                     <li key={i.id} data-row={i.id} data-drag={drag === i.id || undefined} data-out={i.soldOut || undefined}>
-                      {!term && (
+                      {term ? (
+                        <span />
+                      ) : (
                         <span
                           className={x.grip}
                           aria-hidden="true"
@@ -485,8 +609,10 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                       <div className={x.info}>
                         <strong>{i.name}</strong>
                         <span>{i.desc || 'بلا وصف'}</span>
-                        <em>{sar(i.price)}</em>
+                        {i.kcal !== undefined && <span>{i.kcal} سعرة</span>}
+                        {term && <span className={x.inCat}>قسم {menu.cats.find((c) => c.id === i.cat)?.name}</span>}
                       </div>
+                      <b className={x.cPrice}>{price(i.price)}</b>
                       <div className={x.actions}>
                         <button
                           type="button"
@@ -495,7 +621,6 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                           aria-label={`${i.name}: نفدت الكمية`}
                           onClick={() => setMenu((m) => ({ ...m, items: m.items.map((a) => (a.id === i.id ? { ...a, soldOut: !a.soldOut } : a)) }))}
                         >
-                          <Icon name={i.soldOut ? 'x' : 'check'} size={14} />
                           {i.soldOut ? 'نفد' : 'متوفر'}
                         </button>
                         {!term && (
@@ -518,7 +643,8 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
                           className={x.icon}
                           aria-label={`حذف ${i.name}`}
                           onClick={() => {
-                            onDeleted(menu, `حُذف «${i.name}»`);
+                            const at = menu.items.indexOf(i);
+                            onDeleted(`حُذف «${i.name}»`, () => setter.current((m) => ({ ...m, items: insertAt(m.items, i, at, (a) => a.id === i.id) })));
                             setMenu((m) => ({ ...m, items: m.items.filter((a) => a.id !== i.id) }));
                           }}
                         >
@@ -531,7 +657,7 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
               </ul>
             </section>
           )}
-        </>
+        </div>
       )}
 
       {editing && <ItemDialog item={editing === 'new' ? null : editing} cats={menu.cats} cat={catId} onSave={save} onClose={() => setEditing(null)} />}
@@ -555,14 +681,17 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
       {confirm && cat && (
         <Dialog title={`حذف قسم «${cat.name}»`} onClose={() => setConfirm(false)}>
           <p>
-            سيُحذف القسم ومعه {arCount(all.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفاً')}. يمكنك التراجع مباشرة بعد الحذف.
+            {all.length ? `سيُحذف القسم ومعه ${arCount(all.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفاً')}.` : 'سيُحذف القسم، وليس فيه أصناف.'}
           </p>
-          <div className={s.row}>
+          <div className={x.row}>
             <button
               type="button"
-              className={s.btnDanger}
+              className={x.btnDanger}
               onClick={() => {
-                onDeleted(menu, `حُذف قسم «${cat.name}»`);
+                const gone = all;
+                onDeleted(`حُذف قسم «${cat.name}»`, () =>
+                  setter.current((m) => ({ cats: insertAt(m.cats, cat, catIndex, (c) => c.id === cat.id), items: merge(m.items, gone, (i) => i.id) })),
+                );
                 const next = menu.cats.find((c) => c.id !== cat.id);
                 setMenu((m) => ({ cats: m.cats.filter((c) => c.id !== cat.id), items: m.items.filter((i) => i.cat !== cat.id) }));
                 setConfirm(false);
@@ -571,7 +700,7 @@ function Editor({ menu, setMenu, catId, href, go, notify, onDeleted }: EditorPro
             >
               احذف القسم
             </button>
-            <button type="button" className={s.btn} onClick={() => setConfirm(false)}>
+            <button type="button" className={x.btn} onClick={() => setConfirm(false)}>
               إلغاء
             </button>
           </div>
@@ -591,40 +720,40 @@ function Design({ brand, setBrand, notify }: { brand: Brand; setBrand: (fn: (b: 
   return (
     <>
       <div className={x.head}>
-        <div>
-          <h1>مظهر المنيو</h1>
-          <p>اختيار السمة والتخطيط يظهر في المعاينة فوراً.</p>
-        </div>
+        <h1>الشكل</h1>
       </div>
       <section className={x.panel}>
-        <h2>السمة</h2>
-        <div className={x.themes}>
+        <div className={x.panelHead}>
+          <h2>اللون</h2>
+        </div>
+        <div className={x.themes} role="radiogroup" aria-label="لون المنيو">
           {themes.map((t) => (
-            <button key={t.id} type="button" aria-pressed={brand.theme === t.id} onClick={() => setBrand((b) => ({ ...b, theme: t.id }))}>
+            <label key={t.id}>
+              <input type="radio" name="qaima-theme" checked={brand.theme === t.id} onChange={() => setBrand((b) => ({ ...b, theme: t.id }))} />
               <span className={x.swatch} data-look={t.id} aria-hidden="true">
                 <i />
-                <i />
-                <i />
               </span>
-              <strong>{t.name}</strong>
-              <small>{t.note}</small>
-              {brand.theme === t.id && <Tag t="ok">مختارة</Tag>}
-            </button>
+              {t.name}
+            </label>
           ))}
         </div>
-        <h2>التخطيط</h2>
-        <div className={x.seg} role="group" aria-label="تخطيط الأصناف">
-          <button type="button" aria-pressed={brand.layout === 'list'} onClick={() => setBrand((b) => ({ ...b, layout: 'list' }))}>
-            قائمة
-          </button>
-          <button type="button" aria-pressed={brand.layout === 'cards'} onClick={() => setBrand((b) => ({ ...b, layout: 'cards' }))}>
-            بطاقات
-          </button>
+        <div className={x.panelHead}>
+          <h2>التخطيط</h2>
         </div>
-        <label className={x.check}>
-          <input type="checkbox" checked={brand.showPrices} onChange={(e) => setBrand((b) => ({ ...b, showPrices: e.target.checked }))} />
-          إظهار الأسعار للزبون
-        </label>
+        <div className={x.panelBody}>
+          <div className={x.seg} role="group" aria-label="تخطيط الأصناف">
+            <button type="button" aria-pressed={brand.layout === 'list'} onClick={() => setBrand((b) => ({ ...b, layout: 'list' }))}>
+              قائمة
+            </button>
+            <button type="button" aria-pressed={brand.layout === 'cards'} onClick={() => setBrand((b) => ({ ...b, layout: 'cards' }))}>
+              بطاقات
+            </button>
+          </div>
+          <label className={x.check}>
+            <input type="checkbox" checked={brand.showPrices} onChange={(e) => setBrand((b) => ({ ...b, showPrices: e.target.checked }))} />
+            إظهار الأسعار للزبون
+          </label>
+        </div>
       </section>
       <form
         className={x.panel}
@@ -638,20 +767,24 @@ function Design({ brand, setBrand, notify }: { brand: Brand; setBrand: (fn: (b: 
           });
         }}
       >
-        <h2>رأس المنيو</h2>
-        <label className={s.field}>
-          <span>اسم المكان</span>
-          <input className={s.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} aria-invalid={!!nameErr} />
-          {nameErr && <em className={x.err}>{nameErr}</em>}
-        </label>
-        <label className={s.field}>
-          <span>جملة الترحيب</span>
-          <input className={s.input} value={welcome} maxLength={60} onChange={(e) => setWelcome(e.target.value)} />
-        </label>
-        <div>
-          <button type="submit" className={s.btnPrimary} disabled={pending || !dirty || !!nameErr}>
-            {pending ? 'جارٍ الحفظ…' : 'حفظ الرأس'}
-          </button>
+        <div className={x.panelHead}>
+          <h2>رأس المنيو</h2>
+        </div>
+        <div className={x.panelBody}>
+          <label className={x.field}>
+            <span>اسم المكان</span>
+            <input className={x.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} aria-invalid={!!nameErr} />
+            {nameErr && <em className={x.err}>{nameErr}</em>}
+          </label>
+          <label className={x.field}>
+            <span>جملة الترحيب</span>
+            <input className={x.input} value={welcome} maxLength={60} onChange={(e) => setWelcome(e.target.value)} />
+          </label>
+          <div>
+            <button type="submit" className={x.btnPrimary} disabled={pending || !dirty || !!nameErr}>
+              {pending ? 'جارٍ الحفظ…' : 'احفظ'}
+            </button>
+          </div>
         </div>
       </form>
     </>
@@ -659,37 +792,51 @@ function Design({ brand, setBrand, notify }: { brand: Brand; setBrand: (fn: (b: 
 }
 
 /* ───────── رموز الطاولات ───────── */
-function Tables({ brand, tables, setTables, onPreview, notify }: { brand: Brand; tables: Table[]; setTables: (fn: (t: Table[]) => Table[]) => void; onPreview: (n: number) => void; notify: (t: string) => void }) {
+function Tables({ brand, tables, setTables, onPreview, notify, onDeleted }: { brand: Brand; tables: Table[]; setTables: (fn: (t: Table[]) => Table[]) => void; onPreview: (n: number) => void; notify: (t: string) => void; onDeleted: EditorProps['onDeleted'] }) {
   const [zone, setZone] = useState('all');
   const [newZone, setNewZone] = useState(zones[0]);
-  const [removed, setRemoved] = useState<Table | null>(null);
   const shown = tables.filter((t) => zone === 'all' || t.zone === zone);
   const next = tables.reduce((m, t) => Math.max(m, t.n), 0) + 1;
+  const [picked, setPicked] = useState(0);
+  const sel = shown.find((t) => t.n === picked) ?? shown[0];
+  const code = (n: number) => `T-${String(n).padStart(2, '0')}`;
+  const tent = (t: Table) => (
+    <div className={x.tent}>
+      <strong>{brand.name || 'اسم المكان'}</strong>
+      <span>امسح الرمز لفتح المنيو</span>
+      <div className={x.sticker}>ملصق الرمز</div>
+      <b>طاولة {t.n}</b>
+      <span>{t.zone}</span>
+    </div>
+  );
+  const remove = (t: Table) => {
+    setTables((list) => list.filter((a) => a.n !== t.n));
+    onDeleted(`حُذفت الطاولة ${t.n}`, () => setTables((list) => merge(list, [t], (a) => a.n).sort((a, b) => a.n - b.n)));
+  };
   return (
     <div className={x.wide}>
       <div className={x.head}>
-        <div>
-          <h1>رموز الطاولات</h1>
-          <p>بطاقة لكل طاولة. الرموز هنا رسوم توضيحية ولا تعمل عند المسح.</p>
-        </div>
+        <h1>الطاولات</h1>
         <form
           className={x.addTable}
           onSubmit={(e) => {
             e.preventDefault();
             if (tables.length >= 30) return;
             setTables((t) => [...t, { n: next, zone: newZone }]);
-            setRemoved(null);
             setZone('all');
             notify(`أضيفت الطاولة ${next}`);
           }}
         >
-          <select className={s.input} value={newZone} onChange={(e) => setNewZone(e.target.value)} aria-label="مكان الطاولة الجديدة">
+          <select className={x.input} value={newZone} onChange={(e) => setNewZone(e.target.value)} aria-label="مكان الطاولة الجديدة">
             {zones.map((z) => (
               <option key={z}>{z}</option>
             ))}
           </select>
-          <button type="submit" className={s.btnPrimary} disabled={tables.length >= 30}>
+          <button type="submit" className={x.btnPrimary} disabled={tables.length >= 30}>
             <Icon name="plus" size={16} /> أضف طاولة
+          </button>
+          <button type="button" className={x.btn} disabled={shown.length === 0} onClick={() => window.print()}>
+            طباعة البطاقات
           </button>
         </form>
       </div>
@@ -700,57 +847,65 @@ function Tables({ brand, tables, setTables, onPreview, notify }: { brand: Brand;
           </button>
         ))}
       </div>
-      {removed && (
-        <div className={x.undo} role="status">
-          <span>حُذفت الطاولة {removed.n}</span>
-          <button
-            type="button"
-            className={s.btn}
-            onClick={() => {
-              setTables((t) => [...t, removed].sort((a, b) => a.n - b.n));
-              setRemoved(null);
-            }}
-          >
-            تراجع
-          </button>
-        </div>
-      )}
       {shown.length === 0 ? (
         <div className={x.blank}>
           <p>لا توجد طاولات هنا. أضف طاولة من الأعلى.</p>
         </div>
       ) : (
-        <ul className={x.tents}>
-          {shown.map((t) => (
-            <li key={t.n}>
-              <div className={x.tentTop}>
-                <strong>{brand.name}</strong>
-                <span>امسح واطلع على المنيو</span>
-              </div>
-              <TableCode n={t.n} />
-              <div className={x.tentNum}>
-                <b className={s.num}>{t.n}</b>
-                <span>{t.zone}</span>
-              </div>
-              <div className={x.tentActions}>
-                <button type="button" className={s.btn} onClick={() => onPreview(t.n)}>
-                  <Icon name="eye" size={16} /> معاينة
-                </button>
-                <button
-                  type="button"
-                  className={x.icon}
-                  aria-label={`حذف الطاولة ${t.n}`}
-                  onClick={() => {
-                    setTables((list) => list.filter((a) => a.n !== t.n));
-                    setRemoved(t);
-                  }}
-                >
-                  <Icon name="trash" size={18} />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className={x.tableSplit}>
+          <div className={x.scroll}>
+            <table className={x.grid}>
+              <thead>
+                <tr>
+                  <th scope="col">رقم</th>
+                  <th scope="col">المكان</th>
+                  <th scope="col">الرمز</th>
+                  <th scope="col">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((t) => (
+                  <tr key={t.n} data-on={t.n === sel.n || undefined}>
+                    <td>
+                      <button type="button" className={x.pick} aria-pressed={t.n === sel.n} aria-label={`بطاقة الطاولة ${t.n}`} onClick={() => setPicked(t.n)}>
+                        {t.n}
+                      </button>
+                    </td>
+                    <td>{t.zone}</td>
+                    <td dir="ltr">{code(t.n)}</td>
+                    <td>
+                      <div className={x.rowActions}>
+                        <button type="button" className={x.icon} aria-label={`معاينة المنيو من الطاولة ${t.n}`} onClick={() => onPreview(t.n)}>
+                          <Icon name="eye" size={18} />
+                        </button>
+                        <button type="button" className={x.icon} aria-label={`حذف الطاولة ${t.n}`} onClick={() => remove(t)}>
+                          <Icon name="trash" size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <section className={x.panel}>
+            <div className={x.panelHead}>
+              <h2>بطاقة الطباعة</h2>
+            </div>
+            <div className={x.panelBody}>
+              {tent(sel)}
+              <p className={x.note}>رسم توضيحي، مكان الملصق لا يحمل رمزاً قابلاً للمسح.</p>
+              <button type="button" className={x.btn} onClick={() => onPreview(sel.n)}>
+                <Icon name="eye" size={16} /> معاينة من هذه الطاولة
+              </button>
+            </div>
+          </section>
+          <ul className={`${x.printCards} ${x.printArea}`}>
+            {shown.map((t) => (
+              <li key={t.n}>{tent(t)}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
@@ -775,11 +930,11 @@ function DayChart({ data, label }: { data: number[]; label: string }) {
   );
 }
 
-function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views; param: string; href: EditorProps['href']; go: EditorProps['go'] }) {
+function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views['data']; param: string; href: EditorProps['href']; go: EditorProps['go'] }) {
   const ranked = menu.items.map((i) => ({ i, n: total(views[i.id]) })).sort((a, b) => b.n - a.n);
+  const today = todayIso();
   const days = Array.from({ length: 7 }, (_, d) => menu.items.reduce((a, i) => a + (views[i.id]?.[d] ?? 0), 0));
   const sum = total(days);
-  const max = Math.max(1, ranked[0]?.n ?? 0);
   const item = menu.items.find((i) => i.id === param);
 
   if (param && !item) {
@@ -788,8 +943,8 @@ function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views; par
         <h1>المشاهدات</h1>
         <div className={x.blank}>
           <strong>هذا الصنف غير موجود</strong>
-          <Link className={s.btn} to={href('stats')} go={() => go('stats')}>
-            العودة إلى كل الأصناف
+          <Link className={x.btn} to={href('stats')} go={() => go('stats')}>
+            كل الأصناف
           </Link>
         </div>
       </div>
@@ -808,15 +963,17 @@ function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views; par
             <h1>{item.name}</h1>
             <p>
               المرتبة {rank} من {ranked.length}، {views7(total(data))} خلال 7 أيام
-              {item.soldOut && '، وهو غير متوفر الآن'}
+              {item.soldOut && '، وقد نفد'}
             </p>
           </div>
-          <Link className={s.btn} to={href('menu', item.cat)} go={() => go('menu', item.cat)}>
-            عدّل الصنف في المحرر
+          <Link className={x.btn} to={href('menu', item.cat)} go={() => go('menu', item.cat)}>
+            عدّل الصنف
           </Link>
         </div>
         <section className={x.panel}>
-          <h2>المشاهدات يوماً بيوم</h2>
+          <div className={x.panelHead}>
+            <h2>المشاهدات يوماً بيوم</h2>
+          </div>
           <DayChart data={data} label={`مشاهدات ${item.name}`} />
         </section>
       </div>
@@ -825,41 +982,62 @@ function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views; par
   return (
     <div className={x.wide}>
       <div className={x.head}>
-        <div>
+        <div className={x.titleLine}>
           <h1>المشاهدات</h1>
-          <p>
-            {views7(sum)} للأصناف خلال آخر 7 أيام. كل ضغطة في المعاينة تُضاف إلى اليوم.
-          </p>
+          <p>{views7(sum)} خلال 7 أيام</p>
         </div>
       </div>
-      <div className={x.statGrid}>
-        <section className={x.panel}>
-          <h2>ترتيب الأصناف</h2>
-          {ranked.length === 0 ? (
-            <div className={x.blank}>
-              <p>أضف أصنافاً لتظهر مشاهداتها هنا.</p>
-            </div>
-          ) : (
-            <ol className={x.rank}>
+      {ranked.length === 0 ? (
+        <div className={x.blank}>
+          <p>أضف أصنافاً لتظهر مشاهداتها هنا.</p>
+        </div>
+      ) : (
+        <div className={x.scroll}>
+          <table className={`${x.grid} ${x.stats}`}>
+            <thead>
+              <tr>
+                <th scope="col">الصنف</th>
+                {days.map((_, d) => (
+                  <th key={d} scope="col" className={d < 6 ? x.past : undefined}>
+                    {d === 6 ? 'اليوم' : gDate(addDays(today, d - 6), { weekday: 'short' })}
+                  </th>
+                ))}
+                <th scope="col">المجموع</th>
+              </tr>
+            </thead>
+            <tbody>
               {ranked.map(({ i, n }) => (
-                <li key={i.id}>
-                  <Link to={href('stats', i.id)} go={() => go('stats', i.id)}>
-                    <span>{i.name}</span>
-                    <b className={s.num}>{fmt(n)}</b>
-                    <span className={x.track} aria-hidden="true">
-                      <i style={{ width: `${(n / max) * 100}%` }} />
-                    </span>
-                  </Link>
-                </li>
+                <tr key={i.id}>
+                  <th scope="row">
+                    <Link to={href('stats', i.id)} go={() => go('stats', i.id)}>
+                      {i.name}
+                    </Link>
+                  </th>
+                  {days.map((_, d) => (
+                    <td key={d} className={d < 6 ? x.past : undefined}>
+                      {fmt(views[i.id]?.[d] ?? 0)}
+                    </td>
+                  ))}
+                  <td>
+                    <b>{fmt(n)}</b>
+                  </td>
+                </tr>
               ))}
-            </ol>
-          )}
-        </section>
-        <section className={x.panel}>
-          <h2>حركة الأسبوع</h2>
-          <DayChart data={days} label="مجموع المشاهدات" />
-        </section>
-      </div>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">المجموع</th>
+                {days.map((v, d) => (
+                  <td key={d} className={d < 6 ? x.past : undefined}>
+                    {fmt(v)}
+                  </td>
+                ))}
+                <td>{fmt(sum)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -867,21 +1045,18 @@ function Stats({ menu, views, param, href, go }: { menu: Menu; views: Views; par
 /* ───────── التطبيق ───────── */
 export default function Qaima() {
   const { page, param, go, href } = useRoute('qaima', pages, pages[0]);
-  const [menu, setMenu] = usePersisted<Menu>('qaima:menu', seedMenu);
-  const [brand, setBrand] = usePersisted<Brand>('qaima:brand', seedBrand);
-  const [tables, setTables] = usePersisted<Table[]>('qaima:tables', seedTables);
-  const [views, setViews] = usePersisted<Views>('qaima:views', seedViews);
+  const [menu, setMenu] = usePersisted<Menu>('qaima:menu:3', seedMenu);
+  const [brand, setBrand] = usePersisted<Brand>('qaima:brand:3', seedBrand);
+  const [tables, setTables] = usePersisted<Table[]>('qaima:tables:3', seedTables);
+  const [stored, setViews] = usePersisted<Views>('qaima:views:3', seedViews);
+  const views = rollViews(stored);
   const [toast, notify] = useToast();
   const [table, setTable] = useState<number | null>(null);
   const [jump, setJump] = useState(false);
-  const [undo, setUndo] = useState<{ menu: Menu; label: string } | null>(null);
-  useTitle(`${navItems.find((n) => n.id === page)?.label} — قائمة`);
-
-  useEffect(() => {
-    if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 7000);
-    return () => clearTimeout(t);
-  }, [undo]);
+  const [undos, setUndos] = useState<{ label: string; restore: () => void }[]>([]);
+  const undo = undos[undos.length - 1];
+  const addUndo = (label: string, restore: () => void) => setUndos((list) => [...list, { label, restore }]);
+  useTitle(`${navItems.find((n) => n.id === page)?.label} | قائمة`);
 
   // one-shot: a table preview opens the phone tab on narrow screens
   useEffect(() => {
@@ -890,33 +1065,50 @@ export default function Qaima() {
 
   const addView = (id: string) =>
     setViews((v) => {
-      const data = (v[id] ?? [0, 0, 0, 0, 0, 0, 0]).slice();
+      const now = rollViews(v);
+      const data = (now.data[id] ?? [0, 0, 0, 0, 0, 0, 0]).slice();
       data[6] += 1;
-      return { ...v, [id]: data };
+      return { ...now, data: { ...now.data, [id]: data } };
     });
 
-  const phone = <Phone menu={menu} brand={brand} table={table} onView={addView} />;
+  const shownTable = tables.some((t) => t.n === table) ? table : null;
+  const phone = <Phone menu={menu} brand={brand} table={shownTable} onView={addView} onClearTable={() => setTable(null)} />;
+
+  // removes the seeded records only, whatever was added on top of them stays
+  const startFresh = () => {
+    const old = { menu, brand, tables, views };
+    const seededItems = new Set(seedMenu.items.map((i) => i.id));
+    const seededCats = new Set(seedMenu.cats.map((c) => c.id));
+    const items = menu.items.filter((i) => !seededItems.has(i.id));
+    const own = new Set(items.map((i) => i.id));
+    setMenu({ cats: menu.cats.filter((c) => !seededCats.has(c.id) || items.some((i) => i.cat === c.id)), items });
+    setViews({ date: views.date, data: Object.fromEntries(Object.entries(views.data).filter(([id]) => own.has(id))) });
+    setTables(tables.filter((t) => !seedTables.some((a) => a.n === t.n && a.zone === t.zone)));
+    setBrand((b) => ({ ...b, name: b.name === seedBrand.name ? '' : b.name, welcome: b.welcome === seedBrand.welcome ? '' : b.welcome }));
+    setTable(null);
+    go('menu');
+    addUndo('مُسح المنيو', () => {
+      setMenu((m) => ({ cats: merge(m.cats, old.menu.cats, (c) => c.id), items: merge(m.items, old.menu.items, (i) => i.id) }));
+      setViews((v) => ({ date: v.date, data: { ...old.views.data, ...v.data } }));
+      setTables((t) => merge(t, old.tables, (a) => a.n).sort((a, b) => a.n - b.n));
+      setBrand((b) => ({ ...b, name: b.name || old.brand.name, welcome: b.welcome || old.brand.welcome }));
+    });
+  };
+  useStartBlank(startFresh);
   const catId = param || (menu.cats[0]?.id ?? '');
 
   return (
     <div className={x.theme}>
       <header className={x.top}>
-        <div className={x.logo}>
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <rect width="34" height="34" rx="9" fill="#fbc02d" />
-            <path d="M8 8h7v7H8zM19 8h7v7h-7zM8 19h7v7H8zM19 19h3v3h-3zM23 23h3v3h-3z" fill="#1b5e20" />
-          </svg>
-          <span>قائمة</span>
-        </div>
+        <div className={x.logo}>قائمة</div>
         <nav className={x.nav} aria-label="أقسام التطبيق">
           {navItems.map((n) => (
             <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={page === n.id}>
-              <Icon name={n.icon} size={18} />
-              <span>{n.label}</span>
+              {n.label}
             </Link>
           ))}
         </nav>
-        <span className={x.place}>{brand.name}</span>
+        <span className={x.place}>{brand.name || 'اسم المكان'}</span>
       </header>
 
       <main className={x.main}>
@@ -929,13 +1121,14 @@ export default function Qaima() {
               href={href}
               go={go}
               notify={notify}
-              onDeleted={(snapshot, label) => setUndo({ menu: snapshot, label })}
+              onDeleted={addUndo}
+              brand={brand}
             />
           </Split>
         )}
         {page === 'design' && (
           <Split phone={phone}>
-            <Design brand={brand} setBrand={setBrand} notify={notify} />
+            <Design key={`${brand.name}|${brand.welcome}`} brand={brand} setBrand={setBrand} notify={notify} />
           </Split>
         )}
         {page === 'tables' && (
@@ -944,6 +1137,7 @@ export default function Qaima() {
             tables={tables}
             setTables={setTables}
             notify={notify}
+            onDeleted={addUndo}
             onPreview={(n) => {
               setTable(n);
               setJump(true);
@@ -952,24 +1146,58 @@ export default function Qaima() {
             }}
           />
         )}
-        {page === 'stats' && <Stats menu={menu} views={views} param={param} href={href} go={go} />}
+        {page === 'stats' && <Stats menu={menu} views={views.data} param={param} href={href} go={go} />}
       </main>
 
-      {undo && page === 'menu' && (
+      {undo && (
         <div className={x.undoFloat} role="status">
           <span>{undo.label}</span>
           <button
             type="button"
             onClick={() => {
-              setMenu(undo.menu);
-              setUndo(null);
+              undo.restore();
+              setUndos((list) => list.slice(0, -1));
             }}
           >
             تراجع
           </button>
+          <button type="button" className={x.undoClose} aria-label="إخفاء" onClick={() => setUndos([])}>
+            ×
+          </button>
         </div>
       )}
-      <Toast toast={toast} />
+      {page === 'menu' && (
+        <section className={`${x.printMenu} ${x.printArea}`}>
+          <h1>{brand.name}</h1>
+          <p>{brand.welcome}</p>
+          {menu.cats.map((c) => {
+            const list = menu.items.filter((i) => i.cat === c.id && !i.soldOut);
+            return (
+              list.length > 0 && (
+                <div key={c.id}>
+                  <h2>{c.name}</h2>
+                  <ul>
+                    {list.map((i) => (
+                      <li key={i.id}>
+                        <div>
+                          <strong>{i.name}</strong>
+                          {i.desc && <span>{i.desc}</span>}
+                          {i.kcal !== undefined && <span>{i.kcal} سعرة</span>}
+                        </div>
+                        {brand.showPrices && <b>{price(i.price)}</b>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            );
+          })}
+          {brand.showPrices && <p>الأسعار تشمل ضريبة القيمة المضافة 15%</p>}
+        </section>
+      )}
+      <div className={x.toastHost}>
+        <Toast toast={toast} />
+      </div>
     </div>
   );
 }

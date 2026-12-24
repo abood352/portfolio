@@ -1,13 +1,13 @@
-import '@fontsource/baloo-bhaijaan-2/400.css';
-import '@fontsource/baloo-bhaijaan-2/600.css';
-import '@fontsource/baloo-bhaijaan-2/700.css';
-import '@fontsource/baloo-bhaijaan-2/800.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import x from './lamaa.module.css';
-import { Empty, PhoneStage, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { PhoneStage, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
 const PAGES = ['home', 'book', 'track', 'washes', 'plan'] as const;
 type Page = (typeof PAGES)[number];
@@ -19,27 +19,27 @@ type Status = 'active' | 'done' | 'cancelled';
 
 const CARS: { id: CarType; name: string; hint: string; extra: number }[] = [
   { id: 'sedan', name: 'سيدان', hint: 'سيارة صالون', extra: 0 },
-  { id: 'suv', name: 'دفع رباعي', hint: 'عائلية مرتفعة', extra: 15 },
-  { id: 'pickup', name: 'بيك أب', hint: 'بحوض خلفي', extra: 20 },
+  { id: 'suv', name: 'دفع رباعي', hint: 'عائلية مرتفعة', extra: 14 },
+  { id: 'pickup', name: 'بيك أب', hint: 'بحوض خلفي', extra: 22 },
 ];
 
 const PACKS: { id: PackId; name: string; price: number; minutes: number; tier: number; includes: string }[] = [
-  { id: 'quick', name: 'غسلة سريعة', price: 35, minutes: 25, tier: 1, includes: 'هيكل خارجي وجنوط وتجفيف' },
-  { id: 'full', name: 'داخلي وخارجي', price: 60, minutes: 45, tier: 2, includes: 'الغسلة السريعة مع المقاعد والأرضيات والزجاج' },
-  { id: 'shine', name: 'لمعة كاملة', price: 110, minutes: 90, tier: 3, includes: 'داخلي وخارجي مع تلميع الطلاء وحماية مؤقتة' },
+  { id: 'quick', name: 'غسلة سريعة', price: 37, minutes: 25, tier: 1, includes: 'هيكل خارجي وجنوط وتجفيف' },
+  { id: 'full', name: 'داخلي وخارجي', price: 64, minutes: 45, tier: 2, includes: 'الغسلة السريعة مع المقاعد والأرضيات والزجاج' },
+  { id: 'shine', name: 'لمعة كاملة', price: 118, minutes: 90, tier: 3, includes: 'داخلي وخارجي مع تلميع الطلاء وحماية مؤقتة' },
 ];
 
 const ADDONS = [
-  { id: 'seats', name: 'تنظيف المقاعد بالبخار', price: 40, minutes: 25 },
-  { id: 'engine', name: 'تنظيف غرفة المحرك', price: 30, minutes: 15 },
-  { id: 'scent', name: 'تعطير المقصورة', price: 10, minutes: 5 },
-  { id: 'glass', name: 'طارد المطر للزجاج', price: 25, minutes: 10 },
+  { id: 'seats', name: 'تنظيف المقاعد بالبخار', price: 38, minutes: 25 },
+  { id: 'engine', name: 'تنظيف غرفة المحرك', price: 29, minutes: 15 },
+  { id: 'scent', name: 'تعطير المقصورة', price: 9, minutes: 5 },
+  { id: 'glass', name: 'طارد المطر للزجاج', price: 24, minutes: 10 },
 ];
 
 const PLANS: { id: PlanId; name: string; washes: number; price: number; tier: number; note: string }[] = [
-  { id: 'calm', name: 'الهادئة', washes: 4, price: 119, tier: 1, note: 'غسلة سريعة كل أسبوع' },
-  { id: 'weekly', name: 'الأسبوعية', washes: 4, price: 199, tier: 2, note: 'داخلي وخارجي كل أسبوع' },
-  { id: 'family', name: 'العائلية', washes: 8, price: 359, tier: 2, note: 'لسيارتين في البيت نفسه' },
+  { id: 'calm', name: 'الهادئة', washes: 4, price: 127, tier: 1, note: 'غسلة سريعة كل أسبوع' },
+  { id: 'weekly', name: 'الأسبوعية', washes: 4, price: 209, tier: 2, note: 'داخلي وخارجي كل أسبوع' },
+  { id: 'family', name: 'العائلية', washes: 8, price: 374, tier: 2, note: 'لسيارتين في البيت نفسه' },
 ];
 
 const PLACES = [
@@ -53,11 +53,11 @@ const VAT = 0.15;
 
 /* simulation clock in seconds: each stage starts at `at` */
 const STAGES = [
-  { at: 0, name: 'تأكد الحجز', note: 'جهزنا لك مغسلاً متنقلاً' },
-  { at: 4, name: 'في الطريق', note: 'العربة تتجه إلى موقعك' },
-  { at: 24, name: 'وصل المغسل', note: 'يفحص السيارة قبل البدء' },
-  { at: 28, name: 'الغسيل', note: 'تابع اللمعة وهي تظهر' },
-  { at: 48, name: 'اكتملت', note: 'سيارتك جاهزة' },
+  { at: 0, name: 'تأكد الحجز', note: 'بانتظار الموعد' },
+  { at: 4, name: 'في الطريق', note: 'العربة تتجه إلى موقفك' },
+  { at: 24, name: 'وصل المغسّل', note: 'فحص السيارة قبل البدء' },
+  { at: 28, name: 'الغسيل', note: '' },
+  { at: 48, name: 'اكتملت', note: 'السيارة جاهزة' },
 ];
 const DONE_AT = 48;
 
@@ -74,8 +74,12 @@ interface Booking {
   usedBalance: boolean;
   status: Status;
   tick: number;
-  paused: boolean;
+  /** tracking preview has been started */
+  live: boolean;
   rating: number;
+  plate: string;
+  color: string;
+  phone: string;
 }
 
 interface Sub {
@@ -94,23 +98,96 @@ interface Draft {
   day: number;
   slot: number | null;
   phone: string;
+  plate: string;
+  color: string;
   useBalance: boolean;
 }
-
-const seedBookings = (): Booking[] => {
-  const base = { tick: DONE_AT, paused: false };
-  return [
-    { ...base, id: 'lm-2048', car: 'sedan', pack: 'full', addons: ['scent'], district: 'حي النرجس', detail: 'موقف الفيلا، البوابة الرمادية', date: addDays(todayIso(), -6), slot: 16 * 60, total: 12, usedBalance: true, status: 'done', rating: 5 },
-    { ...base, id: 'lm-2031', car: 'suv', pack: 'shine', addons: ['seats'], district: 'حي الملقا', detail: 'أمام المسجد، سيارة بيضاء', date: addDays(todayIso(), -19), slot: 10 * 60, total: 190, usedBalance: false, status: 'done', rating: 0 },
-    { ...base, id: 'lm-2017', car: 'sedan', pack: 'quick', addons: [], district: 'حي العليا', detail: 'القبو الثاني، موقف 214', date: addDays(todayIso(), -27), slot: 12 * 60, total: 40, usedBalance: false, status: 'cancelled', rating: 0 },
-  ];
-};
-const seedSub = (): Sub => ({ plan: 'weekly', balance: 3, renews: addDays(todayIso(), 21) });
 
 const packOf = (id: PackId) => PACKS.find((p) => p.id === id) ?? PACKS[0];
 const carOf = (id: CarType) => CARS.find((c) => c.id === id) ?? CARS[0];
 const stageOf = (tick: number) => STAGES.reduce((i, st, n) => (tick >= st.at ? n : i), 0);
-const washes = (n: number) => (n === 0 ? 'لا غسلات' : arCount(n, 'غسلة واحدة', 'غسلتان', 'غسلات', 'غسلة'));
+const washes = (n: number) => (n === 0 ? 'لا يوجد رصيد' : arCount(n, 'غسلة واحدة', 'غسلتان', 'غسلات', 'غسلة'));
+const lossText = (n: number) =>
+  n === 0 ? 'لا يوجد رصيد متبقٍ.' : `ستفقد ${arCount(n, 'غسلة واحدة متبقية', 'غسلتين متبقيتين', 'غسلات متبقية', 'غسلة متبقية')} في رصيدك.`;
+const money = (n: number) => sar(n, 2);
+const minutesText = (n: number) => `${n} ${n >= 3 && n <= 10 ? 'دقائق' : 'دقيقة'}`;
+
+/** local calendar day: the UTC date is still yesterday between 00:00 and 03:00 in Riyadh */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** Arabic and Persian digits to Latin */
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15));
+
+const WASHERS = ['ريان خ.، عربة 3', 'عبدالمجيد ع.، عربة 11', 'فارس م.، عربة 7', 'تركي ش.، عربة 5'];
+const washerOf = (id: string) => WASHERS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % WASHERS.length];
+const COLORS = ['أبيض', 'أسود', 'فضي', 'رمادي', 'أزرق', 'أحمر', 'بني'];
+
+const minutesOf = (pack: PackId, addons: string[]) => packOf(pack).minutes + ADDONS.filter((a) => addons.includes(a.id)).reduce((n, a) => n + a.minutes, 0);
+/** net, VAT and itemized lines of a stored booking */
+function invoiceOf(b: Booking) {
+  const lines: [string, number][] = [[b.usedBalance ? `${packOf(b.pack).name} (من الرصيد)` : packOf(b.pack).name, b.usedBalance ? 0 : packOf(b.pack).price]];
+  if (carOf(b.car).extra) lines.push([`فرق حجم ${carOf(b.car).name}`, carOf(b.car).extra]);
+  ADDONS.filter((a) => b.addons.includes(a.id)).forEach((a) => lines.push([a.name, a.price]));
+  const net = b.total / (1 + VAT);
+  return { lines, net, vat: b.total - net };
+}
+
+function messageOf(b: Booking) {
+  const inv = invoiceOf(b);
+  return [
+    `حجز لمعة ${b.id}`,
+    `التاريخ: ${gDate(b.date, { weekday: 'long', day: 'numeric', month: 'long' })}`,
+    `الوقت: ${timeLabel(b.slot)}`,
+    `السيارة: ${carOf(b.car).name}، ${b.color}`,
+    `اللوحة: ${b.plate}`,
+    `الحي: ${b.district}`,
+    `الملاحظة: ${b.detail || 'لا توجد'}`,
+    ...inv.lines.map(([name, v]) => `${name}: ${money(v)}`),
+    `ضريبة القيمة المضافة 15%: ${money(inv.vat)}`,
+    `الإجمالي: ${money(b.total)}`,
+  ].join('\n');
+}
+
+function download(name: string, type: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function icsOf(b: Booking) {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const start = new Date(new Date(`${b.date}T00:00:00+03:00`).getTime() + b.slot * 60_000);
+  const end = new Date(start.getTime() + minutesOf(b.pack, b.addons) * 60_000);
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//lamaa//booking//AR',
+    'BEGIN:VEVENT',
+    `UID:${b.id}@lamaa`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:غسيل السيارة ${b.id}`,
+    `LOCATION:${b.district}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+function csvOf(list: Booking[]) {
+  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = list.map((b) => {
+    const inv = invoiceOf(b);
+    const addons = ADDONS.filter((a) => b.addons.includes(a.id)).map((a) => a.name).join('، ');
+    return [b.id, b.date, packOf(b.pack).name, addons, inv.net.toFixed(2), inv.vat.toFixed(2), b.total.toFixed(2), statusLabel(b)];
+  });
+  return '\uFEFF' + [['رقم الحجز', 'التاريخ', 'الباقة', 'الإضافات', 'الصافي', 'الضريبة', 'الإجمالي', 'الحالة'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+}
 
 function priceOf(d: Draft, sub: Sub) {
   const pack = packOf(d.pack);
@@ -134,6 +211,28 @@ function slotState(day: number, slot: number): 'open' | 'taken' | 'past' {
   return (slot / 120 + day * 3) % 5 === 0 ? 'taken' : 'open';
 }
 
+type SeedRow = [number, number, number, CarType, PackId, string[], boolean, Status, number, string, string, string?];
+// id, days ago, hour, car, package, add-ons, from balance, status, rating, district, note, cancel reason
+const SEEDS: SeedRow[] = [
+  [24817, 4, 16, 'sedan', 'full', ['scent'], true, 'done', 5, 'حي النرجس', 'موقف الفيلا، البوابة الرمادية'],
+  [24790, 11, 10, 'suv', 'shine', ['seats'], false, 'done', 4, 'حي الملقا', 'أمام المسجد'],
+  [24752, 18, 8, 'suv', 'full', ['glass'], false, 'done', 0, 'حي العليا', 'مواقف الزوار خلف برج المكاتب، البوابة الشرقية، بجانب غرفة الحارس'],
+  [24718, 25, 18, 'pickup', 'quick', ['engine'], false, 'done', 3, 'حي الياسمين', 'أمام البيت'],
+  [24690, 32, 12, 'sedan', 'quick', [], false, 'cancelled', 0, 'حي العليا', 'القبو الثاني، موقف 214', 'العميل غير متواجد'],
+  [24655, 40, 20, 'sedan', 'full', [], false, 'done', 5, 'حي النرجس', ''],
+  [24648, 44, 12, 'pickup', 'full', [], false, 'done', 0, 'حي الروضة', 'جنب بقالة الركن'],
+  [24633, 53, 14, 'suv', 'full', ['scent'], true, 'done', 4, 'حي الصحافة', 'المدخل الجانبي'],
+  [24601, 61, 16, 'sedan', 'full', [], false, 'done', 5, 'حي النرجس', 'موقف الفيلا، البوابة الرمادية'],
+  [24589, 63, 18, 'sedan', 'quick', ['glass'], false, 'done', 4, 'حي الياسمين', 'اتصل عند الوصول'],
+];
+type Stored = Booking & { reason?: string };
+const seedBookings = (): Stored[] =>
+  SEEDS.map(([no, ago, hour, car, pack, addons, usedBalance, status, rating, district, detail, reason]) => {
+    const net = (usedBalance ? 0 : packOf(pack).price) + carOf(car).extra + ADDONS.filter((a) => addons.includes(a.id)).reduce((n, a) => n + a.price, 0);
+    return { id: `LM-${no}`, car, pack, addons, district, detail, reason, usedBalance, status, rating, date: addDays(today(), -ago), slot: hour * 60, total: Math.round(net * (1 + VAT) * 100) / 100, live: false, tick: DONE_AT, plate: 'ر ح ن 4821', color: 'أبيض', phone: '' };
+  });
+const seedSub = (): Sub => ({ plan: 'weekly', balance: 2, renews: addDays(today(), 21) });
+
 /* ───────── car art ───────── */
 const BODY: Record<CarType, { body: string; glass: string[] }> = {
   sedan: {
@@ -155,14 +254,13 @@ const SPLATS = [
   [128, 98, 5, 4], [262, 100, 7, 5], [176, 74, 8, 5], [320, 132, 12, 7], [70, 100, 5, 3], [222, 72, 5, 4],
 ];
 
-function Wheel({ cx, dirty }: { cx: number; dirty: boolean }) {
+function Wheel({ cx }: { cx: number }) {
   return (
     <g>
-      <circle cx={cx} cy={138} r={31} fill={dirty ? '#d9d2c3' : '#b3e5fc'} />
-      <circle cx={cx} cy={138} r={26} fill={dirty ? '#4a443b' : '#0b2b40'} />
-      <circle cx={cx} cy={138} r={13} fill={dirty ? '#968a76' : '#eef9ff'} />
+      <circle cx={cx} cy={138} r={28} fill="#0d0d0d" stroke="#707070" strokeWidth="2" />
+      <circle cx={cx} cy={138} r={13} fill="#a8a8a8" />
       {[0, 60, 120].map((a) => (
-        <rect key={a} x={cx - 1.5} y={126} width={3} height={24} rx={1.5} fill={dirty ? '#6d6455' : '#0288d1'} transform={`rotate(${a} ${cx} 138)`} />
+        <rect key={a} x={cx - 1.5} y={126} width={3} height={24} fill="#383838" transform={`rotate(${a} ${cx} 138)`} />
       ))}
     </g>
   );
@@ -172,42 +270,21 @@ function CarArt({ type, dirty }: { type: CarType; dirty: boolean }) {
   const shape = BODY[type];
   return (
     <svg viewBox="0 0 360 190" className={x.carArt} aria-hidden="true" focusable="false">
-      <rect width="360" height="190" fill={dirty ? '#d9d2c3' : '#b3e5fc'} />
-      {[60, 120, 180, 240, 300].map((n) => (
-        <path key={n} d={`M${n} 0 V150`} stroke={dirty ? '#cdc5b3' : '#c9edfd'} strokeWidth="2" />
-      ))}
-      <rect y="160" width="360" height="30" fill={dirty ? '#b9ae99' : '#7fd0f7'} />
-      <ellipse cx="181" cy="167" rx="164" ry="7" fill={dirty ? '#9c907b' : '#3aaee6'} />
-      <path d={shape.body} fill={dirty ? '#738587' : '#0288d1'} />
+      <rect width="360" height="190" fill="#1f1f1f" />
+      <rect y="166" width="360" height="24" fill="#0d0d0d" />
+      <path d={shape.body} fill={dirty ? '#7a6248' : '#c4c4c4'} />
       {shape.glass.map((d) => (
-        <path key={d} d={d} fill={dirty ? '#a49f8e' : '#e3f5fe'} />
+        <path key={d} d={d} fill={dirty ? '#584836' : '#4a4a4a'} />
       ))}
-      <rect x="28" y="106" width="16" height="10" rx="4" fill={dirty ? '#b7ad8c' : '#fff3b0'} />
-      <rect x="322" y="106" width="14" height="10" rx="3" fill={dirty ? '#8a6e66' : '#ff6f61'} />
-      <path d="M126 122 H236" stroke={dirty ? '#627174' : '#01679f'} strokeWidth="3" strokeLinecap="round" />
-      <Wheel cx={90} dirty={dirty} />
-      <Wheel cx={272} dirty={dirty} />
-      {dirty ? (
-        <g fill="#8b7350">
+      <rect x="28" y="106" width="16" height="10" fill="#f5f5f5" />
+      <rect x="322" y="106" width="14" height="10" fill="#707070" />
+      <path d="M126 122 H236" stroke={dirty ? '#584836' : '#707070'} strokeWidth="3" />
+      <Wheel cx={90} />
+      <Wheel cx={272} />
+      {dirty && (
+        <g fill="#a07c50">
           {SPLATS.map(([cx, cy, rx, ry]) => (
-            <g key={`${cx}-${cy}`}>
-              <ellipse cx={cx} cy={cy} rx={rx} ry={ry} opacity="0.85" />
-              <circle cx={cx + rx} cy={cy - ry} r="2.5" />
-              <circle cx={cx - rx - 3} cy={cy + 2} r="1.8" />
-            </g>
-          ))}
-        </g>
-      ) : (
-        <g fill="#ffffff">
-          <path d="M40 104 Q90 94 150 96" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" fill="none" opacity="0.7" />
-          <path d="M196 100 H300" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" opacity="0.55" />
-          {[
-            [66, 48, 1.4],
-            [292, 34, 1],
-            [332, 74, 0.7],
-            [160, 24, 0.8],
-          ].map(([sx, sy, k]) => (
-            <path key={sx} d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12Z" transform={`translate(${sx} ${sy}) scale(${k})`} />
+            <ellipse key={`${cx}-${cy}`} cx={cx} cy={cy} rx={rx} ry={ry} />
           ))}
         </g>
       )}
@@ -250,26 +327,25 @@ function Compare({ type }: { type: CarType }) {
         </span>
       </div>
       <figcaption className={x.compareCtl}>
-        <button type="button" onClick={() => setPos(0)} aria-pressed={pos === 0}>
-          كما وصلت
+        <button type="button" onClick={() => setPos(100)} aria-pressed={pos === 100}>
+          بعد
         </button>
         <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label="مقدار ما يظهر بعد الغسيل" />
-        <button type="button" onClick={() => setPos(100)} aria-pressed={pos === 100}>
-          بعد اللمعة
+        <button type="button" onClick={() => setPos(0)} aria-pressed={pos === 0}>
+          قبل
         </button>
       </figcaption>
     </figure>
   );
 }
 
-function Drops({ balance, of }: { balance: number; of: number }) {
+/** wash punch card: a punched cell is a spent wash, the rest keep their number */
+function PunchCard({ balance, of }: { balance: number; of: number }) {
+  const cells = Math.max(of, balance);
   return (
-    <div className={x.drops} role="img" aria-label={balance > of ? `المتبقي ${washes(balance)}` : `المتبقي ${balance} من ${of} غسلات`}>
-      {Array.from({ length: Math.max(of, balance) }, (_, i) => (
-        <svg key={i} viewBox="0 0 24 30" className={i < balance ? x.dropFull : x.dropEmpty}>
-          <path d="M12 2 C17 10 22 14 22 19.5 A10 9.5 0 0 1 2 19.5 C2 14 7 10 12 2Z" />
-          {i < balance ? <path d="M7 19 Q7 23 11 24.5" className={x.dropShine} /> : <path d="M7 20 H17" className={x.dropDash} />}
-        </svg>
+    <div className={x.punches} role="img" aria-label={balance > of ? `المتبقي ${washes(balance)}` : `المتبقي ${balance} من ${of} غسلات`}>
+      {Array.from({ length: cells }, (_, i) => (
+        <span key={i}>{i < cells - balance ? <i /> : i + 1}</span>
       ))}
     </div>
   );
@@ -315,37 +391,54 @@ function RouteMap({ tick, district }: { tick: number; district: string }) {
   const path = ROUTE.map((p) => p.join(',')).join(' ');
   return (
     <svg viewBox="0 0 360 180" className={x.map} role="img" aria-label={`خريطة توضيحية لمسار العربة إلى ${district}`}>
-      <rect width="360" height="180" fill="#e3f4fd" />
+      <rect width="360" height="180" fill="#1f1f1f" />
       {[[20, 14, 90, 60], [140, 14, 70, 56], [262, 62, 80, 62], [150, 118, 96, 46], [18, 96, 74, 26], [266, 138, 76, 30]].map(([bx, by, w, h]) => (
-        <rect key={`${bx}-${by}`} x={bx} y={by} width={w} height={h} rx="10" fill="#cde9f8" />
+        <rect key={`${bx}-${by}`} x={bx} y={by} width={w} height={h} fill="#2a2a2a" />
       ))}
-      <polyline points={path} fill="none" stroke="#ffffff" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round" />
-      <polyline points={path} fill="none" stroke="#0288d1" strokeWidth="3" strokeDasharray="7 8" strokeLinecap="round" />
+      <polyline points={path} fill="none" stroke="#383838" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={path} fill="none" stroke="#c08a55" strokeWidth="3" strokeDasharray="7 8" strokeLinecap="round" />
       <g transform="translate(46 140)">
-        <path d="M0 0 C-12 -16 -12 -30 0 -30 C12 -30 12 -16 0 0Z" fill="#06324f" />
-        <circle cy="-20" r="4" fill="#ffffff" />
+        <path d="M0 0 C-12 -16 -12 -30 0 -30 C12 -30 12 -16 0 0Z" fill="#f5f5f5" />
+        <circle cy="-20" r="4" fill="#141414" />
       </g>
-      <g className={x.van} style={{ transform: `translate(${vx}px, ${vy}px)` }}>
-        <circle r="17" fill="#0277bd" stroke="#ffffff" strokeWidth="3" />
-        <path d="M-9 4 V-6 H3 V-2 H7 L10 2 V4 Z" fill="#ffffff" />
-        <circle cx="-5" cy="5" r="2.6" fill="#06324f" />
-        <circle cx="5" cy="5" r="2.6" fill="#06324f" />
+      <g style={{ transform: `translate(${vx}px, ${vy}px)` }}>
+        <circle r="17" fill="#c08a55" />
+        <path d="M-9 4 V-6 H3 V-2 H7 L10 2 V4 Z" fill="#141414" />
+        <circle cx="-5" cy="5" r="2.6" fill="#141414" />
+        <circle cx="5" cy="5" r="2.6" fill="#141414" />
       </g>
     </svg>
   );
 }
 
-const STATUS_LABEL: Record<Status, string> = { active: 'جارية', done: 'مكتملة', cancelled: 'ملغاة' };
-const TITLES: Record<Page, string> = { home: 'الرئيسية', book: 'حجز غسلة', track: 'تتبع المغسل', washes: 'غسلاتي', plan: 'الاشتراك' };
-const newDraft = (): Draft => ({ car: 'sedan', pack: 'full', addons: [], place: 'home', district: PLACES[0].district, detail: PLACES[0].detail, day: 1, slot: null, phone: '', useBalance: true });
+const STATUS_LABEL: Record<Status, string> = { active: 'مؤكد', done: 'مكتملة', cancelled: 'ملغاة' };
+const statusLabel = (b: Booking) => (b.status === 'active' && b.live ? 'جارية' : STATUS_LABEL[b.status]);
+const TITLES: Record<Page, string> = { home: 'الرئيسية', book: 'حجز غسلة', track: 'تتبع العربة', washes: 'غسلاتي', plan: 'الاشتراك' };
+const NAV = [
+  { id: 'home', label: 'الرئيسية', icon: 'home' },
+  { id: 'book', label: 'احجز', icon: 'calendar' },
+  { id: 'track', label: 'التتبع', icon: 'truck' },
+  { id: 'washes', label: 'غسلاتي', icon: 'receipt' },
+  { id: 'plan', label: 'الاشتراك', icon: 'wallet' },
+] as const;
+const newDraft = (): Draft => ({ car: 'sedan', pack: 'full', addons: [], place: 'home', district: PLACES[0].district, detail: PLACES[0].detail, day: 1, slot: null, phone: '', plate: '', color: COLORS[0], useBalance: true });
+
+const firstOpen = () => {
+  for (let day = 0; day < 5; day++) {
+    const slot = SLOTS.find((t) => slotState(day, t) === 'open');
+    if (slot !== undefined) return { day, slot };
+  }
+  return { day: 1, slot: SLOTS[0] };
+};
+const dayName = (day: number) => (day === 0 ? 'اليوم' : day === 1 ? 'غداً' : gDate(addDays(today(), day), { weekday: 'long' }));
 
 export default function Lamaa() {
   const { page, param, go, href } = useRoute<Page>('lamaa', PAGES, 'home');
-  const [bookings, setBookings] = usePersisted<Booking[]>('lamaa:bookings', seedBookings);
-  const [sub, setSub] = usePersisted<Sub>('lamaa:sub', seedSub);
-  const [draft, setDraft] = usePersisted<Draft>('lamaa:draft', newDraft);
-  const [errors, setErrors] = useState<{ district?: string; detail?: string; slot?: string; phone?: string }>({});
-  const [filter, setFilter] = useState<'all' | 'done' | 'cancelled'>('all');
+  const [bookings, setBookings] = usePersisted<Stored[]>('lamaa:visits', seedBookings);
+  const [sub, setSub] = usePersisted<Sub>('lamaa:wallet', seedSub);
+  const [draft, setDraft] = usePersisted<Draft>('lamaa:form', newDraft);
+  const [errors, setErrors] = useState<{ district?: string; detail?: string; slot?: string; phone?: string; plate?: string }>({});
+  const [filter, setFilter] = useState<'all' | Status>('all');
   const [query, setQuery] = useState('');
   const [confirm, setConfirm] = useState<{ kind: 'cancel'; id: string } | { kind: 'stop' } | { kind: 'plan'; id: PlanId } | null>(null);
   const [toast, notify] = useToast();
@@ -355,15 +448,31 @@ export default function Lamaa() {
   const detail = page === 'washes' && param ? bookings.find((b) => b.id === param) : undefined;
   const plan = PLANS.find((p) => p.id === sub.plan);
   const price = priceOf(draft, sub);
-  useTitle(`${detail ? `الغسلة ${detail.id}` : TITLES[page]} — لمعة`);
+  useTitle(`${detail ? `الغسلة ${detail.id}` : TITLES[page]} | لمعة`);
 
-  const running = !!active && !active.paused;
+  const running = !!active && active.live;
+
+  // a booking whose day has passed is complete and must not block new ones
+  useEffect(() => {
+    setBookings((list) => list.map((b) => (b.status === 'active' && b.date < today() ? { ...b, status: 'done', tick: DONE_AT } : b)));
+  }, [setBookings]);
+
+  // roll an expired subscription forward and refill its balance
+  useEffect(() => {
+    setSub((v) => {
+      const current = PLANS.find((p) => p.id === v.plan);
+      if (!current || v.renews >= today()) return v;
+      let renews = v.renews;
+      while (renews < today()) renews = addDays(renews, 30);
+      return { ...v, renews, balance: current.washes };
+    });
+  }, [setSub]);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => {
       setBookings((list) =>
         list.map((b) => {
-          if (b.status !== 'active') return b;
+          if (b.status !== 'active' || !b.live) return b;
           const tick = b.tick + 1;
           return { ...b, tick, status: tick >= DONE_AT ? 'done' : 'active' };
         }),
@@ -382,39 +491,47 @@ export default function Lamaa() {
     e.preventDefault();
     const next: typeof errors = {};
     if (!draft.district) next.district = 'اختر الحي';
-    if (draft.detail.trim().length < 6) next.detail = 'صف مكان السيارة بست أحرف على الأقل';
-    if (draft.slot === null || slotState(draft.day, draft.slot) !== 'open') next.slot = 'اختر موعداً متاحاً';
-    if (!/^05\d{8}$/.test(draft.phone.trim())) next.phone = 'اكتب رقم جوال من 10 أرقام يبدأ بـ 05';
+    if (draft.detail.trim().length < 6) next.detail = 'صف مكان السيارة بستة أحرف على الأقل';
+    if (draft.slot === null || slotState(draft.day, draft.slot) !== 'open') {
+      const free = SLOTS.find((t) => slotState(draft.day, t) === 'open');
+      next.slot = free === undefined ? 'لا مواعيد في هذا اليوم، اختر يوماً آخر' : `${draft.slot === null ? 'لم يحدد موعد' : 'الموعد محجوز'}، اختر ${timeLabel(free)}`;
+    }
+    const phone = latinDigits(draft.phone).replace(/\s/g, '');
+    if (!/\d/.test(latinDigits(draft.plate))) next.plate = 'اكتب حروف اللوحة وأرقامها، مثل: ر ح ن 4821';
+    if (!/^05\d{8}$/.test(phone)) next.phone = 'اكتب رقم جوال من 10 أرقام يبدأ بـ 05';
     setErrors(next);
     const slot = draft.slot;
     if (Object.keys(next).length || slot === null || active) return;
     run(() => {
       const booking: Booking = {
-        id: `lm-${uid().slice(0, 5)}`,
+        id: `LM-${Math.max(24817, ...bookings.map((b) => Number(b.id.slice(3)) || 0)) + 1}`,
+        plate: latinDigits(draft.plate).trim(),
+        color: draft.color,
+        phone,
         car: draft.car,
         pack: draft.pack,
         addons: draft.addons,
         district: draft.district,
         detail: draft.detail.trim(),
-        date: addDays(todayIso(), draft.day),
+        date: addDays(today(), draft.day),
         slot,
         total: price.total,
         usedBalance: price.covered,
         status: 'active',
         tick: 0,
-        paused: false,
+        live: false,
         rating: 0,
       };
       setBookings((list) => [booking, ...list]);
       if (price.covered) setSub((v) => ({ ...v, balance: Math.max(0, v.balance - 1) }));
       patch({ slot: null, addons: [] });
-      notify('تأكد حجزك');
+      notify('تأكد الحجز');
       go('track');
     }, 900);
   };
 
   const rebook = (b: Booking) => {
-    patch({ car: b.car, pack: b.pack, addons: b.addons, place: 'other', district: b.district, detail: b.detail, slot: null });
+    patch({ car: b.car, pack: b.pack, addons: b.addons, place: 'other', district: b.district, detail: b.detail, plate: b.plate, color: b.color, slot: null });
     go('book');
   };
 
@@ -424,27 +541,40 @@ export default function Lamaa() {
       const b = bookings.find((i) => i.id === confirm.id);
       if (b?.status === 'active' && b.tick < STAGES[3].at) {
         patchBooking(b.id, { status: 'cancelled' });
-        if (b.usedBalance) setSub((v) => ({ ...v, balance: v.balance + 1 }));
-        notify(b.usedBalance ? 'ألغي الحجز وعادت الغسلة إلى رصيدك' : 'ألغي الحجز');
+        const refund = b.usedBalance && !!plan;
+        if (refund) setSub((v) => ({ ...v, balance: Math.min(plan.washes, v.balance + 1) }));
+        notify(refund ? 'ألغي الحجز وعادت الغسلة إلى رصيدك' : 'ألغي الحجز');
       } else {
         notify('بدأ الغسيل ولم يعد الإلغاء ممكناً', 'err');
       }
     } else if (confirm.kind === 'stop') {
       setSub({ plan: null, balance: 0, renews: '' });
-      notify('أوقفنا الاشتراك');
+      notify('توقف الاشتراك');
     } else {
       const chosen = PLANS.find((p) => p.id === confirm.id);
       if (chosen) {
-        setSub((v) => ({ plan: chosen.id, balance: v.balance + chosen.washes, renews: addDays(todayIso(), 30) }));
+        setSub(() => ({ plan: chosen.id, balance: chosen.washes, renews: addDays(today(), 30) }));
         notify(`اشتركت في الباقة ${chosen.name}`);
       }
     }
     setConfirm(null);
   };
 
+  // seeded washes are recognised by their ids, the visitor's own bookings stay
+  useStartBlank(() => {
+    const seeded = new Set(seedBookings().map((b) => b.id));
+    setBookings((list) => list.filter((b) => !seeded.has(b.id)));
+    setSub({ plan: null, balance: 0, renews: '' });
+    setDraft({ ...newDraft(), place: 'other', district: '', detail: '' });
+    setErrors({});
+    setQuery('');
+    setFilter('all');
+    setConfirm(null);
+  });
+
   const rate = (b: Booking) => (
     <div className={x.rating} role="group" aria-label="تقييم الغسلة">
-      <span>{b.rating ? `قيّمت هذه الغسلة ${b.rating} من 5` : 'كيف كانت اللمعة؟'}</span>
+      <span>{b.rating ? `قيّمت هذه الغسلة ${b.rating} من 5` : 'قيّم الغسلة'}</span>
       <div>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -455,7 +585,7 @@ export default function Lamaa() {
             aria-label={`${n} من 5`}
             onClick={() => {
               patchBooking(b.id, { rating: n });
-              notify('شكراً، حفظنا تقييمك');
+              notify('حُفظ التقييم');
             }}
           >
             <Icon name="star" size={22} />
@@ -465,45 +595,70 @@ export default function Lamaa() {
     </div>
   );
 
+  const share = (b: Booking) => (
+    <div className={x.share}>
+      <button
+        type="button"
+        className={x.btn}
+        onClick={() =>
+          void (navigator.clipboard?.writeText(messageOf(b)) ?? Promise.reject()).then(
+            () => notify('نُسخ الحجز'),
+            () => notify('تعذر النسخ، اسمح للمتصفح بالوصول إلى الحافظة', 'err'),
+          )
+        }
+      >
+        انسخ للواتساب
+      </button>
+      {b.status === 'active' && (
+        <button type="button" className={x.btn} onClick={() => download(`${b.id}.ics`, 'text/calendar;charset=utf-8', icsOf(b))}>
+          أضف للتقويم
+        </button>
+      )}
+    </div>
+  );
+
+  const soon = firstOpen();
   const homePage = (
     <>
-      <header className={x.hero}>
-        <div className={x.brandRow}>
-          <span className={x.brand}>لمعة</span>
-          <span className={x.where}>
-            <Icon name="pin" size={16} />
-            {PLACES[0].district}، الرياض
-          </span>
-        </div>
-        <h1>اسحب وشاهد الفرق</h1>
-        <p>نغسل سيارتك وهي في موقفها.</p>
+      <header className={x.top}>
+        <h1>لمعة</h1>
+        <span className={x.where}>
+          <Icon name="pin" size={16} />
+          {draft.district || PLACES[0].district}، الرياض
+        </span>
       </header>
       <div className={x.body}>
-        <Compare type={draft.car} />
-        <CarPicker value={draft.car} onChange={(car) => patch({ car })} />
         {active ? (
           <Link to={href('track')} go={() => go('track')} className={x.live}>
             <Icon name="truck" />
             <span>
-              <strong>{STAGES[stageOf(active.tick)].name}</strong>
-              <small>{active.paused ? 'المحاكاة متوقفة مؤقتاً' : STAGES[stageOf(active.tick)].note}</small>
+              <strong>{active.live ? STAGES[stageOf(active.tick)].name : 'موعدك القادم'}</strong>
+              <small>
+                {gDate(active.date, { weekday: 'long', day: 'numeric', month: 'long' })}، {timeLabel(active.slot)}، {packOf(active.pack).name}
+              </small>
             </span>
             <Icon name="chevL" />
           </Link>
         ) : (
-          <Link to={href('book')} go={() => go('book')} className={`${s.btn} ${s.btnPrimary} ${x.wide}`}>
-            احجز غسلة
-          </Link>
+          <div className={x.next}>
+            <p>
+              أقرب موعد: {dayName(soon.day)} {timeLabel(soon.slot)}
+            </p>
+            <Link
+              to={href('book')}
+              go={() => {
+                patch(soon);
+                go('book');
+              }}
+              className={x.primary}
+            >
+              احجز غسلة
+            </Link>
+          </div>
         )}
-        <section className={x.balance} aria-labelledby="lm-balance">
-          <h2 id="lm-balance">{plan ? `رصيدك ${washes(sub.balance)}` : 'لا يوجد اشتراك'}</h2>
-          {plan && <Drops balance={sub.balance} of={plan.washes} />}
-          <Link to={href('plan')} go={() => go('plan')} className={x.textLink}>
-            {plan ? `الباقة ${plan.name}` : 'تعرف على الباقات'}
-          </Link>
-        </section>
+        <CarPicker value={draft.car} onChange={(car) => patch({ car })} />
         <section>
-          <h2>الباقات لسيارتك</h2>
+          <h2>أسعار {carOf(draft.car).name}</h2>
           <ul className={x.priceList}>
             {PACKS.map((p) => (
               <li key={p.id}>
@@ -516,15 +671,20 @@ export default function Lamaa() {
                 >
                   <span>
                     <strong>{p.name}</strong>
-                    <small>{p.includes}</small>
+                    <small>
+                      {p.includes}، {p.minutes} دقيقة
+                    </small>
                   </span>
-                  <b>{sar(p.price + carOf(draft.car).extra)}</b>
+                  <b>{money(p.price + carOf(draft.car).extra)}</b>
                 </button>
               </li>
             ))}
           </ul>
           <p className={x.fine}>الأسعار قبل ضريبة القيمة المضافة 15%.</p>
         </section>
+        <Link to={href('plan')} go={() => go('plan')} className={x.textLink}>
+          {plan ? `${sub.balance ? `رصيدك ${washes(sub.balance)}` : 'انتهى رصيدك'}، الباقة ${plan.name}` : 'لا يوجد اشتراك، عرض الباقات'}
+        </Link>
       </div>
     </>
   );
@@ -534,9 +694,9 @@ export default function Lamaa() {
       <h1>حجز غسلة</h1>
       {active && (
         <p className={x.notice}>
-          لديك حجز جارٍ. يمكنك تجهيز الطلب الآن وتأكيده بعد اكتماله.{' '}
+          لديك حجز قائم. أكمله أو ألغه قبل تأكيد حجز جديد.{' '}
           <Link to={href('track')} go={() => go('track')} className={x.textLink}>
-            تابع الحجز
+            عرض الحجز
           </Link>
         </p>
       )}
@@ -545,6 +705,22 @@ export default function Lamaa() {
           <legend>السيارة</legend>
           <CarPicker value={draft.car} onChange={(car) => patch({ car })} />
         </fieldset>
+
+        <div className={x.plateRow}>
+          <label className={x.field}>
+            اللوحة
+            <input className={x.input} value={draft.plate} maxLength={12} onChange={(e) => patch({ plate: e.target.value })} aria-invalid={!!errors.plate} placeholder="ر ح ن 4821" />
+            {errors.plate && <span className={x.error}>{errors.plate}</span>}
+          </label>
+          <label className={x.field}>
+            لون السيارة
+            <select className={x.input} value={draft.color} onChange={(e) => patch({ color: e.target.value })}>
+              {COLORS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <fieldset>
           <legend>الباقة</legend>
@@ -557,13 +733,14 @@ export default function Lamaa() {
                   {p.includes}، نحو {p.minutes} دقيقة
                 </small>
               </span>
-              <b>{sar(p.price)}</b>
+              <b>{money(p.price + carOf(draft.car).extra)}</b>
             </label>
           ))}
         </fieldset>
 
         <fieldset>
           <legend>إضافات</legend>
+          <div className={x.extras}>
           {ADDONS.map((a) => {
             const on = draft.addons.includes(a.id);
             return (
@@ -571,12 +748,13 @@ export default function Lamaa() {
                 <input type="checkbox" checked={on} onChange={() => patch({ addons: on ? draft.addons.filter((i) => i !== a.id) : [...draft.addons, a.id] })} />
                 <span>
                   <strong>{a.name}</strong>
-                  <small>تضيف {a.minutes} دقيقة</small>
+                  <small>تضيف {minutesText(a.minutes)}</small>
                 </span>
-                <b>{sar(a.price)}</b>
+                <b>{money(a.price)}</b>
               </label>
             );
           })}
+          </div>
         </fieldset>
 
         <fieldset>
@@ -589,9 +767,9 @@ export default function Lamaa() {
               </button>
             ))}
           </div>
-          <label className={s.field}>
+          <label className={x.field}>
             الحي
-            <select className={s.input} value={draft.district} onChange={(e) => patch({ district: e.target.value })} aria-invalid={!!errors.district}>
+            <select className={x.input} value={draft.district} onChange={(e) => patch({ district: e.target.value })} aria-invalid={!!errors.district}>
               <option value="">اختر الحي</option>
               {DISTRICTS.map((d) => (
                 <option key={d}>{d}</option>
@@ -599,9 +777,9 @@ export default function Lamaa() {
             </select>
             {errors.district && <span className={x.error}>{errors.district}</span>}
           </label>
-          <label className={s.field}>
-            أين تقف السيارة
-            <input className={s.input} value={draft.detail} onChange={(e) => patch({ detail: e.target.value })} aria-invalid={!!errors.detail} placeholder="رقم الموقف أو علامة قريبة" />
+          <label className={x.field}>
+            الموقف
+            <input className={x.input} value={draft.detail} onChange={(e) => patch({ detail: e.target.value })} aria-invalid={!!errors.detail} placeholder="رقم الموقف أو علامة قريبة" />
             {errors.detail && <span className={x.error}>{errors.detail}</span>}
           </label>
         </fieldset>
@@ -611,13 +789,13 @@ export default function Lamaa() {
           <div className={x.days}>
             {[0, 1, 2, 3, 4].map((day) => (
               <button key={day} type="button" aria-pressed={draft.day === day} onClick={() => patch({ day, slot: null })}>
-                <small>{day === 0 ? 'اليوم' : day === 1 ? 'غداً' : gDate(addDays(todayIso(), day), { weekday: 'long' })}</small>
-                <strong>{gDate(addDays(todayIso(), day), { day: 'numeric', month: 'short' })}</strong>
+                <small>{dayName(day)}</small>
+                <strong>{gDate(addDays(today(), day), { day: 'numeric', month: 'short' })}</strong>
               </button>
             ))}
           </div>
           {SLOTS.every((t) => slotState(draft.day, t) !== 'open') ? (
-            <p className={x.notice}>انتهت مواعيد اليوم، اختر يوماً آخر.</p>
+            <p className={x.notice}>لا مواعيد متاحة اليوم، اختر يوماً آخر.</p>
           ) : (
             <div className={x.slots}>
               {SLOTS.map((t) => {
@@ -634,9 +812,9 @@ export default function Lamaa() {
           {errors.slot && <span className={x.error}>{errors.slot}</span>}
         </fieldset>
 
-        <label className={s.field}>
+        <label className={x.field}>
           رقم الجوال
-          <input className={`${s.input} ${x.phone}`} inputMode="tel" autoComplete="off" maxLength={10} value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} aria-invalid={!!errors.phone} placeholder="05xxxxxxxx" />
+          <input className={`${x.input} ${x.phone}`} inputMode="tel" autoComplete="off" maxLength={14} value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} aria-invalid={!!errors.phone} placeholder="05xxxxxxxx" />
           {errors.phone && <span className={x.error}>{errors.phone}</span>}
         </label>
 
@@ -644,69 +822,72 @@ export default function Lamaa() {
           {price.canUse && (
             <label className={x.useBalance}>
               <input type="checkbox" checked={draft.useBalance} onChange={(e) => patch({ useBalance: e.target.checked })} />
-              استخدم غسلة من رصيدي ({washes(sub.balance)})
+              خصم غسلة من رصيدي ({washes(sub.balance)})
             </label>
           )}
           <dl>
             <div>
               <dt>{packOf(draft.pack).name}</dt>
-              <dd>{price.covered ? 'من الرصيد' : sar(price.base)}</dd>
+              <dd>{price.covered ? 'من الرصيد' : money(price.base)}</dd>
             </div>
             {price.size > 0 && (
               <div>
                 <dt>فرق حجم {carOf(draft.car).name}</dt>
-                <dd>{sar(price.size)}</dd>
+                <dd>{money(price.size)}</dd>
               </div>
             )}
             {price.chosen.map((a) => (
               <div key={a.id}>
                 <dt>{a.name}</dt>
-                <dd>{sar(a.price)}</dd>
+                <dd>{money(a.price)}</dd>
               </div>
             ))}
             <div>
               <dt>ضريبة القيمة المضافة 15%</dt>
-              <dd>{sar(price.vat, 2)}</dd>
+              <dd>{money(price.vat)}</dd>
             </div>
             <div className={x.total}>
-              <dt>الإجمالي، نحو {price.minutes} دقيقة</dt>
-              <dd>{sar(price.total, 2)}</dd>
+              <dt>الإجمالي، {price.minutes} دقيقة</dt>
+              <dd>{money(price.total)}</dd>
             </div>
           </dl>
-          <button type="submit" className={`${s.btn} ${s.btnPrimary} ${x.wide}`} disabled={pending || !!active}>
-            {pending ? 'نؤكد الحجز…' : 'أكد الحجز'}
+          <button type="submit" className={`${x.primary} ${x.wide}`} disabled={pending || !!active}>
+            {pending ? 'جارٍ التأكيد…' : 'أكّد الحجز'}
           </button>
         </section>
       </form>
     </div>
   );
 
-  const shown = active ?? (bookings[0]?.status === 'done' ? bookings[0] : undefined);
+  const shown = active ?? (bookings[0]?.status === 'done' && bookings[0].live && bookings[0].date >= today() ? bookings[0] : undefined);
   const stage = shown ? stageOf(shown.tick) : 0;
   const washPct = shown ? Math.round(Math.max(0, Math.min(1, (shown.tick - STAGES[3].at) / (DONE_AT - STAGES[3].at))) * 100) : 0;
   const trackPage = (
     <div className={x.body}>
-      <h1>تتبع المغسل</h1>
+      <h1>تتبع العربة</h1>
       {!shown ? (
-        <Empty
-          icon="truck"
-          title="لا يوجد حجز للتتبع"
-          hint="احجز غسلة وستظهر مراحلها هنا."
-          action={
-            <Link to={href('book')} go={() => go('book')} className={`${s.btn} ${s.btnPrimary}`}>
-              احجز غسلة
-            </Link>
-          }
-        />
+        <div className={x.blank}>
+          <strong>لا يوجد حجز للتتبع</strong>
+          <p>احجز موعداً لتظهر مراحله هنا.</p>
+          <Link to={href('book')} go={() => go('book')} className={x.primary}>
+            احجز غسلة
+          </Link>
+        </div>
       ) : (
         <>
+          <p className={x.headline} role="status">
+            <strong>
+              {STAGES[stage].name}
+              {stage === 3 && ` ${washPct}%`}
+            </strong>
+            <span>{stage === 3 ? `${packOf(shown.pack).name}، نحو ${minutesOf(shown.pack, shown.addons)} دقيقة` : STAGES[stage].note}</span>
+          </p>
           {stage === 3 ? (
             <div className={x.washing}>
               <CarArt type={shown.car} dirty={false} />
               <div className={x.dirtyLayer} style={{ clipPath: `inset(0 0 0 ${washPct}%)` }}>
                 <CarArt type={shown.car} dirty />
               </div>
-              <span className={x.pct}>{washPct}%</span>
             </div>
           ) : stage === 4 ? (
             <div className={x.washing}>
@@ -715,31 +896,27 @@ export default function Lamaa() {
           ) : (
             <RouteMap tick={shown.tick} district={shown.district} />
           )}
-          <p className={x.headline} role="status">
-            <strong>{STAGES[stage].name}</strong>
-            <span>{STAGES[stage].note}</span>
+          <p className={x.washer}>
+            <strong>{stage > 0 ? washerOf(shown.id) : 'يحدد المغسّل قبل الموعد'}</strong>
+            <small>
+              {shown.id}، {shown.district}، {gDate(shown.date)}، {timeLabel(shown.slot)}
+            </small>
           </p>
-          <div className={x.washer}>
-            <span aria-hidden="true">س</span>
-            <p>
-              <strong>سالم الدوسري</strong>
-              <small>
-                عربة 14، {shown.district}، {timeLabel(shown.slot)}
-              </small>
-            </p>
-          </div>
           {shown.status === 'active' && (
             <>
               <div className={x.actions}>
-                <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => patchBooking(shown.id, { paused: !shown.paused })}>
-                  <Icon name={shown.paused ? 'play' : 'pause'} size={18} />
-                  {shown.paused ? 'استئناف المحاكاة' : 'إيقاف مؤقت'}
-                </button>
-                <button type="button" className={`${s.btn} ${s.btnDanger}`} disabled={stage >= 3} onClick={() => setConfirm({ kind: 'cancel', id: shown.id })}>
-                  إلغاء الحجز
+                {!shown.live && (
+                  <button type="button" className={x.primary} onClick={() => patchBooking(shown.id, { live: true })}>
+                    <Icon name="play" size={18} />
+                    معاينة التتبع
+                  </button>
+                )}
+                <button type="button" className={x.danger} disabled={stage >= 3} onClick={() => setConfirm({ kind: 'cancel', id: shown.id })}>
+                  ألغ الحجز
                 </button>
               </div>
-              <p className={x.fine}>{stage >= 3 ? 'لا يمكن الإلغاء بعد بدء الغسيل.' : 'المراحل هنا محاكاة مسرّعة.'}</p>
+              <p className={x.fine}>{stage >= 3 ? 'لا يمكن الإلغاء بعد بدء الغسيل.' : 'يمكنك الإلغاء قبل بدء الغسيل.'}</p>
+              {share(shown)}
             </>
           )}
           <ol className={x.steps}>
@@ -756,7 +933,7 @@ export default function Lamaa() {
           {shown.status === 'done' && (
             <>
               {rate(shown)}
-              <Link to={href('washes', shown.id)} go={() => go('washes', shown.id)} className={`${s.btn} ${x.wide}`}>
+              <Link to={href('washes', shown.id)} go={() => go('washes', shown.id)} className={`${x.btn} ${x.wide}`}>
                 عرض الإيصال
               </Link>
             </>
@@ -767,7 +944,8 @@ export default function Lamaa() {
   );
 
   const q = query.trim();
-  const list = bookings.filter((b) => (filter === 'all' || b.status === filter) && (!q || `${b.district} ${packOf(b.pack).name} ${b.id}`.includes(q)));
+  const list = bookings.filter((b) => (filter === 'all' || b.status === filter) && (!q || `${b.district} ${packOf(b.pack).name} ${b.id}`.toLowerCase().includes(latinDigits(q).toLowerCase())));
+  const counted = list.filter((b) => b.status !== 'cancelled');
   const washesPage = param ? (
     <div className={x.body}>
       <Link to={href('washes')} go={() => go('washes')} className={x.back}>
@@ -777,22 +955,27 @@ export default function Lamaa() {
       {!detail ? (
         <>
           <h1>غسلة غير موجودة</h1>
-          <Empty icon="search" title="لم نجد هذه الغسلة" hint="ربما أعيدت بيانات النموذج." />
+          <p className={x.blank}>تحقق من رقم الحجز في قائمة غسلاتي.</p>
         </>
       ) : (
         <>
           <h1>{packOf(detail.pack).name}</h1>
-          <Compare type={detail.car} />
           <section className={x.receipt}>
             <dl>
               {[
                 ['رقم الحجز', detail.id],
-                ['الحالة', STATUS_LABEL[detail.status]],
+                ['الحالة', statusLabel(detail)],
+                ...(detail.reason ? [['سبب الإلغاء', detail.reason]] : []),
                 ['الموعد', `${gDate(detail.date)}، ${timeLabel(detail.slot)}`],
-                ['السيارة', carOf(detail.car).name],
-                ['الموقع', `${detail.district}، ${detail.detail}`],
-                ['الإضافات', ADDONS.filter((a) => detail.addons.includes(a.id)).map((a) => a.name).join('، ') || 'دون إضافات'],
-                ['من الرصيد', detail.usedBalance ? 'غسلة واحدة' : 'لا'],
+                ['السيارة', `${carOf(detail.car).name}، ${detail.color}`],
+                ['اللوحة', detail.plate],
+                ...(detail.phone ? [['الجوال', detail.phone]] : []),
+                ['الموقع', detail.detail ? `${detail.district}، ${detail.detail}` : detail.district],
+                ...(detail.status === 'cancelled' ? [] : [['المغسّل', detail.status === 'done' || detail.tick >= STAGES[1].at ? washerOf(detail.id) : 'يحدد قبل الموعد']]),
+                ['المدة', `${minutesOf(detail.pack, detail.addons)} دقيقة`],
+                ...invoiceOf(detail).lines.map(([k, v]) => [k, money(v)]),
+                ['الصافي', money(invoiceOf(detail).net)],
+                ['ضريبة القيمة المضافة 15%', money(invoiceOf(detail).vat)],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt>{k}</dt>
@@ -800,36 +983,44 @@ export default function Lamaa() {
                 </div>
               ))}
               <div className={x.total}>
-                <dt>المبلغ شامل الضريبة</dt>
-                <dd>{sar(detail.total, 2)}</dd>
+                <dt>الإجمالي</dt>
+                <dd>{money(detail.total)}</dd>
               </div>
             </dl>
           </section>
+          {share(detail)}
           {detail.status === 'done' && rate(detail)}
           {detail.status === 'active' ? (
-            <Link to={href('track')} go={() => go('track')} className={`${s.btn} ${s.btnPrimary} ${x.wide}`}>
-              تتبع المغسل
+            <Link to={href('track')} go={() => go('track')} className={`${x.primary} ${x.wide}`}>
+              تتبع العربة
             </Link>
           ) : (
-            <button type="button" className={`${s.btn} ${s.btnPrimary} ${x.wide}`} onClick={() => rebook(detail)}>
+            <button type="button" className={`${x.primary} ${x.wide}`} onClick={() => rebook(detail)}>
               احجز مثلها
             </button>
           )}
+          {detail.status === 'done' && <Compare type={detail.car} />}
         </>
       )}
     </div>
   ) : (
     <div className={x.body}>
-      <h1>غسلاتي</h1>
-      <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالحي أو الباقة أو الرقم" aria-label="بحث في الغسلات" />
+      <div className={x.listHead}>
+        <h1>غسلاتي</h1>
+        <button type="button" className={x.textBtn} disabled={!list.length} onClick={() => download('lamaa-washes.csv', 'text/csv;charset=utf-8', csvOf(list))}>
+          تصدير CSV
+        </button>
+      </div>
+      <input className={x.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالحي أو الباقة أو الرقم" aria-label="بحث في الغسلات" />
       <div className={x.chips} role="group" aria-label="تصفية حسب الحالة">
-        {(['all', 'done', 'cancelled'] as const).map((f) => (
+        {(['all', 'active', 'done', 'cancelled'] as const).map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'الكل' : STATUS_LABEL[f]}
+            {f === 'all' ? 'الكل' : f === 'active' ? 'القادمة' : STATUS_LABEL[f]}
           </button>
         ))}
       </div>
       {list.length ? (
+        <>
         <ul className={x.history}>
           {list.map((b) => (
             <li key={b.id}>
@@ -841,32 +1032,34 @@ export default function Lamaa() {
                   </small>
                 </span>
                 <span>
-                  <b>{sar(b.total, 2)}</b>
-                  <em className={x[b.status]}>{STATUS_LABEL[b.status]}</em>
+                  <b>{money(b.total)}</b>
+                  <em className={x[b.status]}>{statusLabel(b)}</em>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
+        <p className={x.sum}>
+          <span>{counted.length ? arCount(counted.length, 'غسلة واحدة', 'غسلتان', 'غسلات', 'غسلة') : 'لا غسلات محتسبة'}</span>
+          <span>المجموع {money(counted.reduce((n, b) => n + b.total, 0))}</span>
+        </p>
+        </>
       ) : bookings.length ? (
-        <Empty
-          icon="search"
-          title="لا نتائج مطابقة"
-          action={
-            <button
-              type="button"
-              className={s.btn}
-              onClick={() => {
-                setQuery('');
-                setFilter('all');
-              }}
-            >
-              امسح البحث
-            </button>
-          }
-        />
+        <div className={x.blank}>
+          <strong>لا نتائج مطابقة</strong>
+          <button
+            type="button"
+            className={x.btn}
+            onClick={() => {
+              setQuery('');
+              setFilter('all');
+            }}
+          >
+            امسح البحث
+          </button>
+        </div>
       ) : (
-        <Empty icon="receipt" title="لا غسلات بعد" hint="أول حجز لك سيظهر هنا." />
+        <p className={x.blank}>لا غسلات بعد. أول حجز لك سيظهر هنا.</p>
       )}
     </div>
   );
@@ -878,15 +1071,15 @@ export default function Lamaa() {
       {plan ? (
         <section className={x.wallet}>
           <p>الباقة {plan.name}</p>
-          <strong>{washes(sub.balance)} في رصيدك</strong>
-          <Drops balance={sub.balance} of={plan.washes} />
+          <strong>{sub.balance ? `${washes(sub.balance)} في رصيدك` : 'انتهى رصيدك'}</strong>
+          <PunchCard balance={sub.balance} of={plan.washes} />
           <small>تتجدد في {gDate(sub.renews)}</small>
-          <button type="button" onClick={() => setConfirm({ kind: 'stop' })}>
-            إيقاف الاشتراك
+          <button type="button" className={x.textBtn} onClick={() => setConfirm({ kind: 'stop' })}>
+            أوقف الاشتراك
           </button>
         </section>
       ) : (
-        <Empty icon="wallet" title="لا يوجد اشتراك" hint="اختر باقة ليصبح لديك رصيد غسلات." />
+        <p className={x.blank}>لا يوجد اشتراك. اختر باقة لإضافة رصيد غسلات.</p>
       )}
       <ul className={x.plans}>
         {PLANS.map((p) => (
@@ -897,8 +1090,8 @@ export default function Lamaa() {
                 {washes(p.washes)} شهرياً، {p.note}
               </p>
             </div>
-            <b>{sar(p.price)}</b>
-            <button type="button" className={`${s.btn} ${p.id === sub.plan ? '' : s.btnPrimary}`} disabled={p.id === sub.plan} onClick={() => setConfirm({ kind: 'plan', id: p.id })}>
+            <b>{money(p.price)}</b>
+            <button type="button" className={p.id === sub.plan ? x.btn : x.primary} disabled={p.id === sub.plan} onClick={() => setConfirm({ kind: 'plan', id: p.id })}>
               {p.id === sub.plan ? 'باقتك الحالية' : 'اشترك'}
             </button>
           </li>
@@ -934,22 +1127,26 @@ export default function Lamaa() {
       aside={
         <div className={x.aside}>
           <p className={x.asideBrand}>لمعة</p>
-          <p>غسيل سيارات يأتي إلى موقفك: اختر السيارة والباقة والموعد، ثم تابع العربة حتى تلمع سيارتك.</p>
+          <p>المواعيد من 8 ص إلى 10 م</p>
+          <ul>
+            {DISTRICTS.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          current={page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'home', label: 'الرئيسية', icon: 'home' },
-            { id: 'book', label: 'احجز', icon: 'calendar' },
-            { id: 'track', label: 'التتبع', icon: 'truck', count: active ? 1 : 0 },
-            { id: 'washes', label: 'غسلاتي', icon: 'receipt' },
-            { id: 'plan', label: 'الاشتراك', icon: 'wallet' },
-          ]}
-        />
+        <nav className={x.nav} aria-label="أقسام التطبيق">
+          {NAV.map((n) => (
+            <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={page === n.id}>
+              <Icon name={n.icon} size={20} />
+              <span>
+                {n.label}
+                {n.id === 'track' && active ? ' (1)' : ''}
+              </span>
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
@@ -960,16 +1157,16 @@ export default function Lamaa() {
             >
               <p>
                 {confirm.kind === 'cancel'
-                  ? 'سيتوقف المغسل عن التوجه إليك.'
+                  ? 'يُلغى الموعد ويصبح متاحاً لغيرك.'
                   : confirm.kind === 'stop'
-                    ? `ستفقد ${washes(sub.balance)} متبقية في رصيدك.`
-                    : `${sar(planTarget?.price ?? 0)} شهرياً قبل الضريبة. لا يحدث خصم حقيقي في هذا النموذج.`}
+                    ? lossText(sub.balance)
+                    : `${money(planTarget?.price ?? 0)} شهرياً قبل الضريبة. يحل رصيد الباقة محل رصيدك الحالي.`}
               </p>
               <div className={x.actions}>
-                <button type="button" className={`${s.btn} ${confirm.kind === 'plan' ? s.btnPrimary : s.btnDanger}`} onClick={confirmAction}>
+                <button type="button" className={confirm.kind === 'plan' ? x.primary : x.danger} onClick={confirmAction}>
                   {confirm.kind === 'cancel' ? 'ألغ الحجز' : confirm.kind === 'stop' ? 'أوقف الاشتراك' : 'اشترك'}
                 </button>
-                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>
+                <button type="button" className={x.btn} onClick={() => setConfirm(null)}>
                   تراجع
                 </button>
               </div>

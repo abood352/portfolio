@@ -1,23 +1,23 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/lalezar/400.css';
-import { useEffect, useState, type FormEvent } from 'react';
-import { arCount, Empty, gDate, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast, type Tone } from '../ui';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { arCount, gDate, timeLabel, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast, type Tone } from '../ui';
 import x from './dawr.module.css';
 
 /* ───────── البيانات ───────── */
 type ServiceId = 'accounts' | 'cards' | 'finance' | 'help';
 type Status = 'waiting' | 'serving' | 'done' | 'noshow' | 'cancelled';
 
-const services: { id: ServiceId; letter: string; name: string; hint: string; minutes: number; icon: IconName }[] = [
-  { id: 'accounts', letter: 'A', name: 'الحسابات', hint: 'فتح حساب وتحديث البيانات', minutes: 6, icon: 'user' },
-  { id: 'cards', letter: 'B', name: 'البطاقات', hint: 'إصدار بطاقة أو استبدالها', minutes: 4, icon: 'card' },
-  { id: 'finance', letter: 'C', name: 'التمويل', hint: 'طلب جديد أو متابعة طلب', minutes: 9, icon: 'money' },
-  { id: 'help', letter: 'D', name: 'الاستفسارات', hint: 'أسئلة عامة ومستندات', minutes: 3, icon: 'message' },
+const services: { id: ServiceId; letter: string; name: string; hint: string; minutes: number }[] = [
+  { id: 'accounts', letter: 'A', name: 'الحسابات', hint: 'فتح حساب، تحديث الهوية، كشف مختوم', minutes: 6 },
+  { id: 'cards', letter: 'B', name: 'البطاقات', hint: 'مدى: إصدار، بدل فاقد، فك إيقاف', minutes: 4 },
+  { id: 'finance', letter: 'C', name: 'التمويل', hint: 'تمويل شخصي، سيارة، خطاب مديونية', minutes: 9 },
+  { id: 'help', letter: 'D', name: 'الاستفسارات', hint: 'اعتراض على عملية، تفويض، أخرى', minutes: 3 },
 ];
 const serviceOf = (id: ServiceId) => services.find((v) => v.id === id) ?? services[0];
 
@@ -33,6 +33,8 @@ interface Ticket {
   called: number | null;
   finished: number | null;
   movedFrom: ServiceId | null;
+  /** first call time, kept when a transfer sends the ticket back to the queue */
+  firstCalled: number | null;
 }
 interface Counter {
   id: number;
@@ -40,9 +42,17 @@ interface Counter {
   services: ServiceId[];
   open: boolean;
   auto: boolean;
+  /** last action on this counter that can still be reverted */
+  undo: { prev: Ticket; after: Status } | null;
 }
 interface Branch {
   clock: number;
+  date: string;
+  name: string;
+  services: Record<ServiceId, { name: string; minutes: number }>;
+  /** own-branch mode: real clock, no simulated arrivals */
+  live: boolean;
+  ended: boolean;
   tickets: Ticket[];
   counters: Counter[];
   lastCall: { ticket: string; n: number } | null;
@@ -52,17 +62,36 @@ const OPEN = 8 * 60;
 const CLOSE = 16 * 60;
 const MAX_WAITING = 40;
 
-/** رقم شبه عشوائي ثابت للقيمة نفسها */
+/** Stable pseudo-random number for a given input */
 const noise = (n: number) => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
   return v - Math.floor(v);
 };
 
+const localDate = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const nowMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
+const isClosed = (b: Branch) => b.ended || (!b.live && b.clock >= CLOSE);
+const svc = (b: Branch, id: ServiceId) => ({ ...serviceOf(id), ...b.services[id] });
+const newDay = (b: Branch): Branch => ({
+  ...b,
+  date: localDate(),
+  clock: b.live ? nowMinutes() : OPEN,
+  ended: false,
+  tickets: [],
+  lastCall: null,
+  counters: b.counters.map((c) => ({ ...c, undo: null })),
+});
+
 function issue(tickets: Ticket[], service: ServiceId, clock: number, priority: boolean): Ticket {
-  const count = tickets.filter((t) => t.code.startsWith(serviceOf(service).letter)).length;
+  const letter = serviceOf(service).letter;
+  const base = (services.findIndex((v) => v.id === service) + 1) * 100 + 1;
+  const count = tickets.filter((t) => t.code.startsWith(letter)).length;
   return {
     id: uid(),
-    code: `${serviceOf(service).letter}-${String(count + 1).padStart(3, '0')}`,
+    code: `${letter}-${base + count}`,
     service,
     issued: clock,
     status: 'waiting',
@@ -72,35 +101,70 @@ function issue(tickets: Ticket[], service: ServiceId, clock: number, priority: b
     called: null,
     finished: null,
     movedFrom: null,
+    firstCalled: null,
   };
 }
 
+/* One morning at the branch: [issued, service, status, counter, called, finished] in minutes after midnight */
+const morning: [number, ServiceId, Status, number | null, number | null, number | null][] = [
+  [482, 'accounts', 'done', 1, 484, 491],
+  [487, 'cards', 'done', 2, 488, 492],
+  [494, 'finance', 'done', 3, 496, 507],
+  [501, 'help', 'done', 4, 503, 506],
+  [512, 'accounts', 'done', 1, 513, 520],
+  [519, 'cards', 'done', 2, 520, 525],
+  [521, 'finance', 'done', 3, 523, 533],
+  [532, 'help', 'noshow', 2, 534, 536],
+  [543, 'accounts', 'done', 4, 545, 552],
+  [554, 'cards', 'done', 2, 555, 559],
+  [561, 'finance', 'done', 3, 563, 574],
+  [566, 'help', 'done', 1, 581, 588],
+  [567, 'cards', 'done', 2, 570, 574],
+  [568, 'accounts', 'noshow', 4, 575, 577],
+  [569, 'help', 'cancelled', null, null, 585],
+  [571, 'cards', 'done', 2, 576, 580],
+  [572, 'finance', 'done', 3, 578, 588],
+  [574, 'accounts', 'done', 1, 590, 598],
+  [579, 'finance', 'serving', 3, 617, null],
+  [586, 'help', 'done', 2, 589, 593],
+  [595, 'accounts', 'waiting', null, null, null],
+  [603, 'accounts', 'serving', 1, 618, null],
+  [609, 'cards', 'serving', 2, 616, null],
+  [611, 'finance', 'waiting', null, null, null],
+  [612, 'accounts', 'waiting', null, null, null],
+  [616, 'cards', 'waiting', null, null, null],
+];
+
 function seed(): Branch {
-  const clock = 10 * 60 + 20;
   const tickets: Ticket[] = [];
-  for (let i = 0; i < 26; i++) {
-    const service = services[Math.floor(noise(i + 3) * 4)].id;
-    const t = issue(tickets, service, OPEN + 20 + i * 4, i % 11 === 5);
-    tickets.push({ ...t, id: `t${i + 1}` });
-  }
+  morning.forEach(([issued, service, status, counter, called, finished], i) => {
+    const t = issue(tickets, service, issued, i === 4 || i === 21);
+    tickets.push({ ...t, id: `t${i + 1}`, status, counter, called, finished, recalls: i === 22 ? 2 : 0 });
+  });
+  // one ticket was moved from enquiries to accounts after its first call
+  tickets[11] = { ...tickets[11], service: 'accounts', movedFrom: 'help', firstCalled: 568 };
   const counters: Counter[] = [
-    { id: 1, agent: 'نورة القحطاني', services: ['accounts', 'cards', 'help'], open: true, auto: false },
-    { id: 2, agent: 'فهد الدوسري', services: ['cards', 'help'], open: true, auto: true },
-    { id: 3, agent: 'ريم العتيبي', services: ['finance', 'accounts'], open: true, auto: true },
-    { id: 4, agent: 'سلطان الحربي', services: ['accounts', 'finance', 'help'], open: true, auto: true },
+    { id: 1, agent: 'نورة القحطاني', services: ['accounts', 'cards', 'help'], open: true, auto: false, undo: null },
+    { id: 2, agent: 'فهد بن عبدالرحمن آل الشيخ', services: ['cards', 'help'], open: true, auto: true, undo: null },
+    { id: 3, agent: 'ريم العتيبي', services: ['finance', 'accounts'], open: true, auto: true, undo: null },
+    { id: 4, agent: 'محمد أنور صديقي', services: ['accounts', 'finance', 'help'], open: false, auto: true, undo: null },
   ];
-  for (let i = 0; i < 16; i++) {
-    const t = tickets[i];
-    const counter = counters.find((c) => c.services.includes(t.service) && c.id === (i % 4) + 1) ?? counters.find((c) => c.services.includes(t.service))!;
-    const called = t.issued + 5 + Math.floor(noise(i) * 14);
-    tickets[i] = i === 7 ? { ...t, status: 'noshow', counter: counter.id, called, finished: called + 2 } : { ...t, status: 'done', counter: counter.id, called, finished: called + serviceOf(t.service).minutes };
-  }
-  for (const c of counters) {
-    const i = tickets.findIndex((t) => t.status === 'waiting' && c.services.includes(t.service));
-    if (i >= 0) tickets[i] = { ...tickets[i], status: 'serving', counter: c.id, called: clock - c.id };
-  }
-  const first = tickets.find((t) => t.status === 'serving' && t.counter === 1);
-  return { clock, tickets, counters, lastCall: first ? { ticket: first.id, n: 1 } : null };
+  return {
+    clock: 620,
+    date: localDate(),
+    name: 'فرع الياسمين، طريق أنس بن مالك (112)',
+    services: {
+      accounts: { name: 'الحسابات', minutes: 6 },
+      cards: { name: 'البطاقات', minutes: 4 },
+      finance: { name: 'التمويل', minutes: 9 },
+      help: { name: 'الاستفسارات', minutes: 3 },
+    },
+    live: false,
+    ended: false,
+    tickets,
+    counters,
+    lastCall: { ticket: 't22', n: 1 },
+  };
 }
 
 /** ترتيب الانتظار: أصحاب الأولوية ثم الأقدم إصداراً */
@@ -121,7 +185,8 @@ function callNext(b: Branch, counterId: number): Branch {
 
 /** دقيقة واحدة من المحاكاة: وصول عملاء، وموظفو الشبابيك الآلية ينهون ويستدعون */
 function step(b: Branch): Branch {
-  if (b.clock >= CLOSE) return b;
+  if (b.live) return { ...b, clock: nowMinutes() };
+  if (isClosed(b)) return b;
   const clock = b.clock + 1;
   let next: Branch = { ...b, clock };
   if (noise(clock) < 0.42 && waitingList(next.tickets).length < MAX_WAITING) {
@@ -132,22 +197,29 @@ function step(b: Branch): Branch {
     if (!c.auto || !c.open) continue;
     const current = next.tickets.find((t) => t.status === 'serving' && t.counter === c.id);
     if (!current) next = callNext(next, c.id);
-    else if (clock - (current.called ?? clock) >= serviceOf(current.service).minutes + (c.id % 3)) {
+    else if (clock - (current.called ?? clock) >= svc(next, current.service).minutes + (c.id % 3)) {
       next = { ...next, tickets: next.tickets.map((t) => (t.id === current.id ? { ...t, status: 'done', finished: clock } : t)) };
     }
   }
   return next;
 }
 
+/** Waiting tickets ahead that the same open desks can take, plus what is left of their current tickets */
 function estimate(b: Branch, ticket: Ticket) {
-  const list = waitingList(b.tickets);
-  const ahead = list.filter((t) => t.service === ticket.service && queueOrder(t, ticket) < 0).length;
-  const desks = b.counters.filter((c) => c.open && c.services.includes(ticket.service)).length;
-  return { ahead, desks, minutes: desks ? Math.ceil(((ahead + 1) * serviceOf(ticket.service).minutes) / desks) : null };
+  const desks = b.counters.filter((c) => c.open && c.services.includes(ticket.service));
+  const shared = desks.length ? desks.flatMap((c) => c.services) : [ticket.service];
+  const ahead = waitingList(b.tickets, shared).filter((t) => queueOrder(t, ticket) < 0);
+  if (!desks.length) return { ahead: ahead.length, minutes: null };
+  const busy = b.tickets
+    .filter((t) => t.status === 'serving' && desks.some((c) => c.id === t.counter))
+    .reduce((a, t) => a + Math.max(1, svc(b, t.service).minutes - (b.clock - (t.called ?? b.clock))), 0);
+  const queued = ahead.reduce((a, t) => a + svc(b, t.service).minutes, 0);
+  return { ahead: ahead.length, minutes: Math.max(1, Math.ceil((busy + queued) / desks.length)) };
 }
 
 const minutesText = (n: number) => arCount(n, 'دقيقة واحدة', 'دقيقتان', 'دقائق', 'دقيقة');
-const peopleText = (n: number) => (n === 0 ? 'لا أحد' : arCount(n, 'عميل واحد', 'عميلان', 'عملاء', 'عميلاً'));
+/** genitive form, after words such as «نحو» and «منذ» */
+const minutesAfter = (n: number) => arCount(n, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة');
 
 const statusView: Record<Status, { t: Tone; label: string }> = {
   waiting: { t: 'warn', label: 'في الانتظار' },
@@ -159,51 +231,25 @@ const statusView: Record<Status, { t: Tone; label: string }> = {
 
 const pages = ['kiosk', 'ticket', 'counter', 'board', 'stats'] as const;
 type Page = (typeof pages)[number];
-const pageTitle: Record<Page, string> = { kiosk: 'أخذ تذكرة', ticket: 'تذكرتك', counter: 'شباك الموظف', board: 'شاشة العرض', stats: 'الانتظار' };
-const navItems: { id: Page; icon: IconName }[] = [
-  { id: 'kiosk', icon: 'printer' },
-  { id: 'counter', icon: 'user' },
-  { id: 'board', icon: 'grid' },
-  { id: 'stats', icon: 'chart' },
-];
+const pageTitle: Record<Page, string> = { kiosk: 'أخذ تذكرة', ticket: 'تذكرتك', counter: 'شباك الموظف', board: 'شاشة العرض', stats: 'تقرير اليوم' };
+const navItems: Page[] = ['kiosk', 'counter', 'board', 'stats'];
 
 type Go = (p: Page, param?: string) => void;
 type Href = (p: Page, param?: string) => string;
 type Update = (fn: (b: Branch) => Branch) => void;
 type Show = (text: string, tone?: 'ok' | 'err') => void;
 
-/* ───────── التذكرة الورقية ───────── */
-function Stub({ code }: { code: string }) {
-  let at = 0;
-  const bars = [...`${code}${code}${code}`].flatMap((ch, i) => {
-    const w = 1 + ((ch.charCodeAt(0) + i) % 3);
-    const rect = <rect key={i} x={at} width={w} height="34" />;
-    at += w + 2;
-    return [rect];
-  });
-  return (
-    <svg className={x.barcode} viewBox={`0 0 ${at} 34`} preserveAspectRatio="none" aria-hidden="true">
-      {bars}
-    </svg>
-  );
-}
-
 /* ───────── صفحة الكشك ───────── */
-function Kiosk({ branch, update, go, href }: { branch: Branch; update: Update; go: Go; href: Href }) {
+function Kiosk({ branch, update, go }: { branch: Branch; update: Update; go: Go }) {
   const [service, setService] = useState<ServiceId | ''>('');
   const [priority, setPriority] = useState(false);
-  const [mobile, setMobile] = useState('');
-  const [errors, setErrors] = useState<{ service?: string; mobile?: string }>({});
+  const [error, setError] = useState('');
   const [pending, run] = usePending();
-  const closed = branch.clock >= CLOSE;
+  const closed = isClosed(branch);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const next: typeof errors = {};
-    if (!service) next.service = 'اختر الخدمة التي تحتاجها أولاً.';
-    if (mobile && !/^05\d{8}$/.test(mobile)) next.mobile = 'رقم الجوال يبدأ بـ 05 ويتكوّن من 10 أرقام.';
-    setErrors(next);
-    if (!service || next.mobile) return;
+    if (!service) return setError('اختر الخدمة');
     run(() => {
       const ticket = issue(branch.tickets, service, branch.clock, priority);
       update((b) => ({ ...b, tickets: [...b.tickets, { ...issue(b.tickets, service, b.clock, priority), id: ticket.id }] }));
@@ -215,87 +261,77 @@ function Kiosk({ branch, update, go, href }: { branch: Branch; update: Update; g
 
   return (
     <div className={x.kiosk}>
-      <form className={`${x.panel} ${x.kioskForm}`} onSubmit={submit} noValidate>
-        <h1>مرحباً بك، ما الخدمة التي تحتاجها؟</h1>
-        <fieldset className={x.services} aria-describedby={errors.service ? 'dawr-service-err' : undefined}>
+      <form className={x.kioskForm} onSubmit={submit} noValidate>
+        <h1>اختر الخدمة</h1>
+        <fieldset className={x.choices} aria-describedby={error ? 'dawr-service-err' : undefined}>
           <legend className={x.srOnly}>الخدمة</legend>
-          {services.map((v) => {
+          <div className={x.choiceHead} aria-hidden="true">
+            <span>الحرف</span>
+            <span>الخدمة</span>
+            <span>ينتظر</span>
+            <span>دقائق تقريباً</span>
+          </div>
+          {services.map((base) => {
+            const v = svc(branch, base.id);
             const count = branch.tickets.filter((t) => t.status === 'waiting' && t.service === v.id).length;
+            const wait = estimate(branch, issue(branch.tickets, v.id, branch.clock, false)).minutes;
             return (
-              <label key={v.id} className={x.service}>
-                <input
-                  type="radio"
-                  name="service"
-                  value={v.id}
-                  checked={service === v.id}
-                  onChange={() => {
-                    setService(v.id);
-                    setErrors((p) => ({ ...p, service: undefined }));
-                  }}
-                />
-                <span className={x.letter}>{v.letter}</span>
-                <span className={x.serviceText}>
+              <label key={v.id} className={x.choice}>
+                <span className={x.letter}>
+                  <input
+                    type="radio"
+                    name="service"
+                    value={v.id}
+                    checked={service === v.id}
+                    onChange={() => {
+                      setService(v.id);
+                      setError('');
+                    }}
+                  />
+                  <b>{v.letter}</b>
+                </span>
+                <span className={x.choiceName}>
                   <strong>{v.name}</strong>
                   <small>{v.hint}</small>
-                  <em>
-                    <Icon name="users" size={14} /> ينتظر الآن: {peopleText(count)}
-                  </em>
                 </span>
-                <Icon name="check" size={20} />
+                <span className={x.num}>
+                  <span className={x.srOnly}>ينتظر </span>
+                  {count}
+                </span>
+                <span className={x.num}>
+                  <span className={x.srOnly}>دقائق الانتظار </span>
+                  {wait ?? <span className={x.muted}>مغلق</span>}
+                </span>
               </label>
             );
           })}
         </fieldset>
-        {errors.service && (
+        {error && (
           <p className={x.error} id="dawr-service-err" role="alert">
-            {errors.service}
+            {error}
           </p>
         )}
         <label className={x.check}>
           <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
           <span>أولوية لكبار السن وذوي الإعاقة والحوامل</span>
         </label>
-        <label className={s.field}>
-          <span>رقم الجوال (اختياري، نسخة تجريبية لا ترسل رسائل)</span>
-          <input
-            className={`${s.input} ${x.ltr}`}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={10}
-            placeholder="05XXXXXXXX"
-            value={mobile}
-            aria-invalid={!!errors.mobile}
-            onChange={(e) => {
-              setMobile(e.target.value.trim());
-              setErrors((p) => ({ ...p, mobile: undefined }));
-            }}
-          />
-        </label>
-        {errors.mobile && (
-          <p className={x.error} role="alert">
-            {errors.mobile}
-          </p>
-        )}
-        <button className={`${s.btnPrimary} ${x.big}`} disabled={pending || closed}>
-          <Icon name="printer" size={20} />
-          {pending ? 'جارٍ طباعة التذكرة…' : 'اطبع التذكرة'}
+        <button className={`${x.primary} ${x.big}`} disabled={pending || closed}>
+          {pending ? 'تُطبع التذكرة…' : 'اطبع التذكرة'}
         </button>
-        {closed && <p className={x.error}>انتهى دوام الفرع لهذا اليوم. أعد ضبط البيانات من أعلى الصفحة لبدء يوم جديد.</p>}
+        {closed && <p className={x.error}>أُغلق استقبال اليوم</p>}
       </form>
 
-      <aside className={x.panel}>
-        <h2>آخر التذاكر المنتظرة</h2>
+      <aside className={x.aside}>
+        <h2>صدرت قبل قليل</h2>
         {mine.length === 0 ? (
-          <Empty icon="check" title="لا أحد ينتظر" hint="تذكرتك ستُستدعى فوراً." />
+          <p className={x.empty}>لا أحد ينتظر</p>
         ) : (
           <ul className={x.recent}>
             {mine.map((t) => (
               <li key={t.id}>
-                <Link to={href('ticket', t.id)} go={() => go('ticket', t.id)}>
-                  <b className={x.code}>{t.code}</b>
-                  <span>{serviceOf(t.service).name}</span>
-                  <Icon name="chevL" size={16} />
-                </Link>
+                <b className={x.code}>{t.code}</b>
+                <span>{svc(branch, t.service).name}</span>
+                <time>{timeLabel(t.issued)}</time>
               </li>
             ))}
           </ul>
@@ -312,10 +348,10 @@ function TicketPage({ branch, id, update, go, href, show }: { branch: Branch; id
 
   if (!ticket) {
     return (
-      <div className={x.panel}>
+      <div className={x.notice}>
         <h1>التذكرة غير موجودة</h1>
-        <p className={x.muted}>ربما أُعيد ضبط البيانات أو أن الرابط غير صحيح.</p>
-        <Link to={href('kiosk')} go={() => go('kiosk')} className={s.btnPrimary}>
+        <p className={x.muted}>الرابط لا يطابق تذكرة اليوم</p>
+        <Link to={href('kiosk')} go={() => go('kiosk')} className={x.primary}>
           خذ تذكرة جديدة
         </Link>
       </div>
@@ -324,22 +360,27 @@ function TicketPage({ branch, id, update, go, href, show }: { branch: Branch; id
   const est = estimate(branch, ticket);
   const view = statusView[ticket.status];
 
+  const copy = () => {
+    const wait = est.minutes === null ? '' : `، الانتظار نحو ${minutesAfter(est.minutes)}`;
+    const text = `${branch.name}، تذكرتك ${ticket.code}، قبلك ${est.ahead}${wait}`;
+    Promise.resolve(navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'))).then(
+      () => show('نُسخ النص'),
+      () => show('تعذّر النسخ', 'err'),
+    );
+  };
+
   return (
     <div className={x.ticketPage}>
       <h1>تذكرتك</h1>
-      <article className={x.ticket} aria-label={`التذكرة ${ticket.code}`}>
-        <p>فرع الياسمين</p>
-        <strong className={x.huge}>{ticket.code}</strong>
+      <article className={x.ticket} aria-label={`التذكرة ${ticket.code}`} data-dawr-print>
+        <p>{branch.name}</p>
+        <p>{gDate(branch.date, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <strong className={x.slipNo}>{ticket.code}</strong>
         <p className={x.ticketService}>
-          {serviceOf(ticket.service).name}
+          {svc(branch, ticket.service).name}
           {ticket.priority && ' (أولوية)'}
         </p>
-        <div className={x.perf} />
         <dl>
-          <div>
-            <dt>وقت الإصدار</dt>
-            <dd>{timeLabel(ticket.issued)}</dd>
-          </div>
           <div>
             <dt>الحالة</dt>
             <dd>{view.label}</dd>
@@ -348,49 +389,70 @@ function TicketPage({ branch, id, update, go, href, show }: { branch: Branch; id
             <>
               <div>
                 <dt>قبلك</dt>
-                <dd>{peopleText(est.ahead)}</dd>
+                <dd>{est.ahead}</dd>
               </div>
               <div>
                 <dt>الانتظار المتوقع</dt>
-                <dd>{est.minutes === null ? 'لا شباك متاح حالياً' : `نحو ${minutesText(est.minutes)}`}</dd>
+                <dd>{est.minutes === null ? 'لا شباك مفتوح' : `نحو ${minutesAfter(est.minutes)}`}</dd>
               </div>
             </>
           )}
-          {ticket.counter !== null && ticket.status !== 'waiting' && (
-            <div>
-              <dt>الشباك</dt>
-              <dd className={s.num}>{ticket.counter}</dd>
-            </div>
-          )}
         </dl>
-        <Stub code={ticket.code} />
+        <div className={x.perf} />
+        <dl className={x.stub}>
+          <div>
+            <dt>رقم التذكرة</dt>
+            <dd className={x.num}>{ticket.code}</dd>
+          </div>
+          <div>
+            <dt>وقت الإصدار</dt>
+            <dd>{timeLabel(ticket.issued)}</dd>
+          </div>
+          <div>
+            <dt>الشباك</dt>
+            <dd className={x.num}>{ticket.counter ?? ''}</dd>
+          </div>
+        </dl>
+        {ticket.finished !== null && (
+          <p className={x.stamp}>
+            {view.label} <span>{timeLabel(ticket.finished)}</span>
+          </p>
+        )}
       </article>
       <p className={x.ticketMsg} role="status">
-        {ticket.status === 'serving' ? `حان دورك، توجّه إلى الشباك ${ticket.counter}.` : ticket.status === 'waiting' ? 'تابع الشاشة، وسيظهر رقمك عند استدعائك.' : 'أُغلقت هذه التذكرة.'}
+        {ticket.status === 'serving' ? `توجّه إلى الشباك ${ticket.counter}` : ticket.status === 'waiting' ? 'انتظر ظهور رقمك على الشاشة' : 'أُغلقت التذكرة'}
       </p>
       <div className={x.actions}>
-        <Link to={href('board')} go={() => go('board')} className={s.btnPrimary}>
-          شاهد شاشة العرض
+        <button type="button" className={x.btn} onClick={() => window.print()}>
+          طباعة
+        </button>
+        {ticket.status === 'waiting' && (
+          <button type="button" className={x.btn} onClick={copy}>
+            نسخ للواتساب
+          </button>
+        )}
+        <Link to={href('board')} go={() => go('board')} className={x.primary}>
+          شاشة العرض
         </Link>
-        <Link to={href('kiosk')} go={() => go('kiosk')} className={s.btn}>
+        <Link to={href('kiosk')} go={() => go('kiosk')} className={x.btn}>
           تذكرة أخرى
         </Link>
         {ticket.status === 'waiting' && (
-          <button type="button" className={s.btnDanger} onClick={() => setConfirm(true)}>
+          <button type="button" className={x.danger} onClick={() => setConfirm(true)}>
             إلغاء التذكرة
           </button>
         )}
       </div>
       {confirm && ticket.status === 'waiting' && (
         <Dialog title="إلغاء التذكرة" onClose={() => setConfirm(false)}>
-          <p>ستفقد دورك في الانتظار. هل تريد إلغاء التذكرة {ticket.code}؟</p>
+          <p>يسقط دور التذكرة {ticket.code}</p>
           <div className={x.actions}>
-            <button type="button" className={s.btn} onClick={() => setConfirm(false)}>
+            <button type="button" className={x.btn} onClick={() => setConfirm(false)}>
               أبقِ التذكرة
             </button>
             <button
               type="button"
-              className={s.btnDanger}
+              className={x.danger}
               onClick={() => {
                 update((b) => ({ ...b, tickets: b.tickets.map((t) => (t.id === ticket.id && t.status === 'waiting' ? { ...t, status: 'cancelled', finished: b.clock } : t)) }));
                 setConfirm(false);
@@ -411,15 +473,14 @@ function CounterPage({ branch, id, update, go, href, show }: { branch: Branch; i
   const [transferId, setTransferId] = useState<string | null>(null);
   const [target, setTarget] = useState<ServiceId | ''>('');
   const [error, setError] = useState('');
-  const [undo, setUndo] = useState<Ticket | null>(null);
   const counter = branch.counters.find((c) => String(c.id) === (id || '1'));
 
   if (!counter) {
     return (
-      <div className={x.panel}>
+      <div className={x.notice}>
         <h1>الشباك غير موجود</h1>
-        <p className={x.muted}>في هذا الفرع أربعة شبابيك فقط.</p>
-        <Link to={href('counter', '1')} go={() => go('counter', '1')} className={s.btnPrimary}>
+        <p className={x.muted}>الشبابيك من 1 إلى 4</p>
+        <Link to={href('counter', '1')} go={() => go('counter', '1')} className={x.primary}>
           افتح الشباك 1
         </Link>
       </div>
@@ -430,168 +491,177 @@ function CounterPage({ branch, id, update, go, href, show }: { branch: Branch; i
   const queue = waitingList(branch.tickets, counter.services);
   const handled = branch.tickets.filter((t) => t.counter === counter.id && t.status === 'done').length;
 
-  const patch = (ticketId: string, change: Partial<Ticket>) => update((b) => ({ ...b, tickets: b.tickets.map((t) => (t.id === ticketId ? { ...t, ...change } : t)) }));
   const setCounter = (change: Partial<Counter>) => update((b) => ({ ...b, counters: b.counters.map((c) => (c.id === counter.id ? { ...c, ...change } : c)) }));
+  /** apply a change to a ticket and remember how it looked before */
+  const act = (ticket: Ticket, change: Partial<Ticket> & { status: Status }) =>
+    update((b) => ({
+      ...b,
+      tickets: b.tickets.map((t) => (t.id === ticket.id ? { ...t, ...change } : t)),
+      counters: b.counters.map((c) => (c.id === counter.id ? { ...c, undo: { prev: ticket, after: change.status } } : c)),
+    }));
 
   const close = (status: 'done' | 'noshow') => {
     if (!current) return;
-    setUndo(status === 'noshow' ? current : null);
-    patch(current.id, { status, finished: branch.clock });
-    show(status === 'done' ? `اكتملت خدمة ${current.code}` : `سُجّلت ${current.code} كعدم حضور`);
+    act(current, { status, finished: branch.clock });
+    show(status === 'done' ? `اكتملت ${current.code}` : `${current.code}: لم يحضر`);
   };
 
   const doTransfer = (e: FormEvent) => {
     e.preventDefault();
     if (!current) return setTransferId(null);
-    if (!target) return setError('اختر الخدمة المحوَّل إليها.');
-    patch(current.id, { status: 'waiting', service: target, counter: null, called: null, recalls: 0, movedFrom: current.service });
+    if (!target) return setError('اختر الخدمة');
+    act(current, { status: 'waiting', service: target, counter: null, called: null, recalls: 0, movedFrom: current.service, firstCalled: current.firstCalled ?? current.called });
     setTransferId(null);
-    show(`حُوّلت ${current.code} إلى ${serviceOf(target).name}`);
+    show(`حُوّلت ${current.code} إلى ${svc(branch, target).name}`);
+  };
+
+  const last = counter.undo;
+  const canUndo = !!last && branch.tickets.some((t) => t.id === last.prev.id && t.status === last.after);
+  const revert = () => {
+    if (!last) return;
+    // back to this counter if it is still free, otherwise back to the queue
+    const restored: Ticket = current ? { ...last.prev, status: 'waiting', counter: null, called: null, finished: null, firstCalled: last.prev.firstCalled ?? last.prev.called } : last.prev;
+    update((b) => ({
+      ...b,
+      tickets: b.tickets.map((t) => (t.id === last.prev.id ? restored : t)),
+      counters: b.counters.map((c) => (c.id === counter.id ? { ...c, undo: null } : c)),
+    }));
+    show(`أُعيدت ${last.prev.code}`);
   };
 
   return (
     <>
       <div className={x.counterHead}>
         <h1>الشباك {counter.id}</h1>
-        <div className={s.segmented} role="group" aria-label="اختيار الشباك">
+        <div className={x.squares} role="group" aria-label="اختيار الشباك">
           {branch.counters.map((c) => (
-            <button
-              type="button"
-              key={c.id}
-              aria-pressed={c.id === counter.id}
-              aria-label={`الشباك ${c.id}`}
-              onClick={() => {
-                setUndo(null);
-                go('counter', String(c.id));
-              }}
-            >
+            <button type="button" key={c.id} aria-pressed={c.id === counter.id} aria-label={`الشباك ${c.id}`} onClick={() => go('counter', String(c.id))}>
               {c.id}
             </button>
           ))}
         </div>
         <p className={x.muted}>
-          {counter.agent} يخدم: {counter.services.map((v) => serviceOf(v).name).join('، ')}. أنهى اليوم {peopleText(handled)}.
+          {counter.agent} | {counter.services.map((v) => svc(branch, v).name).join('، ')} | أنهى اليوم: {handled}
         </p>
       </div>
 
-      <div className={x.counterGrid}>
-        <section className={x.now} aria-label="التذكرة الحالية">
-          {current ? (
-            <>
-              <p>{serviceOf(current.service).name}</p>
-              <strong className={x.huge}>{current.code}</strong>
-              <p>
-                استُدعي {timeLabel(current.called ?? branch.clock)}، منذ {minutesText(branch.clock - (current.called ?? branch.clock))}
-                {current.recalls > 0 && `، إعادة النداء ${current.recalls}`}
-              </p>
-              {current.movedFrom && <p>محوَّلة من {serviceOf(current.movedFrom).name}</p>}
-              <div className={x.controls}>
-                <button type="button" className={x.done} onClick={() => close('done')}>
-                  <Icon name="check" /> إنهاء الخدمة
-                </button>
-                <button
-                  type="button"
-                  className={x.ghost}
-                  onClick={() => {
-                    update((b) => ({
-                      ...b,
-                      tickets: b.tickets.map((t) => (t.id === current.id ? { ...t, recalls: t.recalls + 1 } : t)),
-                      lastCall: { ticket: current.id, n: (b.lastCall?.n ?? 0) + 1 },
-                    }));
-                    show(`أُعيد نداء ${current.code} على الشاشة`);
-                  }}
-                >
-                  <Icon name="bell" /> إعادة النداء
-                </button>
-                <button
-                  type="button"
-                  className={x.ghost}
-                  onClick={() => {
-                    setTarget('');
-                    setError('');
-                    setTransferId(current.id);
-                  }}
-                >
-                  <Icon name="swap" /> تحويل
-                </button>
-                <button type="button" className={x.ghost} onClick={() => close('noshow')}>
-                  <Icon name="x" /> لم يحضر
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p>{counter.open ? 'الشباك متفرغ' : 'الشباك مغلق'}</p>
-              <strong className={x.huge} aria-label="لا توجد تذكرة">
-                ---
-              </strong>
-              <div className={x.controls}>
-                <button
-                  type="button"
-                  className={x.done}
-                  disabled={!counter.open || queue.length === 0}
-                  onClick={() => {
-                    setUndo(null);
-                    update((b) => callNext(b, counter.id));
-                  }}
-                >
-                  <Icon name="bell" /> استدعِ التالي
-                </button>
-              </div>
-              <p>{!counter.open ? 'افتح الشباك لاستقبال العملاء.' : queue.length === 0 ? 'لا أحد ينتظر خدمات هذا الشباك.' : `التالي: ${queue[0].code}`}</p>
-            </>
-          )}
-          {undo && branch.tickets.some((t) => t.id === undo.id && t.status === 'noshow') && (
+      <div className={x.toolbar} role="group" aria-label="إجراءات الشباك">
+        {current ? (
+          <>
+            <button type="button" className={x.primary} onClick={() => close('done')}>
+              إنهاء
+            </button>
             <button
               type="button"
-              className={x.undo}
+              className={x.btn}
               onClick={() => {
-                patch(undo.id, { status: 'waiting', counter: null, called: null, finished: null, recalls: 0 });
-                setUndo(null);
-                show(`أُعيدت ${undo.code} إلى الانتظار`);
+                update((b) => ({
+                  ...b,
+                  tickets: b.tickets.map((t) => (t.id === current.id ? { ...t, recalls: t.recalls + 1 } : t)),
+                  lastCall: { ticket: current.id, n: (b.lastCall?.n ?? 0) + 1 },
+                }));
+                show(`أُعيد نداء ${current.code} على الشاشة`);
               }}
             >
-              تراجع: أعد {undo.code} إلى الانتظار
+              إعادة النداء
             </button>
-          )}
-        </section>
-
-        <section className={x.panel}>
-          <h2>بانتظار هذا الشباك ({queue.length})</h2>
-          {queue.length === 0 ? (
-            <Empty icon="check" title="القائمة فارغة" hint="ستظهر هنا التذاكر الجديدة فور إصدارها." />
-          ) : (
-            <ol className={x.queue}>
-              {queue.slice(0, 8).map((t) => (
-                <li key={t.id}>
-                  <b className={x.code}>{t.code}</b>
-                  <span>
-                    {serviceOf(t.service).name}
-                    <small>ينتظر منذ {minutesText(branch.clock - t.issued)}</small>
-                  </span>
-                  {t.priority && <Tag t="info">أولوية</Tag>}
-                </li>
-              ))}
-            </ol>
-          )}
-          <label className={x.check}>
-            <input type="checkbox" checked={counter.open} onChange={(e) => setCounter({ open: e.target.checked })} />
-            <span>الشباك مفتوح</span>
-          </label>
+            <button
+              type="button"
+              className={x.btn}
+              onClick={() => {
+                setTarget('');
+                setError('');
+                setTransferId(current.id);
+              }}
+            >
+              تحويل
+            </button>
+            <button type="button" className={x.btn} onClick={() => close('noshow')}>
+              لم يحضر
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={x.primary}
+            disabled={!counter.open || queue.length === 0}
+            onClick={() => update((b) => callNext({ ...b, counters: b.counters.map((c) => (c.id === counter.id ? { ...c, undo: null } : c)) }, counter.id))}
+          >
+            استدعِ التالي
+          </button>
+        )}
+        {canUndo && last && (
+          <button type="button" className={x.undo} onClick={revert}>
+            تراجع عن {last.prev.code}
+          </button>
+        )}
+        <label className={`${x.check} ${x.push}`}>
+          <input type="checkbox" checked={counter.open} onChange={(e) => setCounter({ open: e.target.checked })} />
+          <span>الشباك مفتوح</span>
+        </label>
+        {!branch.live && (
           <label className={x.check}>
             <input type="checkbox" checked={counter.auto} onChange={(e) => setCounter({ auto: e.target.checked })} />
-            <span>تشغيل آلي ضمن المحاكاة</span>
+            <span>استدعاء تلقائي</span>
           </label>
-        </section>
+        )}
+      </div>
+
+      <div className={x.scroll}>
+        <table className={x.grid}>
+          <caption className={x.srOnly}>التذكرة الحالية وقائمة الشباك</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={x.stick}>التذكرة</th>
+              <th scope="col">الخدمة</th>
+              <th scope="col">الإصدار</th>
+              <th scope="col">الانتظار</th>
+              <th scope="col">ملاحظة</th>
+            </tr>
+          </thead>
+          <tbody>
+            {current ? (
+              <tr className={x.current}>
+                <td className={`${x.code} ${x.stick}`}>{current.code}</td>
+                <td>{svc(branch, current.service).name}</td>
+                <td>{timeLabel(current.issued)}</td>
+                <td>
+                  استُدعي {timeLabel(current.called ?? branch.clock)}، منذ {minutesAfter(branch.clock - (current.called ?? branch.clock))}
+                </td>
+                <td>
+                  {[current.recalls > 0 ? `أُعيد النداء: ${current.recalls}` : '', current.movedFrom ? `محوَّلة من ${svc(branch, current.movedFrom).name}` : ''].filter(Boolean).join('، ')}
+                </td>
+              </tr>
+            ) : (
+              <tr className={x.current}>
+                <td colSpan={5}>{!counter.open ? 'الشباك مغلق للنداء' : queue.length === 0 ? 'الشباك متفرغ، لا تذاكر له' : `الشباك متفرغ، التالي ${queue[0].code}`}</td>
+              </tr>
+            )}
+            {queue.map((t) => (
+              <tr key={t.id}>
+                <td className={`${x.code} ${x.stick}`}>{t.code}</td>
+                <td>{svc(branch, t.service).name}</td>
+                <td>{timeLabel(t.issued)}</td>
+                <td>{minutesText(branch.clock - t.issued)}</td>
+                <td>{[t.priority ? 'أولوية' : '', t.movedFrom ? `محوَّلة من ${svc(branch, t.movedFrom).name}` : ''].filter(Boolean).join('، ')}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={5}>بانتظار هذا الشباك: {queue.length}</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
 
       {current && transferId === current.id && (
         <Dialog title={`تحويل ${current.code}`} onClose={() => setTransferId(null)}>
-          <form onSubmit={doTransfer} className={s.stack} noValidate>
-            <label className={s.field}>
-              <span>الخدمة المحوَّل إليها</span>
+          <form onSubmit={doTransfer} className={x.stack} noValidate>
+            <label className={x.field}>
+              <span>حوّل إلى</span>
               <select
-                className={s.input}
+                className={x.input}
                 value={target}
                 aria-invalid={!!error}
                 onChange={(e) => {
@@ -604,7 +674,7 @@ function CounterPage({ branch, id, update, go, href, show }: { branch: Branch; i
                   .filter((v) => v.id !== current.service)
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name}
+                      {svc(branch, v.id).name}
                     </option>
                   ))}
               </select>
@@ -614,12 +684,12 @@ function CounterPage({ branch, id, update, go, href, show }: { branch: Branch; i
                 {error}
               </p>
             )}
-            <p className={x.muted}>تحتفظ التذكرة برقمها ووقت إصدارها.</p>
+            <p className={x.muted}>الرقم ووقت الإصدار ثابتان</p>
             <div className={x.actions}>
-              <button type="button" className={s.btn} onClick={() => setTransferId(null)}>
+              <button type="button" className={x.btn} onClick={() => setTransferId(null)}>
                 إلغاء
               </button>
-              <button className={s.btnPrimary}>حوّل التذكرة</button>
+              <button className={x.primary}>حوّل</button>
             </div>
           </form>
         </Dialog>
@@ -634,37 +704,47 @@ function Board({ branch }: { branch: Branch }) {
   const next = waitingList(branch.tickets).slice(0, 6);
   return (
     <div className={x.board}>
-      <h1>شاشة العرض</h1>
+      <h1 className={x.srOnly}>شاشة العرض</h1>
       <section className={x.hero} aria-live="polite">
         {last ? (
-          <div key={branch.lastCall?.n} className={x.call}>
-            <p>الرقم</p>
-            <strong className={x.giant}>{last.code}</strong>
+          <>
             <p>
-              توجّه إلى الشباك <b>{last.counter}</b>
+              الرقم
+              <strong className={x.giant}>{last.code}</strong>
             </p>
-          </div>
+            <p>
+              الشباك
+              <strong className={x.giant}>{last.counter}</strong>
+            </p>
+          </>
         ) : (
-          <div className={x.call}>
-            <p>بانتظار النداء التالي</p>
-            <strong className={x.giant}>---</strong>
-          </div>
+          <p>بانتظار النداء التالي</p>
         )}
       </section>
-      <ul className={x.desks} aria-label="يخدم الآن">
-        {branch.counters.map((c) => {
-          const t = branch.tickets.find((v) => v.status === 'serving' && v.counter === c.id);
-          return (
-            <li key={c.id}>
-              <span>شباك {c.id}</span>
-              <b className={x.code}>{t?.code ?? '---'}</b>
-              <small>{t ? serviceOf(t.service).name : c.open ? 'متفرغ' : 'مغلق'}</small>
-            </li>
-          );
-        })}
-      </ul>
+      <table className={`${x.grid} ${x.desks}`}>
+        <caption className={x.srOnly}>يخدم الآن</caption>
+        <thead>
+          <tr>
+            <th scope="col">الشباك</th>
+            <th scope="col">التذكرة</th>
+            <th scope="col">الخدمة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {branch.counters.map((c) => {
+            const t = branch.tickets.find((v) => v.status === 'serving' && v.counter === c.id);
+            return (
+              <tr key={c.id}>
+                <td className={x.num}>{c.id}</td>
+                <td className={x.code}>{t?.code}</td>
+                <td>{t ? svc(branch, t.service).name : c.open ? 'متفرغ' : 'مغلق'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       <section className={x.upNext}>
-        <h2>التالي في الانتظار</h2>
+        <h2>التالي</h2>
         {next.length === 0 ? (
           <p>لا توجد تذاكر منتظرة.</p>
         ) : (
@@ -682,210 +762,417 @@ function Board({ branch }: { branch: Branch }) {
 }
 
 /* ───────── الإحصاءات ───────── */
-function Stats({ branch, go, href }: { branch: Branch; go: Go; href: Href }) {
+function Stats({ branch, update, go, href }: { branch: Branch; update: Update; go: Go; href: Href }) {
+  const [ending, setEnding] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Status | 'all'>('all');
+  const [sel, setSel] = useState({ id: '', col: 1 });
   const waiting = waitingList(branch.tickets);
-  const called = branch.tickets.filter((t) => t.called !== null);
-  const average = called.length ? Math.round(called.reduce((a, t) => a + (t.called! - t.issued), 0) / called.length) : 0;
+  const called = branch.tickets.filter((t) => (t.firstCalled ?? t.called) !== null);
+  const average = called.length ? Math.round(called.reduce((a, t) => a + ((t.firstCalled ?? t.called)! - t.issued), 0) / called.length) : 0;
   const longest = waiting.reduce((a, t) => Math.max(a, branch.clock - t.issued), 0);
   const count = (st: Status) => branch.tickets.filter((t) => t.status === st).length;
 
-  const slots: { from: number; n: number }[] = [];
-  for (let from = OPEN; from <= branch.clock && from < CLOSE; from += 30) {
-    slots.push({ from, n: branch.tickets.filter((t) => t.issued >= from && t.issued < from + 30).length });
-  }
-  const peak = Math.max(1, ...slots.map((v) => v.n));
+  const slots: number[] = [];
+  const start = branch.live ? Math.floor((branch.tickets[0]?.issued ?? branch.clock) / 30) * 30 : OPEN;
+  for (let from = start; branch.tickets.length > 0 && from <= branch.clock && (branch.live || from < CLOSE); from += 30) slots.push(from);
+  const inSlot = (from: number, id?: ServiceId) => branch.tickets.filter((t) => t.issued >= from && t.issued < from + 30 && (!id || t.service === id)).length;
   const q = query.trim().toUpperCase();
-  const rows = branch.tickets.filter((t) => (filter === 'all' || t.status === filter) && (!q || t.code.includes(q) || serviceOf(t.service).name.includes(q))).reverse();
+  const rows = branch.tickets.filter((t) => (filter === 'all' || t.status === filter) && (!q || t.code.includes(q) || svc(branch, t.service).name.includes(q))).reverse();
+
+  /* spreadsheet cursor: kept by ticket id so new arrivals do not move it */
+  const selRow = Math.max(0, rows.findIndex((t) => t.id === sel.id));
+  const cell = (row: number, col: number) => ({
+    'data-cell': `${row}-${col}`,
+    tabIndex: row === selRow && col === sel.col ? 0 : -1,
+    'aria-selected': rows[row].id === sel.id && col === sel.col,
+    onFocus: () => setSel({ id: rows[row].id, col }),
+  });
+  const onKeys = (e: KeyboardEvent<HTMLTableSectionElement>) => {
+    const el = e.target as HTMLElement;
+    const at = el.dataset.cell;
+    if (!at) {
+      if (e.key === 'Escape') el.closest<HTMLElement>('td')?.focus();
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      el.querySelector<HTMLElement>('a, select')?.focus();
+      return;
+    }
+    // right-to-left sheet: the left arrow goes to the next column
+    const move: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, 1], ArrowRight: [0, -1] };
+    const step = move[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const [row, col] = at.split('-').map(Number);
+    e.currentTarget.querySelector<HTMLElement>(`[data-cell="${row + step[0]}-${col + step[1]}"]`)?.focus();
+  };
+
+  const exportCsv = () => {
+    const at = (m: number | null) => (m === null ? '' : timeLabel(m));
+    const head = ['التاريخ', 'التذكرة', 'الخدمة', 'الإصدار', 'النداء', 'الانتهاء', 'الانتظار بالدقائق', 'الشباك', 'الموظف', 'الحالة'];
+    const lines = [...rows].reverse().map((t) => {
+      const first = t.firstCalled ?? t.called;
+      const agent = branch.counters.find((c) => c.id === t.counter)?.agent ?? '';
+      return [branch.date, t.code, svc(branch, t.service).name, at(t.issued), at(first), at(t.finished), first === null ? '' : first - t.issued, t.counter ?? '', agent, statusView[t.status].label];
+    });
+    // leading apostrophe stops spreadsheets from reading typed names as formulas
+    const quote = (v: string | number) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const csv = [head, ...lines].map((r) => r.map(quote).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dawr-${branch.date}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <>
-      <h1>حال الانتظار</h1>
-      <section className={x.summary} aria-label="ملخص اليوم">
-        <p className={x.lead}>
-          <strong className={x.huge}>{waiting.length}</strong>
-          <span>ينتظرون الآن</span>
-        </p>
-        <dl>
-          <div>
-            <dt>متوسط الانتظار حتى النداء</dt>
-            <dd>{minutesText(average)}</dd>
+      <div className={x.reportHead}>
+        <h1>سجل تذاكر اليوم</h1>
+        {!branch.ended && (
+          <button type="button" className={x.danger} onClick={() => setEnding(true)}>
+            إغلاق اليوم
+          </button>
+        )}
+      </div>
+      {ending && (
+        <Dialog title="إغلاق اليوم" onClose={() => setEnding(false)}>
+          <p>تُلغى التذاكر المنتظرة: {waiting.length}</p>
+          <div className={x.actions}>
+            <button type="button" className={x.btn} onClick={() => setEnding(false)}>
+              تراجع
+            </button>
+            <button
+              type="button"
+              className={x.danger}
+              onClick={() => {
+                update((b) => ({ ...b, ended: true, tickets: b.tickets.map((t) => (t.status === 'waiting' ? { ...t, status: 'cancelled', finished: b.clock } : t)) }));
+                setEnding(false);
+              }}
+            >
+              أغلق
+            </button>
           </div>
-          <div>
-            <dt>أطول انتظار حالي</dt>
-            <dd>{minutesText(longest)}</dd>
-          </div>
-          <div>
-            <dt>خدمات مكتملة</dt>
-            <dd>
-              <span className={s.num}>{count('done')}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>لم يحضروا</dt>
-            <dd>
-              <span className={s.num}>{count('noshow')}</span>
-            </dd>
-          </div>
-        </dl>
-      </section>
+        </Dialog>
+      )}
 
-      <div className={x.statGrid}>
-        <section className={x.panel}>
-          <h2>المنتظرون حسب الخدمة</h2>
-          <ul className={x.lanes}>
-            {services.map((v) => {
-              const list = waiting.filter((t) => t.service === v.id);
-              return (
-                <li key={v.id}>
-                  <span>{v.name}</span>
-                  <span className={x.dots} aria-hidden="true">
-                    {list.slice(0, 16).map((t) => (
-                      <i key={t.id} />
-                    ))}
-                  </span>
-                  <b className={s.num}>{list.length}</b>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-        <section className={x.panel}>
-          <h2>التذاكر كل نصف ساعة</h2>
-          <svg className={x.chart} viewBox="0 0 320 150" role="img" aria-label={`عدد التذاكر لكل نصف ساعة: ${slots.map((v) => `${timeLabel(v.from)} ${v.n}`).join('، ')}`}>
-            {slots.map((v, i) => {
-              const w = 320 / Math.max(slots.length, 6);
-              const h = (v.n / peak) * 108;
-              return (
-                <g key={v.from}>
-                  <rect x={i * w + 3} y={128 - h} width={w - 6} height={h} rx="3" />
-                  <text x={i * w + w / 2} y={122 - h}>
-                    {v.n}
-                  </text>
-                  {(slots.length < 10 || i % 2 === 0) && (
-                    <text x={i * w + w / 2} y="144">
-                      {`${Math.floor(v.from / 60)}:${String(v.from % 60).padStart(2, '0')}`}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-        </section>
+      <div className={x.filters}>
+        <label className={x.field}>
+          <span>بحث</span>
+          <input className={x.input} type="search" placeholder="رقم التذكرة أو الخدمة" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <label className={x.field}>
+          <span>الحالة</span>
+          <select className={x.input} value={filter} onChange={(e) => setFilter(e.target.value as Status | 'all')}>
+            <option value="all">كل الحالات</option>
+            {(Object.keys(statusView) as Status[]).map((st) => (
+              <option key={st} value={st}>
+                {statusView[st].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className={`${x.btn} ${x.push}`} onClick={exportCsv} disabled={rows.length === 0}>
+          تصدير CSV
+        </button>
       </div>
 
-      <section className={x.panel}>
-        <h2>سجل تذاكر اليوم</h2>
-        <div className={x.filters}>
-          <label className={s.field}>
-            <span>بحث برقم التذكرة أو الخدمة</span>
-            <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-          <label className={s.field}>
-            <span>الحالة</span>
-            <select className={s.input} value={filter} onChange={(e) => setFilter(e.target.value as Status | 'all')}>
-              <option value="all">كل الحالات</option>
-              {(Object.keys(statusView) as Status[]).map((st) => (
-                <option key={st} value={st}>
-                  {statusView[st].label}
-                </option>
+      <div className={`${x.scroll} ${x.register}`}>
+        <table className={x.grid} role="grid">
+          <caption className={x.srOnly}>سجل تذاكر اليوم</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" className={x.stick}>التذكرة</th>
+              <th scope="col">الخدمة</th>
+              <th scope="col">الإصدار</th>
+              <th scope="col">النداء</th>
+              <th scope="col">الشباك</th>
+              <th scope="col">الانتظار (د)</th>
+              <th scope="col">الحالة</th>
+            </tr>
+          </thead>
+          <tbody onKeyDown={onKeys}>
+            {rows.map((t, r) => {
+              const first = t.firstCalled ?? t.called;
+              const wait = first !== null ? first - t.issued : t.status === 'waiting' ? branch.clock - t.issued : null;
+              return (
+                <tr key={t.id}>
+                  <td {...cell(r, 0)} className={x.rowNo}>{branch.tickets.indexOf(t) + 1}</td>
+                  <td {...cell(r, 1)} className={x.stick}>
+                    <Link to={href('ticket', t.id)} go={() => go('ticket', t.id)} className={x.code}>
+                      {t.code}
+                    </Link>
+                  </td>
+                  <td {...cell(r, 2)}>
+                    {t.status === 'waiting' ? (
+                      <select
+                        className={x.cellSelect}
+                        aria-label={`خدمة التذكرة ${t.code}`}
+                        value={t.service}
+                        onChange={(e) => {
+                          const target = e.target.value as ServiceId;
+                          update((b) => ({ ...b, tickets: b.tickets.map((v) => (v.id === t.id && v.status === 'waiting' ? { ...v, service: target, movedFrom: v.service } : v)) }));
+                        }}
+                      >
+                        {services.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {svc(branch, v.id).name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      svc(branch, t.service).name
+                    )}
+                  </td>
+                  <td {...cell(r, 3)}>{timeLabel(t.issued)}</td>
+                  <td {...cell(r, 4)}>{first === null ? '' : timeLabel(first)}</td>
+                  <td {...cell(r, 5)} className={x.num}>{t.counter}</td>
+                  <td {...cell(r, 6)} className={x.num}>{wait}</td>
+                  <td {...cell(r, 7)} className={x[statusView[t.status].t]}>{statusView[t.status].label}</td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={8}>
+                  {branch.tickets.length ? 'لا تذاكر مطابقة ' : 'لا تذاكر بعد'}
+                  {branch.tickets.length > 0 && (
+                    <button
+                      type="button"
+                      className={x.btn}
+                      onClick={() => {
+                        setQuery('');
+                        setFilter('all');
+                      }}
+                    >
+                      امسح البحث
+                    </button>
+                  )}
+                </td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={8}>
+                <span className={x.totals}>
+                  ينتظرون {waiting.length} | متوسط الانتظار حتى النداء {minutesText(average)} | أطول انتظار حالي {minutesText(longest)} | اكتملت {count('done')} | لم يحضر {count('noshow')}
+                </span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <h2>التذاكر الصادرة كل نصف ساعة</h2>
+      {slots.length === 0 ? (
+        <p className={x.empty}>لا تذاكر بعد</p>
+      ) : (
+        <div className={x.scroll}>
+          <table className={`${x.grid} ${x.counts}`}>
+            <thead>
+              <tr>
+                <th scope="col" className={x.stick}>الخدمة</th>
+                {slots.map((from) => (
+                  <th scope="col" key={from} className={x.num}>
+                    {`${Math.floor(from / 60)}:${String(from % 60).padStart(2, '0')}`}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((v) => (
+                <tr key={v.id}>
+                  <th scope="row" className={x.stick}>{svc(branch, v.id).name}</th>
+                  {slots.map((from) => (
+                    <td key={from} className={x.num}>
+                      {inSlot(from, v.id) || ''}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </select>
-          </label>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" className={x.stick}>المجموع</th>
+                {slots.map((from) => (
+                  <td key={from} className={x.num}>
+                    {inSlot(from)}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
         </div>
-        {rows.length === 0 ? (
-          <Empty
-            icon="search"
-            title="لا توجد تذاكر مطابقة"
-            action={
-              <button
-                type="button"
-                className={s.btn}
-                onClick={() => {
-                  setQuery('');
-                  setFilter('all');
-                }}
-              >
-                امسح البحث
-              </button>
-            }
-          />
-        ) : (
-          <ul className={x.log}>
-            {rows.slice(0, 20).map((t) => (
-              <li key={t.id}>
-                <Link to={href('ticket', t.id)} go={() => go('ticket', t.id)}>
-                  <b className={x.code}>{t.code}</b>
-                  <span>{serviceOf(t.service).name}</span>
-                  <time>{timeLabel(t.issued)}</time>
-                  <Tag t={statusView[t.status].t}>{statusView[t.status].label}</Tag>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {rows.length > 20 && <p className={x.muted}>تظهر أحدث 20 تذكرة من أصل {rows.length}.</p>}
-      </section>
+      )}
     </>
+  );
+}
+
+/* ───────── إعداد الفرع ───────── */
+function Setup({ branch, onSave, onClose }: { branch: Branch; onSave: (b: Branch) => void; onClose: () => void }) {
+  const [name, setName] = useState(branch.name);
+  const [list, setList] = useState(() => services.map((v) => ({ id: v.id, name: branch.services[v.id].name, minutes: String(branch.services[v.id].minutes) })));
+  const [agents, setAgents] = useState(() => branch.counters.map((c) => c.agent));
+  const [error, setError] = useState('');
+
+  const build = (): Branch | null => {
+    const blank = !name.trim() || list.some((v) => !v.name.trim()) || agents.some((a) => !a.trim());
+    const badTime = list.some((v) => !(Number.isInteger(Number(v.minutes)) && Number(v.minutes) >= 1 && Number(v.minutes) <= 60));
+    if (blank || badTime) {
+      setError(blank ? 'املأ كل الأسماء' : 'المدة من 1 إلى 60 دقيقة');
+      return null;
+    }
+    return {
+      ...branch,
+      name: name.trim(),
+      services: Object.fromEntries(list.map((v) => [v.id, { name: v.name.trim(), minutes: Number(v.minutes) }])) as Branch['services'],
+      counters: branch.counters.map((c, i) => ({ ...c, agent: agents[i].trim() })),
+    };
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const next = build();
+    if (next) onSave(next);
+  };
+  const edit = (i: number, change: { name?: string; minutes?: string }) => setList((p) => p.map((v, j) => (j === i ? { ...v, ...change } : v)));
+
+  return (
+    <Dialog title="إعداد الفرع" onClose={onClose}>
+      <form className={`${x.stack} ${x.setup}`} onSubmit={submit} noValidate>
+        <label className={x.field}>
+          <span>اسم الفرع</span>
+          <input className={x.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        </label>
+        {list.map((v, i) => (
+          <div key={v.id} className={x.setupRow}>
+            <label className={x.field}>
+              <span>الخدمة {serviceOf(v.id).letter}</span>
+              <input className={x.input} value={v.name} maxLength={24} onChange={(e) => edit(i, { name: e.target.value })} />
+            </label>
+            <label className={x.field}>
+              <span>الدقائق</span>
+              <input className={x.input} type="number" min={1} max={60} value={v.minutes} onChange={(e) => edit(i, { minutes: e.target.value })} />
+            </label>
+          </div>
+        ))}
+        {agents.map((a, i) => (
+          <label key={i} className={x.field}>
+            <span>موظف الشباك {i + 1}</span>
+            <input className={x.input} value={a} maxLength={40} onChange={(e) => setAgents((p) => p.map((v, j) => (j === i ? e.target.value : v)))} />
+          </label>
+        ))}
+        {error && (
+          <p className={x.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={x.actions}>
+          <button type="button" className={x.btn} onClick={onClose}>
+            إلغاء
+          </button>
+          <button className={x.primary}>احفظ</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
 /* ───────── التطبيق ───────── */
 export default function Dawr() {
   const { page, param, go, href } = useRoute('dawr', pages, 'kiosk');
-  const [branch, setBranch] = usePersisted<Branch>('dawr:branch', seed);
+  const [branch, setBranch] = usePersisted<Branch>('dawr:branch:v2', seed);
   const [running, setRunning] = useState(true);
   const [fast, setFast] = useState(false);
   const [toast, show] = useToast();
-  const closed = branch.clock >= CLOSE;
-  useTitle(`${pageTitle[page]} — دور`);
+  const [setup, setSetup] = useState(false);
+  const closed = isClosed(branch);
+  const live = branch.live;
+  const stale = branch.date !== localDate();
+  useTitle(`${pageTitle[page]} | دور`);
 
   useEffect(() => {
-    if (!running || closed) return;
-    const timer = setInterval(() => setBranch(step), fast ? 700 : 2500);
+    if (!live && (!running || closed)) return;
+    if (live) setBranch(step);
+    const timer = setInterval(() => setBranch(step), live ? 5000 : fast ? 700 : 2500);
     return () => clearInterval(timer);
-  }, [running, fast, closed, setBranch]);
+  }, [running, fast, closed, live, setBranch]);
 
   const update: Update = (fn) => setBranch(fn);
+
+  // A live branch holds only the visitor's own tickets, so there is nothing left to remove.
+  useStartBlank(() => {
+    setSetup(false);
+    go('kiosk');
+    if (live) return;
+    setBranch((b) => newDay({ ...b, live: true, counters: b.counters.map((c) => ({ ...c, open: true, auto: false })) }));
+    show('بدأ يوم فارغ');
+  });
   const navPage = page === 'ticket' ? 'kiosk' : page;
 
   return (
     <div className={x.theme}>
       <header className={x.top}>
         <span className={x.brand}>
-          <i aria-hidden="true">دور</i>
-          <span>
-            <b>فرع الياسمين</b>
-            <small>{gDate(todayIso(), { weekday: 'long', day: 'numeric', month: 'long' })}</small>
-          </span>
+          <b>دور</b>
+          <span>{branch.name}</span>
+          <small>{gDate(branch.date, { weekday: 'long', day: 'numeric', month: 'long' })}</small>
         </span>
-        <nav className={x.nav} aria-label="أقسام النظام">
-          {navItems.map((n) => (
-            <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={navPage === n.id}>
-              <Icon name={n.icon} size={19} />
-              <span>{pageTitle[n.id]}</span>
-            </Link>
-          ))}
-        </nav>
         <div className={x.sim}>
           <span className={x.clock}>{closed ? 'انتهى الدوام' : timeLabel(branch.clock)}</span>
-          <button type="button" className={x.simBtn} onClick={() => setRunning((v) => !v)} aria-label={running ? 'إيقاف محاكاة الوصول' : 'تشغيل محاكاة الوصول'} disabled={closed}>
-            <Icon name={running ? 'pause' : 'play'} size={18} />
-          </button>
-          <button type="button" className={x.simBtn} onClick={() => setFast((v) => !v)} aria-pressed={fast} aria-label="تسريع المحاكاة">
-            <Icon name="zap" size={18} />
+          {!live && (
+            <>
+              <button type="button" className={x.simBtn} onClick={() => setRunning((v) => !v)} aria-label={running ? 'إيقاف الوقت' : 'تشغيل الوقت'} disabled={closed}>
+                <Icon name={running ? 'pause' : 'play'} size={18} />
+              </button>
+              <button type="button" className={x.simBtn} onClick={() => setFast((v) => !v)} aria-pressed={fast} aria-label="تسريع الوقت">
+                <Icon name="zap" size={18} />
+              </button>
+            </>
+          )}
+          <button type="button" className={x.setupBtn} onClick={() => setSetup(true)}>
+            إعداد الفرع
           </button>
         </div>
       </header>
+      <nav className={x.nav} aria-label="أقسام النظام">
+        {navItems.map((id) => (
+          <Link key={id} to={href(id)} go={() => go(id)} current={navPage === id}>
+            {pageTitle[id]}
+          </Link>
+        ))}
+      </nav>
 
       <main className={x.main} key={page}>
-        {page === 'kiosk' && <Kiosk branch={branch} update={update} go={go} href={href} />}
+        {(stale || closed) && (
+          <div className={x.dayBar} role="status">
+            <span>{stale ? `السجل ليوم ${gDate(branch.date)}` : 'أُغلق اليوم'}</span>
+            <button type="button" className={x.btn} onClick={() => setBranch(newDay)}>
+              يوم جديد
+            </button>
+          </div>
+        )}
+        {page === 'kiosk' && <Kiosk branch={branch} update={update} go={go} />}
         {page === 'ticket' && <TicketPage key={param} branch={branch} id={param} update={update} go={go} href={href} show={show} />}
         {page === 'counter' && <CounterPage key={param || '1'} branch={branch} id={param} update={update} go={go} href={href} show={show} />}
         {page === 'board' && <Board branch={branch} />}
-        {page === 'stats' && <Stats branch={branch} go={go} href={href} />}
+        {page === 'stats' && <Stats branch={branch} update={update} go={go} href={href} />}
       </main>
+      {setup && (
+        <Setup
+          branch={branch}
+          onClose={() => setSetup(false)}
+          onSave={(next) => {
+            setBranch(next);
+            setSetup(false);
+            show('حُفظ الإعداد');
+          }}
+        />
+      )}
       <Toast toast={toast} />
     </div>
   );

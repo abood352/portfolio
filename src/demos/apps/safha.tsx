@@ -1,13 +1,13 @@
-import '@fontsource/readex-pro/300.css';
 import '@fontsource/readex-pro/400.css';
 import '@fontsource/readex-pro/500.css';
 import '@fontsource/readex-pro/600.css';
+import '@fontsource/noto-naskh-arabic/700.css';
 import '@fontsource/reem-kufi/700.css';
-import { useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { gDate, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { todayIso, addDays, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Toast } from '../ui';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { arCount, gDate, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { todayIso, addDays, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 import x from './safha.module.css';
 
 const PAGES = ['pages', 'editor', 'preview', 'publish'] as const;
@@ -40,47 +40,62 @@ interface Landing {
   publishedCopy: string;
 }
 
-const KINDS: Record<Kind, { label: string; hint: string; icon: IconName }> = {
-  hero: { label: 'الواجهة', hint: 'عنوان رئيسي وزر', icon: 'layers' },
-  features: { label: 'المزايا', hint: 'ثلاث مزايا متجاورة', icon: 'grid' },
-  pricing: { label: 'الأسعار', hint: 'ثلاث باقات', icon: 'tag' },
-  testimonial: { label: 'رأي عميل', hint: 'اقتباس باسم صاحبه', icon: 'message' },
-  cta: { label: 'دعوة للإجراء', hint: 'شريط ختامي بزر', icon: 'send' },
+const KINDS: Record<Kind, { label: string }> = {
+  hero: { label: 'الواجهة' },
+  features: { label: 'المزايا' },
+  pricing: { label: 'الأسعار' },
+  testimonial: { label: 'رأي عميل' },
+  cta: { label: 'شريط الطلب' },
 };
 const KIND_LIST = Object.keys(KINDS) as Kind[];
 
 const DEFAULTS: Record<Kind, Data> = {
-  hero: { title: 'عنوان يشرح ما تقدمه في سطر', sub: 'جملة قصيرة توضح من يستفيد وكيف يبدأ.', button: 'ابدأ الآن', link: '' },
+  hero: { title: 'اكتب هنا ما تبيعه ولمن', sub: 'اكتب مكان التوصيل ووقته.', button: 'اطلب واتساب', link: '' },
   features: {
-    title: 'لماذا يختارنا العملاء',
-    f1t: 'سرعة التنفيذ', f1d: 'نبدأ خلال يوم عمل من تأكيد الطلب.',
-    f2t: 'سعر واضح', f2d: 'تعرف التكلفة كاملة قبل أن تدفع.',
-    f3t: 'متابعة مستمرة', f3d: 'فريق يرد على رسائلك طوال الأسبوع.',
+    title: 'قبل ما تطلب',
+    f1t: 'التوصيل', f1d: 'اكتب أيام التوصيل والأحياء.',
+    f2t: 'الدفع', f2d: 'اكتب طرق الدفع.',
+    f3t: 'الإلغاء', f3d: 'اكتب آخر موعد للإلغاء.',
   },
   pricing: {
-    title: 'اختر الباقة المناسبة',
-    p1n: 'أساسية', p1p: '99', p1d: 'طلب واحد في الشهر',
-    p2n: 'متقدمة', p2p: '249', p2d: 'أربعة طلبات في الشهر',
-    p3n: 'شاملة', p3p: '499', p3d: 'طلبات غير محدودة',
-    button: 'اشترك',
-    link: '',
+    title: 'الأسعار',
+    unit: 'ريال شامل الضريبة',
+    p1n: 'صغير', p1p: '0', p1d: 'اكتب الوزن أو العدد', b1: 'اطلب الصغير', l1: '',
+    p2n: 'وسط', p2p: '0', p2d: 'اكتب الوزن أو العدد', b2: 'اطلب الوسط', l2: '',
+    p3n: 'كبير', p3p: '0', p3d: 'اكتب الوزن أو العدد', b3: 'اطلب الكبير', l3: '',
   },
-  testimonial: { quote: 'تجربة مريحة من أول طلب حتى الاستلام، وسأعيدها.', name: 'نورة القحطاني', role: 'صاحبة متجر هدايا في الرياض' },
-  cta: { title: 'جاهز للبدء؟', sub: 'سجل رقمك ونتصل بك خلال ساعات العمل.', button: 'اطلب مكالمة', link: '' },
+  testimonial: { quote: 'اكتب رأي عميل كما قاله.', name: 'اكتب اسم العميل', role: 'اكتب حيه' },
+  cta: { title: 'للطلب راسلنا واتساب', sub: 'نرد من 9 ص إلى 9 م.', button: 'راسلنا واتساب', link: '' },
 };
 
 const FIELD_NAMES: Record<string, string> = {
-  title: 'العنوان', sub: 'النص الفرعي', button: 'نص الزر', quote: 'الاقتباس', name: 'اسم العميل', role: 'صفة العميل',
+  title: 'العنوان', sub: 'النص الفرعي', button: 'نص الزر', quote: 'الاقتباس', name: 'اسم العميل', role: 'صفة العميل', unit: 'سطر السعر',
   f1t: 'عنوان الميزة الأولى', f1d: 'وصف الميزة الأولى', f2t: 'عنوان الميزة الثانية', f2d: 'وصف الميزة الثانية', f3t: 'عنوان الميزة الثالثة', f3d: 'وصف الميزة الثالثة',
   p1n: 'اسم الباقة الأولى', p1p: 'سعر الباقة الأولى', p1d: 'وصف الباقة الأولى', p2n: 'اسم الباقة الثانية', p2p: 'سعر الباقة الثانية', p2d: 'وصف الباقة الثانية',
-  p3n: 'اسم الباقة الثالثة', p3p: 'سعر الباقة الثالثة', p3d: 'وصف الباقة الثالثة',
+  p3n: 'اسم الباقة الثالثة', p3p: 'سعر الباقة الثالثة', p3d: 'وصف الباقة الثالثة', b1: 'زر الباقة الأولى', b2: 'زر الباقة الثانية', b3: 'زر الباقة الثالثة',
 };
 
+const LINK_NAMES: Record<string, string> = { link: 'وجهة الزر', l1: 'وجهة زر الباقة الأولى', l2: 'وجهة زر الباقة الثانية', l3: 'وجهة زر الباقة الثالثة' };
+const linkKeys = (c: Section) => Object.keys(c.data).filter((k) => k in LINK_NAMES);
+
+const ANCHORS: Record<Kind, string> = { hero: 'top', features: 'details', pricing: 'plans', testimonial: 'reviews', cta: 'order' };
+/* One unique anchor per section, in page order. */
+function anchorsOf(list: Section[]) {
+  const used: string[] = [];
+  for (const c of list) {
+    const base = c.data.anchor || ANCHORS[c.kind];
+    let next = base;
+    for (let n = 2; used.includes(next); n++) next = `${base}-${n}`;
+    used.push(next);
+  }
+  return used;
+}
+
 const ACCENTS = [
-  { hex: '#f43f5e', name: 'وردي' },
+  { hex: '#8f3b1f', name: 'طوبي' },
   { hex: '#ea580c', name: 'برتقالي' },
   { hex: '#0f766e', name: 'أخضر مزرق' },
-  { hex: '#4338ca', name: 'نيلي' },
+  { hex: '#1f5a55', name: 'أخضر داكن' },
   { hex: '#a16207', name: 'خردلي' },
   { hex: '#18181b', name: 'أسود' },
 ];
@@ -90,7 +105,8 @@ const PAPERS = [
   { hex: '#f4f4f5', name: 'رمادي' },
   { hex: '#f1f6f3', name: 'نعناعي' },
 ];
-const BASE_THEME: Theme = { accent: '#f43f5e', ink: '#18181b', paper: '#ffffff', radius: 12, kufi: true };
+const SAMPLE_IDS = ['lp-qahwa', 'lp-noor', 'lp-cake', 'lp-wash', 'lp-abaya', 'lp-tents'];
+const BASE_THEME: Theme = { accent: '#8f3b1f', ink: '#18181b', paper: '#ffffff', radius: 2, kufi: false };
 
 const sec = (id: string, kind: Kind, data: Data = {}, alt = false): Section => ({ id, kind, alt, data: { ...DEFAULTS[kind], ...data } });
 
@@ -99,39 +115,97 @@ const snapshot = (p: Landing) => JSON.stringify([p.name, p.slug, p.description, 
 
 function seed(): Landing[] {
   const t = todayIso();
+  const phone = '0538204719';
+  const wa = `wa:${phone}`;
   const roast: Landing = {
     id: 'lp-qahwa',
-    name: 'اشتراك محمصة الديرة',
+    name: 'محمصة الديرة، اشتراك البن (حي الملقا)',
     slug: 'deera-roast',
-    description: 'قهوة محمصة طازجة تصلك كل أسبوعين في الرياض.',
+    description: 'بن محمص يوم الأحد، يوصلك داخل الرياض كل أسبوعين.',
     theme: { ...BASE_THEME },
     updated: addDays(t, -1),
     publishedAt: '',
     publishedCopy: '',
     sections: [
-      sec('s1', 'hero', { title: 'قهوتك محمصة هذا الأسبوع', sub: 'نحمصها يوم الأحد وتصلك في الرياض قبل الخميس.', button: 'اشترك الآن', link: '#plans' }),
-      sec('s2', 'features', { title: 'ما يصلك في كل صندوق', f1t: 'تحميص حديث', f1d: 'لا يمضي على الكيس أكثر من أربعة أيام.', f2t: 'محصول متغير', f2d: 'تجرب منشأ جديدا في كل شحنة.', f3t: 'إيقاف متى شئت', f3d: 'أوقف الاشتراك من رسالة واحدة.' }, true),
-      sec('s3', 'pricing', { title: 'ثلاثة أحجام', p1n: 'كيس', p1p: '69', p1d: '250 غرام كل أسبوعين', p2n: 'بيت', p2p: '119', p2d: '500 غرام كل أسبوعين', p3n: 'مكتب', p3p: '299', p3d: 'كيلو ونصف كل أسبوعين', link: '#plans' }),
-      sec('s4', 'testimonial', { quote: 'صار صباح المكتب يبدأ من رائحة الصندوق.', name: 'سلطان الدوسري', role: 'مدير مكتب هندسي' }, true),
-      sec('s5', 'cta', { title: 'أول شحنة يوم الأحد', sub: 'سجل قبل مساء السبت لتلحق بها.', button: 'احجز مكانك' }),
+      sec('s1', 'hero', { title: 'نحمص الأحد ونوصل داخل الرياض الثلاثاء والأربعاء', sub: 'إثيوبي قوجي هذه الدفعة، حبوب أو مطحون.', button: 'شوف الأسعار', link: '#plans' }),
+      sec('s2', 'features', { title: 'ما يصلك في الصندوق', f1t: 'تاريخ التحميص على الكيس', f1d: 'تعرف متى تحمص البن قبل ما تفتحه.', f2t: 'إثيوبي قوجي هذه الدفعة', f2d: 'نكهة مشمش وشاي أسود، تحميص فاتح.', f3t: 'أوقف قبل السبت 9 م', f3d: 'رسالة واتساب توقف شحنة الأسبوع.' }, true),
+      sec('s3', 'pricing', { title: 'اشتراك كل أسبوعين', unit: 'ريال شامل الضريبة، التوصيل 18', p1n: 'كيس', p1p: '64', p1d: '250 غرام', b1: 'اطلب الكيس', l1: wa, p2n: 'بيت', p2p: '118', p2d: '500 غرام', b2: 'اطلب للبيت', l2: wa, p3n: 'مكتب', p3p: '327', p3d: 'كيلو ونصف', b3: 'اطلب للمكتب', l3: wa }),
+      sec('s4', 'testimonial', { quote: 'طلبت مطحون للـV60، وصل الأربعاء وتاريخ التحميص قبلها بثلاثة أيام.', name: 'أبو راكان', role: 'مشترك من حي النرجس' }, true),
+      sec('s5', 'cta', { title: 'للطلب راسلنا واتساب', sub: 'اطلب قبل السبت 9 م وتلحق تحميصة الأحد.', button: 'راسلنا واتساب', link: wa }),
     ],
   };
-  const gym: Landing = {
+  const course: Landing = {
     id: 'lp-noor',
     name: 'دورة التصوير المنزلي',
     slug: 'home-photo',
-    description: '',
-    theme: { ...BASE_THEME, accent: '#4338ca', paper: '#f4f4f5', radius: 4, kufi: false },
+    description: 'أربعة لقاءات مسائية في جدة لتصوير المنتجات بالجوال.',
+    theme: { ...BASE_THEME, accent: '#1f5a55', paper: '#f4f4f5', radius: 4, kufi: false },
     updated: addDays(t, -6),
     publishedAt: addDays(t, -6),
     publishedCopy: '',
     sections: [
-      sec('s1', 'hero', { title: 'صوّر منتجاتك من طاولة البيت', sub: 'أربعة لقاءات مسائية في جدة.', button: 'سجل مقعدك', link: '#seat' }),
-      sec('s2', 'cta', { title: 'المقاعد محدودة', sub: 'اثنا عشر متدربا في كل دفعة.', button: 'راسلنا', link: '0551234567' }),
+      sec('s1', 'hero', { title: 'صوّر منتجاتك من طاولة البيت', sub: 'أربعة لقاءات مسائية في حي الروضة بجدة.', button: 'احجز مقعد', link: '#seat' }),
+      sec('s2', 'cta', { title: 'باقي 3 مقاعد من 12، الرسوم 385 ريال', sub: 'أرسل اسمك ونثبت المقعد.', button: 'احجز واتساب', link: wa, anchor: 'seat' }),
     ],
   };
-  gym.publishedCopy = snapshot(gym);
-  return [roast, gym];
+  course.publishedCopy = snapshot(course);
+  const cakes: Landing = {
+    id: 'lp-cake',
+    name: 'حلا أم سلطان، كيك المناسبات والضيافة (حي العقيق، الطلب قبل يومين)',
+    slug: 'umsultan-cake',
+    description: 'كيك مناسبات من حي العقيق، الطلب قبل يومين.',
+    theme: { ...BASE_THEME, accent: '#a16207' },
+    updated: addDays(t, -23),
+    publishedAt: '',
+    publishedCopy: '',
+    sections: [sec('s1', 'hero', { title: 'كيك المناسبات يطلب قبل يومين', sub: 'الاستلام من حي العقيق.', button: 'اطلب واتساب', link: wa })],
+  };
+  const wash: Landing = {
+    id: 'lp-wash',
+    name: 'غسيل سجاد الياسمين',
+    slug: 'yasmin-carpet',
+    description: '',
+    theme: { ...BASE_THEME, accent: '#0f766e' },
+    updated: addDays(t, -2),
+    publishedAt: addDays(t, -41),
+    publishedCopy: '',
+    sections: [
+      sec('s1', 'hero', { title: 'نستلم السجاد من بيتك ونرجعه خلال 3 أيام', sub: 'أحياء الياسمين والصحافة والنرجس.', button: 'احجز استلام', link: phone }),
+    ],
+  };
+  wash.publishedCopy = snapshot(wash);
+  wash.sections.push(sec('s2', 'cta', { sub: 'سعر المتر 14 ريال.', link: wa }));
+  const abaya: Landing = {
+    id: 'lp-abaya',
+    name: 'مشغل نوف للعبايات',
+    slug: 'nouf-abaya',
+    description: 'تفصيل وتقصير عبايات في حي الورود، التسليم خلال أسبوع.',
+    theme: { ...BASE_THEME, accent: '#18181b', paper: '#f4f4f5' },
+    updated: addDays(t, -143),
+    publishedAt: addDays(t, -143),
+    publishedCopy: '',
+    sections: [
+      sec('s1', 'hero', { title: 'نفصل العباية على مقاسك خلال أسبوع', sub: 'المشغل في حي الورود، السبت إلى الخميس.', button: 'احجز موعد قياس', link: wa }),
+      sec('s2', 'pricing', { title: 'أسعار التفصيل', p1n: 'تقصير', p1p: '35', p1d: 'يوم واحد', b1: 'اسأل عن التقصير', l1: wa, p2n: 'سادة', p2p: '265', p2d: 'كريب، بدون تطريز', b2: 'اطلب السادة', l2: wa, p3n: 'مطرزة', p3p: '440', p3d: 'تطريز على الأكمام', b3: 'اطلب المطرزة', l3: wa }),
+      sec('s3', 'cta', { title: 'القياس بموعد', sub: 'نرد من 4 م إلى 10 م.', button: 'راسلنا واتساب', link: wa }),
+    ],
+  };
+  abaya.publishedCopy = snapshot(abaya);
+  const tents: Landing = {
+    id: 'lp-tents',
+    name: 'تأجير خيام البر',
+    slug: 'barr-tents',
+    description: 'خيام وجلسات للإيجار اليومي شمال الرياض.',
+    theme: { ...BASE_THEME, accent: '#a16207' },
+    updated: addDays(t, -58),
+    publishedAt: '',
+    publishedCopy: '',
+    sections: [
+      sec('s1', 'hero', { title: 'خيمة وجلسة تنصب قبل وصولك', sub: 'شمال الرياض، الحجز قبل يوم.', button: 'احجز', link: phone }),
+      sec('s2', 'features'),
+    ],
+  };
+  return [roast, course, cakes, wash, abaya, tents];
 }
 
 /* ───────── تباين الألوان ───────── */
@@ -155,7 +229,7 @@ const themeVars = (t: Theme) =>
     '--p-ink': t.ink,
     '--p-paper': t.paper,
     '--p-radius': `${t.radius}px`,
-    '--p-head': t.kufi ? "'Reem Kufi', sans-serif" : "'Readex Pro', sans-serif",
+    '--p-head': t.kufi ? "'Reem Kufi', 'Noto Naskh Arabic', serif" : "'Noto Naskh Arabic', serif",
   }) as CSSProperties;
 
 /* ───────── فحوص النشر ───────── */
@@ -165,23 +239,88 @@ interface Check {
   fix: string;
   ok: boolean;
   required: boolean;
+  section?: string;
 }
-const validLink = (v: string) => /^#[a-z0-9-]+$/i.test(v) || /^05\d{8}$/.test(v) || /^\/[a-z0-9\-/]*$/i.test(v);
+const validLink = (v: string, anchors: string[]) =>
+  v.startsWith('#') ? anchors.includes(v.slice(1)) : /^(wa:)?05\d{8}$/.test(v) || /^https:\/\/[^\s/]+\.\S+$/.test(v);
 const validSlug = (v: string) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v);
 
+/* Turns a stored destination into a real href. */
+function hrefOf(link: string, pageName: string) {
+  if (link.startsWith('wa:')) return `https://wa.me/966${link.slice(4)}?text=${encodeURIComponent(`السلام عليكم، أبي أطلب من ${pageName}`)}`;
+  if (/^05\d{8}$/.test(link)) return `tel:+966${link.slice(1)}`;
+  return link;
+}
+
+const unwritten = (k: string, v: string) => !(k in LINK_NAMES) && k !== 'anchor' && (!v.trim() || v.startsWith('اكتب ') || (/^p\dp$/.test(k) && v.trim() === '0'));
+
 function checksFor(p: Landing, all: Landing[]): Check[] {
-  const empty = p.sections.filter((c) => Object.entries(c.data).some(([k, v]) => k !== 'link' && !v.trim()));
-  const unlinked = p.sections.filter((c) => 'link' in c.data && !validLink(c.data.link));
+  const anchors = anchorsOf(p.sections);
+  const any = p.sections.length > 0;
+  const empty = p.sections.filter((c) => Object.entries(c.data).some(([k, v]) => unwritten(k, v)));
+  const unlinked = p.sections.filter((c) => linkKeys(c).some((k) => !validLink(c.data[k], anchors)));
   const names = (list: Section[]) => list.map((c) => KINDS[c.kind].label).join('، ');
+  const t = p.theme;
   return [
     { id: 'hero', label: 'الصفحة تبدأ بقسم الواجهة', fix: 'أضف قسم الواجهة أو انقله إلى الأعلى.', ok: p.sections[0]?.kind === 'hero', required: true },
-    { id: 'text', label: 'لا توجد نصوص فارغة', fix: `أكمل النصوص في: ${names(empty)}.`, ok: p.sections.length > 0 && !empty.length, required: true },
-    { id: 'links', label: 'كل زر له وجهة', fix: unlinked.length ? `حدد وجهة الزر في: ${names(unlinked)}.` : '', ok: !unlinked.length, required: true },
+    { id: 'text', label: 'النصوص والأسعار مكتوبة', fix: any ? `اكتب النصوص والأسعار في: ${names(empty)}.` : 'أضف قسما واحدا على الأقل.', ok: any && !empty.length, required: true, section: empty[0]?.id },
+    { id: 'links', label: 'كل زر له وجهة', fix: any ? `حدد وجهة الزر في: ${names(unlinked)}.` : 'أضف قسما فيه زر.', ok: any && !unlinked.length, required: true, section: unlinked[0]?.id },
     { id: 'slug', label: 'رابط الصفحة صالح وغير مستخدم', fix: 'استخدم حروفا إنجليزية صغيرة وأرقاما وشرطات.', ok: validSlug(p.slug) && !all.some((o) => o.id !== p.id && o.slug === p.slug), required: true },
-    { id: 'contrast', label: 'نص الزر مقروء على لون التمييز', fix: 'اختر لون تمييز أغمق أو أفتح.', ok: ratio(p.theme.accent, onColor(p.theme.accent)) >= 4.5, required: true },
+    { id: 'contrast', label: 'الألوان مقروءة على الخلفية', fix: 'اختر لون تمييز أغمق.', ok: ratio(t.accent, onColor(t.accent)) >= 4.5 && ratio(t.ink, t.paper) >= 4.5 && ratio(t.accent, t.paper) >= 3, required: true },
     { id: 'desc', label: 'وصف مختصر لمحركات البحث', fix: 'اكتب وصفا من 20 حرفا على الأقل.', ok: p.description.trim().length >= 20, required: false },
-    { id: 'close', label: 'دعوة للإجراء في أسفل الصفحة', fix: 'أضف قسم دعوة للإجراء في النهاية.', ok: p.sections[p.sections.length - 1]?.kind === 'cta', required: false },
+    { id: 'close', label: 'شريط الطلب في آخر الصفحة', fix: 'أضف قسم شريط الطلب في النهاية.', ok: p.sections[p.sections.length - 1]?.kind === 'cta', required: false },
   ];
+}
+
+/* ───────── تنزيل الصفحة ملفا واحدا ───────── */
+const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] ?? ch);
+
+function buildHtml(p: Landing) {
+  const anchors = anchorsOf(p.sections);
+  const t = p.theme;
+  const btn = (label: string, link: string) => (validLink(link, anchors) ? `<a class="btn" href="${esc(hrefOf(link, p.name))}">${esc(label)}</a>` : '');
+  const body = p.sections.map((c, i) => {
+    const d = c.data;
+    const v = (k: string) => esc(d[k] ?? '');
+    let inner = '';
+    if (c.kind === 'hero') inner = `<h1>${v('title')}</h1><p>${v('sub')}</p>${btn(d.button, d.link)}`;
+    else if (c.kind === 'features') inner = `<h2>${v('title')}</h2><div class="cols">${[1, 2, 3].map((n) => `<div><h3>${v(`f${n}t`)}</h3><p>${v(`f${n}d`)}</p></div>`).join('')}</div>`;
+    else if (c.kind === 'pricing') inner = `<h2>${v('title')}</h2><div class="cols">${[1, 2, 3].map((n) => `<div class="plan"><h3>${v(`p${n}n`)}</h3><p><strong>${v(`p${n}p`)}</strong> ${v('unit')}</p><p>${v(`p${n}d`)}</p>${btn(d[`b${n}`], d[`l${n}`])}</div>`).join('')}</div>`;
+    else if (c.kind === 'testimonial') inner = `<blockquote>${v('quote')}</blockquote><p><strong>${v('name')}</strong>، ${v('role')}</p>`;
+    else inner = `<h2>${v('title')}</h2><p>${v('sub')}</p>${btn(d.button, d.link)}`;
+    return `<section id="${esc(anchors[i])}"${c.alt ? ' class="alt"' : ''}><div>${inner}</div></section>`;
+  });
+  const css = `*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:${t.paper};color:${t.ink};font-family:'Segoe UI',Tahoma,sans-serif;line-height:1.7;overflow-wrap:anywhere}section{padding:48px 20px}section>div{max-width:900px;margin-inline:auto}.alt{background:color-mix(in srgb,${t.accent} 9%,${t.paper})}h1{font-size:clamp(1.8rem,6vw,3rem);line-height:1.4}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}.plan{padding:20px;border:1px solid ${t.accent};border-radius:${t.radius}px}.plan strong{font-size:2rem}.btn{display:inline-block;min-height:44px;padding:9px 24px;border-radius:${t.radius}px;background:${t.accent};color:${onColor(t.accent)};font-weight:700;text-decoration:none}a:focus-visible{outline:3px solid ${t.ink};outline-offset:2px}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`;
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.name)}</title>
+<meta name="description" content="${esc(p.description)}">
+<style>${css}</style>
+</head>
+<body>
+${body.join('\n')}
+</body>
+</html>
+`;
+}
+
+function DownloadButton({ page }: { page: Landing }) {
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([buildHtml(page)], { type: 'text/html;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${validSlug(page.slug) ? page.slug : 'page'}.html`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <button type="button" className={`${x.btn} ${x.download}`} onClick={download} disabled={!page.sections.length}>
+      نزّل HTML
+    </button>
+  );
 }
 
 const statusOf = (p: Landing) => (!p.publishedAt ? 'مسودة' : p.publishedCopy === snapshot(p) ? 'منشورة' : 'تعديلات لم تنشر');
@@ -235,10 +374,10 @@ function T({ as: Tag = 'span', k, data, edit, className }: { as?: 'h2' | 'h3' | 
 }
 
 /* زر الصفحة المصممة: في اللوحة نص قابل للتحرير، وفي المعاينة زر تجريبي */
-function PageButton({ data, edit, onTry, k = 'button' }: { data: Data; edit?: Edit; onTry?: (link: string) => void; k?: string }) {
+function PageButton({ data, edit, onTry, k = 'button', to = 'link' }: { data: Data; edit?: Edit; onTry?: (link: string) => void; k?: string; to?: string }) {
   if (edit) return <T k={k} data={data} edit={edit} className={x.pBtn} />;
   return (
-    <button type="button" className={x.pBtn} onClick={() => onTry?.(data.link)}>
+    <button type="button" className={x.pBtn} onClick={() => onTry?.(data[to])}>
       {data[k]}
     </button>
   );
@@ -265,7 +404,6 @@ function SectionView({ section, edit, onTry }: { section: Section; edit?: Edit; 
           <div className={x.pCols}>
             {['1', '2', '3'].map((n) => (
               <div key={n} className={x.pFeature}>
-                <i aria-hidden="true" />
                 <T as="h3" k={`f${n}t`} {...common} />
                 <T as="p" k={`f${n}d`} {...common} />
               </div>
@@ -283,11 +421,11 @@ function SectionView({ section, edit, onTry }: { section: Section; edit?: Edit; 
               <div key={n} className={`${x.pPlan} ${n === '2' ? x.pPlanMain : ''}`}>
                 <T as="h3" k={`p${n}n`} {...common} />
                 <div className={x.pPrice}>
-                  <T as="strong" k={`p${n}p`} {...common} className={s.num} />
-                  <span>ريال شهريا</span>
+                  <T as="strong" k={`p${n}p`} {...common} className={x.num} />
+                  <T k="unit" {...common} />
                 </div>
                 <T as="p" k={`p${n}d`} {...common} />
-                <PageButton data={d} edit={n === '2' ? edit : undefined} onTry={onTry} />
+                <PageButton {...common} k={`b${n}`} to={`l${n}`} onTry={onTry} />
               </div>
             ))}
           </div>
@@ -320,12 +458,108 @@ function SectionView({ section, edit, onTry }: { section: Section; edit?: Edit; 
   return <div className={`${x.pSection} ${section.alt ? x.pAlt : ''}`}>{body}</div>;
 }
 
+const sectionCount = (n: number) => (n ? arCount(n, 'قسم واحد', 'قسمان', 'أقسام', 'قسما') : 'بلا أقسام');
+/* Arabic keyboards type Arabic-Indic digits; phones and prices are stored in Latin ones. */
+const latinDigits = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660));
+
 type Device = 'desktop' | 'mobile';
 function DeviceSwitch({ device, set }: { device: Device; set: (d: Device) => void }) {
   return (
-    <div className={s.segmented} role="group" aria-label="مقاس المعاينة">
+    <div className={x.seg} role="group" aria-label="مقاس المعاينة">
       <button type="button" aria-pressed={device === 'desktop'} onClick={() => set('desktop')}>سطح المكتب</button>
       <button type="button" aria-pressed={device === 'mobile'} onClick={() => set('mobile')}>الجوال</button>
+    </div>
+  );
+}
+
+/* ───────── وجهة الزر ───────── */
+type Dest = 'wa' | 'call' | 'url' | 'anchor';
+const destOf = (v: string): Dest => (v.startsWith('#') ? 'anchor' : v.startsWith('http') ? 'url' : v.startsWith('0') ? 'call' : 'wa');
+
+function LinkField({ label, value, anchors, sections, onChange }: { label: string; value: string; anchors: string[]; sections: Section[]; onChange: (v: string) => void }) {
+  const [dest, setDest] = useState<Dest>(destOf(value));
+  const raw = value.replace(/^wa:/, '');
+  const isPhone = /^(wa:)?0/.test(value);
+  const text = destOf(value) === dest || (dest !== 'url' && isPhone) ? raw : '';
+  const bad = !validLink(value, anchors);
+  return (
+    <div className={x.linkField}>
+      <label className={x.field}>
+        <span>{label}</span>
+        <select
+          className={x.input}
+          value={dest}
+          onChange={(e) => {
+            const next = e.target.value as Dest;
+            setDest(next);
+            if (next === 'anchor') onChange(`#${anchors[0]}`);
+            else if (isPhone && next !== 'url') onChange(next === 'wa' ? `wa:${raw}` : raw);
+          }}
+        >
+          <option value="wa">واتساب</option>
+          <option value="call">اتصال</option>
+          <option value="url">رابط https</option>
+          <option value="anchor">قسم في الصفحة</option>
+        </select>
+      </label>
+      {dest === 'anchor' ? (
+        <select className={x.input} aria-label={`${label}: القسم`} value={value} onChange={(e) => onChange(e.target.value)}>
+          {!anchors.includes(value.slice(1)) && <option value={value}>اختر القسم</option>}
+          {sections.map((c, i) => (
+            <option key={c.id} value={`#${anchors[i]}`}>{`${i + 1}. ${KINDS[c.kind].label}`}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          key={`${dest}-${value}`}
+          className={x.input}
+          dir="ltr"
+          inputMode={dest === 'url' ? 'url' : 'tel'}
+          aria-label={`${label}: ${dest === 'url' ? 'الرابط' : 'الجوال'}`}
+          defaultValue={text}
+          placeholder={dest === 'url' ? 'https://' : '05XXXXXXXX'}
+          aria-invalid={bad}
+          onBlur={(e) => {
+            const next = latinDigits(e.target.value.trim());
+            if (next !== text) onChange(dest === 'wa' && next ? `wa:${next}` : next);
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      )}
+      {bad && <small className={x.error}>{dest === 'url' ? 'الرابط يبدأ بـ https://' : dest === 'anchor' ? 'اختر قسما موجودا.' : 'الجوال 10 أرقام يبدأ بـ05.'}</small>}
+    </div>
+  );
+}
+
+/* ───────── البروفة ───────── */
+/* Printer's proof around the page: crop marks at the trim corners and a slug line with the real width. */
+function Proof({ page, device, children }: { page: Landing; device: Device; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setWidth(el.offsetWidth));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div className={`${x.proof} ${device === 'mobile' ? x.proofMobile : ''}`}>
+      <div className={x.trim}>
+        {[x.cropA, x.cropB, x.cropC, x.cropD].map((corner) => (
+          <span key={corner} className={`${x.crop} ${corner}`} aria-hidden="true" />
+        ))}
+        <div ref={frame} className={x.frame} style={themeVars(page.theme)}>
+          {children}
+        </div>
+      </div>
+      <p className={x.slugLine}>
+        <span>{page.name}</span>
+        {width > 0 && <span className={x.num}>{width} px</span>}
+        <span>{sectionCount(page.sections.length)}</span>
+        <span>آخر تعديل {gDate(page.updated)}</span>
+        <span>{page.publishedAt ? `نشرت ${gDate(page.publishedAt)}` : 'بروفة'}</span>
+      </p>
     </div>
   );
 }
@@ -333,14 +567,18 @@ function DeviceSwitch({ device, set }: { device: Device; set: (d: Device) => voi
 /* ───────── المحرر ───────── */
 type Panel = 'canvas' | 'library' | 'props';
 
-function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (p: Landing) => Landing) => void; href: (p: PageSlug, id?: string) => string; go: (p: PageSlug, id?: string) => void; say: (t: string, tone?: 'ok' | 'err') => void }) {
-  const [selected, setSelected] = useState(page.sections[0]?.id ?? '');
+function Editor({ page, focus, update, href, go, say }: { focus: string; page: Landing; update: (fn: (p: Landing) => Landing) => void; href: (p: PageSlug, id?: string) => string; go: (p: PageSlug, id?: string) => void; say: (t: string, tone?: 'ok' | 'err') => void }) {
+  const [selected, setSelected] = useState(page.sections.some((c) => c.id === focus) ? focus : (page.sections[0]?.id ?? ''));
   const [device, setDevice] = useState<Device>('desktop');
   const [panel, setPanel] = useState<Panel>('canvas');
   const [history, setHistory] = useState<Landing[]>([]);
   const [dragging, setDragging] = useState('');
   const current = page.sections.find((c) => c.id === selected);
   const index = page.sections.findIndex((c) => c.id === selected);
+  const anchors = anchorsOf(page.sections);
+  useEffect(() => {
+    if (focus) document.querySelector(`[data-sec="${focus}"]`)?.scrollIntoView({ block: 'center' });
+  }, [focus]);
 
   const commit = (fn: (p: Landing) => Landing) => {
     setHistory((h) => [...h.slice(-29), page]);
@@ -407,19 +645,19 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
         </div>
         <DeviceSwitch device={device} set={setDevice} />
         <div className={x.toolbarEnd}>
-          <button type="button" className={s.btn} onClick={undo} disabled={!history.length}>
+          <button type="button" className={x.btn} onClick={undo} disabled={!history.length}>
             <Icon name="refresh" size={16} /> تراجع
           </button>
-          <Link to={href('preview', page.id)} go={() => go('preview', page.id)} className={s.btn}>
+          <Link to={href('preview', page.id)} go={() => go('preview', page.id)} className={x.btn}>
             <Icon name="eye" size={16} /> معاينة
           </Link>
-          <Link to={href('publish', page.id)} go={() => go('publish', page.id)} className={s.btnPrimary}>
+          <Link to={href('publish', page.id)} go={() => go('publish', page.id)} className={x.primary}>
             النشر
           </Link>
         </div>
       </div>
 
-      <div className={`${s.segmented} ${x.panelSwitch}`} role="group" aria-label="لوحات المحرر">
+      <div className={`${x.seg} ${x.panelSwitch}`} role="group" aria-label="لوحات المحرر">
         {([['library', 'المكتبة'], ['canvas', 'الصفحة'], ['props', 'الخصائص']] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>{label}</button>
         ))}
@@ -431,23 +669,20 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
         {KIND_LIST.map((k) => (
           <button key={k} type="button" className={x.block} onClick={() => add(k)}>
             <span className={`${x.thumb} ${x[`thumb_${k}`]}`} aria-hidden="true"><i /><i /><i /></span>
-            <span>
-              <strong>{KINDS[k].label}</strong>
-              <small>{KINDS[k].hint}</small>
-            </span>
+            <strong>{KINDS[k].label}</strong>
             <Icon name="plus" size={16} />
           </button>
         ))}
       </aside>
 
       <section className={x.stage} aria-label="لوحة التصميم">
-        <div className={`${x.frame} ${device === 'mobile' ? x.frameMobile : ''}`} style={themeVars(page.theme)}>
+        <Proof page={page} device={device}>
           {!page.sections.length && (
             <div className={x.blank}>
               <Icon name="layers" size={28} />
               <strong>الصفحة فارغة</strong>
-              <p>ابدأ بقسم الواجهة، ثم أضف ما يحتاجه زوارك.</p>
-              <button type="button" className={s.btnPrimary} onClick={() => add('hero')}>أضف قسم الواجهة</button>
+              <p>أول قسم: الواجهة.</p>
+              <button type="button" className={x.primary} onClick={() => add('hero')}>أضف قسم الواجهة</button>
             </div>
           )}
           {page.sections.map((c, i) => (
@@ -470,10 +705,14 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
                   onPointerUp={drop}
                   onPointerCancel={() => setDragging('')}
                 >
-                  <Icon name="grid" size={14} />
+                  <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+                    {[3, 8, 13].map((y) => (
+                      <path key={y} d={`M1 ${y - 1}h2v2H1zM7 ${y - 1}h2v2H7z`} />
+                    ))}
+                  </svg>
                 </button>
                 <button type="button" className={x.tabName} aria-pressed={c.id === selected} onClick={() => setSelected(c.id)}>
-                  {KINDS[c.kind].label} <span className={s.num}>{i + 1}</span>
+                  {KINDS[c.kind].label} <span className={x.num}>{i + 1}</span>
                 </button>
                 <button type="button" aria-label="انقل للأعلى" disabled={i === 0} onClick={() => move(c.id, i - 1)}><Icon name="chevD" size={14} className={x.flip} /></button>
                 <button type="button" aria-label="انقل للأسفل" disabled={i === page.sections.length - 1} onClick={() => move(c.id, i + 1)}><Icon name="chevD" size={14} /></button>
@@ -483,37 +722,24 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
               <SectionView section={c} edit={(k, v) => patch(c.id, { [k]: v })} />
             </div>
           ))}
-        </div>
+        </Proof>
       </section>
 
       <aside className={x.props} aria-label="الخصائص">
         <h2>{current ? `قسم ${KINDS[current.kind].label}` : 'لا يوجد قسم محدد'}</h2>
         {current ? (
-          <div className={s.stack}>
-            <p className={x.note}>اضغط أي نص في الصفحة لتعديله، ثم اضغط Enter للحفظ.</p>
-            {'link' in current.data && (
-              <label className={s.field}>
-                <span>وجهة الزر</span>
-                <input
-                  key={`${current.id}-${current.data.link}`}
-                  className={s.input}
-                  dir="ltr"
-                  defaultValue={current.data.link}
-                  placeholder="#plans"
-                  aria-invalid={!validLink(current.data.link)}
-                  onBlur={(e) => e.target.value.trim() !== current.data.link && patch(current.id, { link: e.target.value.trim() })}
-                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                />
-                {!validLink(current.data.link) && <small className={x.error}>اكتب مرساة مثل #plans أو مسارا يبدأ بشرطة مائلة أو رقم جوال من 10 أرقام يبدأ بـ 05.</small>}
-              </label>
-            )}
+          <div className={x.stack}>
+            <p className={x.note}>اضغط النص، عدله، ثم Enter.</p>
+            {linkKeys(current).map((k) => (
+              <LinkField key={`${current.id}-${k}-${destOf(current.data[k])}`} label={LINK_NAMES[k]} value={current.data[k]} anchors={anchors} sections={page.sections} onChange={(v) => patch(current.id, { [k]: v })} />
+            ))}
             <label className={x.check}>
               <input type="checkbox" checked={current.alt} onChange={() => setSections((list) => list.map((c) => (c.id === current.id ? { ...c, alt: !c.alt } : c)))} />
               خلفية مظللة بلون التمييز
             </label>
-            <div className={s.row}>
-              <button type="button" className={s.btn} disabled={index === 0} onClick={() => move(current.id, 0)}>إلى الأعلى</button>
-              <button type="button" className={s.btnDanger} onClick={() => remove(current.id)}>حذف القسم</button>
+            <div className={x.row}>
+              <button type="button" className={x.btn} disabled={index === 0} onClick={() => move(current.id, 0)}>إلى الأعلى</button>
+              <button type="button" className={x.danger} onClick={() => remove(current.id)}>حذف القسم</button>
             </div>
           </div>
         ) : (
@@ -521,12 +747,12 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
         )}
 
         <h2 className={x.themeHead}>ألوان الصفحة</h2>
-        <div className={s.stack}>
+        <div className={x.stack}>
           <fieldset className={x.swatches}>
             <legend>لون التمييز</legend>
             {ACCENTS.map((a) => (
-              <button key={a.hex} type="button" style={{ background: a.hex, color: onColor(a.hex) }} aria-label={a.name} aria-pressed={page.theme.accent === a.hex} onClick={() => setTheme({ accent: a.hex })}>
-                {page.theme.accent === a.hex && <Icon name="check" size={16} />}
+              <button key={a.hex} type="button" aria-label={a.name} aria-pressed={page.theme.accent === a.hex} onClick={() => setTheme({ accent: a.hex })}>
+                <span style={{ background: a.hex, color: onColor(a.hex) }}>{page.theme.accent === a.hex && <Icon name="check" size={16} />}</span>
               </button>
             ))}
             <label className={x.custom}>
@@ -537,14 +763,14 @@ function Editor({ page, update, href, go, say }: { page: Landing; update: (fn: (
           <fieldset className={x.swatches}>
             <legend>خلفية الصفحة</legend>
             {PAPERS.map((a) => (
-              <button key={a.hex} type="button" style={{ background: a.hex }} aria-label={a.name} aria-pressed={page.theme.paper === a.hex} onClick={() => setTheme({ paper: a.hex })}>
-                {page.theme.paper === a.hex && <Icon name="check" size={16} />}
+              <button key={a.hex} type="button" aria-label={a.name} aria-pressed={page.theme.paper === a.hex} onClick={() => setTheme({ paper: a.hex })}>
+                <span style={{ background: a.hex }}>{page.theme.paper === a.hex && <Icon name="check" size={16} />}</span>
               </button>
             ))}
           </fieldset>
-          <label className={s.field}>
-            <span>استدارة الحواف <b className={s.num}>{page.theme.radius}</b></span>
-            <input type="range" min={0} max={28} step={4} value={page.theme.radius} className={x.range} onChange={(e) => setTheme({ radius: Number(e.target.value) })} />
+          <label className={x.field}>
+            <span>استدارة الحواف <b className={x.num}>{page.theme.radius}</b></span>
+            <input type="range" min={0} max={28} step={2} value={page.theme.radius} className={x.range} onChange={(e) => setTheme({ radius: Number(e.target.value) })} />
           </label>
           <label className={x.check}>
             <input type="checkbox" checked={page.theme.kufi} onChange={() => setTheme({ kufi: !page.theme.kufi })} />
@@ -574,19 +800,56 @@ function PagesList({ list, setList, href, go, say }: { list: Landing[]; setList:
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [tried, setTried] = useState(false);
+  const [own, setOwn] = useState(false);
+  const [biz, setBiz] = useState({ phone: '', district: '', i1: '', c1: '', i2: '', c2: '', i3: '', c3: '' });
+  const [removed, setRemoved] = useState<{ page: Landing; at: number } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), 7000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+  const unpublished = list.filter((p) => !p.publishedAt).length;
+  const stale = list.filter((p) => statusOf(p) === 'تعديلات لم تنشر').length;
+  const bizError = (k: keyof typeof biz) => {
+    const v = biz[k].trim();
+    if (k === 'phone') return /^05\d{8}$/.test(v) ? '' : 'الجوال 10 أرقام يبدأ بـ05.';
+    if (k.startsWith('c')) return /^[1-9]\d*$/.test(v) ? '' : 'اكتب السعر بالأرقام، مثل 45.';
+    return v ? '' : k === 'district' ? 'اكتب اسم الحي.' : 'اكتب اسم الصنف.';
+  };
+  const openNew = (business: boolean) => {
+    setName('');
+    setSlug('');
+    setTried(false);
+    setOwn(business);
+    setCreating(true);
+  };
   const [pending, run] = usePending();
-  const found = list.filter((p) => `${p.name} ${p.slug}`.includes(query.trim()));
+  const found = list.filter((p) => `${p.name} ${p.slug}`.toLowerCase().includes(query.trim().toLowerCase()));
   const nameError = name.trim().length < 3 ? 'اكتب اسما من 3 أحرف على الأقل.' : '';
   const slugError = !validSlug(slug) ? 'حروف إنجليزية صغيرة وأرقام وشرطات فقط.' : list.some((p) => p.slug === slug) ? 'هذا الرابط مستخدم في صفحة أخرى.' : '';
 
   const create = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (nameError || slugError) return;
+    if (nameError || slugError || (own && (Object.keys(biz) as (keyof typeof biz)[]).some(bizError))) return;
     run(() => {
+      const title = name.trim();
+      const district = biz.district.trim().replace(/^حي /, '');
+      const wa = `wa:${biz.phone.trim()}`;
+      const sections = own
+        ? [
+            sec(uid(), 'hero', { title, sub: `حي ${district}. الطلب على واتساب.`, link: wa }),
+            sec(uid(), 'pricing', {
+              p1n: biz.i1.trim(), p1p: biz.c1.trim(), p1d: 'السعر للحبة', b1: 'اطلب', l1: wa,
+              p2n: biz.i2.trim(), p2p: biz.c2.trim(), p2d: 'السعر للحبة', b2: 'اطلب', l2: wa,
+              p3n: biz.i3.trim(), p3p: biz.c3.trim(), p3d: 'السعر للحبة', b3: 'اطلب', l3: wa,
+            }, true),
+            sec(uid(), 'cta', { link: wa }),
+          ]
+        : [sec(uid(), 'hero')];
       const page: Landing = {
-        id: `lp-${uid()}`, name: name.trim(), slug, description: '', theme: { ...BASE_THEME },
-        sections: [sec(uid(), 'hero')], updated: todayIso(), publishedAt: '', publishedCopy: '',
+        id: `lp-${uid()}`, name: title, slug, description: own ? `${title} في حي ${district}. الأسعار والطلب على واتساب.` : '', theme: { ...BASE_THEME },
+        sections, updated: todayIso(), publishedAt: '', publishedCopy: '',
       };
       setList((l) => [page, ...l]);
       setCreating(false);
@@ -597,73 +860,105 @@ function PagesList({ list, setList, href, go, say }: { list: Landing[]; setList:
 
   return (
     <main className={x.sheet}>
-      <header className={x.sheetHead}>
-        <div>
-          <h1>صفحاتك</h1>
-          <p>رتب الأقسام، واكتب فوقها مباشرة، ثم انشر بعد اجتياز الفحص.</p>
+      <header className={`${x.sheetHead} ${x.listHead}`}>
+        <h1>صفحاتك</h1>
+        <div className={x.headTools}>
+          <label className={x.search}>
+            <Icon name="search" size={16} />
+            <input type="search" aria-label="ابحث في الصفحات" placeholder="ابحث بالاسم أو الرابط" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button type="button" className={x.primary} onClick={() => openNew(false)}>
+            <Icon name="plus" size={16} /> صفحة جديدة
+          </button>
         </div>
-        <button type="button" className={s.btnPrimary} onClick={() => { setName(''); setSlug(''); setTried(false); setCreating(true); }}>
-          <Icon name="plus" size={16} /> صفحة جديدة
-        </button>
       </header>
-      <label className={x.search}>
-        <Icon name="search" size={16} />
-        <input type="search" aria-label="ابحث في الصفحات" placeholder="ابحث بالاسم أو الرابط" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      {!list.length && <p className={s.empty}>لا توجد صفحات بعد. أنشئ أول صفحة من الزر في الأعلى.</p>}
-      {!!list.length && !found.length && (
-        <div className={s.empty}>
-          <p>لا توجد نتائج لعبارة «{query}».</p>
-          <button type="button" className={s.btn} onClick={() => setQuery('')}>امسح البحث</button>
+      {!list.length && (
+        <div className={x.empty}>
+          <p>ما عندك صفحات.</p>
+          <button type="button" className={x.primary} onClick={() => openNew(true)}>صفحة لنشاطك</button>
         </div>
       )}
-      <ul className={x.cards}>
-        {found.map((p) => (
-          <li key={p.id} className={x.card}>
-            <Link to={href('editor', p.id)} go={() => go('editor', p.id)} className={x.cardLink}>
+      {!!list.length && !found.length && (
+        <div className={x.empty}>
+          <p>لا توجد نتائج لعبارة «{query}».</p>
+          <button type="button" className={x.btn} onClick={() => setQuery('')}>امسح البحث</button>
+        </div>
+      )}
+      {!!found.length && (
+        <ul className={x.index}>
+          {found.map((p) => (
+            <li key={p.id} className={x.entry}>
               <Miniature page={p} />
-              <strong>{p.name}</strong>
-            </Link>
-            <span className={x.path} dir="ltr">/{p.slug}</span>
-            <div className={s.spread}>
+              <div className={x.entryName}>
+                <Link to={href('editor', p.id)} go={() => go('editor', p.id)} className={x.entryLink}>{p.name}</Link>
+                <span className={x.path} dir="ltr">/{p.slug}</span>
+              </div>
+              <span className={x.count}>{sectionCount(p.sections.length)}</span>
               <span className={`${x.status} ${statusClass(p)}`}>{statusOf(p)}</span>
-              <small>عدلت {gDate(p.updated)}</small>
-            </div>
-            <div className={x.cardActions}>
-              <Link to={href('preview', p.id)} go={() => go('preview', p.id)} className={s.btn}>معاينة</Link>
-              <button type="button" className={s.btnDanger} onClick={() => setDoomed(p)}>حذف</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <span className={x.date}>عدلت {gDate(p.updated)}</span>
+              <div className={x.entryActions}>
+                <Link to={href('preview', p.id)} go={() => go('preview', p.id)} className={x.btn}>معاينة</Link>
+                <button type="button" className={x.danger} onClick={() => setDoomed(p)}>حذف</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!list.length && (
+        <p className={x.foot}>
+          {arCount(list.length, 'صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة')}، غير المنشورة <span className={x.num}>{unpublished}</span>
+          {stale > 0 && <>، بتعديلات لم تنشر <span className={x.num}>{stale}</span></>}
+        </p>
+      )}
       {creating && (
         <Dialog title="صفحة جديدة" onClose={() => setCreating(false)}>
-          <form className={s.stack} onSubmit={create} noValidate>
-            <label className={s.field}>
-              <span>اسم الصفحة</span>
-              <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameError} />
+          <form className={x.stack} onSubmit={create} noValidate>
+            <div className={x.seg} role="group" aria-label="نوع الصفحة">
+              <button type="button" aria-pressed={!own} onClick={() => setOwn(false)}>فارغة</button>
+              <button type="button" aria-pressed={own} onClick={() => setOwn(true)}>صفحة لنشاطك</button>
+            </div>
+            <label className={x.field}>
+              <span>{own ? 'اسم النشاط' : 'اسم الصفحة'}</span>
+              <input className={x.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameError} />
               {tried && nameError && <small className={x.error}>{nameError}</small>}
             </label>
-            <label className={s.field}>
+            <label className={x.field}>
               <span>رابط الصفحة</span>
-              <input className={s.input} dir="ltr" value={slug} placeholder="summer-offer" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))} aria-invalid={tried && !!slugError} />
+              <input className={x.input} dir="ltr" value={slug} placeholder="summer-offer" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))} aria-invalid={tried && !!slugError} />
               {tried && slugError && <small className={x.error}>{slugError}</small>}
             </label>
-            <div className={s.row}>
-              <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'ننشئ الصفحة…' : 'أنشئ الصفحة'}</button>
-              <button type="button" className={s.btn} onClick={() => setCreating(false)}>إلغاء</button>
+            {own && (
+              <div className={x.bizForm}>
+                {([['phone', 'الجوال'], ['district', 'الحي'], ['i1', 'الصنف الأول'], ['c1', 'سعره بالريال'], ['i2', 'الصنف الثاني'], ['c2', 'سعره بالريال'], ['i3', 'الصنف الثالث'], ['c3', 'سعره بالريال']] as const).map(([k, label]) => (
+                  <label key={k} className={x.field}>
+                    <span>{label}</span>
+                    <input className={x.input} inputMode={k === 'phone' ? 'tel' : k.startsWith('c') ? 'numeric' : undefined} value={biz[k]} onChange={(e) => setBiz((b) => ({ ...b, [k]: latinDigits(e.target.value) }))} aria-invalid={tried && !!bizError(k)} />
+                    {tried && bizError(k) && <small className={x.error}>{bizError(k)}</small>}
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className={x.row}>
+              <button type="submit" className={x.primary} disabled={pending}>{pending ? 'ننشئ الصفحة…' : 'أنشئ الصفحة'}</button>
+              <button type="button" className={x.btn} onClick={() => setCreating(false)}>إلغاء</button>
             </div>
           </form>
         </Dialog>
       )}
       {doomed && (
         <Dialog title="حذف الصفحة" onClose={() => setDoomed(null)}>
-          <p>ستحذف «{doomed.name}» بكل أقسامها ولا يمكن استرجاعها.</p>
-          <div className={s.row}>
-            <button type="button" className={s.btn} onClick={() => setDoomed(null)}>أبقها</button>
-            <button type="button" className={s.btnDanger} onClick={() => { setList((l) => l.filter((p) => p.id !== doomed.id)); setDoomed(null); say('حذفت الصفحة'); }}>احذف الصفحة</button>
+          <p>ستحذف «{doomed.name}» بكل أقسامها.</p>
+          <div className={x.row}>
+            <button type="button" className={x.btn} onClick={() => setDoomed(null)}>أبقها</button>
+            <button type="button" className={x.danger} onClick={() => { setRemoved({ page: doomed, at: list.findIndex((p) => p.id === doomed.id) }); setList((l) => l.filter((p) => p.id !== doomed.id)); setDoomed(null); }}>احذف الصفحة</button>
           </div>
         </Dialog>
+      )}
+      {removed && (
+        <div className={x.undoBar} role="status">
+          <span>حذفت الصفحة</span>
+          <button type="button" className={x.btn} onClick={() => { setList((l) => [...l.slice(0, removed.at), removed.page, ...l.slice(removed.at)]); setRemoved(null); }}>تراجع</button>
+        </div>
       )}
     </main>
   );
@@ -672,7 +967,12 @@ function PagesList({ list, setList, href, go, say }: { list: Landing[]; setList:
 /* ───────── المعاينة ───────── */
 function Preview({ page, href, go, say }: { page: Landing; href: (p: PageSlug, id?: string) => string; go: (p: PageSlug, id?: string) => void; say: (t: string, tone?: 'ok' | 'err') => void }) {
   const [device, setDevice] = useState<Device>('desktop');
-  const tryLink = (link: string) => (validLink(link) ? say(`في الصفحة المنشورة ينتقل الزر إلى ${link}`) : say('هذا الزر بلا وجهة بعد', 'err'));
+  const anchors = anchorsOf(page.sections);
+  const tryLink = (link: string) => {
+    if (!validLink(link, anchors)) say('هذا الزر بلا وجهة', 'err');
+    else if (link.startsWith('#')) document.querySelector(`[data-anchor="${link.slice(1)}"]`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    else say(link.startsWith('wa:') ? `يفتح واتساب ${link.slice(3)}` : link.startsWith('0') ? `يتصل على ${link}` : `يفتح ${link}`);
+  };
   return (
     <main className={x.previewWrap}>
       <div className={x.toolbar}>
@@ -681,33 +981,40 @@ function Preview({ page, href, go, say }: { page: Landing; href: (p: PageSlug, i
         </div>
         <DeviceSwitch device={device} set={setDevice} />
         <div className={x.toolbarEnd}>
-          <Link to={href('editor', page.id)} go={() => go('editor', page.id)} className={s.btn}>
+          <Link to={href('editor', page.id)} go={() => go('editor', page.id)} className={x.btn}>
             <Icon name="arrowR" size={16} /> عد للمحرر
           </Link>
-          <Link to={href('publish', page.id)} go={() => go('publish', page.id)} className={s.btnPrimary}>النشر</Link>
+          <DownloadButton page={page} />
+          <Link to={href('publish', page.id)} go={() => go('publish', page.id)} className={x.primary}>النشر</Link>
         </div>
       </div>
       <div className={x.stage}>
-        <div className={`${x.frame} ${device === 'mobile' ? x.frameMobile : ''}`} style={themeVars(page.theme)}>
-          <div className={x.address} dir="ltr"><Icon name="lock" size={12} /> safha.example/{page.slug}</div>
-          {page.sections.map((c) => <SectionView key={c.id} section={c} onTry={tryLink} />)}
+        <Proof page={page} device={device}>
+          <div className={x.address} dir="ltr"><Icon name="eye" size={12} /> {page.slug}.html</div>
+          {page.sections.map((c, i) => (
+            <div key={c.id} data-anchor={anchors[i]}>
+              <SectionView section={c} onTry={tryLink} />
+            </div>
+          ))}
           {!page.sections.length && <p className={x.blank}>لا توجد أقسام لعرضها.</p>}
-        </div>
+        </Proof>
       </div>
     </main>
   );
 }
 
 /* ───────── النشر ───────── */
-const STEPS = ['تجهيز النصوص والألوان', 'ضبط نسخة الجوال', 'حجز الرابط', 'تحديث الصفحة'];
+const STEPS = ['تجهيز النصوص والألوان', 'حجز الرابط', 'تحديث الصفحة'];
 
-function Publish({ page, all, update, href, go, say }: { page: Landing; all: Landing[]; update: (fn: (p: Landing) => Landing) => void; href: (p: PageSlug, id?: string) => string; go: (p: PageSlug, id?: string) => void; say: (t: string) => void }) {
+function Publish({ page, all, update, href, go, say, fix }: { fix: (section: string) => void; page: Landing; all: Landing[]; update: (fn: (p: Landing) => Landing) => void; href: (p: PageSlug, id?: string) => string; go: (p: PageSlug, id?: string) => void; say: (t: string) => void }) {
   const [step, setStep] = useState(-1);
   const [pending, run] = usePending();
   const [asking, setAsking] = useState(false);
   const checks = checksFor(page, all);
   const blockers = checks.filter((c) => c.required && !c.ok).length;
   const passed = checks.filter((c) => c.ok).length;
+  const rank = (c: Check) => (c.ok ? 2 : c.required ? 0 : 1);
+  const ordered = [...checks].sort((a, b) => rank(a) - rank(b));
   const upToDate = !!page.publishedAt && page.publishedCopy === snapshot(page);
 
   /* كل خطوة تبدأ بعد أن ينتهي مؤقت التي قبلها */
@@ -725,37 +1032,37 @@ function Publish({ page, all, update, href, go, say }: { page: Landing; all: Lan
   return (
     <main className={x.sheet}>
       <header className={x.sheetHead}>
-        <div>
-          <h1>نشر {page.name}</h1>
-          <p>اجتازت الصفحة <span className={s.num}>{passed}</span> من <span className={s.num}>{checks.length}</span> فحوص.</p>
-        </div>
-        <Link to={href('editor', page.id)} go={() => go('editor', page.id)} className={s.btn}>
+        <h1>نشر {page.name}</h1>
+        <Link to={href('editor', page.id)} go={() => go('editor', page.id)} className={x.btn}>
           <Icon name="arrowR" size={16} /> عد للمحرر
         </Link>
       </header>
       <div className={x.publishGrid}>
+        <div>
         <ul className={x.checks}>
-          {checks.map((c) => (
+          {ordered.map((c) => (
             <li key={c.id} className={c.ok ? x.checkOk : c.required ? x.checkBad : x.checkWarn}>
-              <span aria-hidden="true"><Icon name={c.ok ? 'check' : c.required ? 'x' : 'alert'} size={16} /></span>
+              <span className={x.mark} aria-hidden="true"><Icon name={c.ok ? 'check' : c.required ? 'x' : 'alert'} size={16} /></span>
               <div>
                 <strong>{c.label}</strong>
                 <small>{c.ok ? 'مكتمل' : `${c.required ? 'مطلوب' : 'مقترح'}: ${c.fix}`}</small>
               </div>
               {!c.ok && c.id !== 'desc' && c.id !== 'slug' && (
-                <Link to={href('editor', page.id)} go={() => go('editor', page.id)} className={x.fixLink}>أصلح</Link>
+                <Link to={href('editor', page.id)} go={() => { fix(c.section ?? ''); go('editor', page.id); }} className={x.fixLink}>أصلح</Link>
               )}
             </li>
           ))}
         </ul>
+          <p className={x.foot}>اجتازت الصفحة <span className={x.num}>{passed}</span> من <span className={x.num}>{checks.length}</span> فحوص.</p>
+        </div>
         <div className={x.release}>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>رابط الصفحة</span>
-            <input className={s.input} dir="ltr" value={page.slug} disabled={publishing} onChange={(e) => update((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))} />
+            <input className={x.input} dir="ltr" value={page.slug} disabled={publishing} onChange={(e) => update((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))} />
           </label>
-          <label className={s.field}>
-            <span>وصف محركات البحث <b className={s.num}>{page.description.length}/160</b></span>
-            <textarea className={`${s.input} ${x.area}`} maxLength={160} value={page.description} disabled={publishing} onChange={(e) => update((p) => ({ ...p, description: e.target.value }))} />
+          <label className={x.field}>
+            <span>وصف محركات البحث <b className={x.num}>{page.description.length}/160</b></span>
+            <textarea className={`${x.input} ${x.area}`} maxLength={160} value={page.description} disabled={publishing} onChange={(e) => update((p) => ({ ...p, description: e.target.value }))} />
           </label>
           {step >= 0 && (
             <ol className={x.steps} aria-live="polite">
@@ -767,20 +1074,20 @@ function Publish({ page, all, update, href, go, say }: { page: Landing; all: Lan
               ))}
             </ol>
           )}
-          <button type="button" className={`${s.btnPrimary} ${x.publishBtn}`} disabled={!!blockers || publishing || pending || upToDate} onClick={() => advance(0)}>
+          <button type="button" className={`${x.primary} ${x.publishBtn}`} disabled={!!blockers || publishing || pending || upToDate} onClick={() => advance(0)}>
             {publishing ? 'ننشر الصفحة…' : upToDate ? 'النسخة المنشورة محدثة' : page.publishedAt ? 'انشر التعديلات' : 'انشر الصفحة'}
           </button>
+          <DownloadButton page={page} />
           {!!blockers && (
             <p className={x.error}>
-              {blockers === 1 ? 'بقي فحص مطلوب واحد' : blockers === 2 ? 'بقي فحصان مطلوبان' : <>بقيت <span className={s.num}>{blockers}</span> فحوص مطلوبة</>} قبل النشر.
+              {blockers === 1 ? 'بقي فحص مطلوب واحد' : blockers === 2 ? 'بقي فحصان مطلوبان' : <>بقيت <span className={x.num}>{blockers}</span> فحوص مطلوبة</>} قبل النشر.
             </p>
           )}
           {page.publishedAt && !publishing && (
             <div className={x.liveBox}>
               <strong>آخر نشر {gDate(page.publishedAt)}</strong>
-              <span dir="ltr">safha.example/{page.slug}</span>
-              <small>هذا نشر تجريبي داخل متصفحك، والرابط لا يفتح على الشبكة.</small>
-              <button type="button" className={s.btnDanger} onClick={() => setAsking(true)}>إيقاف النشر</button>
+              <small>الصفحة محفوظة في متصفحك. نزّل الملف وارفعه على استضافتك.</small>
+              <button type="button" className={x.danger} onClick={() => setAsking(true)}>إيقاف النشر</button>
             </div>
           )}
         </div>
@@ -788,9 +1095,9 @@ function Publish({ page, all, update, href, go, say }: { page: Landing; all: Lan
       {asking && (
         <Dialog title="إيقاف النشر" onClose={() => setAsking(false)}>
           <p>ستعود الصفحة مسودة ولن يراها الزوار.</p>
-          <div className={s.row}>
-            <button type="button" className={s.btn} onClick={() => setAsking(false)}>أبقها منشورة</button>
-            <button type="button" className={s.btnDanger} onClick={() => { update((p) => ({ ...p, publishedAt: '', publishedCopy: '' })); setStep(-1); setAsking(false); say('أوقف النشر'); }}>أوقف النشر</button>
+          <div className={x.row}>
+            <button type="button" className={x.btn} onClick={() => setAsking(false)}>أبقها منشورة</button>
+            <button type="button" className={x.danger} onClick={() => { update((p) => ({ ...p, publishedAt: '', publishedCopy: '' })); setStep(-1); setAsking(false); say('أوقف النشر'); }}>أوقف النشر</button>
           </div>
         </Dialog>
       )}
@@ -800,34 +1107,33 @@ function Publish({ page, all, update, href, go, say }: { page: Landing; all: Lan
 
 export default function Safha() {
   const { page, param, go, href } = useRoute('safha', PAGES, PAGES[0]);
-  const [list, setList] = usePersisted<Landing[]>('safha:pages', seed);
+  const [list, setList] = usePersisted<Landing[]>('safha:pages-v2', seed);
+  const [focus, setFocus] = useState('');
   const [toast, say] = useToast();
   const current = param ? list.find((p) => p.id === param) : list[0];
   const titles: Record<PageSlug, string> = { pages: 'صفحاتك', editor: 'المحرر', preview: 'المعاينة', publish: 'النشر' };
-  useTitle(`${titles[page]} — صفحة`);
+  useTitle(`${titles[page]} | صفحة`);
 
   const update = (fn: (p: Landing) => Landing) =>
     setList((l) => l.map((p) => (p.id === current?.id ? { ...fn(p), updated: todayIso() } : p)));
-  const nav: { id: PageSlug; icon: IconName }[] = [
-    { id: 'pages', icon: 'doc' },
-    { id: 'editor', icon: 'edit' },
-    { id: 'preview', icon: 'eye' },
-    { id: 'publish', icon: 'globe' },
-  ];
+  const nav: PageSlug[] = ['pages', 'editor', 'preview', 'publish'];
   const linkParam = (id: PageSlug) => (id === 'pages' ? undefined : current?.id);
+  useStartBlank(() => {
+    setList((l) => l.filter((p) => !SAMPLE_IDS.includes(p.id)));
+    setFocus('');
+    go('pages');
+  });
 
   return (
     <div className={x.theme}>
       <header className={x.top}>
         <Link to={href('pages')} go={() => go('pages')} className={x.brand}>
-          <span aria-hidden="true" />
           صفحة
         </Link>
         <nav aria-label="أقسام التطبيق" className={x.nav}>
-          {nav.map((n) => (
-            <Link key={n.id} to={href(n.id, linkParam(n.id))} go={() => go(n.id, linkParam(n.id))} current={page === n.id} className={x.navLink}>
-              <Icon name={n.icon} size={18} />
-              {titles[n.id]}
+          {nav.map((id) => (
+            <Link key={id} to={href(id, linkParam(id))} go={() => { setFocus(''); go(id, linkParam(id)); }} current={page === id} className={x.navLink}>
+              {titles[id]}
             </Link>
           ))}
         </nav>
@@ -836,18 +1142,18 @@ export default function Safha() {
         <PagesList list={list} setList={setList} href={href} go={go} say={say} />
       ) : !current ? (
         <main className={x.sheet}>
-          <div className={s.empty}>
+          <div className={x.empty}>
             <h1>هذه الصفحة غير موجودة</h1>
             <p>ربما حذفت، أو أن الرابط ناقص.</p>
-            <Link to={href('pages')} go={() => go('pages')} className={s.btnPrimary}>عد إلى صفحاتك</Link>
+            <Link to={href('pages')} go={() => go('pages')} className={x.primary}>عد إلى صفحاتك</Link>
           </div>
         </main>
       ) : page === 'editor' ? (
-        <Editor key={current.id} page={current} update={update} href={href} go={go} say={say} />
+        <Editor key={current.id} focus={focus} page={current} update={update} href={href} go={go} say={say} />
       ) : page === 'preview' ? (
         <Preview key={current.id} page={current} href={href} go={go} say={say} />
       ) : (
-        <Publish key={current.id} page={current} all={list} update={update} href={href} go={go} say={say} />
+        <Publish key={current.id} fix={setFocus} page={current} all={list} update={update} href={href} go={go} say={say} />
       )}
       <Toast toast={toast} />
     </div>

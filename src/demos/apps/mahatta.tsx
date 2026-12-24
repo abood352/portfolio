@@ -1,14 +1,15 @@
-import '@fontsource/tajawal/400.css';
-import '@fontsource/tajawal/500.css';
-import '@fontsource/tajawal/700.css';
-import '@fontsource/tajawal/800.css';
-import '@fontsource/reem-kufi/600.css';
-import { useState, type FormEvent } from 'react';
+import '@fontsource/baloo-bhaijaan-2/700.css';
+import '@fontsource/baloo-bhaijaan-2/800.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import x from './mahatta.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['search', 'trips', 'seats', 'passengers', 'tickets'] as const;
 type Page = (typeof PAGES)[number];
@@ -33,9 +34,21 @@ const CITIES: { id: CityId; name: string; station: string; x: number; y: number 
 ];
 const cityOf = (id: string) => CITIES.find((c) => c.id === id);
 
+const RAIL = ['ruh-dmm', 'ruh-bur', 'jed-mkh', 'jed-med', 'mkh-med'];
+const hasLine = (from: string, to: string, mode: Mode) => mode === 'bus' || RAIL.includes(`${from}-${to}`) || RAIL.includes(`${to}-${from}`);
+
+/** today in the visitor's own time zone (a UTC date is still yesterday after midnight in KSA) */
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const money = (n: number) => sar(n, 2);
+
 const MODES: Record<Mode, { label: string; speed: number; rate: number; slots: number[] }> = {
-  bus: { label: 'حافلة', speed: 88, rate: 0.17, slots: [360, 570, 795, 1020, 1350] },
-  train: { label: 'قطار', speed: 170, rate: 0.26, slots: [420, 720, 960, 1200] },
+  bus: { label: 'حافلة', speed: 88, rate: 0.17, slots: [365, 580, 805, 1025, 1355] },
+  train: { label: 'قطار', speed: 170, rate: 0.26, slots: [425, 715, 965, 1210] },
 };
 const CLASSES: Record<Klass, { label: string; factor: number; perks: string }> = {
   eco: { label: 'الاقتصادية', factor: 1, perks: 'مقعدان على كل جانب، منفذ شحن' },
@@ -74,7 +87,9 @@ function buildTrip(from: CityId, to: CityId, date: string, mode: Mode, index: nu
   const h = hash(`${from}${to}${mode}${index}`);
   const duration = Math.round(((km / m.speed) * 60 + (h % 5) * 5) / 5) * 5;
   const peak = index === 1 || index === 2 ? 1.08 : 1;
-  const price = Math.max(25, Math.round((km * m.rate * peak * CLASSES[klass].factor) / 5) * 5);
+  const base = Math.max(25, Math.round((km * m.rate * peak * CLASSES[klass].factor) / 5) * 5);
+  // fares are VAT inclusive
+  const price = round2(base * 1.15);
   const code = `${mode === 'bus' ? 'ح' : 'ق'}-${100 + (h % 800)}`;
   return { id: [from, to, date, mode, index, klass].join('.'), from, to, date, mode, index, klass, code, depart: m.slots[index], duration, price };
 }
@@ -84,6 +99,7 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Dat
 function parseTrip(id: string): Trip | null {
   const [from, to, date, mode, index, klass] = id.split('.');
   if (!cityOf(from) || !cityOf(to) || from === to) return null;
+  if (mode === 'train' && !hasLine(from, to, 'train')) return null;
   if (!isDate(date ?? '') || (mode !== 'bus' && mode !== 'train')) return null;
   const i = Number(index);
   if (!Number.isInteger(i) || i < 0 || i >= MODES[mode].slots.length || (klass !== 'eco' && klass !== 'biz')) return null;
@@ -93,7 +109,10 @@ function parseTrip(id: string): Trip | null {
 /** hours from now until the trip leaves (negative once it has left) */
 const hoursLeft = (t: Trip) => (new Date(`${t.date}T00:00:00`).getTime() + t.depart * 60_000 - Date.now()) / 3_600_000;
 const arrive = (t: Trip) => timeLabel((t.depart + t.duration) % 1440);
-const span = (min: number) => `${Math.floor(min / 60)} س ${min % 60 ? `${min % 60} د` : ''}`.trim();
+const span = (min: number) => `${arCount(Math.floor(min / 60), 'ساعة', 'ساعتان', 'ساعات', 'ساعة')}${min % 60 ? ` و${min % 60} د` : ''}`;
+const fareOf = (price: number, people: { child: boolean }[]) => round2(people.reduce((n, p) => n + (p.child ? round2(price / 2) : price), 0));
+const gateOf = (t: Trip) => (hash(tripKey(t)) % 8) + 1;
+const paidOf = (b: Booking) => round2(b.payments.reduce((n, p) => n + p.amount, 0));
 const day = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
 /* ───────── seats ───────── */
@@ -143,9 +162,26 @@ interface Booking {
   group: Group;
   passengers: Passenger[];
   phone: string;
+  /** current fare only, VAT inclusive; fees and differences live in payments */
   total: number;
   cancelled: boolean;
   refund: number;
+  payments: Payment[];
+}
+interface Payment {
+  kind: 'fare' | 'fee' | 'diff' | 'refund';
+  amount: number;
+  on: string;
+}
+interface Person {
+  name: string;
+  doc: string;
+  child: boolean;
+  save: boolean;
+}
+interface Saved {
+  name: string;
+  doc: string;
 }
 interface Query {
   from: CityId;
@@ -158,17 +194,92 @@ interface Query {
 interface Draft {
   tripId: string;
   seats: string[];
+  people: Person[];
+  phone: string;
 }
 
-const seedQuery = (): Query => ({ from: 'ruh', to: 'dmm', date: addDays(todayIso(), 1), mode: 'bus', group: 'solo', count: 1 });
+const seedQuery = (): Query => ({ from: 'ruh', to: 'dmm', date: addDays(localToday(), 1), mode: 'bus', group: 'solo', count: 1 });
 
 function seedBookings(): Booking[] {
-  const next = buildTrip('ruh', 'dmm', addDays(todayIso(), 3), 'train', 2, 'eco');
-  const old = buildTrip('jed', 'med', addDays(todayIso(), -9), 'bus', 1, 'eco');
+  const make = (no: string, from: CityId, to: CityId, offset: number, mode: Mode, index: number, group: Group, phone: string, passengers: Passenger[]): Booking => {
+    const trip = buildTrip(from, to, addDays(localToday(), offset), mode, index, 'eco');
+    const total = fareOf(trip.price, passengers);
+    return { no, tripId: trip.id, group, phone, passengers, total, cancelled: false, refund: 0, payments: [{ kind: 'fare', amount: total, on: addDays(localToday(), Math.min(offset, 0) - 4) }] };
+  };
+  const dropped = make('MHT-5HD6RT', 'ruh', 'dmm', -23, 'bus', 3, 'solo', '0504817263', [{ seat: '6B', name: 'سلطان بن عبدالعزيز الحربي', doc: '1045827319', child: false }]);
+  const refund = round2(dropped.total * 0.75);
   return [
-    { no: 'MH-48213', tripId: next.id, group: 'family', phone: '0551234567', total: next.price * 2, cancelled: false, refund: 0, passengers: [{ seat: '9A', name: 'سلطان الحربي', doc: '1045678912', child: false }, { seat: '9B', name: 'ريم الحربي', doc: '1098765431', child: true }] },
-    { no: 'MH-31907', tripId: old.id, group: 'solo', phone: '0551234567', total: old.price, cancelled: false, refund: 0, passengers: [{ seat: '5C', name: 'سلطان الحربي', doc: '1045678912', child: false }] },
+    make('MHT-7K42QD', 'ruh', 'dmm', 3, 'train', 2, 'family', '0504817263', [{ seat: '9A', name: 'سلطان بن عبدالعزيز الحربي', doc: '1045827319', child: false }, { seat: '9B', name: 'ريم سلطان الحربي', doc: '1129604853', child: true }]),
+    make('MHT-3NF8PA', 'ruh', 'bur', 1, 'bus', 1, 'solo', '0553920846', [{ seat: '4C', name: 'نورة القحطاني', doc: '1073518264', child: false }]),
+    make('MHT-9CW2LM', 'jed', 'med', -9, 'bus', 1, 'solo', '0567301925', [{ seat: '5C', name: 'محمد إقبال', doc: '2387140596', child: false }]),
+    { ...dropped, cancelled: true, refund, payments: [...dropped.payments, { kind: 'refund', amount: -refund, on: addDays(localToday(), -24) }] },
+    make('MHT-2VB7XE', 'dmm', 'ruh', 17, 'bus', 2, 'family', '0538164702', [{ seat: '8A', name: 'خالد سعد الدوسري', doc: '1038472915', child: false }, { seat: '8B', name: 'هند فهد الدوسري', doc: '1061937482', child: false }, { seat: '8C', name: 'لانا خالد الدوسري', doc: '1143085276', child: true }]),
   ];
+}
+
+const seedSaved = (): Saved[] => [
+  { name: 'سلطان بن عبدالعزيز الحربي', doc: '1045827319' },
+  { name: 'ريم سلطان الحربي', doc: '1129604853' },
+];
+
+/* ───────── sharing and files ───────── */
+const names = (b: Booking) => b.passengers.map((p) => p.name).join('، ');
+
+function shareText(b: Booking, t: Trip) {
+  return [
+    `محطة | حجز ${b.no}`,
+    `${cityOf(t.from)!.name} إلى ${cityOf(t.to)!.name}، رحلة ${t.code}`,
+    `من ${cityOf(t.from)!.station} إلى ${cityOf(t.to)!.station}`,
+    `${day(t.date)}، المغادرة ${timeLabel(t.depart)}`,
+    `المقاعد: ${b.passengers.map((p) => seatLabel(p.seat)).join('، ')}`,
+    `الركاب: ${names(b)}`,
+    `الأجرة: ${money(b.total)}`,
+  ].join('\n');
+}
+
+function downloadIcs(b: Booking, t: Trip) {
+  // floating local time: the calendar shows the departure as printed on the ticket
+  const stamp = (min: number) => {
+    const d = new Date(new Date(`${t.date}T00:00:00`).getTime() + min * 60_000);
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}T${two(d.getHours())}${two(d.getMinutes())}00`;
+  };
+  const title = `رحلة ${t.code}: ${cityOf(t.from)!.name} إلى ${cityOf(t.to)!.name}`;
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//mahatta//tickets//AR',
+    'BEGIN:VEVENT',
+    `UID:${b.no}@mahatta`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
+    `DTSTART:${stamp(t.depart)}`,
+    `DTEND:${stamp(t.depart + t.duration)}`,
+    `SUMMARY:${title}`,
+    `LOCATION:${cityOf(t.from)!.station}`,
+    `DESCRIPTION:حجز ${b.no}، المقاعد ${b.passengers.map((p) => seatLabel(p.seat)).join(' ')}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT1H',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${title}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${b.no}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Undo({ text, onUndo }: { text: string; onUndo: () => void }) {
+  return (
+    <p className={x.undo} role="status">
+      <span>{text}</span>
+      <button type="button" className={x.textLink} onClick={onUndo}>تراجع</button>
+    </p>
+  );
 }
 
 const bookedSeats = (all: Booking[], t: Trip, except?: string) =>
@@ -202,24 +313,29 @@ function ModeGlyph({ mode, size = 20 }: { mode: Mode; size?: number }) {
   );
 }
 
-/** decorative bar pattern derived from the ticket, with fixed guard bars */
+// Code 39: nine elements per character, alternating bar and space, w = wide
+const CODE39: Record<string, string> = {
+  '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn',
+  A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn',
+  K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn',
+  U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '*': 'nwnnwnwnn',
+};
+
 function Barcode({ value }: { value: string }) {
-  const widths = [2, 1, 2];
-  let h = hash(value);
-  for (let i = 0; i < 54; i++) {
-    h = (Math.imul(h, 1103515245) + 12345) >>> 0;
-    widths.push(((h >>> 16) % 3) + 1);
+  const quiet = 10;
+  let at = quiet;
+  const bars: { at: number; w: number }[] = [];
+  for (const ch of `*${value}*`) {
+    [...(CODE39[ch] ?? CODE39['-'])].forEach((e, i) => {
+      const w = e === 'w' ? 3 : 1;
+      if (i % 2 === 0) bars.push({ at, w });
+      at += w;
+    });
+    at += 1;
   }
-  widths.push(2, 1, 2);
-  let at = 0;
-  const bars = widths.map((w, i) => {
-    const bar = i % 2 === 0 ? <rect key={i} x={at} y="0" width={w} height="40" /> : null;
-    at += w;
-    return bar;
-  });
   return (
-    <svg className={x.barcode} viewBox={`0 0 ${at} 40`} preserveAspectRatio="none" role="img" aria-label={`رمز شريطي للتذكرة ${value}`}>
-      {bars}
+    <svg className={x.barcode} viewBox={`0 0 ${at + quiet} 40`} preserveAspectRatio="none" role="img" aria-label={`رمز شريطي لرقم الحجز ${value}`}>
+      {bars.map((b) => <rect key={b.at} x={b.at} y="0" width={b.w} height="40" />)}
     </svg>
   );
 }
@@ -239,6 +355,16 @@ function RouteLine({ trip }: { trip: Trip }) {
         <strong>{arrive(trip)}</strong>
         <span>{cityOf(trip.to)!.name}</span>
       </div>
+    </div>
+  );
+}
+
+function Empty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.empty}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
     </div>
   );
 }
@@ -264,7 +390,7 @@ function Missing({ title, href, go }: { title: string; href: Href; go: Go }) {
   return (
     <>
       <Head title={title} />
-      <Empty icon="alert" title="لم نجد ما تبحث عنه" hint="ربما غادرت الرحلة أو تغير الرابط." action={<Link className={s.btnPrimary} to={href('search')} go={() => go('search')}>ابحث عن رحلة</Link>} />
+      <Empty title="لا توجد نتيجة لهذا الرابط" hint="ابحث من جديد واختر رحلة متاحة." action={<Link className={x.btnPrimary} to={href('search')} go={() => go('search')}>ابحث عن رحلة</Link>} />
     </>
   );
 }
@@ -273,7 +399,7 @@ function Missing({ title, href, go }: { title: string; href: Href; go: Go }) {
 function DateInput({ value, min, max, onChange }: { value: string; min: string; max: string; onChange: (v: string) => void }) {
   return (
     <span className={x.date}>
-      <input className={s.input} type="date" min={min} max={max} value={value} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => onChange(e.target.value)} />
+      <input className={x.input} type="date" min={min} max={max} value={value} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => onChange(e.target.value)} />
       <span aria-hidden="true">{gDate(value, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
     </span>
   );
@@ -283,7 +409,7 @@ function DateInput({ value, min, max, onChange }: { value: string; min: string; 
 function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query) => void; go: Go }) {
   const [error, setError] = useState('');
   const [pending, run] = usePending();
-  const today = todayIso();
+  const today = localToday();
   const date = query.date < today ? today : query.date;
   const set = (patch: Partial<Query>) => {
     setError('');
@@ -293,8 +419,8 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (query.from === query.to) return setError('اختر مدينة وصول مختلفة عن مدينة المغادرة.');
-    if (!date || date > addDays(today, 60)) return setError('اختر تاريخاً خلال الستين يوماً القادمة.');
-    if (query.group === 'family' && query.count < 2) return setError('حجز العائلة يبدأ من راكبين.');
+    if (!date || date > addDays(today, 60)) return setError('اختر تاريخاً خلال 60 يوماً من اليوم.');
+    if (query.group === 'family' && query.count < 2) return setError('زد عدد الركاب إلى 2 على الأقل لحجز العائلة.');
     run(() => go('trips'), 500);
   };
 
@@ -302,9 +428,9 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
     <>
       <header className={x.hero}>
         <p className={x.brand}>محطة</p>
-        <h1>إلى أين المسير؟</h1>
+        <h1>وين رايح؟</h1>
       </header>
-      <form className={x.searchCard} onSubmit={submit} noValidate>
+      <form className={x.search} onSubmit={submit} noValidate>
         <div className={x.toggle} role="group" aria-label="وسيلة السفر">
           {(['bus', 'train'] as const).map((m) => (
             <button key={m} type="button" aria-pressed={query.mode === m} onClick={() => set({ mode: m })}>
@@ -314,16 +440,15 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
           ))}
         </div>
         <div className={x.ends}>
-          <span className={x.rail} aria-hidden="true" />
-          <label className={s.field}>
+          <label className={x.field}>
             <span>من</span>
-            <select className={s.input} value={query.from} onChange={(e) => set({ from: e.target.value as CityId })}>
+            <select className={x.input} value={query.from} onChange={(e) => set({ from: e.target.value as CityId })}>
               {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>إلى</span>
-            <select className={s.input} value={query.to} onChange={(e) => set({ to: e.target.value as CityId })}>
+            <select className={x.input} value={query.to} onChange={(e) => set({ to: e.target.value as CityId })}>
               {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
@@ -331,11 +456,11 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
             <Icon name="swap" size={20} />
           </button>
         </div>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>تاريخ السفر</span>
           <DateInput min={today} max={addDays(today, 60)} value={date} onChange={(v) => set({ date: v })} />
         </label>
-        <div className={x.chips} role="group" aria-label="تواريخ سريعة">
+        <div className={x.strip} role="group" aria-label="تواريخ سريعة">
           {[0, 1, 2, 3].map((n) => {
             const iso = addDays(today, n);
             return (
@@ -354,14 +479,14 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
           <button type="button" aria-label="إنقاص عدد الركاب" disabled={query.count <= (query.group === 'family' ? 2 : 1)} onClick={() => set({ count: query.count - 1 })}>
             <Icon name="minus" />
           </button>
-          <b className={s.num} aria-live="polite">{query.count}</b>
+          <b aria-live="polite">{query.count}</b>
           <button type="button" aria-label="زيادة عدد الركاب" disabled={query.count >= 5} onClick={() => set({ count: query.count + 1 })}>
             <Icon name="plus" />
           </button>
         </div>
         {error && <p className={x.error} role="alert">{error}</p>}
-        <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>
-          {pending ? 'نبحث عن الرحلات…' : 'اعرض الرحلات'}
+        <button type="submit" className={`${x.btnPrimary} ${x.wide}`} disabled={pending}>
+          {pending ? 'جارٍ البحث' : 'اعرض الرحلات'}
         </button>
       </form>
     </>
@@ -371,13 +496,18 @@ function SearchPage({ query, setQuery, go }: { query: Query; setQuery: (q: Query
 /* ───────── trips ───────── */
 type Sort = 'time' | 'price' | 'fast';
 
-function TripsPage({ query, bookings, onPick, href, go }: { query: Query; bookings: Booking[]; onPick: (id: string) => void; href: Href; go: Go }) {
-  const [sort, setSort] = useState<Sort>('time');
+interface Filter {
+  sort: Sort;
+  morning: boolean;
+}
+
+function TripsPage({ query, bookings, filter, setFilter, onDay, onBus, onPick, href, go }: { query: Query; bookings: Booking[]; filter: Filter; setFilter: (f: Filter) => void; onDay: (date: string) => void; onBus: () => void; onPick: (id: string) => void; href: Href; go: Go }) {
   const [open, setOpen] = useState<number | null>(null);
-  const [morningOnly, setMorning] = useState(false);
+  const { sort, morning: morningOnly } = filter;
+  const line = hasLine(query.from, query.to, query.mode);
   const all = MODES[query.mode].slots
     .map((_, i) => buildTrip(query.from, query.to, query.date, query.mode, i, 'eco'))
-    .filter((t) => query.from !== query.to && hoursLeft(t) > 0.5);
+    .filter((t) => line && query.from !== query.to && hoursLeft(t) > 0.5);
   const list = all
     .filter((t) => !morningOnly || t.depart < 720)
     .sort((a, b) => (sort === 'price' ? a.price - b.price : sort === 'fast' ? a.duration - b.duration : a.depart - b.depart));
@@ -389,27 +519,29 @@ function TripsPage({ query, bookings, onPick, href, go }: { query: Query; bookin
 
   return (
     <>
-      <Head title={`${cityOf(query.from)!.name} إلى ${cityOf(query.to)!.name}`} sub={day(query.date)} back={{ to: href('search'), go: () => go('search') }} />
+      <Head title={`${cityOf(query.from)!.name} إلى ${cityOf(query.to)!.name}`} back={{ to: href('search'), go: () => go('search') }} />
       <div className={x.days}>
-        <button type="button" className={s.btn} disabled={query.date <= todayIso()} onClick={() => go('trips', addDays(query.date, -1))}>
-          <Icon name="chevR" size={16} /> اليوم السابق
+        <button type="button" disabled={query.date <= localToday()} onClick={() => onDay(addDays(query.date, -1))}>
+          <Icon name="chevR" size={16} /> <span className={x.srOnly}>اليوم </span>السابق
         </button>
-        <button type="button" className={s.btn} disabled={query.date >= addDays(todayIso(), 60)} onClick={() => go('trips', addDays(query.date, 1))}>
-          اليوم التالي <Icon name="chevL" size={16} />
+        <b aria-live="polite">{day(query.date)}</b>
+        <button type="button" disabled={query.date >= addDays(localToday(), 60)} onClick={() => onDay(addDays(query.date, 1))}>
+          <span className={x.srOnly}>اليوم </span>التالي <Icon name="chevL" size={16} />
         </button>
       </div>
-      <div className={x.chips} role="group" aria-label="ترتيب وتصفية">
+      <div className={x.sorts} role="group" aria-label="ترتيب وتصفية">
         {([['time', 'الأبكر'], ['price', 'الأرخص'], ['fast', 'الأسرع']] as const).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>{label}</button>
+          <button key={id} type="button" aria-pressed={sort === id} onClick={() => setFilter({ ...filter, sort: id })}>{label}</button>
         ))}
-        <button type="button" aria-pressed={morningOnly} onClick={() => setMorning((v) => !v)}>صباحاً فقط</button>
+        <button type="button" aria-pressed={morningOnly} onClick={() => setFilter({ ...filter, morning: !morningOnly })}>صباحاً فقط</button>
       </div>
-      {list.length === 0 ? (
+      {!line ? (
+        <Empty title="لا يوجد خط قطار بين المدينتين" hint="سافر بالحافلة على المسار نفسه." action={<button type="button" className={x.btnPrimary} onClick={onBus}>اعرض رحلات الحافلة</button>} />
+      ) : list.length === 0 ? (
         <Empty
-          icon="clock"
           title="لا توجد رحلات متبقية بهذه الخيارات"
           hint="جرّب اليوم التالي أو أزل التصفية."
-          action={<button type="button" className={s.btnPrimary} onClick={() => (morningOnly ? setMorning(false) : go('trips', addDays(query.date, 1)))}>{morningOnly ? 'أزل التصفية' : 'رحلات اليوم التالي'}</button>}
+          action={<button type="button" className={x.btnPrimary} onClick={() => (morningOnly ? setFilter({ ...filter, morning: false }) : onDay(addDays(query.date, 1)))}>{morningOnly ? 'أزل التصفية' : 'رحلات اليوم التالي'}</button>}
         />
       ) : (
         <ul className={x.trips}>
@@ -419,9 +551,12 @@ function TripsPage({ query, bookings, onPick, href, go }: { query: Query; bookin
               <li key={t.id} className={x.trip}>
                 <button type="button" className={x.tripMain} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : t.index)}>
                   <RouteLine trip={t} />
+                  <span className={x.price}>
+                    <small>من</small>
+                    <b>{money(t.price)}</b>
+                  </span>
                   <span className={x.tripFoot}>
                     <span>رحلة {t.code}</span>
-                    <span>تبدأ من <b>{sar(t.price)}</b></span>
                   </span>
                 </button>
                 {expanded && (
@@ -436,8 +571,8 @@ function TripsPage({ query, bookings, onPick, href, go }: { query: Query; bookin
                             <p>{CLASSES[k].perks}</p>
                             <small>{free < query.count ? 'لا تتسع لكامل المجموعة' : `متاح: ${arCount(free, 'مقعد واحد', 'مقعدان', 'مقاعد', 'مقعداً')}`}</small>
                           </div>
-                          <button type="button" className={s.btnPrimary} disabled={free < query.count} onClick={() => onPick(trip.id)}>
-                            {sar(trip.price)}
+                          <button type="button" className={x.btnPrimary} disabled={free < query.count} onClick={() => onPick(trip.id)}>
+                            {money(trip.price)}
                             <span className={x.srOnly}>، اختر {CLASSES[k].label}</span>
                           </button>
                         </div>
@@ -511,14 +646,13 @@ function SeatsPage({ trip, query, bookings, draft, setDraft, href, go }: { trip:
 
   const toggle = (seat: string) => {
     const next = chosen.includes(seat) ? chosen.filter((c) => c !== seat) : [...chosen, seat].slice(-query.count);
-    setDraft({ tripId: trip.id, seats: next });
+    setDraft({ ...draft, tripId: trip.id, seats: next });
   };
 
   return (
     <>
-      <Head title="اختر مقاعدك" sub={`${CLASSES[trip.klass].label}، ${timeLabel(trip.depart)}، ${day(trip.date)}`} back={{ to: href('trips'), go: () => go('trips') }} />
+      <Head title="اختيار المقاعد" sub={`${CLASSES[trip.klass].label}، ${timeLabel(trip.depart)}، ${day(trip.date)}`} back={{ to: href('trips'), go: () => go('trips') }} />
       <p className={x.rule}>
-        <Icon name="users" size={18} />
         {query.group === 'family' ? 'حجزك عائلي: مقاعد الاقتصادية في قسم العائلات.' : 'حجزك للأفراد: قسم العائلات في الاقتصادية مخصص للعائلات فقط.'}
       </p>
       <ul className={x.legend}>
@@ -531,9 +665,9 @@ function SeatsPage({ trip, query, bookings, draft, setDraft, href, go }: { trip:
       <div className={x.dock}>
         <div aria-live="polite">
           <strong>{chosen.length ? chosen.map(seatLabel).join('، ') : 'لم تختر بعد'}</strong>
-          <small>{chosen.length} من {query.count}، الإجمالي {sar(trip.price * chosen.length)}</small>
+          <small>{chosen.length} من {query.count}، الإجمالي {money(round2(trip.price * chosen.length))}</small>
         </div>
-        <button type="button" className={s.btnPrimary} disabled={chosen.length !== query.count} onClick={() => go('passengers', trip.id)}>
+        <button type="button" className={x.btnPrimary} disabled={chosen.length !== query.count} onClick={() => go('passengers', trip.id)}>
           التالي <Icon name="arrowL" size={18} />
         </button>
       </div>
@@ -542,27 +676,39 @@ function SeatsPage({ trip, query, bookings, draft, setDraft, href, go }: { trip:
 }
 
 /* ───────── passengers ───────── */
-function PassengersPage({ trip, seats, group, onBook, href, go }: { trip: Trip; seats: string[]; group: Group; onBook: (b: Booking) => void; href: Href; go: Go }) {
-  const [people, setPeople] = useState<Passenger[]>(() => seats.map((seat) => ({ seat, name: '', doc: '', child: false })));
-  const [phone, setPhone] = useState('');
+function PassengersPage({ trip, seats, group, draft, setDraft, saved, setSaved, lastPhone, onBook, href, go }: { trip: Trip; seats: string[]; group: Group; draft: Draft; setDraft: (d: Draft) => void; saved: Saved[]; setSaved: (list: Saved[]) => void; lastPhone: string; onBook: (b: Booking) => void; href: Href; go: Go }) {
+  const people = seats.map((seat, i) => ({ seat, ...(draft.people[i] ?? { name: '', doc: '', child: false, save: false }) }));
+  const phone = draft.phone || lastPhone;
   const [agree, setAgree] = useState(false);
   const [tried, setTried] = useState(false);
+  const [removed, setRemoved] = useState<Saved[] | null>(null);
   const [pending, run] = usePending();
 
-  const patch = (i: number, p: Partial<Passenger>) => setPeople((list) => list.map((v, j) => (j === i ? { ...v, ...p } : v)));
-  const nameErr = (p: Passenger) => (p.name.trim().split(/\s+/).length < 2 ? 'اكتب الاسم الأول واسم العائلة.' : '');
-  const docErr = (p: Passenger) =>
-    !/^[12]\d{9}$/.test(p.doc) ? 'رقم الهوية 10 أرقام يبدأ بـ 1 أو 2.' : people.filter((o) => o.doc === p.doc).length > 1 ? 'هذا الرقم مكرر لراكب آخر.' : '';
-  const phoneErr = /^05\d{8}$/.test(phone) ? '' : 'رقم الجوال 10 أرقام يبدأ بـ 05.';
+  const patch = (i: number, p: Partial<Person>) => {
+    const next = people.map(({ name, doc, child, save }) => ({ name, doc, child, save }));
+    next[i] = { ...next[i], ...p };
+    setDraft({ ...draft, people: [...next, ...draft.people.slice(next.length)] });
+  };
+  const nameErr = (p: Person) => (p.name.trim().split(/\s+/).length < 2 ? 'اكتب الاسم الأول واسم العائلة.' : '');
+  const docErr = (p: Person) =>
+    !/^[12]\d{9}$/.test(p.doc) ? 'أدخل 10 أرقام تبدأ بـ 1 أو 2.' : people.filter((o) => o.doc === p.doc).length > 1 ? 'أدخل رقماً مختلفاً لكل راكب.' : '';
+  const phoneErr = /^05\d{8}$/.test(phone) ? '' : 'أدخل 10 أرقام تبدأ بـ 05.';
   const allChildren = people.every((p) => p.child);
-  const total = trip.price * seats.length;
+  const total = fareOf(trip.price, people);
+  const children = people.filter((p) => p.child).length;
   const vat = total - total / 1.15;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (people.some((p) => nameErr(p) || docErr(p)) || phoneErr || !agree || allChildren) return;
-    run(() => onBook({ no: `MH-${10000 + (hash(uid()) % 90000)}`, tripId: trip.id, group, passengers: people.map((p) => ({ ...p, name: p.name.trim() })), phone, total, cancelled: false, refund: 0 }), 900);
+    const passengers = people.map((p) => ({ seat: p.seat, name: p.name.trim(), doc: p.doc, child: p.child }));
+    const keep = people.filter((p) => p.save).map((p) => ({ name: p.name.trim(), doc: p.doc }));
+    const no = `MHT-${Array.from(uid() + uid(), (c) => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[hash(c + uid()) % 32]).slice(0, 6).join('')}`;
+    run(() => {
+      if (keep.length) setSaved([...keep, ...saved.filter((o) => !keep.some((k) => k.doc === o.doc))]);
+      onBook({ no, tripId: trip.id, group, passengers, phone, total, cancelled: false, refund: 0, payments: [{ kind: 'fare', amount: total, on: localToday() }] });
+    }, 900);
   };
 
   return (
@@ -572,29 +718,48 @@ function PassengersPage({ trip, seats, group, onBook, href, go }: { trip: Trip; 
         {people.map((p, i) => (
           <fieldset key={p.seat} className={x.person}>
             <legend>الراكب {i + 1}، مقعد {seatLabel(p.seat)}</legend>
-            <label className={s.field}>
+            {saved.length > 0 && (
+              <div className={x.saved} role="group" aria-label="المسافرون المحفوظون">
+                <span className={x.savedTitle}>المسافرون المحفوظون</span>
+                {saved.map((o) => (
+                  <span key={o.doc} className={x.savedChip}>
+                    <button type="button" aria-pressed={p.doc === o.doc} onClick={() => patch(i, { name: o.name, doc: o.doc })}>{o.name}</button>
+                    <button type="button" aria-label={`احذف ${o.name} من المحفوظين`} onClick={() => { setRemoved(saved); setSaved(saved.filter((v) => v.doc !== o.doc)); }}>
+                      <Icon name="x" size={14} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <label className={x.field}>
               <span>الاسم الكامل</span>
-              <input className={s.input} value={p.name} aria-invalid={tried && !!nameErr(p)} onChange={(e) => patch(i, { name: e.target.value })} autoComplete="off" />
+              <input className={x.input} value={p.name} aria-invalid={tried && !!nameErr(p)} onChange={(e) => patch(i, { name: e.target.value })} autoComplete="off" />
               {tried && nameErr(p) && <em className={x.error}>{nameErr(p)}</em>}
             </label>
-            <label className={s.field}>
+            <label className={x.field}>
               <span>رقم الهوية أو الإقامة</span>
-              <input className={s.input} inputMode="numeric" dir="ltr" maxLength={10} value={p.doc} aria-invalid={tried && !!docErr(p)} onChange={(e) => patch(i, { doc: e.target.value.replace(/\D/g, '') })} />
+              <input className={x.input} inputMode="numeric" dir="ltr" maxLength={10} value={p.doc} aria-invalid={tried && !!docErr(p)} onChange={(e) => patch(i, { doc: e.target.value.replace(/\D/g, '') })} />
               {tried && docErr(p) && <em className={x.error}>{docErr(p)}</em>}
             </label>
             <label className={x.check}>
               <input type="checkbox" checked={p.child} onChange={(e) => patch(i, { child: e.target.checked })} />
-              طفل دون 12 سنة
+              طفل دون 12 سنة (نصف الأجرة)
+            </label>
+            <label className={x.check}>
+              <input type="checkbox" checked={p.save} onChange={(e) => patch(i, { save: e.target.checked })} />
+              احفظ للمرة القادمة
             </label>
           </fieldset>
         ))}
-        <label className={s.field}>
+        {removed && <Undo text="حُذف المسافر من المحفوظين" onUndo={() => { setSaved(removed); setRemoved(null); }} />}
+        <label className={x.field}>
           <span>جوال التواصل</span>
-          <input className={s.input} type="tel" dir="ltr" maxLength={10} placeholder="05xxxxxxxx" value={phone} aria-invalid={tried && !!phoneErr} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
+          <input className={x.input} type="tel" dir="ltr" maxLength={10} placeholder="05xxxxxxxx" value={phone} aria-invalid={tried && !!phoneErr} onChange={(e) => setDraft({ ...draft, phone: e.target.value.replace(/\D/g, '') })} />
           {tried && phoneErr && <em className={x.error}>{phoneErr}</em>}
         </label>
         <dl className={x.summary}>
-          <div><dt>{arCount(seats.length, 'تذكرة واحدة', 'تذكرتان', 'تذاكر', 'تذكرة')}</dt><dd>{sar(total - vat, 2)}</dd></div>
+          <div><dt>{arCount(seats.length, 'تذكرة واحدة', 'تذكرتان', 'تذاكر', 'تذكرة')}</dt><dd>{money(total - vat)}</dd></div>
+          {children > 0 && <div><dt>منها {arCount(children, 'تذكرة طفل واحدة', 'تذكرتا طفل', 'تذاكر أطفال', 'تذكرة طفل')}</dt><dd>خصم 50%</dd></div>}
           <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{sar(vat, 2)}</dd></div>
           <div className={x.grand}><dt>الإجمالي</dt><dd>{sar(total, 2)}</dd></div>
         </dl>
@@ -602,12 +767,12 @@ function PassengersPage({ trip, seats, group, onBook, href, go }: { trip: Trip; 
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
           اطلعت على رسوم التغيير والإلغاء
         </label>
-        {tried && !agree && <em className={x.error}>وافق على رسوم التغيير والإلغاء للمتابعة.</em>}
-        {tried && allChildren && <em className={x.error} role="alert">يلزم وجود راكب بالغ واحد على الأقل.</em>}
-        <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>
-          {pending ? 'نصدر التذاكر…' : 'أكد الحجز'}
+        {tried && !agree && <em className={x.error}>حدّد خانة الرسوم للمتابعة.</em>}
+        {tried && allChildren && <em className={x.error} role="alert">أضف راكباً بالغاً واحداً على الأقل.</em>}
+        <button type="submit" className={`${x.btnPrimary} ${x.wide}`} disabled={pending}>
+          {pending ? 'جارٍ الإصدار' : 'أكّد الحجز'}
         </button>
-        <p className={x.note}>نموذج تجريبي: لا يُخصم أي مبلغ.</p>
+        <p className={x.note}>لا يُسحب أي مبلغ في هذه النسخة</p>
       </form>
     </>
   );
@@ -621,6 +786,11 @@ function TicketList({ bookings, href, go }: { bookings: Booking[]; href: Href; g
     const upcoming = !!t && !b.cancelled && hoursLeft(t) > 0;
     return tab === 'next' ? upcoming : !upcoming;
   });
+  const leaves = (b: Booking) => {
+    const t = parseTrip(b.tripId);
+    return t ? hoursLeft(t) : 0;
+  };
+  list.sort((a, b) => (tab === 'next' ? leaves(a) - leaves(b) : leaves(b) - leaves(a)));
   return (
     <>
       <Head title="رحلاتي" />
@@ -628,8 +798,10 @@ function TicketList({ bookings, href, go }: { bookings: Booking[]; href: Href; g
         <button type="button" aria-pressed={tab === 'next'} onClick={() => setTab('next')}>القادمة</button>
         <button type="button" aria-pressed={tab === 'past'} onClick={() => setTab('past')}>السابقة والملغاة</button>
       </div>
-      {list.length === 0 ? (
-        <Empty icon="card" title={tab === 'next' ? 'لا رحلات قادمة' : 'لا رحلات سابقة'} hint={tab === 'next' ? 'احجز رحلتك الأولى وستظهر تذاكرها هنا.' : undefined} action={<Link className={s.btnPrimary} to={href('search')} go={() => go('search')}>ابحث عن رحلة</Link>} />
+      {bookings.length === 0 ? (
+        <Empty title="لا حجوزات بعد" hint="احجز رحلة وستظهر تذكرتها هنا." action={<Link className={x.btnPrimary} to={href('search')} go={() => go('search')}>ابحث عن رحلة</Link>} />
+      ) : list.length === 0 ? (
+        <Empty title={tab === 'next' ? 'لا رحلات قادمة' : 'لا رحلات سابقة'} hint={tab === 'next' ? 'احجز رحلة وستظهر تذكرتها هنا.' : undefined} action={<Link className={x.btnPrimary} to={href('search')} go={() => go('search')}>ابحث عن رحلة</Link>} />
       ) : (
         <ul className={x.trips}>
           {list.map((b) => {
@@ -637,7 +809,7 @@ function TicketList({ bookings, href, go }: { bookings: Booking[]; href: Href; g
             if (!t) return null;
             return (
               <li key={b.no} className={x.trip}>
-                <Link to={href('tickets', b.no)} go={() => go('tickets', b.no)} className={x.tripMain}>
+                <Link to={href('tickets', b.no)} go={() => go('tickets', b.no)} className={`${x.tripMain} ${x.ticketRow}`}>
                   <span className={x.tripDate}>
                     {day(t.date)}
                     <em className={b.cancelled ? x.badgeBad : hoursLeft(t) > 0 ? x.badgeOk : x.badge}>{b.cancelled ? 'ملغاة' : hoursLeft(t) > 0 ? 'مؤكدة' : 'انتهت'}</em>
@@ -657,19 +829,8 @@ function TicketList({ bookings, href, go }: { bookings: Booking[]; href: Href; g
   );
 }
 
-function BoardingPass({ booking, trip }: { booking: Booking; trip: Trip }) {
-  const [at, setAt] = useState(0);
-  const p = booking.passengers[Math.min(at, booking.passengers.length - 1)];
-  const gate = (hash(tripKey(trip)) % 8) + 1;
+function Pass({ booking, trip, p }: { booking: Booking; trip: Trip; p: Passenger }) {
   return (
-    <>
-      {booking.passengers.length > 1 && (
-        <div className={x.chips} role="group" aria-label="اختر الراكب">
-          {booking.passengers.map((q, i) => (
-            <button key={q.seat} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>{q.name.split(' ')[0]}</button>
-          ))}
-        </div>
-      )}
       <article className={`${x.pass} ${booking.cancelled ? x.passVoid : ''}`}>
         <div className={x.passTop}>
           <span><ModeGlyph mode={trip.mode} /> محطة</span>
@@ -686,23 +847,65 @@ function BoardingPass({ booking, trip }: { booking: Booking; trip: Trip }) {
           <div><dt>المغادرة</dt><dd>{timeLabel(trip.depart)}</dd></div>
           <div><dt>الوصول</dt><dd>{arrive(trip)}</dd></div>
           <div><dt>الرحلة</dt><dd>{trip.code}</dd></div>
-          <div><dt>{trip.mode === 'bus' ? 'الرصيف' : 'المنصة'}</dt><dd>{gate}</dd></div>
+          <div><dt>الرصيف</dt><dd>{gateOf(trip)}</dd></div>
           <div className={x.passSeat}><dt>المقعد</dt><dd>{seatLabel(p.seat)}</dd></div>
         </dl>
-        <div className={x.tear} aria-hidden="true" />
+        <div className={x.tear} aria-hidden="true"><i /></div>
         <div className={x.stub}>
           {booking.cancelled ? (
-            <p className={x.voided}>تذكرة ملغاة، لا تصلح للصعود</p>
+            <p className={x.voided}>ملغاة</p>
           ) : (
             <>
-              <Barcode value={`${booking.no}-${p.seat}`} />
-              <small><bdi>{booking.no}-{p.seat}</bdi></small>
-              <small>يغلق الصعود قبل المغادرة بـ 10 دقائق</small>
+              <dl className={x.stubFacts}>
+                <div><dt>المقعد</dt><dd>{seatLabel(p.seat)}</dd></div>
+                <div><dt>الرصيف</dt><dd>{gateOf(trip)}</dd></div>
+                <div><dt>المغادرة</dt><dd>{timeLabel(trip.depart)}</dd></div>
+              </dl>
+              <div className={x.stubCode}>
+                {hoursLeft(trip) > 0 ? (
+                  <>
+                    <Barcode value={booking.no} />
+                    <small><bdi>{booking.no}</bdi></small>
+                    <small>يغلق الصعود قبل المغادرة بـ 10 دقائق</small>
+                  </>
+                ) : (
+                  <p className={x.used}>استُخدمت</p>
+                )}
+              </div>
             </>
           )}
         </div>
       </article>
+  );
+}
+
+function BoardingPass({ booking, trip }: { booking: Booking; trip: Trip }) {
+  const [at, setAt] = useState(0);
+  const p = booking.passengers[Math.min(at, booking.passengers.length - 1)];
+  return (
+    <>
+      {booking.passengers.length > 1 && (
+        <div className={x.toggle} role="group" aria-label="اختر الراكب">
+          {booking.passengers.map((q, i) => (
+            <button key={q.seat} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>{q.name.split(' ')[0]}</button>
+          ))}
+        </div>
+      )}
+      <Pass booking={booking} trip={trip} p={p} />
     </>
+  );
+}
+
+/** every passenger's pass, one per page; only visible on paper */
+function PrintPasses({ booking, trip }: { booking: Booking; trip: Trip }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
+  return createPortal(
+    <div className={`${x.theme} ${x.printRoot}`} dir="rtl">
+      {booking.passengers.map((p) => <Pass key={p.seat} booking={booking} trip={trip} p={p} />)}
+    </div>,
+    document.body,
   );
 }
 
@@ -722,62 +925,92 @@ function ChangeSheet({ booking, trip, bookings, onClose, onApply }: { booking: B
   const [date, setDate] = useState(trip.date);
   const [pick, setPick] = useState<number | null>(null);
   const tier = TIERS[tierOf(hoursLeft(trip))];
-  const count = booking.passengers.length;
   const options = MODES[trip.mode].slots
     .map((_, i) => buildTrip(trip.from, trip.to, date, trip.mode, i, trip.klass))
     .filter((t) => t.id !== trip.id && hoursLeft(t) > 0.5);
   const chosen = options.find((t) => t.index === pick);
   const seats = chosen ? seatsFor(chosen, booking, bookings) : null;
-  const fee = (tier.change ?? 0) * count;
-  const diff = chosen ? chosen.price * count - booking.total : 0;
-  const due = fee + diff;
+  const fee = (tier.change ?? 0) * booking.passengers.length;
+  const fare = chosen ? fareOf(chosen.price, booking.passengers) : booking.total;
+  const diff = round2(fare - booking.total);
+  const due = round2(fee + diff);
+  const apply = () => {
+    if (!chosen || !seats) return;
+    const payments: Payment[] = [...booking.payments];
+    if (fee) payments.push({ kind: 'fee', amount: fee, on: localToday() });
+    if (diff) payments.push({ kind: 'diff', amount: diff, on: localToday() });
+    onApply({ ...booking, tripId: chosen.id, total: fare, payments, passengers: booking.passengers.map((p, i) => ({ ...p, seat: seats[i] })) });
+  };
 
   return (
     <Sheet title="تغيير الموعد" onClose={onClose}>
       <div className={x.sheetBody}>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>التاريخ الجديد</span>
-          <DateInput min={todayIso()} max={addDays(todayIso(), 60)} value={date} onChange={(v) => { setDate(v || trip.date); setPick(null); }} />
+          <DateInput min={localToday()} max={addDays(localToday(), 60)} value={date} onChange={(v) => { setDate(v || trip.date); setPick(null); }} />
         </label>
         {options.length === 0 && <p className={x.note}>لا رحلات أخرى في هذا اليوم، اختر تاريخاً مختلفاً.</p>}
         <div className={x.options} role="group" aria-label="المواعيد المتاحة">
           {options.map((t) => (
             <button key={t.id} type="button" aria-pressed={pick === t.index} disabled={!seatsFor(t, booking, bookings)} onClick={() => setPick(t.index)}>
               <b>{timeLabel(t.depart)}</b>
-              <span>{seatsFor(t, booking, bookings) ? sar(t.price) : 'ممتلئة'}</span>
+              <span>{seatsFor(t, booking, bookings) ? money(t.price) : 'ممتلئة'}</span>
             </button>
           ))}
         </div>
         {chosen && seats && (
           <dl className={x.summary} aria-live="polite">
-            <div><dt>رسوم التغيير</dt><dd>{sar(fee)}</dd></div>
-            <div><dt>فرق الأجرة</dt><dd><bdi dir="ltr">{diff > 0 ? '+' : ''}{diff}</bdi> ر.س</dd></div>
-            <div className={x.grand}><dt>{due >= 0 ? 'المطلوب دفعه' : 'المسترد لك'}</dt><dd>{sar(Math.abs(due))}</dd></div>
+            <div><dt>رسوم التغيير</dt><dd>{money(fee)}</dd></div>
+            <div><dt>فرق الأجرة</dt><dd>{diff === 0 ? 'لا فرق' : `${diff > 0 ? 'زيادة' : 'نقص'} ${money(Math.abs(diff))}`}</dd></div>
+            <div className={x.grand}><dt>{due >= 0 ? 'المطلوب دفعه' : 'المسترد لك'}</dt><dd>{money(Math.abs(due))}</dd></div>
             <div><dt>المقاعد الجديدة</dt><dd>{seats.map(seatLabel).join('، ')}</dd></div>
           </dl>
         )}
-        <button type="button" className={`${s.btnPrimary} ${x.wide}`} disabled={!chosen || !seats} onClick={() => chosen && seats && onApply({ ...booking, tripId: chosen.id, total: chosen.price * count, passengers: booking.passengers.map((p, i) => ({ ...p, seat: seats[i] })) })}>
-          أكد التغيير
+        <button type="button" className={`${x.btnPrimary} ${x.wide}`} disabled={!chosen || !seats} onClick={apply}>
+          أكّد التغيير
         </button>
       </div>
     </Sheet>
   );
 }
 
-function TicketPage({ booking, trip, onPanel, href, go }: { booking: Booking; trip: Trip; onPanel: (p: Panel) => void; href: Href; go: Go }) {
+const PAY_LABEL: Record<Payment['kind'], string> = { fare: 'أجرة الحجز', fee: 'رسوم التغيير', diff: 'فرق الأجرة', refund: 'استرداد' };
+
+function TicketPage({ booking, trip, onPanel, onToast, href, go }: { booking: Booking; trip: Trip; onPanel: (p: Panel) => void; onToast: (text: string, tone?: 'ok' | 'err') => void; href: Href; go: Go }) {
+  const copy = () =>
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(shareText(booking, trip)))
+      .then(() => onToast('نُسخت تفاصيل الرحلة'), () => onToast('تعذّر النسخ، اسمح للمتصفح بالوصول إلى الحافظة.', 'err'));
   const hours = hoursLeft(trip);
   const live = !booking.cancelled && hours > 0;
   return (
     <>
       <Head title="بطاقة الصعود" sub={day(trip.date)} back={{ to: href('tickets'), go: () => go('tickets') }} />
       <BoardingPass booking={booking} trip={trip} />
-      {booking.cancelled && <p className={x.rule}>أُلغي الحجز، والمبلغ المسترد {sar(booking.refund, 2)}.</p>}
+      <PrintPasses booking={booking} trip={trip} />
+      <div className={x.share}>
+        {!booking.cancelled && <button type="button" onClick={copy}>نسخ للواتساب</button>}
+        <button type="button" onClick={() => window.print()}>طباعة</button>
+        {live && <button type="button" className={x.textLink} onClick={() => downloadIcs(booking, trip)}>أضف إلى التقويم</button>}
+      </div>
+      {booking.cancelled && <p className={x.rule}>أُلغي الحجز، والمبلغ المسترد {money(booking.refund)}.</p>}
+      <section className={x.receipt}>
+        <h2>تفاصيل الدفع</h2>
+        <dl className={x.summary}>
+          {booking.payments.map((p, i) => (
+            <div key={i}><dt>{PAY_LABEL[p.kind]}، {gDate(p.on)}</dt><dd>{p.amount < 0 ? `مسترد ${money(-p.amount)}` : money(p.amount)}</dd></div>
+          ))}
+          <div><dt>ضريبة 15% ضمن الأجرة</dt><dd>{money(booking.total - booking.total / 1.15)}</dd></div>
+          <div className={x.grand}><dt>صافي المدفوع</dt><dd>{money(paidOf(booking))}</dd></div>
+          <div><dt>جوال التواصل</dt><dd><bdi dir="ltr">{booking.phone}</bdi></dd></div>
+        </dl>
+      </section>
       {live && (
         <div className={x.actions}>
-          <button type="button" className={s.btn} disabled={tierOf(hours) === 2} onClick={() => onPanel('change')}>
-            <Icon name="calendar" size={18} /> تغيير الموعد
+          <button type="button" className={x.btn} disabled={tierOf(hours) === 2} onClick={() => onPanel('change')}>
+            <Icon name="calendar" size={18} /> عدّل الموعد
           </button>
-          <button type="button" className={s.btnDanger} onClick={() => onPanel('cancel')}>إلغاء الحجز</button>
+          <button type="button" className={x.btnDanger} onClick={() => onPanel('cancel')}>ألغِ الحجز</button>
           {tierOf(hours) === 2 && <p className={x.note}>يتوقف التغيير قبل المغادرة بأقل من 3 ساعات.</p>}
         </div>
       )}
@@ -787,10 +1020,10 @@ function TicketPage({ booking, trip, onPanel, href, go }: { booking: Booking; tr
 
 function CancelDialog({ booking, trip, onClose, onCancel }: { booking: Booking; trip: Trip; onClose: () => void; onCancel: (refund: number) => void }) {
   const current = tierOf(hoursLeft(trip));
-  const fee = Math.round(booking.total * TIERS[current].cancel * 100) / 100;
-  const refund = booking.total - fee;
+  const fee = round2(booking.total * TIERS[current].cancel);
+  const refund = round2(booking.total - fee);
   return (
-    <Dialog title="إلغاء الحجز؟" onClose={onClose}>
+    <Sheet title="إلغاء الحجز؟" onClose={onClose}>
       <ul className={x.tiers}>
         {TIERS.map((t, i) => (
           <li key={t.label} aria-current={i === current ? 'true' : undefined}>
@@ -800,35 +1033,40 @@ function CancelDialog({ booking, trip, onClose, onCancel }: { booking: Booking; 
         ))}
       </ul>
       <dl className={x.summary}>
-        <div><dt>المدفوع</dt><dd>{sar(booking.total, 2)}</dd></div>
-        <div><dt>رسوم الإلغاء</dt><dd>{sar(fee, 2)}</dd></div>
-        <div className={x.grand}><dt>المسترد لك</dt><dd>{sar(refund, 2)}</dd></div>
+        <div><dt>أجرة الرحلة</dt><dd>{money(booking.total)}</dd></div>
+        <div><dt>رسوم الإلغاء</dt><dd>{money(fee)}</dd></div>
+        <div className={x.grand}><dt>المسترد لك</dt><dd>{money(refund)}</dd></div>
       </dl>
       <div className={x.actions}>
-        <button type="button" className={s.btn} onClick={onClose}>أبق الحجز</button>
-        <button type="button" className={s.btnDanger} onClick={() => onCancel(refund)}>ألغ الحجز</button>
+        <button type="button" className={x.btn} onClick={onClose}>أبقِ الحجز</button>
+        <button type="button" className={x.btnDanger} onClick={() => onCancel(refund)}>ألغِ الحجز</button>
       </div>
-    </Dialog>
+    </Sheet>
   );
 }
 
-const TITLES: Record<Page, string> = { search: 'البحث', trips: 'الرحلات', seats: 'المقاعد', passengers: 'الركاب', tickets: 'تذاكري' };
+const TITLES: Record<Page, string> = { search: 'البحث', trips: 'الرحلات', seats: 'المقاعد', passengers: 'الركاب', tickets: 'رحلاتي' };
 
 export default function Mahatta() {
   const { page, param, go, href } = useRoute('mahatta', PAGES, PAGES[0]);
   const [query, setQuery] = usePersisted<Query>('mahatta:query', seedQuery);
-  const [bookings, setBookings] = usePersisted<Booking[]>('mahatta:bookings', seedBookings);
-  const [draft, setDraft] = usePersisted<Draft>('mahatta:draft', { tripId: '', seats: [] });
+  const [bookings, setBookings] = usePersisted<Booking[]>('mahatta:bookings2', seedBookings);
+  const [draft, setDraft] = usePersisted<Draft>('mahatta:draft2', { tripId: '', seats: [], people: [], phone: '' });
+  const [saved, setSaved] = usePersisted<Saved[]>('mahatta:saved', seedSaved);
+  const [filter, setFilter] = useState<Filter>({ sort: 'time', morning: false });
   const [panel, setPanel] = useState<{ kind: Panel; no: string }>({ kind: null, no: '' });
   const [toast, show] = useToast();
-  useTitle(`${TITLES[page]} — محطة`);
+  useTitle(`${TITLES[page]} | محطة`);
 
   const trip = page === 'seats' || page === 'passengers' ? parseTrip(param) : null;
   const booking = page === 'tickets' && param ? bookings.find((b) => b.no === param) : undefined;
   const bookingTrip = booking ? parseTrip(booking.tripId) : null;
-  const today = todayIso();
+  const today = localToday();
   const liveQuery = query.date < today ? { ...query, date: today } : query;
-  const upcoming = bookings.filter((b) => !b.cancelled && hoursLeft(parseTrip(b.tripId)!) > 0).length;
+  const upcoming = bookings.filter((b) => {
+    const t = parseTrip(b.tripId);
+    return !b.cancelled && !!t && hoursLeft(t) > 0;
+  }).length;
 
   // the trips page takes an optional date param from the previous/next day buttons
   const tripsQuery = page === 'trips' && isDate(param) && param >= today ? { ...liveQuery, date: param } : liveQuery;
@@ -839,14 +1077,14 @@ export default function Mahatta() {
 
   const pickTrip = (id: string) => {
     setQuery(tripsQuery);
-    if (draft.tripId !== id) setDraft({ tripId: id, seats: [] });
+    if (draft.tripId !== id) setDraft({ ...draft, tripId: id, seats: [] });
     go('seats', id);
   };
   const book = (b: Booking) => {
     setBookings((list) => [b, ...list]);
-    setDraft({ tripId: '', seats: [] });
+    setDraft({ tripId: '', seats: [], people: [], phone: '' });
     go('tickets', b.no);
-    show('تم الحجز وصدرت التذاكر');
+    show('صدرت التذاكر');
   };
   const update = (next: Booking, message: string) => {
     setBookings((list) => list.map((b) => (b.no === next.no ? next : b)));
@@ -854,9 +1092,18 @@ export default function Mahatta() {
     show(message);
   };
 
+  useStartBlank(() => {
+    const seededNos = new Set(seedBookings().map((b) => b.no));
+    const seededDocs = new Set(seedSaved().map((p) => p.doc));
+    setBookings((list) => list.filter((b) => !seededNos.has(b.no)));
+    setSaved((list) => list.filter((p) => !seededDocs.has(p.doc)));
+    closePanel();
+    if (page === 'tickets' && param) go('tickets');
+  });
+
   const view = () => {
     if (page === 'trips' && param && (!isDate(param) || param < today)) return <Missing title="تاريخ غير صالح" href={href} go={go} />;
-    if (page === 'trips') return <TripsPage query={tripsQuery} bookings={bookings} onPick={pickTrip} href={href} go={go} />;
+    if (page === 'trips') return <TripsPage query={tripsQuery} bookings={bookings} filter={filter} setFilter={setFilter} onDay={(date) => { setQuery({ ...tripsQuery, date }); go('trips', date); }} onBus={() => setQuery({ ...tripsQuery, mode: 'bus' })} onPick={pickTrip} href={href} go={go} />;
     if (page === 'seats' || page === 'passengers') {
       if (!trip || hoursLeft(trip) <= 0) return <Missing title="الرحلة غير متاحة" href={href} go={go} />;
       const booked = bookedSeats(bookings, trip);
@@ -864,13 +1111,13 @@ export default function Mahatta() {
       const seats = draft.tripId === trip.id
         ? draft.seats.filter((seat) => rows.some((r) => `${r.n}` === seat.slice(0, -1) && !blockOf(trip, r, seat, query.group, booked)))
         : [];
-      if (page === 'passengers' && seats.length === query.count) return <PassengersPage key={`${trip.id}:${seats.join()}`} trip={trip} seats={seats} group={query.group} onBook={book} href={href} go={go} />;
+      if (page === 'passengers' && seats.length === query.count) return <PassengersPage key={`${trip.id}:${seats.join()}`} trip={trip} seats={seats} group={query.group} draft={draft} setDraft={setDraft} saved={saved} setSaved={setSaved} lastPhone={bookings[0]?.phone ?? ''} onBook={book} href={href} go={go} />;
       return <SeatsPage trip={trip} query={query} bookings={bookings} draft={draft} setDraft={setDraft} href={href} go={go} />;
     }
     if (page === 'tickets') {
       if (!param) return <TicketList bookings={bookings} href={href} go={go} />;
       if (!booking || !bookingTrip) return <Missing title="الحجز غير موجود" href={href} go={go} />;
-      return <TicketPage key={booking.no} booking={booking} trip={bookingTrip} onPanel={(kind) => setPanel({ kind, no: booking.no })} href={href} go={go} />;
+      return <TicketPage key={booking.no} booking={booking} trip={bookingTrip} onPanel={(kind) => setPanel({ kind, no: booking.no })} onToast={show} href={href} go={go} />;
     }
     return <SearchPage query={liveQuery} setQuery={setQuery} go={go} />;
   };
@@ -882,29 +1129,26 @@ export default function Mahatta() {
       aside={
         <div className={x.aside}>
           <p className={x.asideName}>محطة</p>
-          <p>تذاكر الحافلات والقطارات بين المدن: ابحث، اختر مقعدك من مخطط العربة، واصعد ببطاقة على جوالك.</p>
-          <ol aria-label="خط الرحلة">
-            <li>البحث</li>
-            <li>المقعد</li>
-            <li>الصعود</li>
-          </ol>
+          <p>تذاكر الحافلات والقطارات بين ثماني مدن. لكل راكب حقيبة 25 كجم وحقيبة يد 7 كجم.</p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          items={[
-            { id: 'search', label: 'حجز', icon: 'search' },
-            { id: 'tickets', label: 'رحلاتي', icon: 'card', count: upcoming },
-          ]}
-          current={page === 'tickets' ? 'tickets' : 'search'}
-          href={(id) => href(id)}
-          go={(id) => go(id)}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          <Link to={href('search')} go={() => go('search')} current={page !== 'tickets'}>
+            <Icon name="search" size={20} />
+            حجز
+          </Link>
+          <Link to={href('tickets')} go={() => go('tickets')} current={page === 'tickets'}>
+            <Icon name="card" size={20} />
+            رحلاتي
+            {upcoming > 0 && <small>{upcoming}</small>}
+          </Link>
+        </nav>
       }
       overlay={
         <>
-          {openPanel === 'change' && booking && bookingTrip && <ChangeSheet booking={booking} trip={bookingTrip} bookings={bookings} onClose={closePanel} onApply={(next) => update(next, 'تغير موعد رحلتك')} />}
-          {openPanel === 'cancel' && booking && bookingTrip && <CancelDialog booking={booking} trip={bookingTrip} onClose={closePanel} onCancel={(refund) => update({ ...booking, cancelled: true, refund }, 'أُلغي الحجز')} />}
+          {openPanel === 'change' && booking && bookingTrip && <ChangeSheet booking={booking} trip={bookingTrip} bookings={bookings} onClose={closePanel} onApply={(next) => update(next, 'عُدّل الموعد')} />}
+          {openPanel === 'cancel' && booking && bookingTrip && <CancelDialog booking={booking} trip={bookingTrip} onClose={closePanel} onCancel={(refund) => update({ ...booking, cancelled: true, refund, payments: [...booking.payments, { kind: 'refund', amount: -refund, on: localToday() }] }, 'أُلغي الحجز')} />}
           <Toast toast={toast} />
         </>
       }

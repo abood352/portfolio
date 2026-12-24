@@ -1,13 +1,12 @@
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/600.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/rubik/800.css';
-import '@fontsource/rubik/900.css';
-import { useEffect, useState, type FormEvent } from 'react';
-import { arCount, PhoneStage, TabBar, Sheet, Empty, sar, gDate, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, fmt, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Toast } from '../ui';
+import '@fontsource/cairo/400.css';
+import '@fontsource/cairo/500.css';
+import '@fontsource/cairo/600.css';
+import '@fontsource/noto-kufi-arabic/600.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { arCount, PhoneStage, Sheet, sar, gDate, timeLabel, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { addDays, daysBetween, fmt, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, s, Toast } from '../ui';
 import z from './azm.module.css';
 
 /* ───────── البيانات التجريبية ───────── */
@@ -64,6 +63,8 @@ interface Draft {
 interface Weigh {
   date: string;
   kg: number;
+  /** logged by the visitor, not seeded */
+  own?: boolean;
 }
 type Section = 'men' | 'women';
 type Kind = 'strength' | 'cardio' | 'mobility';
@@ -73,25 +74,54 @@ interface Membership {
   end: string;
   frozenUntil: string;
   balance: number;
+  name: string;
+  /** Empty when the member has no number */
+  no: string;
 }
 
-const t0 = todayIso();
+/** Local calendar date: a UTC date is still "yesterday" after midnight in Riyadh. */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const t0 = localToday();
 const round = (n: number) => Math.round(n / 2.5) * 2.5;
 
+/** [days ago, working weight factor] per session, rotating push, pull, legs. */
+const seedLog: [number, number][] = [
+  [52, 0.9], [50, 0.9], [47, 0.9], [45, 0.93], [42, 0.92], [40, 0.93], [38, 0.93], [29, 0.92], [27, 0.93], [24, 0.93],
+  [22, 0.8], [20, 0.95], [17, 0.96], [15, 0.97], [11, 0.97], [9, 0.96], [6, 0.99], [4, 1], [2, 0.96], [1, 1],
+];
+const benchLog: Record<number, [number, number[]]> = {
+  0: [62.5, [8, 8, 8, 7]],
+  3: [65, [8, 8, 7, 6]],
+  6: [65, [8, 8, 8, 8]],
+  9: [65, [9, 8, 8, 7]],
+  12: [67.5, [8, 7, 6, 5]],
+  15: [67.5, [8, 7, 6, 5]],
+  18: [67.5, [8, 7, 6, 5]],
+};
+const deload = 10;
+const abandoned = 14;
 function seedSessions(): Session[] {
-  const ago = [48, 45, 41, 38, 34, 32, 29, 27, 24, 22, 19, 17, 13, 11, 10, 8, 6, 4, 3, 1];
-  return ago.map((days, i) => {
+  return seedLog.map(([days, factor], i) => {
     const plan = plans[i % plans.length];
     const sets = plan.ex.flatMap((exId) => {
       const ex = exById(exId)!;
-      const w = round(ex.base * (1 - days / 320));
-      return Array.from({ length: ex.sets }, (_, n) => ({ id: `s${i}-${exId}-${n}`, ex: exId, w, r: ex.reps - (n === ex.sets - 1 ? 1 : 0) }));
+      const bench = exId === 'bench' ? benchLog[i] : undefined;
+      const w = bench ? bench[0] : round(ex.base * factor);
+      const count = i === deload ? ex.sets - 1 : ex.sets;
+      return Array.from({ length: count }, (_, n) => {
+        const fade = n === count - 1 ? 1 + (i % 2) : n > 0 && (i + n + exId.length) % 4 === 0 ? 1 : 0;
+        return { id: `s${i}-${exId}-${n}`, ex: exId, w, r: bench ? bench[1][n] : ex.reps - (i === deload ? 0 : fade) };
+      });
     });
-    return { id: `w${i + 1}`, date: addDays(t0, -days), plan: plan.id, sets };
+    return { id: `w${i + 1}`, date: addDays(t0, -days), plan: plan.id, sets: i === abandoned ? sets.slice(0, 5) : sets };
   });
 }
-const seedWeights: Weigh[] = [56, 49, 42, 35, 28, 21, 14, 7, 2].map((d, i) => ({ date: addDays(t0, -d), kg: [86.4, 85.9, 85.6, 84.8, 84.9, 84.1, 83.6, 83.4, 82.9][i] }));
-const seedMember: Membership = { plan: 'quarter', end: addDays(t0, 24), frozenUntil: '', balance: 30 };
+const weighOffsets = [55, 47, 44, 31, 29, 17, 9, 2];
+const seedWeights: Weigh[] = weighOffsets.map((d, i) => ({ date: addDays(t0, -d), kg: [86.4, 85.7, 86.1, 84.8, 85.2, 83.6, 83.9, 82.9][i] }));
+const seedMember: Membership = { plan: 'quarter', end: addDays(t0, 11), frozenUntil: '', balance: 23, name: 'فهد العتيبي', no: 'AZ-MLQ-04817' };
 
 const memberPlans = {
   month: { label: 'شهري', days: 30, price: 349 },
@@ -103,14 +133,15 @@ type PlanId = keyof typeof memberPlans;
 const kindLabel: Record<Kind, string> = { strength: 'قوة', cardio: 'لياقة', mobility: 'مرونة' };
 const sectionLabel: Record<Section, string> = { men: 'قسم الرجال', women: 'قسم النساء' };
 const hours: Record<Section, string> = { men: 'يومياً من 5:00 ص إلى 12:00 ص', women: 'يومياً من 6:00 ص إلى 11:00 م' };
-const templates: { key: string; name: string; coach: string; section: Section; kind: Kind; at: number; mins: number; cap: number }[] = [
-  { key: 'hiit', name: 'تدريب متقطع عالي الشدة', coach: 'ماجد الشهري', section: 'men', kind: 'cardio', at: 6 * 60 + 30, mins: 40, cap: 14 },
-  { key: 'lift', name: 'أساسيات رفع الأثقال', coach: 'تركي القحطاني', section: 'men', kind: 'strength', at: 17 * 60, mins: 60, cap: 10 },
-  { key: 'spin', name: 'الدراجة الثابتة', coach: 'سلطان الحربي', section: 'men', kind: 'cardio', at: 19 * 60 + 15, mins: 45, cap: 18 },
-  { key: 'stretch', name: 'إطالة وحركة المفاصل', coach: 'ياسر الدوسري', section: 'men', kind: 'mobility', at: 21 * 60, mins: 30, cap: 12 },
-  { key: 'pilates', name: 'بيلاتس', coach: 'نورة السبيعي', section: 'women', kind: 'mobility', at: 9 * 60, mins: 50, cap: 12 },
-  { key: 'pump', name: 'القوة بالأوزان', coach: 'ريم المطيري', section: 'women', kind: 'strength', at: 16 * 60 + 30, mins: 45, cap: 14 },
-  { key: 'burn', name: 'حرق الدهون', coach: 'أسماء الغامدي', section: 'women', kind: 'cardio', at: 18 * 60, mins: 40, cap: 16 },
+/** `days` are weekdays, 0 = Sunday. Friday runs a shorter timetable. */
+const templates: { key: string; name: string; coach: string; section: Section; kind: Kind; at: number; mins: number; cap: number; studio: string; days: number[] }[] = [
+  { key: 'hiit', name: 'HIIT صباحي', coach: 'ك. ماجد الشهري', section: 'men', kind: 'cardio', at: 6 * 60 + 30, mins: 40, cap: 14, studio: 'صالة 2', days: [0, 2, 4, 6] },
+  { key: 'lift', name: 'رفعات أساسية', coach: 'ك. تركي', section: 'men', kind: 'strength', at: 17 * 60, mins: 60, cap: 10, studio: 'صالة الأوزان', days: [0, 1, 3, 4, 6] },
+  { key: 'spin', name: 'سبين', coach: 'ك. مصطفى عبدالحميد', section: 'men', kind: 'cardio', at: 19 * 60 + 15, mins: 45, cap: 18, studio: 'صالة 2', days: [1, 3, 5] },
+  { key: 'stretch', name: 'موبيليتي', coach: 'ك. ياسر أبا الخيل', section: 'men', kind: 'mobility', at: 21 * 60, mins: 30, cap: 12, studio: 'صالة 2', days: [0, 2, 4, 5] },
+  { key: 'pilates', name: 'بيلاتس', coach: 'ك. نورة', section: 'women', kind: 'mobility', at: 9 * 60, mins: 50, cap: 12, studio: 'صالة 2', days: [0, 2, 4, 6] },
+  { key: 'pump', name: 'القوة بالأوزان', coach: 'ك. ريم بن طالب', section: 'women', kind: 'strength', at: 16 * 60 + 30, mins: 45, cap: 14, studio: 'صالة الأوزان', days: [0, 1, 3, 6] },
+  { key: 'burn', name: 'حرق الدهون', coach: 'ك. شيماء', section: 'women', kind: 'cardio', at: 18 * 60, mins: 40, cap: 16, studio: 'صالة 2', days: [1, 3, 5] },
 ];
 
 interface GymClass {
@@ -125,11 +156,12 @@ interface GymClass {
   cap: number;
   taken: number;
   waiting: number;
+  studio: string;
 }
 const hash = (text: string) => [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100003, 7);
 function schedule(): GymClass[] {
   return Array.from({ length: 7 }, (_, d) => addDays(t0, d)).flatMap((date) =>
-    templates.map(({ key, ...t }) => {
+    templates.filter((x) => x.days.includes(new Date(`${date}T00:00:00`).getDay())).map(({ key, days: _days, ...t }) => {
       const id = `${date}-${key}`;
       const h = hash(id);
       const taken = h % 3 === 0 ? t.cap : Math.max(3, t.cap - 1 - (h % 7));
@@ -177,6 +209,26 @@ const setsLabel = (n: number) => (n === 1 ? 'مجموعة واحدة' : n === 2 
 const sessionsLabel = (n: number) => (n === 1 ? 'جلسة واحدة' : n === 2 ? 'جلستان' : n >= 3 && n <= 10 ? `${n} جلسات` : `${n} جلسة`);
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
+const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? 'التمرين';
+
+/** Plain-text session summary for sharing in a chat. */
+function shareText(session: Session) {
+  const lines = [...new Set(session.sets.map((x) => x.ex))].map(
+    (id) => `${exById(id)?.name} ${session.sets.filter((x) => x.ex === id).map((x) => `${x.w}×${x.r}`).join('، ')}`,
+  );
+  return [`${planName(session.plan)}، ${gDate(session.date, { weekday: 'long', day: 'numeric', month: 'long' })}`, ...lines, `حجم التمرين: ${fmt(volume(session.sets))} كغ`].join('\n');
+}
+
+function downloadCsv(name: string, rows: (string | number)[][]) {
+  const body = rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([`\uFEFF${body}`], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /* ───────── مؤقت الراحة ───────── */
 interface Rest {
   total: number;
@@ -214,36 +266,71 @@ type RestApi = ReturnType<typeof useRest>;
 function RestRing({ api }: { api: RestApi }) {
   const { rest, left } = api;
   if (!rest) return null;
-  const C = 2 * Math.PI * 52;
   const done = left === 0;
   return (
     <section className={z.rest} aria-label="مؤقت الراحة">
-      <div className={z.ring} role="timer" aria-label={done ? 'انتهت الراحة' : `تبقى ${left} ثانية من الراحة`}>
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="52" className={z.ringTrack} />
-          <circle cx="60" cy="60" r="52" className={z.ringArc} strokeDasharray={C} strokeDashoffset={C * (1 - left / rest.total)} />
-        </svg>
+      <div role="timer" aria-label={done ? 'انتهت الراحة' : `تبقى ${left} ثانية من الراحة`}>
         <b className={s.num}>{clock(left)}</b>
       </div>
-      <div className={z.restSide}>
-        <strong role="status">{done ? 'انتهت الراحة، ابدأ مجموعتك' : rest.held !== null ? 'الراحة متوقفة' : 'استرح'}</strong>
-        <div className={z.restBtns}>
-          {!done && (
-            <>
-              <button type="button" className={z.round} onClick={api.toggle} aria-label={rest.held !== null ? 'متابعة المؤقت' : 'إيقاف المؤقت مؤقتاً'}>
-                <Icon name={rest.held !== null ? 'play' : 'pause'} />
-              </button>
-              <button type="button" className={z.round} onClick={api.add} aria-label="أضف 15 ثانية">
-                <span className={s.num}>+15</span>
-              </button>
-            </>
-          )}
-          <button type="button" className={z.round} onClick={api.stop} aria-label="إنهاء الراحة">
-            <Icon name="x" />
+      <strong role="status">{done ? 'انتهت الراحة' : rest.held !== null ? 'الراحة متوقفة' : 'استرح'}</strong>
+      {!done && (
+        <>
+          <button type="button" className={z.square} onClick={api.toggle} aria-label={rest.held !== null ? 'متابعة المؤقت' : 'إيقاف المؤقت مؤقتاً'}>
+            <Icon name={rest.held !== null ? 'play' : 'pause'} />
           </button>
-        </div>
-      </div>
+          <button type="button" className={z.square} onClick={api.add} aria-label="أضف 15 ثانية">
+            <span className={s.num}>+15</span>
+          </button>
+        </>
+      )}
+      <button type="button" className={z.square} onClick={api.stop} aria-label="إنهاء الراحة">
+        <Icon name="x" />
+      </button>
     </section>
+  );
+}
+
+/* ───────── أقراص البار ───────── */
+const BAR = 20;
+const plateSizes: [kg: number, height: number][] = [[25, 46], [20, 42], [15, 36], [10, 30], [5, 24], [2.5, 19], [1.25, 15]];
+const barLifts = ['bench', 'ohp', 'row', 'squat', 'rdl'];
+
+/** One side of the bar, loaded largest first. Hidden below the empty bar's weight. */
+function PlateLine({ weight }: { weight: number }) {
+  if (weight < BAR) return null;
+  let left = (weight - BAR) / 2;
+  const plates: [number, number][] = [];
+  for (const [kg, height] of plateSizes) {
+    while (left >= kg - 0.001) {
+      plates.push([kg, height]);
+      left -= kg;
+    }
+  }
+  const rest = Math.round(left * 100) / 100;
+  const loaded = plates.length ? `لكل جهة: ${plates.map(([kg]) => kg).join(' + ')}` : 'البار فقط';
+  return (
+    <figure className={z.plates}>
+      <div className={z.bar} aria-hidden="true">
+        <span className={z.shaft} />
+        <span className={z.collar} />
+        {plates.map(([, height], i) => (
+          <span key={i} className={z.plate} style={{ height }} />
+        ))}
+        <span className={z.sleeve} />
+      </div>
+      <figcaption>{rest > 0 ? `${loaded}، ويتبقى ${rest} كغ` : loaded}</figcaption>
+    </figure>
+  );
+}
+
+/** A ruled line for "nothing here yet" states. */
+function Note({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={z.note}>
+      <p>{title}</p>
+      {hint && <p className={z.hint}>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
@@ -302,7 +389,7 @@ function MuscleMap({ sets, title }: { sets: SetLog[]; title: string }) {
           ))}
         </ul>
       ) : (
-        <p className={z.hint}>سجّل أول مجموعة وستضيء العضلة التي تعمل عليها.</p>
+        <p className={z.hint}>لا مجموعات مسجلة.</p>
       )}
     </section>
   );
@@ -310,7 +397,7 @@ function MuscleMap({ sets, title }: { sets: SetLog[]; title: string }) {
 
 /* ───────── الرسم البياني ───────── */
 function Chart({ points, unit, label }: { points: { date: string; v: number }[]; unit: string; label: string }) {
-  if (points.length < 2) return <Empty icon="chart" title="نحتاج قياسين على الأقل" hint="أضف قياساً آخر ليظهر المنحنى." />;
+  if (points.length < 2) return <Note title="نحتاج قياسين على الأقل" hint="سجّل قياساً آخر." />;
   const vs = points.map((p) => p.v);
   const lo = Math.min(...vs);
   const span = Math.max(...vs) - lo || 1;
@@ -330,10 +417,9 @@ function Chart({ points, unit, label }: { points: { date: string; v: number }[];
         {[28, 70, 112].map((gy) => (
           <line key={gy} x1="0" x2="320" y1={gy} y2={gy} className={z.grid} />
         ))}
-        <polygon points={`14,128 ${line} 306,128`} className={z.area} />
         <polyline points={line} className={z.line} />
         {points.map((p, i) => (
-          <circle key={p.date + i} cx={x(i)} cy={y(p.v)} r={i === points.length - 1 ? 5 : 2.5} className={z.dot} />
+          <circle key={p.date + i} cx={x(i)} cy={y(p.v)} r={i === points.length - 1 ? 3 : 2} className={z.dot} />
         ))}
       </svg>
       <div className={z.axis}>
@@ -346,16 +432,24 @@ function Chart({ points, unit, label }: { points: { date: string; v: number }[];
 
 function Stepper({ label, value, step, min, max, unit, onChange }: { label: string; value: number; step: number; min: number; max: number; unit: string; onChange: (v: number) => void }) {
   const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
+  const [text, setText] = useState<string | null>(null);
+  const type = (raw: string) => {
+    const next = raw.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace('٫', '.');
+    setText(next);
+    const n = Number(next);
+    // A whole-number step means a count: half a rep is not a value
+    if (next.trim() && Number.isFinite(n) && n >= min && n <= max && (!Number.isInteger(step) || Number.isInteger(n))) onChange(n);
+  };
   return (
     <div className={z.stepper} role="group" aria-label={label}>
       <span>{label}</span>
-      <output className={s.num} aria-live="polite">{value}</output>
+      <input className={s.num} inputMode="decimal" aria-label={label} value={text ?? value} onChange={(e) => type(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setText(null)} />
       <small>{unit}</small>
       <div>
-        <button type="button" onClick={() => set(value - step)} disabled={value <= min} aria-label={`أنقص ${label}`}>
+        <button type="button" onClick={() => { setText(null); set(value - step); }} disabled={value <= min} aria-label={`أنقص ${label}`}>
           <Icon name="minus" />
         </button>
-        <button type="button" onClick={() => set(value + step)} disabled={value >= max} aria-label={`زد ${label}`}>
+        <button type="button" onClick={() => { setText(null); set(value + step); }} disabled={value >= max} aria-label={`زد ${label}`}>
           <Icon name="plus" />
         </button>
       </div>
@@ -365,11 +459,10 @@ function Stepper({ label, value, step, min, max, unit, onChange }: { label: stri
 
 function Missing({ text, to, go }: { text: string; to: string; go: () => void }) {
   return (
-    <Empty
-      icon="search"
+    <Note
       title={text}
       action={
-        <Link to={to} go={go} className={`${s.btnPrimary} ${z.tall}`}>
+        <Link to={to} go={go} className={z.primary}>
           العودة
         </Link>
       }
@@ -380,22 +473,21 @@ function Missing({ text, to, go }: { text: string; to: string; go: () => void })
 const pages = ['today', 'workout', 'classes', 'progress', 'membership'] as const;
 type Page = (typeof pages)[number];
 const pageTitle: Record<Page, string> = { today: 'اليوم', workout: 'التمرين', classes: 'الحصص', progress: 'التقدم', membership: 'العضوية' };
-const pageIcon: Record<Page, IconName> = { today: 'home', workout: 'dumbbell', classes: 'calendar', progress: 'chart', membership: 'card' };
-
 export default function Azm() {
   const { page, param, go, href } = useRoute('azm', pages, 'today');
-  const [history, setHistory] = usePersisted<Session[]>('azm:sessions', seedSessions);
+  const [history, setHistory] = usePersisted<Session[]>('azm:sessions-v2', seedSessions);
   const [draft, setDraft] = usePersisted<Draft | null>('azm:draft', null);
-  const [weights, setWeights] = usePersisted<Weigh[]>('azm:weights', seedWeights);
+  const [weights, setWeights] = usePersisted<Weigh[]>('azm:weights-v2', seedWeights);
   const [bookings, setBookings] = usePersisted<Record<string, Booking>>('azm:bookings', {});
-  const [member, setMember] = usePersisted<Membership>('azm:member', seedMember);
+  const [member, setMember] = usePersisted<Membership>('azm:member-v2', seedMember);
 
   const [active, setActive] = useState('');
   const [entry, setEntry] = useState<Record<string, { w: number; r: number }>>({});
-  const [removed, setRemoved] = useState<{ set: SetLog; index: number } | null>(null);
+  const [removed, setRemoved] = useState<{ set: SetLog; index: number; plan: string } | null>(null);
+  const [pick, setPick] = useState('');
+  const [deleted, setDeleted] = useState<{ session: Session; index: number } | null>(null);
   const [confirm, setConfirm] = useState<null | 'finish' | 'discard' | { cancel: GymClass }>(null);
   const [sheet, setSheet] = useState<null | 'freeze' | 'renew' | 'code'>(null);
-  const [section, setSection] = useState<Section>('men');
   const [day, setDay] = useState(0);
   const [kind, setKind] = useState<'all' | Kind>('all');
   const [lift, setLift] = useState('bench');
@@ -407,7 +499,7 @@ export default function Azm() {
   const [toast, show] = useToast();
   const [pending, run] = usePending();
   const api = useRest();
-  useTitle(`${pageTitle[page]} — عزم`);
+  useTitle(`${pageTitle[page]} | عزم`);
 
   const classes = schedule();
   const streak = streakOf(history);
@@ -415,7 +507,7 @@ export default function Azm() {
     const last = history[history.length - 1];
     return plans[(plans.findIndex((p) => p.id === last?.plan) + 1) % plans.length];
   })();
-  const plan = plans.find((p) => p.id === draft?.plan) ?? nextPlan;
+  const plan = plans.find((p) => p.id === (draft?.plan ?? pick)) ?? nextPlan;
   const doneToday = history.filter((h) => h.date === t0);
   const weekSets = [...history.filter((h) => daysBetween(h.date, t0) < 7).flatMap((h) => h.sets), ...(draft?.sets ?? [])];
   const weekCount = history.filter((h) => daysBetween(h.date, t0) < 7).length;
@@ -450,14 +542,17 @@ export default function Azm() {
   const removeSet = (set: SetLog) => {
     if (!draft) return;
     const index = draft.sets.findIndex((x) => x.id === set.id);
-    setRemoved({ set, index });
-    setDraft({ ...draft, sets: draft.sets.filter((x) => x.id !== set.id) });
+    setRemoved({ set, index, plan: draft.plan });
+    setPick(draft.plan);
+    const sets = draft.sets.filter((x) => x.id !== set.id);
+    setDraft(sets.length ? { ...draft, sets } : null);
+    if (!sets.length) api.stop();
   };
   const undoRemove = () => {
     if (!removed) return;
     const sets = [...(draft?.sets ?? [])];
     sets.splice(removed.index, 0, removed.set);
-    setDraft({ plan: plan.id, sets });
+    setDraft({ plan: removed.plan, sets });
     setRemoved(null);
   };
   const finish = () =>
@@ -466,6 +561,7 @@ export default function Azm() {
       const session: Session = { id: `w-${uid()}`, date: t0, plan: draft.plan, sets: draft.sets };
       setHistory((all) => [...all, session]);
       setDraft(null);
+      setPick('');
       setRemoved(null);
       api.stop();
       setConfirm(null);
@@ -497,6 +593,27 @@ export default function Azm() {
     show('أُلغي الحجز');
   };
 
+  const deleteSession = (index: number) => {
+    setDeleted({ session: history[index], index });
+    setHistory((all) => all.filter((_, i) => i !== index));
+    go('progress');
+  };
+  const undoDelete = () => {
+    if (!deleted) return;
+    setHistory((all) => [...all.slice(0, deleted.index), deleted.session, ...all.slice(deleted.index)]);
+    setDeleted(null);
+  };
+  const copySummary = (session: Session) => {
+    const fail = () => show('تعذر النسخ، اسمح بالوصول إلى الحافظة', 'err');
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(shareText(session)).then(() => show('نُسخ الملخص'), fail);
+  };
+  const exportSessions = () =>
+    downloadCsv('azm-workouts.csv', [
+      ['التاريخ', 'الخطة', 'التمرين', 'المجموعة', 'كغ', 'العدات'],
+      ...history.flatMap((h) => h.sets.map((x, i) => [h.date, planName(h.plan), exById(x.ex)?.name ?? x.ex, h.sets.slice(0, i + 1).filter((y) => y.ex === x.ex).length, x.w, x.r])),
+    ]);
+  const exportWeights = () => downloadCsv('azm-body-weight.csv', [['التاريخ', 'كغ'], ...weights.map((w) => [w.date, w.kg])]);
   /* ── العضوية والوزن ── */
   const addWeight = (e: FormEvent) => {
     e.preventDefault();
@@ -507,7 +624,7 @@ export default function Azm() {
     }
     setKgError('');
     run(() => {
-      setWeights((all) => [...all.filter((w) => w.date !== t0), { date: t0, kg: Math.round(kg * 10) / 10 }]);
+      setWeights((all) => [...all.filter((w) => w.date !== t0), { date: t0, kg: Math.round(kg * 10) / 10, own: true }]);
       setKgText('');
       show('سُجل وزن اليوم');
     });
@@ -535,79 +652,93 @@ export default function Azm() {
     run(() => {
       setMember((m) => ({ ...m, plan: renewPlan, end: addDays(daysBetween(t0, m.end) > 0 ? m.end : t0, memberPlans[renewPlan].days) }));
       setSheet(null);
-      show('تم التجديد التجريبي');
+      show('جُدد الاشتراك');
     });
 
+  // seeded sessions have ids like "w3"; the membership is the account and stays
+  useStartBlank(() => {
+    setHistory((all) => all.filter((h) => !/^w\d+$/.test(h.id)));
+    setWeights((all) => all.filter((w) => w.own));
+    setDeleted(null);
+  });
+
   /* ───────── الصفحات ───────── */
+  const classRow = (c: GymClass, note: string) => (
+    <li key={c.id}>
+      <Link to={href('classes', c.id)} go={() => go('classes', c.id)} className={`${z.row} ${bookings[c.id] ? z.rowMine : ''}`}>
+        <time>{timeLabel(c.at)}</time>
+        <span>
+          <strong>{c.name}</strong>
+          <small>{note}</small>
+        </span>
+        <em>{statusText(c)}</em>
+      </Link>
+    </li>
+  );
+
   const today = () => {
     const week = Array.from({ length: 7 }, (_, i) => addDays(t0, i - 6));
     return (
       <>
         <header className={z.head}>
-          <span className={z.date}>{gDate(t0, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-          <h1>أهلاً فهد</h1>
+          <h1>{plan.name}</h1>
+          <p className={z.memberLine}>{`${gDate(t0, { weekday: 'long', day: 'numeric', month: 'long' })}، الملقا، ${member.no ? `عضو ${member.no}` : member.name}`}</p>
+          <p className={z.date}>{`${draft ? 'تمرين جارٍ' : doneToday.length ? 'سُجل تمرين اليوم، وهذا التالي' : 'خطة اليوم'}: ${plan.focus}`}</p>
         </header>
-        <section className={z.streak} aria-label="سلسلة التمارين">
-          <b className={s.num}>{streak}</b>
-          <p>
-            <strong>{streak === 1 ? 'جلسة متتالية' : streak === 2 ? 'جلستان متتاليتان' : streak > 10 ? 'جلسة متتالية' : 'جلسات متتالية'}</strong>
-            <span>دون انقطاع يزيد على يوم راحة</span>
-          </p>
+        <section className={z.block} aria-label="تمارين الخطة">
+          <div className={z.scroller}>
+            <table className={z.table}>
+              <thead>
+                <tr>
+                  <th scope="col">التمرين</th>
+                  <th scope="col">المجموعات × العدات</th>
+                  <th scope="col">آخر وزن</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.ex.map((id) => {
+                  const ex = exById(id)!;
+                  const last = lastSet(id);
+                  return (
+                    <tr key={id}>
+                      <th scope="row">{ex.name}</th>
+                      <td><b className={s.num}>{`${ex.sets}×${ex.reps}`}</b></td>
+                      <td>{last ? `${last.w} كغ` : 'لم يسجل'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Link to={href('workout')} go={() => go('workout')} className={z.primary}>
+            {draft ? `تابع التمرين (${setsLabel(draft.sets.length)})` : 'ابدأ التمرين'}
+          </Link>
         </section>
-        <ol className={z.week} aria-label="آخر سبعة أيام">
-          {week.map((d) => {
-            const hit = history.some((h) => h.date === d);
-            return (
-              <li key={d} className={hit ? z.hit : ''} aria-label={`${gDate(d, { weekday: 'long' })}: ${hit ? 'تمرنت' : 'بدون تمرين'}`}>
-                <span aria-hidden="true">{gDate(d, { weekday: 'narrow' })}</span>
-                <i>{hit ? <Icon name="check" size={16} /> : <span className={s.num}>{Number(d.slice(8))}</span>}</i>
-              </li>
-            );
-          })}
-        </ol>
-        <section className={z.planBlock}>
-          <p>{draft ? 'تمرين جارٍ' : doneToday.length ? 'أنجزت تمرين اليوم، التالي' : 'خطة اليوم'}</p>
-          <h2>{plan.name}</h2>
-          <span>{plan.focus}</span>
-          <ul>
-            {plan.ex.map((id) => {
-              const ex = exById(id)!;
+        <section className={z.block} aria-label="آخر سبعة أيام">
+          <ol className={z.week}>
+            {week.map((d) => {
+              const hit = history.some((h) => h.date === d);
               return (
-                <li key={id}>
-                  <span>{ex.name}</span>
-                  <b className={s.num}>{`${ex.sets}×${ex.reps}`}</b>
+                <li key={d} className={hit ? z.hit : ''} aria-label={`${gDate(d, { weekday: 'long' })}: ${hit ? 'تمرنت' : 'بدون تمرين'}`}>
+                  <span aria-hidden="true">{gDate(d, { weekday: 'narrow' })}</span>
+                  <i>{hit ? <Icon name="check" size={16} /> : <span className={s.num}>{Number(d.slice(8))}</span>}</i>
                 </li>
               );
             })}
-          </ul>
-          <Link to={href('workout')} go={() => go('workout')} className={z.dark}>
-            <Icon name="zap" size={18} />
-            {draft ? `تابع التمرين (${setsLabel(draft.sets.length)})` : 'ابدأ التمرين'}
-          </Link>
+          </ol>
+          <p className={z.hint}>
+            {!history.length ? 'لم تسجل تمريناً بعد.' : !streak ? 'لا جلسات متتالية حالياً.' : streak === 2 ? 'جلستان متتاليتان' : `${sessionsLabel(streak)} متتالية`}
+          </p>
         </section>
         <section className={z.block}>
           <h2>حصصك القادمة</h2>
           {upcoming.length ? (
-            <ul className={z.rows}>
-              {upcoming.map((c) => (
-                <li key={c.id}>
-                  <Link to={href('classes', c.id)} go={() => go('classes', c.id)} className={z.row}>
-                    <time className={s.num}>{timeLabel(c.at).split(' ')[0]}</time>
-                    <span>
-                      <strong>{c.name}</strong>
-                      <small>{`${c.date === t0 ? 'اليوم' : gDate(c.date, { weekday: 'long' })}، ${statusText(c)}`}</small>
-                    </span>
-                    <Icon name="chevL" size={18} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ul className={z.rows}>{upcoming.map((c) => classRow(c, `${c.date === t0 ? 'اليوم' : gDate(c.date, { weekday: 'long' })}، ${c.coach}`))}</ul>
           ) : (
-            <Empty
-              icon="calendar"
+            <Note
               title="لا حصص محجوزة"
               action={
-                <Link to={href('classes')} go={() => go('classes')} className={`${s.btn} ${z.tall}`}>
+                <Link to={href('classes')} go={() => go('classes')} className={z.btn}>
                   تصفح الحصص
                 </Link>
               }
@@ -624,50 +755,68 @@ export default function Azm() {
     if (index < 0) return <Missing text="لم نجد هذه الجلسة" to={href('workout')} go={() => go('workout')} />;
     const session = history[index];
     const prs = records(history.slice(0, index), session.sets);
+    const before = history.slice(0, index).reverse().find((h) => h.plan === session.plan);
+    const change = before ? volume(session.sets) - volume(before.sets) : null;
     return (
       <>
         <header className={z.head}>
-          <span className={z.date}>{gDate(session.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-          <h1>{`ملخص ${plans.find((p) => p.id === session.plan)?.name ?? 'التمرين'}`}</h1>
+          <h1>{`ملخص ${planName(session.plan)}`}</h1>
+          <p className={z.date}>{gDate(session.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </header>
-        <section className={z.hero}>
-          <b className={s.num}>{fmt(volume(session.sets))}</b>
-          <span>كغ مجموع ما رفعته</span>
-        </section>
-        <dl className={z.facts}>
-          <div>
-            <dt>المجموعات</dt>
-            <dd className={s.num}>{session.sets.length}</dd>
-          </div>
-          <div>
-            <dt>أرقام قياسية</dt>
-            <dd className={s.num}>{prs.size}</dd>
-          </div>
-          <div>
-            <dt>السلسلة</dt>
-            <dd className={s.num}>{streak}</dd>
-          </div>
-        </dl>
-        <section className={z.block}>
-          <h2>المجموعات</h2>
-          <ul className={z.sets}>
-            {session.sets.map((x) => (
-              <li key={x.id}>
-                <span>{exById(x.ex)?.name}</span>
-                {prs.has(x.id) && <em className={z.pr}><Icon name="award" size={14} />رقم قياسي</em>}
-                <b className={s.num}>{`${x.w}×${x.r}`}</b>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <MuscleMap sets={session.sets} title="ما اشتغل في هذه الجلسة" />
+        <div className={z.scroller}>
+          <table className={z.table}>
+            <thead>
+              <tr>
+                <th scope="col">التمرين</th>
+                <th scope="col">وزن × عدات</th>
+                <th scope="col">ملاحظة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {session.sets.map((x) => (
+                <tr key={x.id}>
+                  <th scope="row">{exById(x.ex)?.name}</th>
+                  <td><b className={s.num}>{`${x.w}×${x.r}`}</b></td>
+                  <td>{prs.has(x.id) && <em className={z.pr}>رقم قياسي</em>}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">حجم التمرين</th>
+                <td colSpan={2}>{`${fmt(volume(session.sets))} كغ`}</td>
+              </tr>
+              <tr>
+                <th scope="row">عدد المجموعات</th>
+                <td colSpan={2}>{session.sets.length}</td>
+              </tr>
+              <tr>
+                <th scope="row">أرقام قياسية</th>
+                <td colSpan={2}>{prs.size}</td>
+              </tr>
+              {change !== null && (
+                <tr>
+                  <th scope="row">الفرق عن السابق</th>
+                  <td colSpan={2}><span className={s.num}>{`${change > 0 ? '+' : ''}${fmt(change)}`}</span> كغ</td>
+                </tr>
+              )}
+            </tfoot>
+          </table>
+        </div>
+        <MuscleMap sets={session.sets} title="العضلات" />
         <div className={z.actions}>
-          <Link to={href('progress')} go={() => go('progress')} className={`${s.btnPrimary} ${z.tall}`}>
+          <Link to={href('progress')} go={() => go('progress')} className={z.primary}>
             اعرض التقدم
           </Link>
-          <Link to={href('today')} go={() => go('today')} className={`${s.btn} ${z.tall}`}>
+          <Link to={href('today')} go={() => go('today')} className={z.btn}>
             العودة لليوم
           </Link>
+          <button type="button" className={z.btn} onClick={() => copySummary(session)}>
+            انسخ للواتساب
+          </button>
+          <button type="button" className={z.danger} onClick={() => deleteSession(index)}>
+            احذف الجلسة
+          </button>
         </div>
       </>
     );
@@ -680,16 +829,18 @@ export default function Azm() {
     return (
       <>
         <header className={z.head}>
-          <span className={z.date}>{plan.focus}</span>
           <h1>{plan.name}</h1>
+          <p className={z.date}>{`${plan.focus}، ${sets.length} من ${setsLabel(target)}`}</p>
         </header>
-        <div className={z.progress}>
-          <b className={s.num}>{sets.length}</b>
-          <span>من {setsLabel(target)}</span>
-          <i role="progressbar" aria-label="تقدم التمرين" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(sets.length, target)}>
-            <span style={{ transform: `scaleX(${Math.min(1, sets.length / target)})` }} />
-          </i>
-        </div>
+        {!sets.length && (
+          <div className={z.chips} role="group" aria-label="يوم الخطة">
+            {plans.map((p) => (
+              <button key={p.id} type="button" aria-pressed={plan.id === p.id} onClick={() => { setPick(p.id); setDraft(null); setActive(''); setRemoved(null); }}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
         <RestRing api={api} />
         {removed && (
           <div className={z.undo} role="status">
@@ -697,57 +848,70 @@ export default function Azm() {
             <button type="button" onClick={undoRemove}>تراجع</button>
           </div>
         )}
-        {plan.ex.map((id) => {
-          const ex = exById(id)!;
-          const mine = sets.filter((x) => x.ex === id);
-          const open = id === exId;
-          const v = values(id);
-          return (
-            <section key={id} className={`${z.ex} ${open ? z.open : ''}`}>
-              <h2>
-                <button type="button" aria-expanded={open} onClick={() => setActive(id)}>
-                  <span>
-                    {ex.name}
-                    <small>{ex.muscles.map((m) => muscleLabel[m]).join('، ')}</small>
-                  </span>
-                  <b className={s.num}>{`${mine.length}/${ex.sets}`}</b>
-                </button>
-              </h2>
-              {mine.length > 0 && (
-                <ul className={z.sets}>
-                  {mine.map((x, i) => (
-                    <li key={x.id} className={s.flash}>
-                      <span>المجموعة {i + 1}</span>
-                      {prs.has(x.id) && <em className={z.pr}><Icon name="award" size={14} />رقم قياسي</em>}
-                      <b className={s.num}>{`${x.w}×${x.r}`}</b>
-                      <button type="button" onClick={() => removeSet(x)} aria-label={`احذف المجموعة ${i + 1} من ${ex.name}`}>
-                        <Icon name="trash" size={18} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {open && (
-                <div className={z.logger}>
-                  <div className={z.steppers}>
-                    <Stepper label="الوزن" unit="كغ" value={v.w} step={2.5} min={0} max={400} onChange={(w) => setEntry((all) => ({ ...all, [id]: { ...v, w } }))} />
-                    <Stepper label="التكرارات" unit="عدة" value={v.r} step={1} min={1} max={50} onChange={(r) => setEntry((all) => ({ ...all, [id]: { ...v, r } }))} />
-                  </div>
-                  <button type="button" className={z.volt} onClick={() => logSet(ex)}>
-                    <Icon name="check" />
-                    سجّل المجموعة
+        <div className={z.card}>
+          {plan.ex.map((id) => {
+            const ex = exById(id)!;
+            const mine = sets.filter((x) => x.ex === id);
+            const open = id === exId;
+            const v = values(id);
+            const slots = Math.max(ex.sets, mine.length + (open ? 1 : 0));
+            return (
+              <section key={id} className={`${z.ex} ${open ? z.open : ''}`}>
+                <h2>
+                  <button type="button" aria-expanded={open} onClick={() => setActive(id)}>
+                    <span>
+                      {ex.name}
+                      <small>{ex.muscles.map((m) => muscleLabel[m]).join('، ')}</small>
+                    </span>
+                    <b className={s.num}>{`${mine.length}/${ex.sets}`}</b>
                   </button>
-                </div>
-              )}
-            </section>
-          );
-        })}
+                </h2>
+                <ol className={z.cells} aria-label={`مجموعات ${ex.name}`}>
+                  {Array.from({ length: slots }, (_, i) => {
+                    const x = mine[i];
+                    return (
+                      <li key={x?.id ?? i} className={`${z.cell} ${x ? z.done : open && i === mine.length ? z.current : ''}`}>
+                        {x ? (
+                          <>
+                            <b className={s.num}>{`${x.w}×${x.r}`}</b>
+                            {prs.has(x.id) && <em className={z.pr}>قياسي</em>}
+                            {open && (
+                              <button type="button" onClick={() => removeSet(x)} aria-label={`احذف المجموعة ${i + 1} من ${ex.name}`}>
+                                <Icon name="trash" size={16} />
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <span className={z.srOnly}>{`المجموعة ${i + 1} لم تسجل`}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {open && (
+                  <div className={z.logger}>
+                    <div className={z.steppers}>
+                      <div>
+                        <Stepper label="الوزن" unit="كغ" value={v.w} step={2.5} min={0} max={400} onChange={(w) => setEntry((all) => ({ ...all, [id]: { ...v, w } }))} />
+                        {barLifts.includes(id) && <PlateLine weight={v.w} />}
+                      </div>
+                      <Stepper label="العدات" unit="عدة" value={v.r} step={1} min={1} max={50} onChange={(r) => setEntry((all) => ({ ...all, [id]: { ...v, r } }))} />
+                    </div>
+                    <button type="button" className={z.primary} onClick={() => logSet(ex)}>
+                      سجّل المجموعة
+                    </button>
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
         <div className={z.actions}>
-          <button type="button" className={`${s.btnPrimary} ${z.tall}`} disabled={!sets.length} onClick={() => setConfirm('finish')}>
+          <button type="button" className={z.primary} disabled={!sets.length} onClick={() => setConfirm('finish')}>
             أنهِ التمرين
           </button>
           {sets.length > 0 && (
-            <button type="button" className={`${s.btnDanger} ${z.tall}`} onClick={() => setConfirm('discard')}>
+            <button type="button" className={z.danger} onClick={() => setConfirm('discard')}>
               تجاهل
             </button>
           )}
@@ -761,14 +925,14 @@ export default function Azm() {
   const bookButton = (c: GymClass) => {
     if (bookings[c.id])
       return (
-        <button type="button" className={`${s.btnDanger} ${z.tall}`} disabled={isOver(c)} onClick={() => setConfirm({ cancel: c })}>
+        <button type="button" className={z.danger} disabled={isOver(c)} onClick={() => setConfirm({ cancel: c })}>
           {bookings[c.id] === 'wait' ? 'اخرج من الانتظار' : 'ألغِ الحجز'}
         </button>
       );
-    const blocked = isOver(c) ? 'انتهت الحصة' : c.section !== 'men' ? 'عضويتك ضمن قسم الرجال، هذا الجدول للاطلاع' : frozen ? 'عضويتك مجمدة، استأنفها لتحجز' : daysLeft < 0 ? 'انتهت عضويتك، جددها لتحجز' : '';
+    const blocked = isOver(c) ? 'انتهت الحصة' : c.section !== 'men' ? 'هذه الحصة لقسم النساء' : frozen ? 'عضويتك مجمدة، استأنفها لتحجز' : daysLeft < 0 ? 'انتهت عضويتك، جددها لتحجز' : '';
     return (
       <>
-        <button type="button" className={z.volt} disabled={!!blocked || pending} onClick={() => book(c)}>
+        <button type="button" className={z.primary} disabled={!!blocked || pending} onClick={() => book(c)}>
           {pending ? 'جارٍ الحجز' : c.taken >= c.cap ? 'انضم لقائمة الانتظار' : 'احجز مقعدك'}
         </button>
         {blocked && <p className={z.hint}>{blocked}</p>}
@@ -789,12 +953,22 @@ export default function Azm() {
             الجدول
           </Link>
           <h1>{c.name}</h1>
-          <span className={z.date}>{`${gDate(c.date, { weekday: 'long', day: 'numeric', month: 'long' })}، ${sectionLabel[c.section]}`}</span>
         </header>
-        <section className={z.hero}>
-          <b className={s.num}>{timeLabel(c.at).split(' ')[0]}</b>
-          <span>{`${timeLabel(c.at).split(' ')[1] === 'ص' ? 'صباحاً' : 'مساءً'}، ${c.mins} دقيقة مع ${c.coach}`}</span>
-        </section>
+        <dl className={z.facts}>
+          {[
+            ['اليوم', gDate(c.date, { weekday: 'long', day: 'numeric', month: 'long' })],
+            ['الوقت', timeLabel(c.at)],
+            ['المدة', `${c.mins} دقيقة`],
+            ['المدرب', c.coach],
+            ['الصالة', c.studio],
+            ['القسم', sectionLabel[c.section]],
+          ].map(([k, value]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
         <section className={z.block}>
           <h2>السعة</h2>
           <div className={z.seats} role="img" aria-label={`المقاعد المحجوزة: ${seats} من ${c.cap}`}>
@@ -805,7 +979,7 @@ export default function Azm() {
           <p className={z.capText}>
             <span className={s.num}>{`${seats}/${c.cap}`}</span> <strong>{statusText({ ...c, taken })}</strong>
           </p>
-          {bookings[c.id] === 'wait' && <p className={z.hint}>أمامك {c.waiting} في قائمة الانتظار. يصلك مقعد عند إلغاء حجز.</p>}
+          {bookings[c.id] === 'wait' && <p className={z.hint}>{c.waiting ? `أمامك ${c.waiting} في قائمة الانتظار.` : 'أنت الأول في قائمة الانتظار.'} راجع الحصة قبل موعدها.</p>}
           {bookings[c.id] === 'booked' && <p className={z.hint}>مقعدك هو المربع المحاط بإطار.</p>}
         </section>
         <div className={z.stackActions}>{bookButton(c)}</div>
@@ -815,20 +989,13 @@ export default function Azm() {
 
   const classList = () => {
     const date = addDays(t0, day);
-    const list = classes.filter((c) => c.date === date && c.section === section && (kind === 'all' || c.kind === kind)).sort((a, b) => a.at - b.at);
+    const list = classes.filter((c) => c.date === date && c.section === 'men' && (kind === 'all' || c.kind === kind)).sort((a, b) => a.at - b.at);
     return (
       <>
         <header className={z.head}>
-          <span className={z.date}>{hours[section]}</span>
           <h1>الحصص</h1>
+          <p className={z.date}>{`${sectionLabel.men}، ${hours.men}`}</p>
         </header>
-        <div className={`${s.segmented} ${z.seg}`} role="group" aria-label="القسم">
-          {(Object.keys(sectionLabel) as Section[]).map((k) => (
-            <button key={k} type="button" aria-pressed={section === k} onClick={() => setSection(k)}>
-              {sectionLabel[k]}
-            </button>
-          ))}
-        </div>
         <div className={z.days} role="group" aria-label="اليوم">
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDays(t0, i);
@@ -848,27 +1015,12 @@ export default function Azm() {
           ))}
         </div>
         {list.length ? (
-          <ul className={z.rows}>
-            {list.map((c) => (
-              <li key={c.id}>
-                <Link to={href('classes', c.id)} go={() => go('classes', c.id)} className={`${z.row} ${bookings[c.id] ? z.rowMine : ''}`}>
-                  <time className={s.num}>{timeLabel(c.at).split(' ')[0]}</time>
-                  <span>
-                    <strong>{c.name}</strong>
-                    <small>{`${timeLabel(c.at).split(' ')[1] === 'ص' ? 'صباحاً' : 'مساءً'}، ${c.coach}`}</small>
-                    <em>{statusText(c)}</em>
-                  </span>
-                  <Icon name="chevL" size={18} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ul className={z.rows}>{list.map((c) => classRow(c, `${c.coach}، ${c.studio}`))}</ul>
         ) : (
-          <Empty
-            icon="search"
+          <Note
             title="لا توجد حصص من هذا النوع"
             action={
-              <button type="button" className={`${s.btn} ${z.tall}`} onClick={() => setKind('all')}>
+              <button type="button" className={z.btn} onClick={() => setKind('all')}>
                 اعرض كل الأنواع
               </button>
             }
@@ -878,6 +1030,54 @@ export default function Azm() {
     );
   };
 
+  const sessionList = (list: Session[]) => (
+    <div className={z.scroller}>
+      <table className={z.table}>
+        <thead>
+          <tr>
+            <th scope="col">التاريخ</th>
+            <th scope="col">الخطة</th>
+            <th scope="col">مجموعات</th>
+            <th scope="col">الحجم</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((h) => (
+            <tr key={h.id}>
+              <th scope="row">{gDate(h.date)}</th>
+              <td>
+                <Link to={href('workout', h.id)} go={() => go('workout', h.id)}>
+                  {planName(h.plan)}
+                </Link>
+              </td>
+              <td>{h.sets.length}</td>
+              <td>{`${fmt(volume(h.sets))} كغ`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  const undoBar = deleted && (
+    <div className={z.undo} role="status">
+      <span>حُذفت الجلسة</span>
+      <button type="button" onClick={undoDelete}>تراجع</button>
+    </div>
+  );
+  const allSessions = () => (
+    <>
+      <header className={z.head}>
+        <Link to={href('progress')} go={() => go('progress')} className={z.back}>
+          <Icon name="arrowR" size={18} />
+          التقدم
+        </Link>
+        <h1>كل الجلسات</h1>
+      </header>
+      {undoBar}
+      {history.length ? sessionList([...history].reverse()) : <Note title="لم تسجل تمريناً بعد" />}
+    </>
+  );
+
   const progress = () => {
     const liftPoints = history.flatMap((h) => {
       const mine = h.sets.filter((x) => x.ex === lift);
@@ -886,14 +1086,32 @@ export default function Azm() {
     return (
       <>
         <header className={z.head}>
-          <span className={z.date}>{`آخر 7 أيام: ${sessionsLabel(weekCount)}`}</span>
           <h1>التقدم</h1>
+          <p className={z.date}>{`آخر 7 أيام: ${sessionsLabel(weekCount)}`}</p>
         </header>
         <section className={z.block}>
-          <h2>أثقل وزن في كل جلسة</h2>
-          <label className={s.field}>
+          <h2>آخر الجلسات</h2>
+          {undoBar}
+          {history.length ? sessionList(history.slice(-6).reverse()) : <Note title="لم تسجل تمريناً بعد" />}
+          <div className={z.actions}>
+            {history.length > 6 && (
+              <Link to={href('progress', 'all')} go={() => go('progress', 'all')} className={z.btn}>
+                كل الجلسات
+              </Link>
+            )}
+            <button type="button" className={z.btn} disabled={!history.length} onClick={exportSessions}>
+              تصدير CSV
+            </button>
+            <button type="button" className={z.btn} disabled={!weights.length} onClick={exportWeights}>
+              تصدير وزن الجسم
+            </button>
+          </div>
+        </section>
+        <section className={z.block}>
+          <h2>أعلى وزن</h2>
+          <label className={z.field}>
             <span>التمرين</span>
-            <select className={`${s.input} ${z.tall}`} value={lift} onChange={(e) => setLift(e.target.value)}>
+            <select className={z.input} value={lift} onChange={(e) => setLift(e.target.value)}>
               {exercises.map((e) => (
                 <option key={e.id} value={e.id}>{e.name}</option>
               ))}
@@ -905,36 +1123,15 @@ export default function Azm() {
           <h2>وزن الجسم</h2>
           <Chart points={[...weights].sort((a, b) => a.date.localeCompare(b.date)).map((w) => ({ date: w.date, v: w.kg }))} unit="كغ" label="وزن الجسم" />
           <form className={z.inline} onSubmit={addWeight} noValidate>
-            <label className={s.field}>
+            <label className={z.field}>
               <span>وزن اليوم (كغ)</span>
-              <input className={`${s.input} ${z.tall}`} inputMode="decimal" value={kgText} onChange={(e) => { setKgText(e.target.value); setKgError(''); }} aria-invalid={!!kgError} aria-describedby={kgError ? 'azm-kg-error' : undefined} />
+              <input className={z.input} inputMode="decimal" value={kgText} onChange={(e) => { setKgText(e.target.value); setKgError(''); }} aria-invalid={!!kgError} aria-describedby={kgError ? 'azm-kg-error' : undefined} />
             </label>
-            <button type="submit" className={`${s.btnPrimary} ${z.tall}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : 'سجّل'}</button>
+            <button type="submit" className={z.primary} disabled={pending}>{pending ? 'جارٍ الحفظ' : 'سجّل'}</button>
           </form>
           {kgError && <p id="azm-kg-error" className={z.error} role="alert">{kgError}</p>}
         </section>
         <MuscleMap sets={weekSets} title="عضلاتك خلال 7 أيام" />
-        <section className={z.block}>
-          <h2>آخر الجلسات</h2>
-          {history.length ? (
-            <ul className={z.rows}>
-              {history.slice(-6).reverse().map((h) => (
-                <li key={h.id}>
-                  <Link to={href('workout', h.id)} go={() => go('workout', h.id)} className={z.row}>
-                    <time className={s.num}>{Number(h.date.slice(8))}</time>
-                    <span>
-                      <strong>{plans.find((p) => p.id === h.plan)?.name}</strong>
-                      <small>{`${gDate(h.date)}، ${fmt(volume(h.sets))} كغ`}</small>
-                    </span>
-                    <Icon name="chevL" size={18} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty icon="dumbbell" title="لا جلسات بعد" />
-          )}
-        </section>
       </>
     );
   };
@@ -942,43 +1139,67 @@ export default function Azm() {
   const membership = () => (
     <>
       <header className={z.head}>
-        <span className={z.date}>فهد العتيبي، فرع حي الملقا بالرياض</span>
         <h1>العضوية</h1>
       </header>
-      <section className={`${z.pass} ${frozen ? z.passFrozen : ''}`}>
-        <p>{`اشتراك ${memberPlans[member.plan].label}`}</p>
-        <b className={s.num}>{Math.max(0, daysLeft)}</b>
-        <span>{daysLeft === 1 ? 'يوم متبقٍ' : daysLeft === 2 ? 'يومان متبقيان' : daysLeft >= 3 && daysLeft <= 10 ? 'أيام متبقية' : 'يوماً متبقياً'}، حتى {gDate(member.end, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-        <strong>
-          <Icon name={frozen ? 'snow' : 'check'} size={16} />
-          {frozen ? `مجمدة حتى ${gDate(member.frozenUntil)}` : daysLeft < 0 ? 'منتهية' : 'فعّالة'}
-        </strong>
-      </section>
-      <button type="button" className={z.volt} disabled={frozen || daysLeft < 0} onClick={() => setSheet('code')}>
-        <Icon name="lock" />
-        أظهر رمز الدخول
-      </button>
-      {(frozen || daysLeft < 0) && <p className={z.hint}>رمز الدخول متاح للعضوية الفعّالة فقط.</p>}
+      <dl className={`${z.facts} ${frozen ? z.passFrozen : ''}`}>
+        <div>
+          <dt>العضو</dt>
+          <dd>{member.name}</dd>
+        </div>
+        {member.no && (
+          <div>
+            <dt>رقم العضوية</dt>
+            <dd className={s.num}>{member.no}</dd>
+          </div>
+        )}
+        <div>
+          <dt>الفرع</dt>
+          <dd>الملقا</dd>
+        </div>
+        <div>
+          <dt>الخطة</dt>
+          <dd>{memberPlans[member.plan].label}</dd>
+        </div>
+        <div>
+          <dt>تاريخ الانتهاء</dt>
+          <dd>{gDate(member.end, { day: 'numeric', month: 'long', year: 'numeric' })}</dd>
+        </div>
+        <div>
+          <dt>المتبقي</dt>
+          <dd>{daysLeft > 0 ? `ينتهي بعد ${arCount(daysLeft, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}` : daysLeft === 0 ? 'ينتهي اليوم' : 'انتهى الاشتراك'}</dd>
+        </div>
+        <div>
+          <dt>الحالة</dt>
+          <dd className={frozen ? z.stateFrozen : daysLeft < 0 ? z.stateOff : z.state}>{frozen ? `مجمدة حتى ${gDate(member.frozenUntil)}` : daysLeft < 0 ? 'منتهية' : 'فعّالة'}</dd>
+        </div>
+        <div>
+          <dt>رصيد التجميد</dt>
+          <dd>{arCount(member.balance, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}</dd>
+        </div>
+      </dl>
+      <div className={z.stackActions}>
+        <button type="button" className={z.primary} disabled={frozen || daysLeft < 0} onClick={() => setSheet('code')}>
+          أظهر رمز الدخول
+        </button>
+        {(frozen || daysLeft < 0) && <p className={z.hint}>رمز الدخول متاح للعضوية الفعّالة فقط.</p>}
+      </div>
       <section className={z.block}>
         <h2>التجميد</h2>
-        <p className={z.hint}>رصيدك المتبقي {arCount(member.balance, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}. تمتد نهاية الاشتراك بعدد أيام التجميد.</p>
+        <p className={z.hint}>تمتد نهاية الاشتراك بعدد أيام التجميد.</p>
         {frozen ? (
-          <button type="button" className={`${s.btn} ${z.tall}`} disabled={pending} onClick={resume}>
-            <Icon name="play" size={18} />
+          <button type="button" className={z.btn} disabled={pending} onClick={resume}>
             {pending ? 'جارٍ الاستئناف' : 'استأنف العضوية الآن'}
           </button>
         ) : (
-          <button type="button" className={`${s.btn} ${z.tall}`} disabled={member.balance < 3 || daysLeft < 0} onClick={() => setSheet('freeze')}>
-            <Icon name="snow" size={18} />
+          <button type="button" className={z.btn} disabled={member.balance < 3 || daysLeft < 0} onClick={() => setSheet('freeze')}>
             جمّد العضوية
           </button>
         )}
       </section>
       <section className={z.block}>
         <h2>التجديد</h2>
-        <p className={z.hint}>تُضاف المدة الجديدة بعد نهاية اشتراكك الحالي.</p>
-        <button type="button" className={`${s.btnPrimary} ${z.tall}`} onClick={() => setSheet('renew')}>
-          <Icon name="refresh" size={18} />
+        <p className={z.hint}>يبدأ من {gDate(daysLeft > 0 ? member.end : t0)}.</p>
+        <button type="button" className={z.primary} onClick={() => setSheet('renew')}>
           جدّد الاشتراك
         </button>
       </section>
@@ -994,20 +1215,19 @@ export default function Azm() {
       case 'classes':
         return param ? classDetail() : classList();
       case 'progress':
-        return progress();
+        return param === 'all' ? allSessions() : progress();
       case 'membership':
         return membership();
     }
   };
 
   const code = String(100000 + (hash(`${t0}-${codeSeed}`) * 9) % 900000);
-  const price = memberPlans[renewPlan].price;
   const overlay = (
     <>
       {sheet === 'code' && (
         <Sheet title="رمز الدخول" onClose={() => setSheet(null)}>
           <div className={z.codeBox}>
-            <svg viewBox="0 0 21 21" role="img" aria-label={`مربع رمز تجريبي للرقم ${code}`} shapeRendering="crispEdges">
+            <svg viewBox="0 0 21 21" role="img" aria-label={`مربع رمز الدخول للرقم ${code}`} shapeRendering="crispEdges">
               {Array.from({ length: 441 }, (_, i) => {
                 const x = i % 21;
                 const y = Math.floor(i / 21);
@@ -1019,9 +1239,8 @@ export default function Azm() {
               })}
             </svg>
             <b className={s.num}>{code}</b>
-            <p>رمز تجريبي لعرض الواجهة فقط.</p>
-            <button type="button" className={`${s.btn} ${z.tall}`} onClick={() => setCodeSeed((n) => n + 1)}>
-              <Icon name="refresh" size={18} />
+            <p>أظهر الرمز عند بوابة الدخول.</p>
+            <button type="button" className={z.btn} onClick={() => setCodeSeed((n) => n + 1)}>
               رمز جديد
             </button>
           </div>
@@ -1030,16 +1249,16 @@ export default function Azm() {
       {sheet === 'freeze' && (
         <Sheet title="تجميد العضوية" onClose={() => setSheet(null)}>
           <form className={z.form} onSubmit={freeze} noValidate>
-            <label className={s.field}>
+            <label className={z.field}>
               <span>عدد الأيام بدءاً من اليوم</span>
-              <input className={`${s.input} ${z.tall}`} inputMode="numeric" value={freezeText} onChange={(e) => setFreezeText(e.target.value)} aria-invalid={!!freezeError} aria-describedby={freezeError ? 'azm-freeze-error' : undefined} />
+              <input className={z.input} inputMode="numeric" value={freezeText} onChange={(e) => setFreezeText(e.target.value)} aria-invalid={!!freezeError} aria-describedby={freezeError ? 'azm-freeze-error' : undefined} />
             </label>
             {freezeError ? (
               <p id="azm-freeze-error" className={z.error} role="alert">{freezeError}</p>
             ) : (
               <p className={z.hint}>تنتهي عضويتك الجديدة في {gDate(addDays(member.end, freezeDays))}.</p>
             )}
-            <button type="submit" className={z.volt} disabled={!!freezeError || pending}>{pending ? 'جارٍ التجميد' : 'أكد التجميد'}</button>
+            <button type="submit" className={z.primary} disabled={!!freezeError || pending}>{pending ? 'جارٍ التجميد' : 'أكد التجميد'}</button>
           </form>
         </Sheet>
       )}
@@ -1056,37 +1275,37 @@ export default function Azm() {
                 </label>
               ))}
             </fieldset>
-            <p className={z.hint}>الإجمالي مع ضريبة القيمة المضافة 15%: <strong>{sar(price * 1.15, 2)}</strong></p>
-            <button type="button" className={z.volt} disabled={pending} onClick={renew}>{pending ? 'جارٍ التجديد' : 'جدّد بدفع تجريبي'}</button>
+            <p className={z.hint}>الإجمالي <strong>{sar(memberPlans[renewPlan].price)}</strong>، شامل الضريبة 15%</p>
+            <button type="button" className={z.primary} disabled={pending} onClick={renew}>{pending ? 'جارٍ التجديد' : 'ادفع وجدّد'}</button>
           </div>
         </Sheet>
       )}
       {confirm === 'finish' && (
-        <Dialog title="إنهاء التمرين؟" onClose={() => setConfirm(null)}>
-          <p>سنحفظ {setsLabel(draft?.sets.length ?? 0)} ونحدّث سلسلتك ومخططاتك.</p>
+        <Sheet title="إنهاء التمرين؟" onClose={() => setConfirm(null)}>
+          <p>المسجل في هذه الجلسة: {setsLabel(draft?.sets.length ?? 0)}.</p>
           <div className={z.actions}>
-            <button type="button" className={`${s.btnPrimary} ${z.tall}`} disabled={pending} onClick={finish}>{pending ? 'جارٍ الحفظ' : 'احفظ التمرين'}</button>
-            <button type="button" className={`${s.btn} ${z.tall}`} onClick={() => setConfirm(null)}>أكمل التمرين</button>
+            <button type="button" className={z.primary} disabled={pending} onClick={finish}>{pending ? 'جارٍ الحفظ' : 'احفظ التمرين'}</button>
+            <button type="button" className={z.btn} onClick={() => setConfirm(null)}>أكمل التمرين</button>
           </div>
-        </Dialog>
+        </Sheet>
       )}
       {confirm === 'discard' && (
-        <Dialog title="تجاهل التمرين؟" onClose={() => setConfirm(null)}>
+        <Sheet title="تجاهل التمرين؟" onClose={() => setConfirm(null)}>
           <p>ستُحذف كل المجموعات المسجلة في هذه الجلسة.</p>
           <div className={z.actions}>
-            <button type="button" className={`${s.btnDanger} ${z.tall}`} onClick={() => { setDraft(null); setRemoved(null); api.stop(); setConfirm(null); }}>احذف المجموعات</button>
-            <button type="button" className={`${s.btn} ${z.tall}`} onClick={() => setConfirm(null)}>أبقها</button>
+            <button type="button" className={z.btn} onClick={() => setConfirm(null)}>أبقها</button>
+            <button type="button" className={z.danger} onClick={() => { setDraft(null); setRemoved(null); api.stop(); setConfirm(null); }}>احذف المجموعات</button>
           </div>
-        </Dialog>
+        </Sheet>
       )}
       {confirm !== null && typeof confirm === 'object' && (
-        <Dialog title="إلغاء الحجز؟" onClose={() => setConfirm(null)}>
+        <Sheet title="إلغاء الحجز؟" onClose={() => setConfirm(null)}>
           <p>{`سيعود مكانك في ${confirm.cancel.name} لغيرك.`}</p>
           <div className={z.actions}>
-            <button type="button" className={`${s.btnDanger} ${z.tall}`} onClick={() => cancelBooking(confirm.cancel)}>ألغِ الحجز</button>
-            <button type="button" className={`${s.btn} ${z.tall}`} onClick={() => setConfirm(null)}>احتفظ به</button>
+            <button type="button" className={z.btn} onClick={() => setConfirm(null)}>احتفظ به</button>
+            <button type="button" className={z.danger} onClick={() => cancelBooking(confirm.cancel)}>ألغِ الحجز</button>
           </div>
-        </Dialog>
+        </Sheet>
       )}
       <Toast toast={toast} />
     </>
@@ -1099,14 +1318,20 @@ export default function Azm() {
       aside={
         <div className={z.brand}>
           <p className={z.logo}>عزم</p>
-          <p>سجّل مجموعاتك، احجز حصتك، وتابع اشتراكك من مكان واحد.</p>
-          <p className={z.brandStat}>
-            <b className={s.num}>{weekCount}</b>
-            <span>جلسات التمرين في آخر 7 أيام</span>
-          </p>
+          <p>فرع الملقا</p>
+          <p>{`اليوم: ${hours.men.replace('يومياً ', '')}`}</p>
         </div>
       }
-      tabs={<TabBar items={pages.map((id) => ({ id, label: pageTitle[id], icon: pageIcon[id], count: id === 'workout' ? draft?.sets.length : undefined }))} current={page} href={(id) => href(id)} go={(id) => go(id)} />}
+      tabs={
+        <nav className={z.tabs} aria-label="أقسام التطبيق">
+          {pages.map((id) => (
+            <Link key={id} to={href(id)} go={() => go(id)} current={page === id} className={z.tab}>
+              {pageTitle[id]}
+              {id === 'workout' && !!draft?.sets.length && <span className={z.count}>{draft.sets.length}</span>}
+            </Link>
+          ))}
+        </nav>
+      }
       overlay={overlay}
     >
       <main className={z.page}>{view()}</main>

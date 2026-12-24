@@ -1,13 +1,14 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/reem-kufi/700.css';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/noto-kufi-arabic/800.css';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import x from './taghtiya.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, gDate, sar, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, sar, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['start', 'quotes', 'offer', 'policy', 'claim'] as const;
 type Page = (typeof PAGES)[number];
@@ -30,17 +31,16 @@ const YEARS = Array.from({ length: 12 }, (_, i) => YEAR - i);
 interface Insurer {
   id: string;
   name: string;
-  mark: string;
   factor: number;
   repair: 'agency' | 'approved';
   days: number;
   note: string;
 }
 const INSURERS: Insurer[] = [
-  { id: 'sahel', name: 'درع الساحل', mark: 'س', factor: 1, repair: 'approved', days: 5, note: 'شبكة ورش معتمدة في المدن الرئيسية' },
-  { id: 'najd', name: 'مظلة نجد', mark: 'ن', factor: 1.14, repair: 'agency', days: 7, note: 'إصلاح الشامل في ورش الوكالة' },
-  { id: 'waha', name: 'أمان الواحة', mark: 'و', factor: 0.92, repair: 'approved', days: 9, note: 'السعر الأخف وإصلاح أبطأ قليلا' },
-  { id: 'rakaz', name: 'ركاز للتأمين', mark: 'ر', factor: 1.07, repair: 'agency', days: 4, note: 'أسرع اعتماد للمطالبات' },
+  { id: 'sahel', name: 'درع الساحل', factor: 1, repair: 'approved', days: 5, note: 'ورش معتمدة في الرياض وجدة والدمام' },
+  { id: 'najd', name: 'مظلة نجد', factor: 1.14, repair: 'agency', days: 7, note: 'الإصلاح في ورش الوكالة' },
+  { id: 'waha', name: 'أمان الواحة', factor: 0.92, repair: 'approved', days: 9, note: 'الإصلاح في ورش معتمدة' },
+  { id: 'rakaz', name: 'ركاز للتأمين', factor: 1.07, repair: 'agency', days: 4, note: 'الإصلاح في ورش الوكالة' },
 ];
 
 interface Addon {
@@ -51,13 +51,13 @@ interface Addon {
   fullOnly?: boolean;
 }
 const ADDONS: Addon[] = [
-  { id: 'road', label: 'مساعدة على الطريق', hint: 'سحب وبطارية وإطار', price: 95 },
-  { id: 'driver', label: 'حوادث السائق', hint: 'تعويض إصابة السائق', price: 70 },
-  { id: 'extra', label: 'سائق إضافي', hint: 'فرد آخر من العائلة', price: 120 },
-  { id: 'gulf', label: 'دول الخليج', hint: 'تمتد التغطية خارج المملكة', price: 140 },
-  { id: 'rent', label: 'سيارة بديلة', hint: 'حتى 10 أيام أثناء الإصلاح', price: 260, fullOnly: true },
-  { id: 'glass', label: 'الزجاج والمرايا', hint: 'بلا تحمل', price: 110, fullOnly: true },
-  { id: 'nature', label: 'السيول والبرد', hint: 'أضرار الكوارث الطبيعية', price: 160, fullOnly: true },
+  { id: 'road', label: 'مساعدة على الطريق', hint: 'سحب وبطارية وإطار', price: 94 },
+  { id: 'driver', label: 'حوادث السائق', hint: 'تعويض إصابة السائق', price: 68 },
+  { id: 'extra', label: 'سائق إضافي', hint: 'فرد آخر من العائلة', price: 117 },
+  { id: 'gulf', label: 'دول الخليج', hint: 'تمتد التغطية خارج المملكة', price: 143 },
+  { id: 'rent', label: 'سيارة بديلة', hint: 'حتى 10 أيام أثناء الإصلاح', price: 264, fullOnly: true },
+  { id: 'glass', label: 'الزجاج والمرايا', hint: 'بلا تحمل', price: 109, fullOnly: true },
+  { id: 'nature', label: 'السيول والبرد', hint: 'أضرار الكوارث الطبيعية', price: 158, fullOnly: true },
 ];
 const DEDUCTIBLES = [
   { value: 500, factor: 1.09 },
@@ -92,6 +92,8 @@ interface Policy {
   car: string;
   holder: string;
   cancelled?: boolean;
+  /** added by hand: tracked only, no claims or renewal. `insurer` holds the company name */
+  external?: boolean;
 }
 interface Claim {
   id: string;
@@ -105,25 +107,42 @@ interface Claim {
   filed: string;
 }
 
+const HOLDER = 'نورة بنت عبدالرحمن القحطاني';
 const seedPolicies = (): Policy[] => [
   {
     id: 'p-seed',
-    number: 'TG-48213',
+    number: 'TG-MV-0386-118427',
     insurer: 'sahel',
     cover: 'full',
     addons: ['road', 'glass'],
     deductible: 1000,
-    total: 2386,
+    total: 2386.4,
     start: addDays(todayIso(), -340),
     end: addDays(todayIso(), 25),
     plate: 'ر ن د 4821',
     car: 'رمال كثيب 4×4 2021',
-    holder: 'نورة القحطاني',
+    holder: HOLDER,
+  },
+  {
+    id: 'p-old',
+    number: 'TG-TP-0112-090263',
+    insurer: 'waha',
+    cover: 'third',
+    addons: [],
+    deductible: 0,
+    total: 862.5,
+    start: addDays(todayIso(), -412),
+    end: addDays(todayIso(), -47),
+    plate: 'ح ص ط 1937',
+    car: 'نسيم ربيع 2016',
+    holder: HOLDER,
   },
 ];
 const seedClaims = (): Claim[] => [
-  { id: 'c-seed', number: 'CL-7304', policyId: 'p-seed', kind: 'glass', zones: ['front'], date: addDays(todayIso(), -4), story: 'حصاة على طريق الدمام أحدثت شرخا في الزجاج الأمامي.', stage: 2, filed: addDays(todayIso(), -3) },
+  { id: 'c-seed', number: 'CLM-26-041877', policyId: 'p-seed', kind: 'glass', zones: ['front'], date: addDays(todayIso(), -4), story: 'حجر من شاحنة على طريق الدمام، شرخ 20 سم أمام السائق', stage: 2, filed: addDays(todayIso(), -3) },
+  { id: 'c-crash', number: 'CLM-26-029514', policyId: 'p-seed', kind: 'crash', zones: ['back'], date: addDays(todayIso(), -49), story: '', stage: 4, filed: addDays(todayIso(), -49) },
 ];
+const SEED_IDS = ['p-seed', 'p-old', 'c-seed', 'c-crash'];
 
 const KINDS = [
   { id: 'crash', label: 'تصادم' },
@@ -148,57 +167,98 @@ const STAGES = [
 
 const insurerOf = (id: string) => INSURERS.find((i) => i.id === id);
 const coverName = (c: Cover) => (c === 'full' ? 'شامل' : 'ضد الغير');
+const insurerName = (p: Policy) => insurerOf(p.insurer)?.name ?? p.insurer;
+const money = (n: number) => sar(n, 2);
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const dayCount = (n: number) => arCount(n, 'يوم واحد', 'يومين', 'أيام', 'يوما');
+const workDays = (n: number) => arCount(n, 'يوم عمل واحد', 'يومي عمل', 'أيام عمل', 'يوم عمل');
+const daysLeft = (end: string) => Math.round((new Date(end).getTime() - new Date(todayIso()).getTime()) / 86_400_000);
+const fullDate = (iso: string) => gDate(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+const isActive = (p: Policy) => !p.cancelled && !p.external && p.start <= todayIso() && p.end >= todayIso();
+
+function statusOf(p: Policy) {
+  const left = daysLeft(p.end);
+  if (p.cancelled) return 'ملغاة';
+  if (!p.external && p.start > todayIso()) return `تبدأ في ${fullDate(p.start)}`;
+  if (left < 0) return `انتهت منذ ${dayCount(-left)}`;
+  if (left === 0) return 'تنتهي اليوم';
+  return left <= 30 ? `تنتهي خلال ${dayCount(left)}` : `سارية، باقي ${dayCount(left)}`;
+}
+
+/** Unused share of the premium, by days */
+function refundOf(p: Policy) {
+  const from = p.start > todayIso() ? p.start : todayIso();
+  const term = Math.max(1, daysLeft(p.end) - daysLeft(p.start));
+  const unused = Math.max(0, daysLeft(p.end) - daysLeft(from));
+  return round2(p.total * Math.min(1, unused / term));
+}
+
+function deductibleText(p: Policy, kind: string) {
+  if (p.cover !== 'full') return 'لا يوجد';
+  if (kind === 'glass' && p.addons.includes('glass')) return 'بلا تحمل (منفعة الزجاج والمرايا)';
+  return money(p.deductible);
+}
+
+function claimText(p: Policy | undefined, c: { number?: string; kind: string; zones: string[]; date: string; story: string }) {
+  return [
+    c.number && `رقم المطالبة: ${c.number}`,
+    p && `رقم الوثيقة: ${p.number}`,
+    p && `اللوحة: ${p.plate}`,
+    `تاريخ الحادث: ${fullDate(c.date)}`,
+    `نوع الحادث: ${KINDS.find((k) => k.id === c.kind)?.label ?? ''}`,
+    c.zones.length > 0 && `مواضع الضرر: ${ZONES.filter((z) => c.zones.includes(z.id)).map((z) => z.label).join('، ')}`,
+    c.story && `الوصف: ${c.story}`,
+    p && `التحمل: ${deductibleText(p, c.kind)}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 function basePrice(p: Profile, ins: Insurer, cover: Cover) {
   const age = p.age < 25 ? 1.35 : p.age < 30 ? 1.12 : 1;
   const clean = 1 - Math.min(p.clean, 4) * 0.05;
   const raw = cover === 'third' ? 690 : 780 + p.value * 0.024 + (YEAR - p.year) * 25;
-  return Math.round(raw * age * clean * (CITY_FACTOR[p.city] ?? 1) * ins.factor);
+  return round2(raw * age * clean * (CITY_FACTOR[p.city] ?? 1) * ins.factor);
 }
 
 function priceOf(p: Profile, ins: Insurer, cover: Cover, addons: string[], deductible: number) {
   const d = cover === 'full' ? (DEDUCTIBLES.find((o) => o.value === deductible)?.factor ?? 1) : 1;
-  const base = Math.round(basePrice(p, ins, cover) * d);
+  const base = round2(basePrice(p, ins, cover) * d);
   const extras = ADDONS.filter((a) => addons.includes(a.id) && (cover === 'full' || !a.fullOnly));
   const extra = extras.reduce((t, a) => t + a.price, 0);
-  const vat = Math.round((base + extra) * VAT);
-  return { base, extras, extra, vat, total: base + extra + vat };
+  const vat = round2((base + extra) * VAT);
+  return { base, extras, extra, vat, total: round2(base + extra + vat) };
 }
-/* ───────── the coverage shield ───────── */
-const SHIELD = 'M80 6 148 30v52c0 46-29 76-68 92C41 158 12 128 12 82V30Z';
+/* ───────── the number plate ───────── */
+const LATIN: Record<string, string> = {
+  'ا': 'A', 'ب': 'B', 'ح': 'J', 'د': 'D', 'ر': 'R', 'س': 'S', 'ص': 'X', 'ط': 'T', 'ع': 'E',
+  'ق': 'G', 'ك': 'K', 'ل': 'L', 'م': 'Z', 'ن': 'N', 'ه': 'H', 'و': 'U', 'ى': 'V',
+};
 
-function Shield({ cover, count, size = 150 }: { cover: Cover; count: number; size?: number }) {
-  const clip = useId();
-  const total = cover === 'full' ? ADDONS.length : ADDONS.filter((a) => !a.fullOnly).length;
-  const base = cover === 'full' ? 55 : 25;
-  const step = (100 - base) / total;
-  const pct = Math.round(base + step * count);
-  // the shield spans y 6..174
-  const H = 168;
-  const baseH = (base / 100) * H;
-  const bandH = (step / 100) * H;
-  // below this size the caption is unreadable, so only the percentage is drawn, larger
-  const compact = size < 120;
+/** Splits free text such as "ر ن د 4821" into the letter and digit cells */
+function Plate({ text }: { text: string }) {
+  const digits = text.match(/\d+/g)?.join(' ') ?? '';
+  const letters = text.replace(/\d+/g, ' ').trim().split(/\s+/).filter(Boolean);
   return (
-    <svg className={x.shield} width={size} height={size * 1.125} viewBox="0 0 160 180" role="img" aria-label={`اكتمال التغطية ${pct} بالمئة، ${count} من ${total} إضافات`}>
-      <clipPath id={clip}><path d={SHIELD} /></clipPath>
-      <path d={SHIELD} className={x.shieldBack} />
-      <g clipPath={`url(#${clip})`}>
-        <rect x="0" y={174 - baseH} width="160" height={baseH + 4} className={x.shieldBase} />
-        {Array.from({ length: total }, (_, i) => (
-          <rect key={i} x="0" y={174 - baseH - bandH * (i + 1)} width="160" height={bandH - 2} className={`${x.band} ${i < count ? x.bandOn : ''} ${i % 2 ? x.bandAlt : ''}`} />
+    <span className={x.plate} role="img" aria-label={`لوحة ${text}`}>
+      <span className={x.plateLetters}>
+        {letters.map((l, i) => (
+          <span key={i}><b>{l}</b><small>{LATIN[l]}</small></span>
         ))}
-      </g>
-      <path d={SHIELD} className={x.shieldLine} />
-      <text x="80" y={compact ? 100 : 88} className={`${x.shieldPct} ${compact ? x.shieldPctCompact : ''}`} direction="ltr">{pct}%</text>
-      {!compact && <text x="80" y="110" className={x.shieldWord}>تغطيتك</text>}
-    </svg>
+      </span>
+      <span className={x.plateDigits} dir="ltr"><b>{digits}</b></span>
+      <i>السعودية</i>
+    </span>
   );
 }
 
-function Plate({ text }: { text: string }) {
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <span className={x.plate}><i>السعودية</i><b>{text}</b></span>
+    <div className={x.blank}>
+      <h2>{title}</h2>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
@@ -222,18 +282,13 @@ const toDraft = (p: Profile | null): Draft => ({
   mobile: p?.mobile ?? '',
   clean: String(p?.clean ?? 0),
 });
-const SAMPLE: Draft = {
-  make: 'نسيم', model: 'سهيل 1.6', year: String(YEAR - 3), value: '62000', city: 'الرياض',
-  letters: 'ب ح د', digits: '2735', name: 'فيصل العتيبي', age: '31', mobile: '0551234567', clean: '2',
-};
-
 function validate(d: Draft) {
   const e: Partial<Draft> = {};
   if (!d.make) e.make = 'اختر الشركة المصنعة';
   if (!d.model) e.model = 'اختر الطراز';
   if (!d.city) e.city = 'اختر المدينة';
-  if (!(+d.value >= 10000 && +d.value <= 900000)) e.value = 'بين 10000 و900000 ريال';
-  if (!/^[\u0621-\u064A]( ?[\u0621-\u064A]){2}$/.test(d.letters.trim())) e.letters = 'ثلاثة أحرف عربية';
+  if (!(+d.value >= 10000 && +d.value <= 900000)) e.value = 'اكتب قيمة بين 10,000 و900,000 ر.س';
+  if (!/^[ابحدرسصطعقكلمنهوى]( ?[ابحدرسصطعقكلمنهوى]){2}$/.test(d.letters.trim())) e.letters = 'ثلاثة من: ا ب ح د ر س ص ط ع ق ك ل م ن ه و ى';
   if (!/^\d{1,4}$/.test(d.digits)) e.digits = 'من 1 إلى 4 أرقام';
   if (d.name.trim().split(/\s+/).length < 2) e.name = 'اكتب الاسم الأول واسم العائلة';
   if (!(+d.age >= 18 && +d.age <= 80)) e.age = 'العمر بين 18 و80';
@@ -243,7 +298,7 @@ function validate(d: Draft) {
 
 function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
-    <label className={s.field}>
+    <label className={x.field}>
       <span>{label}</span>
       {children}
       {error && (
@@ -261,7 +316,7 @@ function Start({ profile, onSave }: { profile: Profile | null; onSave: (p: Profi
   const set = (k: keyof Draft, v: string) => setD((o) => ({ ...o, [k]: v, ...(k === 'make' ? { model: '' } : {}) }));
   const bind = (k: keyof Draft) => ({
     value: d[k],
-    className: s.input,
+    className: x.input,
     'aria-invalid': !!errors[k],
     onChange: (e: { target: { value: string } }) => set(k, e.target.value),
   });
@@ -281,13 +336,30 @@ function Start({ profile, onSave }: { profile: Profile | null; onSave: (p: Profi
 
   return (
     <form className={x.page} onSubmit={submit} noValidate>
-      <header className={x.hero}>
-        <div><h1>تغطية</h1><p>أدخل بيانات سيارتك مرة واحدة، وقارن ثمانية عروض.</p></div>
-        <Shield cover="full" count={tried ? 7 - Math.min(7, Object.keys(errors).length) : 3} size={96} />
+      <header className={x.titleRow}>
+        <h1>تسعيرة سيارة</h1>
       </header>
-      <button type="button" className={x.textBtn} onClick={() => setD(SAMPLE)}>املأ ببيانات تجريبية</button>
 
-      <fieldset className={x.card}>
+      <div className={x.entry}>
+        <label htmlFor="tg-letters">حروف اللوحة</label>
+        <label htmlFor="tg-digits">أرقام اللوحة</label>
+        <div className={`${x.plate} ${x.plateInput}`}>
+          <span className={x.plateLetters}>
+            <input id="tg-letters" {...bind('letters')} className={x.plateField} maxLength={5} placeholder="ب ح د" autoComplete="off" />
+            <small dir="rtl" aria-hidden="true">
+              {d.letters.replace(/ /g, '').split('').map((l, i) => <span key={i}>{LATIN[l]}</span>)}
+            </small>
+          </span>
+          <span className={x.plateDigits}>
+            <input id="tg-digits" {...bind('digits')} className={x.plateField} inputMode="numeric" maxLength={4} dir="ltr" placeholder="0000" autoComplete="off" />
+          </span>
+          <i>السعودية</i>
+        </div>
+        <em className={x.err} role="alert">{errors.letters}</em>
+        <em className={x.err} role="alert">{errors.digits}</em>
+      </div>
+
+      <fieldset className={x.group}>
         <legend>السيارة</legend>
         <div className={x.two}>
           <Field label="الشركة المصنعة" error={errors.make}>
@@ -313,13 +385,11 @@ function Start({ profile, onSave }: { profile: Profile | null; onSave: (p: Profi
               ))}
             </select>
           </Field>
-          <Field label="القيمة التقديرية بالريال" error={errors.value}><input {...bind('value')} inputMode="numeric" dir="ltr" /></Field>
-          <Field label="حروف اللوحة" error={errors.letters}><input {...bind('letters')} maxLength={5} placeholder="ب ح د" /></Field>
-          <Field label="أرقام اللوحة" error={errors.digits}><input {...bind('digits')} inputMode="numeric" maxLength={4} dir="ltr" /></Field>
+          <Field label="القيمة التقديرية (ر.س)" error={errors.value}><input {...bind('value')} inputMode="numeric" dir="ltr" /></Field>
         </div>
       </fieldset>
 
-      <fieldset className={x.card}>
+      <fieldset className={x.group}>
         <legend>السائق</legend>
         <div className={x.two}>
           <div className={x.wide}><Field label="الاسم" error={errors.name}><input {...bind('name')} autoComplete="off" /></Field></div>
@@ -343,21 +413,31 @@ function Start({ profile, onSave }: { profile: Profile | null; onSave: (p: Profi
         </div>
       </fieldset>
 
-      <button type="submit" className={`${s.btnPrimary} ${x.big}`} disabled={pending}>{pending ? 'نحسب الأسعار…' : 'اعرض العروض'}</button>
+      <button type="submit" className={`${x.primary} ${x.big}`} disabled={pending}>{pending ? 'جار الحساب…' : 'اعرض العروض'}</button>
     </form>
   );
 }
 /* ───────── quotes list ───────── */
 type Filter = 'all' | Cover;
 
-function Quotes({ profile, href, go }: { profile: Profile; href: Href; go: Go }) {
+type Copy = (text: string) => void;
+
+function Quotes({ profile, addons, deductible, copy, href, go }: { profile: Profile; addons: string[]; deductible: number; copy: Copy; href: Href; go: Go }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [agency, setAgency] = useState(false);
   const [sort, setSort] = useState<'price' | 'speed'>('price');
-  const list = INSURERS.flatMap((ins) => (['third', 'full'] as const).map((cover) => ({ ins, cover, p: priceOf(profile, ins, cover, [], 1000) })))
+  const list = INSURERS.flatMap((ins) => (['third', 'full'] as const).map((cover) => ({ ins, cover, p: priceOf(profile, ins, cover, addons, deductible) })))
     .filter((q) => (filter === 'all' || q.cover === filter) && (!agency || (q.cover === 'full' && q.ins.repair === 'agency')))
-    .sort((a, b) => (sort === 'price' ? a.p.total - b.p.total : a.ins.days - b.ins.days || a.p.total - b.p.total));
+    .sort((a, b) => (sort === 'price' ? a.p.total - b.p.total : (a.cover === 'full' ? a.ins.days : 99) - (b.cover === 'full' ? b.ins.days : 99) || a.p.total - b.p.total));
   const cheapest = Math.min(...list.map((q) => q.p.total));
+
+  const picked = ADDONS.filter((a) => addons.includes(a.id)).map((a) => a.label);
+  const comparison = () =>
+    [
+      `مقارنة تأمين: ${profile.make} ${profile.model} ${profile.year}`,
+      ...list.map(({ ins, cover, p }) =>
+        `${ins.name} | ${coverName(cover)}${cover === 'full' ? ` | تحمل ${money(deductible)}` : ''} | ${money(p.total)} شامل الضريبة`),
+    ].join('\n');
 
   return (
     <div className={x.page}>
@@ -376,21 +456,26 @@ function Quotes({ profile, href, go }: { profile: Profile; href: Href; go: Go })
       </div>
       <div className={x.tools}>
         <label className={x.check}><input type="checkbox" checked={agency} onChange={(e) => setAgency(e.target.checked)} />ورش الوكالة فقط</label>
-        <select className={`${s.input} ${x.sort}`} aria-label="ترتيب العروض" value={sort} onChange={(e) => setSort(e.target.value as 'price' | 'speed')}>
+        <select className={`${x.input} ${x.sort}`} aria-label="ترتيب العروض" value={sort} onChange={(e) => setSort(e.target.value as 'price' | 'speed')}>
           <option value="price">الأقل سعرا</option>
           <option value="speed">الأسرع إصلاحا</option>
         </select>
       </div>
 
+      <p className={x.basis}>
+        الأسعار بتحمل {money(deductible)} للشامل، {picked.length ? `ومنافع: ${picked.join('، ')}` : 'دون منافع إضافية'}.
+        {ADDONS.some((a) => a.fullOnly && addons.includes(a.id)) && ' منافع الشامل لا تحتسب على ضد الغير.'}
+      </p>
+      {list.length > 0 && <button type="button" className={x.textBtn} onClick={() => copy(comparison())}>انسخ المقارنة</button>}
+
       {list.length === 0 ? (
-        <Empty
-          icon="filter"
+        <Blank
           title="لا عروض تطابق اختيارك"
           hint="ورش الوكالة متاحة في التأمين الشامل فقط."
           action={
             <button
               type="button"
-              className={s.btn}
+              className={x.btn}
               onClick={() => {
                 setFilter('all');
                 setAgency(false);
@@ -404,14 +489,13 @@ function Quotes({ profile, href, go }: { profile: Profile; href: Href; go: Go })
         <ul className={x.quotes}>
           {list.map(({ ins, cover, p }) => (
             <li key={`${ins.id}-${cover}`}>
-              <Link to={href('offer', `${ins.id}-${cover}`)} go={() => go('offer', `${ins.id}-${cover}`)} className={`${x.quote} ${cover === 'full' ? x.quoteFull : ''}`}>
-                <span className={x.mark} aria-hidden="true">{ins.mark}</span>
+              <Link to={href('offer', `${ins.id}-${cover}`)} go={() => go('offer', `${ins.id}-${cover}`)} className={x.quote}>
                 <span className={x.qBody}>
                   <strong>{ins.name}</strong>
-                  <span className={x.kind}><Icon name={cover === 'full' ? 'shield' : 'users'} size={14} />{coverName(cover)}</span>
-                  <small>{cover === 'full' && ins.repair === 'agency' ? 'ورش الوكالة' : 'ورش معتمدة'}، إصلاح خلال {ins.days} أيام</small>
+                  <small>{cover === 'full' ? `شامل، ${ins.repair === 'agency' ? 'ورش الوكالة' : 'ورش معتمدة'}، إصلاح خلال ${workDays(ins.days)}` : 'ضد الغير، أضرار الغير فقط'}</small>
+                  {p.total === cheapest && <span className={x.cheap}>الأرخص في القائمة</span>}
                 </span>
-                <span className={x.qPrice}><b>{sar(p.total)}</b><small>{p.total === cheapest ? 'الأرخص هنا' : 'سنويا'}</small></span>
+                <span className={x.qPrice}><b>{money(p.total)}</b><small>سنويا</small></span>
               </Link>
             </li>
           ))}
@@ -434,57 +518,59 @@ function Offer({ profile, ins, cover, addons, deductible, onToggle, onDeductible
   return (
     <div className={x.page}>
       <Back to={href('quotes')} go={() => go('quotes')} label="كل العروض" />
-      <header className={x.offerHead}><Shield cover={cover} count={p.extras.length} /><div><h1>{ins.name}</h1><p className={x.coverName}>تأمين {coverName(cover)}</p><p>{ins.note}</p></div></header>
-
-      <section className={x.card}>
-        <h2>ما يشمله الأساس</h2>
-        <ul className={x.includes}>
-          <li><Icon name="check" size={16} />أضرار الغير حتى {sar(10_000_000)}</li>
-          {cover === 'full' ? (
-            <>
-              <li><Icon name="check" size={16} />أضرار سيارتك من التصادم والحريق والسرقة</li>
-              <li><Icon name="check" size={16} />حتى القيمة التقديرية {sar(profile.value)}</li>
-            </>
-          ) : (
-            <li className={x.no}><Icon name="x" size={16} />أضرار سيارتك غير مشمولة</li>
-          )}
-        </ul>
-      </section>
+      <header className={x.head}>
+        <h1>{ins.name}</h1>
+        <p>تأمين {coverName(cover)}{cover === 'full' && `. ${ins.note}`}</p>
+        <Plate text={`${profile.letters} ${profile.digits}`} />
+      </header>
 
       {cover === 'full' && (
-        <section className={x.card}>
+        <section className={x.stack}>
           <h2>مبلغ التحمل</h2>
           <div className={x.seg} role="group" aria-label="مبلغ التحمل عند المطالبة">
             {DEDUCTIBLES.map((o) => (
-              <button key={o.value} type="button" aria-pressed={deductible === o.value} onClick={() => onDeductible(o.value)}>{sar(o.value)}</button>
+              <button key={o.value} type="button" aria-pressed={deductible === o.value} onClick={() => onDeductible(o.value)}>{money(o.value)}</button>
             ))}
           </div>
-          <p className={x.fine}>كلما ارتفع التحمل انخفض القسط.</p>
         </section>
       )}
 
-      <section className={x.card}>
-        <h2>إضافات تملأ الدرع</h2>
-        <ul className={x.addons}>
-          {open.map((a) => {
-            const on = addons.includes(a.id);
-            return (
-              <li key={a.id}>
-                <button type="button" className={x.addon} aria-pressed={on} onClick={() => onToggle(a.id)}>
-                  <span className={x.tick}><Icon name={on ? 'check' : 'plus'} size={16} /></span>
-                  <span className={x.qBody}><strong>{a.label}</strong><small>{a.hint}</small></span>
-                  <span className={x.addPrice}>{sar(a.price)}</span>
-                </button>
-              </li>
-            );
-          })}
+      <section className={x.schedule}>
+        <h2>التغطية الأساسية</h2>
+        <ul className={x.includes}>
+          <li>أضرار الغير حتى {money(10_000_000)}</li>
+          {cover === 'full' ? (
+            <>
+              <li>أضرار سيارتك من التصادم والحريق والسرقة</li>
+              <li>حتى القيمة التقديرية {money(profile.value)}</li>
+            </>
+          ) : (
+            <li className={x.no}>أضرار سيارتك غير مشمولة</li>
+          )}
         </ul>
+        <h2>المنافع الإضافية</h2>
+        <ul>
+          {open.map((a) => (
+            <li key={a.id}>
+              <button type="button" className={x.addon} aria-pressed={addons.includes(a.id)} onClick={() => onToggle(a.id)}>
+                <span className={x.tick} aria-hidden="true">{addons.includes(a.id) && <Icon name="check" size={16} />}</span>
+                <span className={x.qBody}><strong>{a.label}</strong><small>{a.hint}</small></span>
+                <span className={x.addPrice}>{money(a.price)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <dl className={x.sum}>
+          <div><dt>القسط الأساسي</dt><dd>{money(p.base)}</dd></div>
+          <div><dt>المنافع الإضافية</dt><dd>{money(p.extra)}</dd></div>
+          <div><dt>ضريبة 15%</dt><dd>{money(p.vat)}</dd></div>
+          <div className={x.total}><dt>الإجمالي</dt><dd>{money(p.total)}</dd></div>
+        </dl>
       </section>
 
-      <dl className={x.sum}><div><dt>القسط الأساسي</dt><dd>{sar(p.base)}</dd></div><div><dt>الإضافات</dt><dd>{sar(p.extra)}</dd></div><div><dt>ضريبة 15%</dt><dd>{sar(p.vat)}</dd></div></dl>
       <div className={x.buyBar}>
-        <div aria-live="polite"><small>الإجمالي السنوي</small><strong key={p.total}>{sar(p.total)}</strong></div>
-        <button type="button" className={s.btnPrimary} onClick={onBuy}>اشتر الوثيقة</button>
+        <div aria-live="polite"><small>الإجمالي السنوي</small><strong>{money(p.total)}</strong></div>
+        <button type="button" className={x.primary} onClick={onBuy}>أصدر الوثيقة</button>
       </div>
     </div>
   );
@@ -497,20 +583,20 @@ function Checkout({ profile, ins, total, onDone }: { profile: Profile; ins: Insu
   const [pending, run] = usePending();
   return (
     <form
-      className={s.stack}
+      className={x.stack}
       onSubmit={(e) => {
         e.preventDefault();
         if (!agree) {
-          setError('أكد صحة البيانات قبل الدفع');
+          setError('ضع علامة على صحة البيانات قبل الإصدار');
           return;
         }
         run(() => onDone(startIn), 1200);
       }}
     >
-      <p>{ins.name} باسم {profile.name}</p>
-      <label className={s.field}>
+      <p>{ins.name} باسم {profile.name}، {money(total)} شامل الضريبة</p>
+      <label className={x.field}>
         <span>بداية التغطية</span>
-        <select className={s.input} value={startIn} onChange={(e) => setStartIn(+e.target.value)}>
+        <select className={x.input} value={startIn} onChange={(e) => setStartIn(+e.target.value)}>
           {[0, 1, 7].map((n) => (
             <option key={n} value={n}>{gDate(addDays(todayIso(), n), { day: 'numeric', month: 'long', year: 'numeric' })}</option>
           ))}
@@ -530,72 +616,150 @@ function Checkout({ profile, ins, total, onDone }: { profile: Profile; ins: Insu
       {error && (
         <em className={x.err} role="alert">{error}</em>
       )}
-      <p className={x.fine}>دفع تجريبي: لا تطلب أي بيانات بطاقة ولا يخصم مبلغ.</p>
-      <button type="submit" className={`${s.btnPrimary} ${x.big}`} disabled={pending}>{pending ? 'نصدر الوثيقة…' : `ادفع ${sar(total)}`}</button>
+      <p className={x.fine}>لا نطلب أي بيانات بطاقة ولا يُخصم مبلغ.</p>
+      <button type="submit" className={`${x.primary} ${x.big}`} disabled={pending}>{pending ? 'جار الإصدار…' : 'أصدر الوثيقة'}</button>
     </form>
   );
 }
 /* ───────── policy card ───────── */
 function PolicyCard({ policy }: { policy: Policy }) {
-  const ins = insurerOf(policy.insurer);
-  const left = Math.ceil((new Date(policy.end).getTime() - new Date(todayIso()).getTime()) / 86_400_000);
-  const status = policy.cancelled ? 'ملغاة' : left < 0 ? 'منتهية' : left <= 30 ? `تنتهي خلال ${left} يوما` : 'سارية';
+  const left = daysLeft(policy.end);
+  const tone = policy.cancelled || left < 0 ? x.bad : !policy.external && policy.start > todayIso() ? x.muted : left <= 30 ? x.warn : x.ok;
   return (
-    <article className={`${x.policy} ${policy.cancelled ? x.policyOff : ''}`}>
-      <div className={x.policyTop}><div><strong>{ins?.name}</strong><span>تأمين {coverName(policy.cover)}</span></div><Shield cover={policy.cover} count={policy.addons.length} size={72} /></div>
-      <div className={x.policyMid}><Plate text={policy.plate} /><span>{policy.car}</span><span>{policy.holder}</span></div>
-      <dl className={x.policyFoot}>
-        <div><dt>رقم الوثيقة</dt><dd dir="ltr">{policy.number}</dd></div>
-        <div><dt>من</dt><dd>{gDate(policy.start, { day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
-        <div><dt>إلى</dt><dd>{gDate(policy.end, { day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
+    <article className={x.doc}>
+      <div className={x.docTop}>
+        <div><strong>{insurerName(policy)}</strong><span>{policy.external ? 'وثيقة مضافة يدويا' : `تأمين ${coverName(policy.cover)}`}</span></div>
+        <span dir="ltr" className={x.docNo}>{policy.number}</span>
+      </div>
+      <div className={x.docPlate}><Plate text={policy.plate} /><p className={tone}>{statusOf(policy)}</p></div>
+      <dl className={x.ruled}>
+        <div><dt>السيارة</dt><dd>{policy.car}</dd></div>
+        {policy.holder && <div><dt>المؤمن له</dt><dd>{policy.holder}</dd></div>}
+        {!policy.external && <div><dt>من</dt><dd>{fullDate(policy.start)}</dd></div>}
+        <div><dt>إلى</dt><dd>{fullDate(policy.end)}</dd></div>
       </dl>
-      <p className={x.status}><Icon name={policy.cancelled ? 'x' : left <= 30 ? 'alert' : 'check'} size={16} />{status}</p>
     </article>
   );
 }
 
-function Policies({ policies, param, href, go, onCancel }: { policies: Policy[]; param: string; href: Href; go: Go; onCancel: (id: string) => void }) {
+function AddPolicy({ onAdd }: { onAdd: (p: Policy) => void }) {
+  const [d, setD] = useState({ company: '', number: '', plate: '', car: '', total: '', end: '' });
+  const [tried, setTried] = useState(false);
+  const errors = {
+    company: d.company.trim() ? '' : 'اكتب اسم شركة التأمين',
+    number: d.number.trim() ? '' : 'اكتب رقم الوثيقة كما في المستند',
+    plate: d.plate.trim() ? '' : 'اكتب حروف اللوحة وأرقامها',
+    car: d.car.trim() ? '' : 'اكتب نوع السيارة وسنتها',
+    total: +d.total > 0 ? '' : 'اكتب القسط بالأرقام',
+    end: d.end ? '' : 'اختر تاريخ الانتهاء',
+  };
+  const bind = (k: keyof typeof d) => ({
+    value: d[k],
+    className: x.input,
+    'aria-invalid': tried && !!errors[k],
+    onChange: (e: { target: { value: string } }) => setD((o) => ({ ...o, [k]: e.target.value })),
+  });
+  const err = (k: keyof typeof d) => (tried ? errors[k] : '');
+  return (
+    <form
+      className={x.stack}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (Object.values(errors).some(Boolean)) return;
+        onAdd({
+          id: `p-${uid()}`, external: true, insurer: d.company.trim(), number: d.number.trim(), plate: d.plate.trim(), car: d.car.trim(),
+          total: round2(+d.total), end: d.end, start: '', holder: '', cover: 'full', addons: [], deductible: 0,
+        });
+      }}
+    >
+      <Field label="شركة التأمين" error={err('company')}><input {...bind('company')} autoComplete="off" /></Field>
+      <Field label="رقم الوثيقة" error={err('number')}><input {...bind('number')} dir="ltr" autoComplete="off" /></Field>
+      <Field label="اللوحة" error={err('plate')}><input {...bind('plate')} autoComplete="off" /></Field>
+      <Field label="السيارة" error={err('car')}><input {...bind('car')} autoComplete="off" /></Field>
+      <Field label="القسط السنوي (ر.س)" error={err('total')}><input {...bind('total')} inputMode="decimal" dir="ltr" /></Field>
+      <Field label="تاريخ الانتهاء" error={err('end')}><input type="date" {...bind('end')} /></Field>
+      <button type="submit" className={`${x.primary} ${x.big}`}>أضف الوثيقة</button>
+    </form>
+  );
+}
+
+interface PoliciesProps {
+  policies: Policy[]; param: string; href: Href; go: Go; copy: Copy;
+  onCancel: (id: string) => void; onRestore: (id: string) => void; onRenew: (id: string) => void;
+  onAdd: (p: Policy) => void; onRemove: (id: string) => void;
+}
+
+function Policies({ policies, param, href, go, copy, onCancel, onRestore, onRenew, onAdd, onRemove }: PoliciesProps) {
+  if (param === 'new')
+    return (
+      <div className={x.page}>
+        <Back to={href('policy')} go={() => go('policy')} label="وثائقي" />
+        <h1 className={x.title}>أضف وثيقتك الحالية</h1>
+        <AddPolicy onAdd={onAdd} />
+      </div>
+    );
   const chosen = param ? policies.find((p) => p.id === param) : policies[0];
   if (param && !chosen)
     return (
       <div className={x.page}>
         <h1 className={x.title}>الوثيقة غير موجودة</h1>
-        <Empty icon="doc" title="لا توجد وثيقة بهذا الرقم" action={<Back to={href('policy')} go={() => go('policy')} label="وثائقي" />} />
+        <Blank title="لا توجد وثيقة بهذا الرقم" action={<Back to={href('policy')} go={() => go('policy')} label="وثائقي" />} />
       </div>
     );
   return (
     <div className={x.page}>
       <header className={x.head}><h1>وثائقي</h1></header>
       {!chosen ? (
-        <Empty
-          icon="shield"
+        <Blank
           title="لا وثائق بعد"
-          hint="قارن العروض واشتر أول وثيقة."
+          hint="أصدر وثيقة من العروض أو أضف وثيقتك الحالية."
           action={
-            <Link to={href('start')} go={() => go('start')} className={s.btnPrimary}>ابدأ المقارنة</Link>
+            <Link to={href('start')} go={() => go('start')} className={x.primary}>ابدأ المقارنة</Link>
           }
         />
       ) : (
         <>
           <PolicyCard policy={chosen} />
-          <section className={x.card}>
-            <h2>الإضافات</h2>
+          <button
+            type="button"
+            className={x.textBtn}
+            onClick={() => copy(`وثيقة ${chosen.number}\n${insurerName(chosen)}\n${chosen.car}، اللوحة ${chosen.plate}\nالقسط: ${money(chosen.total)}\nتنتهي في ${fullDate(chosen.end)}\nالحالة: ${statusOf(chosen)}`)}
+          >
+            انسخ للواتساب
+          </button>
+          {chosen.external ? (
+            <div className={x.actions}>
+              <button type="button" className={x.danger} onClick={() => onRemove(chosen.id)}>احذف الوثيقة</button>
+            </div>
+          ) : (
+          <>
+          <section className={x.schedule}>
+            <h2>المنافع الإضافية</h2>
             {chosen.addons.length ? (
-              <ul className={x.chips}>
+              <ul>
                 {ADDONS.filter((a) => chosen.addons.includes(a.id)).map((a) => (
-                  <li key={a.id}>{a.label}</li>
+                  <li key={a.id} className={x.priced}><span>{a.label}</span><span>{money(a.price)}</span></li>
                 ))}
               </ul>
             ) : (
-              <p className={x.fine}>هذه الوثيقة بلا إضافات.</p>
+              <p className={x.priced}>لا منافع إضافية على هذه الوثيقة.</p>
             )}
-            <p>القسط المدفوع {sar(chosen.total)} {chosen.cover === 'full' && `، التحمل ${sar(chosen.deductible)}`}</p>
+            <dl className={x.sum}>
+              {chosen.cover === 'full' && <div><dt>التحمل</dt><dd>{money(chosen.deductible)}</dd></div>}
+              <div className={x.total}><dt>القسط شامل الضريبة</dt><dd>{money(chosen.total)}</dd></div>
+            </dl>
           </section>
-          {!chosen.cancelled && (
-            <div className={x.actions}>
-              <Link to={href('claim', 'new')} go={() => go('claim', 'new')} className={s.btnPrimary}>قدم مطالبة</Link>
-              <button type="button" className={s.btn} onClick={() => onCancel(chosen.id)}>إلغاء الوثيقة</button>
-            </div>
+          <div className={x.actions}>
+            {isActive(chosen) && <Link to={href('claim', 'new')} go={() => go('claim', 'new')} className={x.primary}>قدم مطالبة</Link>}
+            {!chosen.cancelled && daysLeft(chosen.end) <= 30 && !policies.some((q) => !q.cancelled && q.plate === chosen.plate && q.end > chosen.end) && (
+              <button type="button" className={x.primary} onClick={() => onRenew(chosen.id)}>جدد</button>
+            )}
+            {!chosen.cancelled && daysLeft(chosen.end) >= 0 && <button type="button" className={x.danger} onClick={() => onCancel(chosen.id)}>ألغ الوثيقة</button>}
+            {chosen.cancelled && <button type="button" className={x.btn} onClick={() => onRestore(chosen.id)}>تراجع عن الإلغاء</button>}
+          </div>
+          </>
           )}
           {policies.length > 1 && (
             <section>
@@ -606,8 +770,8 @@ function Policies({ policies, param, href, go, onCancel }: { policies: Policy[];
                   .map((p) => (
                     <li key={p.id}>
                       <Link to={href('policy', p.id)} go={() => go('policy', p.id)} className={x.rowLink}>
-                        <span>{p.car}<small>{p.cancelled ? 'ملغاة' : `${insurerOf(p.insurer)?.name}، ${coverName(p.cover)}`}</small></span>
-                        <Icon name="chevL" size={18} />
+                        <span>{p.car}<small>{insurerName(p)}، {statusOf(p)}</small></span>
+                        <Plate text={p.plate} />
                       </Link>
                     </li>
                   ))}
@@ -616,11 +780,12 @@ function Policies({ policies, param, href, go, onCancel }: { policies: Policy[];
           )}
         </>
       )}
+      <Link to={href('policy', 'new')} go={() => go('policy', 'new')} className={x.textLink}>أضف وثيقتك الحالية</Link>
     </div>
   );
 }
 /* ───────── claim wizard and status ───────── */
-function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit<Claim, 'id' | 'number' | 'stage' | 'filed'>) => void }) {
+function Wizard({ policies, copy, onSubmit }: { policies: Policy[]; copy: Copy; onSubmit: (c: Omit<Claim, 'id' | 'number' | 'stage' | 'filed'>) => void }) {
   const [step, setStep] = useState(0);
   const [policyId, setPolicyId] = useState(policies[0].id);
   const [date, setDate] = useState(todayIso());
@@ -633,11 +798,12 @@ function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit
   const steps = ['الوثيقة', 'الحادث', 'الضرر', 'المراجعة'];
 
   const check = () => {
-    if (step === 0 && (!date || date > todayIso())) return 'اختر تاريخا لا يتجاوز اليوم';
-    if (step === 0 && date < policy.start) return 'التاريخ يسبق بداية الوثيقة';
+    if (step === 0 && (!date || date > todayIso())) return 'اختر تاريخ اليوم أو قبله';
+    if (step === 0 && date < policy.start) return `اختر تاريخا من ${fullDate(policy.start)} أو بعده`;
     if (step === 1 && !kind) return 'اختر نوع الحادث';
     if (step === 1 && policy.cover === 'third' && kind !== 'crash') return 'وثيقة ضد الغير تغطي التصادم فقط';
-    if (step === 2 && !zones.length) return 'حدد موضعا واحدا على الأقل';
+    if (step === 1 && kind === 'flood' && !policy.addons.includes('nature')) return 'الوثيقة لا تشمل منفعة السيول والبرد، اختر وثيقة تشملها';
+    if (step === 2 && kind !== 'theft' && !zones.length) return 'حدد موضعا واحدا على الأقل';
     if (step === 2 && story.trim().length < 15) return 'صف ما حدث في 15 حرفا على الأقل';
     return '';
   };
@@ -647,7 +813,7 @@ function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit
     setError(msg);
     if (msg) return;
     if (step < 3) setStep(step + 1);
-    else run(() => onSubmit({ policyId, date, kind, zones, story: story.trim() }), 1100);
+    else run(() => onSubmit({ policyId, date, kind, zones: kind === 'theft' ? [] : zones, story: story.trim() }), 1100);
   };
   const toggle = (id: string) => {
     setZones((z) => (z.includes(id) ? z.filter((v) => v !== id) : [...z, id]));
@@ -656,22 +822,18 @@ function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit
 
   return (
     <form className={x.wizard} onSubmit={next} noValidate>
-      <ol className={x.steps} aria-label="خطوات المطالبة">
-        {steps.map((t, i) => (
-          <li key={t} aria-current={i === step ? 'step' : undefined} className={i < step ? x.done : ''}><i>{i < step ? <Icon name="check" size={14} /> : i + 1}</i>{t}</li>
-        ))}
-      </ol>
+      <p className={x.steps} aria-live="polite">{step + 1} من {steps.length}: {steps[step]}</p>
 
       {step === 0 && (
-        <div className={x.card}>
+        <div className={x.stack}>
           <Field label="الوثيقة">
-            <select className={s.input} value={policyId} onChange={(e) => setPolicyId(e.target.value)}>
+            <select className={x.input} value={policyId} onChange={(e) => setPolicyId(e.target.value)}>
               {policies.map((p) => (
                 <option key={p.id} value={p.id}>{p.car}، {coverName(p.cover)}</option>
               ))}
             </select>
           </Field>
-          <Field label="تاريخ الحادث"><input type="date" className={s.input} value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="تاريخ الحادث"><input type="date" className={x.input} value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
       )}
       {step === 1 && (
@@ -686,46 +848,49 @@ function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit
                 setError('');
               }}
             >
-              <Icon name={k.id === 'theft' ? 'lock' : k.id === 'flood' ? 'snow' : k.id === 'glass' ? 'zap' : 'car'} size={24} />
+              <span className={x.radio} aria-hidden="true" />
               {k.label}
             </button>
           ))}
         </div>
       )}
       {step === 2 && (
-        <div className={x.card}>
-          <h2>أين الضرر؟</h2>
-          <div className={x.carMap}>
+        <div className={x.stack}>
+          {kind !== 'theft' && <h2>أين الضرر؟</h2>}
+          {kind !== 'theft' && <div className={x.carMap}>
             {ZONES.map((z) => (
               <button key={z.id} type="button" className={x[`zone_${z.id}`]} aria-pressed={zones.includes(z.id)} onClick={() => toggle(z.id)}>
                 {zones.includes(z.id) && <Icon name="check" size={14} />}
                 {z.label}
               </button>
             ))}
-          </div>
-          <Field label="ماذا حدث؟"><textarea className={s.input} rows={3} value={story} maxLength={300} onChange={(e) => setStory(e.target.value)} /></Field>
+          </div>}
+          <Field label="ماذا حدث؟"><textarea className={x.input} rows={3} value={story} maxLength={300} onChange={(e) => setStory(e.target.value)} /></Field>
         </div>
       )}
       {step === 3 && (
+        <>
         <dl className={x.review}>
           <div><dt>السيارة</dt><dd>{policy.car}</dd></div>
           <div><dt>التاريخ</dt><dd>{gDate(date)}</dd></div>
           <div><dt>النوع</dt><dd>{KINDS.find((k) => k.id === kind)?.label}</dd></div>
-          <div><dt>الموضع</dt><dd>{ZONES.filter((z) => zones.includes(z.id)).map((z) => z.label).join('، ')}</dd></div>
+          {kind !== 'theft' && <div><dt>الموضع</dt><dd>{ZONES.filter((z) => zones.includes(z.id)).map((z) => z.label).join('، ')}</dd></div>}
           <div><dt>الوصف</dt><dd>{story}</dd></div>
-          <div><dt>التحمل المتوقع</dt><dd>{policy.cover === 'full' ? sar(policy.deductible) : 'لا يوجد'}</dd></div>
+          <div><dt>التحمل المتوقع</dt><dd>{deductibleText(policy, kind)}</dd></div>
         </dl>
+        <button type="button" className={x.textBtn} onClick={() => copy(claimText(policy, { kind, zones: kind === 'theft' ? [] : zones, date, story: story.trim() }))}>انسخ بيانات البلاغ</button>
+        </>
       )}
 
       {error && (
         <em className={x.err} role="alert">{error}</em>
       )}
       <div className={x.actions}>
-        <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'نرسل المطالبة…' : step === 3 ? 'أرسل المطالبة' : 'التالي'}</button>
+        <button type="submit" className={x.primary} disabled={pending}>{pending ? 'جار الإرسال…' : step === 3 ? 'أرسل المطالبة' : 'التالي'}</button>
         {step > 0 && (
           <button
             type="button"
-            className={s.btn}
+            className={x.btn}
             disabled={pending}
             onClick={() => {
               setStep(step - 1);
@@ -740,7 +905,7 @@ function Wizard({ policies, onSubmit }: { policies: Policy[]; onSubmit: (c: Omit
   );
 }
 
-function ClaimStatus({ claim, policy, onAdvance, onWithdraw }: { claim: Claim; policy?: Policy; onAdvance: () => void; onWithdraw: () => void }) {
+function ClaimStatus({ claim, policy, copy, onAdvance, onWithdraw }: { claim: Claim; policy?: Policy; copy: Copy; onAdvance: () => void; onWithdraw: () => void }) {
   const done = claim.stage >= STAGES.length - 1;
   return (
     <>
@@ -748,22 +913,24 @@ function ClaimStatus({ claim, policy, onAdvance, onWithdraw }: { claim: Claim; p
         <h1>
           مطالبة <span dir="ltr">{claim.number}</span>
         </h1>
+        {policy && <Plate text={policy.plate} />}
         <p>{KINDS.find((k) => k.id === claim.kind)?.label}، {policy?.car}، بتاريخ {gDate(claim.date)}</p>
-        <p className={x.fine}>{claim.story}</p>
+        {claim.story && <p className={x.fine}>{claim.story}</p>}
+        <button type="button" className={x.textBtn} onClick={() => copy(claimText(policy, claim))}>انسخ بيانات البلاغ</button>
       </header>
       <ol className={x.track}>
         {STAGES.map((st, i) => (
           <li key={st.label} className={i < claim.stage || done ? x.past : i === claim.stage ? x.now : ''} aria-current={i === claim.stage ? 'step' : undefined}>
-            <i>{i < claim.stage || done ? <Icon name="check" size={14} /> : i + 1}</i>
+            <i>{i + 1}</i>
             <div><strong>{st.label}</strong><small>{i === claim.stage && !done ? `الحالية: ${st.hint}` : st.hint}</small></div>
           </li>
         ))}
       </ol>
       {!done && (
         <div className={x.actions}>
-          <button type="button" className={s.btnPrimary} onClick={onAdvance}>حاكِ المرحلة التالية</button>
+          <button type="button" className={x.textBtn} onClick={onAdvance}>تحديث الحالة</button>
           {claim.stage < 2 && (
-            <button type="button" className={s.btn} onClick={onWithdraw}>سحب المطالبة</button>
+            <button type="button" className={x.danger} onClick={onWithdraw}>اسحب المطالبة</button>
           )}
         </div>
       )}
@@ -773,23 +940,40 @@ function ClaimStatus({ claim, policy, onAdvance, onWithdraw }: { claim: Claim; p
 /* ───────── app ───────── */
 export default function Taghtiya() {
   const { page, param, go, href } = useRoute('taghtiya', PAGES, PAGES[0]);
-  const [profile, setProfile] = usePersisted<Profile | null>('taghtiya:profile', null);
-  const [policies, setPolicies] = usePersisted<Policy[]>('taghtiya:policies', seedPolicies);
-  const [claims, setClaims] = usePersisted<Claim[]>('taghtiya:claims', seedClaims);
-  const [addons, setAddons] = usePersisted<string[]>('taghtiya:addons', []);
-  const [deductible, setDeductible] = usePersisted<number>('taghtiya:deductible', 1000);
+  const [profile, setProfile] = usePersisted<Profile | null>('taghtiya:profile-v2', null);
+  const [policies, setPolicies] = usePersisted<Policy[]>('taghtiya:policies-v2', seedPolicies);
+  const [claims, setClaims] = usePersisted<Claim[]>('taghtiya:claims-v2', seedClaims);
+  const [addons, setAddons] = usePersisted<string[]>('taghtiya:addons-v2', []);
+  const [deductible, setDeductible] = usePersisted<number>('taghtiya:deductible-v2', 1000);
   const [buying, setBuying] = useState(false);
-  const [confirm, setConfirm] = useState<{ type: 'policy' | 'claim'; id: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ type: 'policy' | 'claim' | 'renew' | 'remove'; id: string } | null>(null);
+  const [withdrawn, setWithdrawn] = useState<Claim | null>(null);
   const [toast, show] = useToast();
+  const copy: Copy = (text) => {
+    const failed = () => show('تعذر النسخ، اسمح بالوصول إلى الحافظة', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => show('تم النسخ'), failed);
+  };
 
   const titles: Record<Page, string> = { start: 'بيانات السيارة', quotes: 'العروض', offer: 'تفاصيل العرض', policy: 'وثائقي', claim: 'المطالبات' };
-  useTitle(`${titles[page]} — تغطية`);
+  useTitle(`${titles[page]} | تغطية`);
 
   const [insId, coverId] = param.split('-');
   const ins = page === 'offer' ? insurerOf(insId) : undefined;
   const cover: Cover | undefined = coverId === 'third' || coverId === 'full' ? coverId : undefined;
-  const active = policies.filter((p) => !p.cancelled && p.end >= todayIso());
+  const active = policies.filter(isActive);
+  const target = policies.find((p) => p.id === confirm?.id);
   const openClaims = claims.filter((c) => c.stage < STAGES.length - 1).length;
+
+  useStartBlank(() => {
+    // seeded ids are known, so policies and claims the visitor added stay
+    setPolicies((list) => list.filter((p) => !SEED_IDS.includes(p.id)));
+    setClaims((list) => list.filter((c) => !SEED_IDS.includes(c.id) && !SEED_IDS.includes(c.policyId)));
+    setWithdrawn(null);
+    setConfirm(null);
+    setBuying(false);
+    go('policy');
+  });
 
   const buy = (startIn: number) => {
     if (!profile || !ins || !cover) return;
@@ -799,7 +983,7 @@ export default function Taghtiya() {
     setPolicies((list) => [
       {
         id,
-        number: `TG-${50000 + list.length * 137}`,
+        number: `TG-${cover === 'full' ? 'MV' : 'TP'}-0386-${118427 + (list.length + 1) * 137}`,
         insurer: ins.id,
         cover,
         addons: quote.extras.map((a) => a.id),
@@ -820,7 +1004,7 @@ export default function Taghtiya() {
 
   const fileClaim = (data: Omit<Claim, 'id' | 'number' | 'stage' | 'filed'>) => {
     const id = `c-${uid()}`;
-    setClaims((list) => [{ ...data, id, number: `CL-${Math.max(7304, ...list.map((c) => Number(c.number.slice(3)))) + 53}`, stage: 0, filed: todayIso() }, ...list]);
+    setClaims((list) => [{ ...data, id, number: `CLM-${String(YEAR).slice(2)}-${String(Math.max(41877, ...list.map((c) => Number(c.number.slice(-6)))) + 53).padStart(6, '0')}`, stage: 0, filed: todayIso() }, ...list]);
     show('استلمنا مطالبتك');
     go('claim', id);
   };
@@ -830,9 +1014,23 @@ export default function Taghtiya() {
     if (confirm.type === 'policy') {
       setPolicies((list) => list.map((p) => (p.id === confirm.id ? { ...p, cancelled: true } : p)));
       show('ألغيت الوثيقة');
-    } else {
+    } else if (confirm.type === 'renew' && target) {
+      const next = addDays(target.end, 1);
+      const start = next > todayIso() ? next : todayIso();
+      const id = `p-${uid()}`;
+      setPolicies((list) => [
+        { ...target, id, number: `${target.number.slice(0, -6)}${String(118427 + (list.length + 1) * 137).padStart(6, '0')}`, start, end: addDays(start, 365) },
+        ...list,
+      ]);
+      show('صدرت وثيقة التجديد');
+      go('policy', id);
+    } else if (confirm.type === 'remove') {
+      setPolicies((list) => list.filter((p) => p.id !== confirm.id));
+      show('حذفت الوثيقة');
+      go('policy');
+    } else if (confirm.type === 'claim') {
+      setWithdrawn(claims.find((c) => c.id === confirm.id) ?? null);
       setClaims((list) => list.filter((c) => c.id !== confirm.id));
-      show('سحبت المطالبة');
       go('claim');
     }
     setConfirm(null);
@@ -841,12 +1039,11 @@ export default function Taghtiya() {
   const needProfile = (
     <div className={x.page}>
       <h1 className={x.title}>لا عروض بعد</h1>
-      <Empty
-        icon="car"
+      <Blank
         title="أدخل بيانات سيارتك أولا"
         hint="نحسب العروض من بيانات السيارة والسائق."
         action={
-          <Link to={href('start')} go={() => go('start')} className={s.btnPrimary}>أدخل البيانات</Link>
+          <Link to={href('start')} go={() => go('start')} className={x.primary}>أدخل البيانات</Link>
         }
       />
     </div>
@@ -864,14 +1061,14 @@ export default function Taghtiya() {
         }}
       />
     );
-  else if (page === 'quotes') body = profile ? <Quotes profile={profile} href={href} go={go} /> : needProfile;
+  else if (page === 'quotes') body = profile ? <Quotes profile={profile} addons={addons} deductible={deductible} copy={copy} href={href} go={go} /> : needProfile;
   else if (page === 'offer') {
     if (!profile) body = needProfile;
     else if (!ins || !cover)
       body = (
         <div className={x.page}>
           <h1 className={x.title}>العرض غير موجود</h1>
-          <Empty icon="tag" title="لم نجد هذا العرض" action={<Back to={href('quotes')} go={() => go('quotes')} label="كل العروض" />} />
+          <Blank title="لم نجد هذا العرض" action={<Back to={href('quotes')} go={() => go('quotes')} label="كل العروض" />} />
         </div>
       );
     else
@@ -889,7 +1086,27 @@ export default function Taghtiya() {
           go={go}
         />
       );
-  } else if (page === 'policy') body = <Policies policies={policies} param={param} href={href} go={go} onCancel={(id) => setConfirm({ type: 'policy', id })} />;
+  } else if (page === 'policy') body = (
+    <Policies
+      policies={policies}
+      param={param}
+      href={href}
+      go={go}
+      copy={copy}
+      onCancel={(id) => setConfirm({ type: 'policy', id })}
+      onRenew={(id) => setConfirm({ type: 'renew', id })}
+      onRemove={(id) => setConfirm({ type: 'remove', id })}
+      onRestore={(id) => {
+        setPolicies((list) => list.map((p) => (p.id === id ? { ...p, cancelled: false } : p)));
+        show('أعيدت الوثيقة');
+      }}
+      onAdd={(p) => {
+        setPolicies((list) => [p, ...list]);
+        show('أضيفت الوثيقة');
+        go('policy', p.id);
+      }}
+    />
+  );
   else
     body = (
       <div className={x.page}>
@@ -898,13 +1115,12 @@ export default function Taghtiya() {
             <Back to={href('claim')} go={() => go('claim')} label="المطالبات" />
             <h1 className={x.title}>مطالبة جديدة</h1>
             {active.length ? (
-              <Wizard policies={active} onSubmit={fileClaim} />
+              <Wizard policies={active} copy={copy} onSubmit={fileClaim} />
             ) : (
-              <Empty
-                icon="shield"
+              <Blank
                 title="تحتاج وثيقة سارية"
                 action={
-                  <Link to={href('start')} go={() => go('start')} className={s.btnPrimary}>قارن العروض</Link>
+                  <Link to={href('start')} go={() => go('start')} className={x.primary}>قارن العروض</Link>
                 }
               />
             )}
@@ -915,9 +1131,10 @@ export default function Taghtiya() {
             <ClaimStatus
               claim={claim}
               policy={policies.find((p) => p.id === claim.policyId)}
+              copy={copy}
               onAdvance={() => {
                 setClaims((list) => list.map((c) => (c.id === claim.id ? { ...c, stage: c.stage + 1 } : c)));
-                show(`المرحلة: ${STAGES[claim.stage + 1].label}`);
+                show(`${claim.number}: ${STAGES[claim.stage + 1].label}`);
               }}
               onWithdraw={() => setConfirm({ type: 'claim', id: claim.id })}
             />
@@ -925,9 +1142,24 @@ export default function Taghtiya() {
         ) : (
           <>
             <header className={x.head}><h1>{param ? 'المطالبة غير موجودة' : 'المطالبات'}</h1></header>
-            <Link to={href('claim', 'new')} go={() => go('claim', 'new')} className={`${s.btnPrimary} ${x.big}`}>ابدأ مطالبة جديدة</Link>
+            <Link to={href('claim', 'new')} go={() => go('claim', 'new')} className={`${x.primary} ${x.big}`}>ابدأ مطالبة جديدة</Link>
+            {withdrawn && (
+              <p className={x.undo} role="status">
+                سحبت المطالبة <span dir="ltr">{withdrawn.number}</span>
+                <button
+                  type="button"
+                  className={x.textBtn}
+                  onClick={() => {
+                    setClaims((list) => [withdrawn, ...list]);
+                    setWithdrawn(null);
+                  }}
+                >
+                  تراجع
+                </button>
+              </p>
+            )}
             {claims.length === 0 ? (
-              <Empty icon="doc" title="لا مطالبات" hint="عند وقوع حادث قدم مطالبتك من هنا." />
+              <Blank title="لا مطالبات" hint="ابدأ مطالبة عند وقوع حادث على وثيقة سارية." />
             ) : (
               <ul className={x.rows}>
                 {claims.map((c) => (
@@ -936,9 +1168,9 @@ export default function Taghtiya() {
                       <span>
                         {KINDS.find((k) => k.id === c.kind)?.label} <span dir="ltr">{c.number}</span>
                         <small>{STAGES[c.stage].label}، قدمت {gDate(c.filed)}</small>
-                        <span className={x.meter} aria-hidden="true"><i style={{ transform: `scaleX(${(c.stage + 1) / STAGES.length})` }} /></span>
+                        <small>المرحلة {c.stage + 1} من {STAGES.length}</small>
                       </span>
-                      <Icon name="chevL" size={18} />
+                      {policies.some((p) => p.id === c.policyId) && <Plate text={policies.find((p) => p.id === c.policyId)!.plate} />}
                     </Link>
                   </li>
                 ))}
@@ -949,6 +1181,7 @@ export default function Taghtiya() {
       </div>
     );
 
+  const asidePlate = profile ? `${profile.letters} ${profile.digits}` : policies[0]?.plate;
   const offerPrice = profile && ins && cover ? priceOf(profile, ins, cover, addons, deductible).total : 0;
 
   return (
@@ -958,36 +1191,45 @@ export default function Taghtiya() {
       aside={
         <div className={x.aside}>
           <p className={x.asideName}>تغطية</p>
-          <p>مقارنة تأمين السيارات: عروض ضد الغير وشامل، وإضافات تملأ درعك، ومطالبة تتابعها خطوة بخطوة.</p>
-          <Shield cover="full" count={5} size={170} />
+          {asidePlate && <Plate text={asidePlate} />}
+          <p>تأمين مركبات: عروض، وثائق، مطالبات</p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          current={page === 'offer' ? 'quotes' : page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'start', label: 'سيارتي', icon: 'car' },
-            { id: 'quotes', label: 'العروض', icon: 'tag' },
-            { id: 'policy', label: 'وثائقي', icon: 'shield' },
-            { id: 'claim', label: 'المطالبات', icon: 'doc', count: openClaims },
-          ]}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {([
+            ['start', 'سيارتي'],
+            ['quotes', 'العروض'],
+            ['policy', 'وثائقي'],
+            ['claim', 'المطالبات'],
+          ] as const).map(([id, label]) => (
+            <Link key={id} to={href(id)} go={() => go(id)} current={(page === 'offer' ? 'quotes' : page) === id} className={x.tab}>
+              {label}
+              {id === 'claim' && openClaims > 0 && <b>{openClaims}</b>}
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
           {buying && profile && ins && cover && (
-            <Sheet title="إتمام الشراء" onClose={() => setBuying(false)}><Checkout profile={profile} ins={ins} total={offerPrice} onDone={buy} /></Sheet>
+            <Sheet title="إصدار الوثيقة" onClose={() => setBuying(false)}><Checkout profile={profile} ins={ins} total={offerPrice} onDone={buy} /></Sheet>
           )}
           {confirm && (
-            <Dialog title={confirm.type === 'policy' ? 'إلغاء الوثيقة؟' : 'سحب المطالبة؟'} onClose={() => setConfirm(null)}>
-              <p>{confirm.type === 'policy' ? 'تتوقف التغطية فورا ولا يمكن استعادة الوثيقة.' : 'تحذف المطالبة من قائمتك نهائيا.'}</p>
+            <Sheet title={{ policy: 'إلغاء الوثيقة؟', claim: 'سحب المطالبة؟', renew: 'تجديد الوثيقة؟', remove: 'حذف الوثيقة؟' }[confirm.type]} onClose={() => setConfirm(null)}>
+              <p>
+                {confirm.type === 'policy' && target && `تتوقف التغطية فور الإلغاء. المبلغ المسترد التقديري ${money(refundOf(target))} حسب الأيام المتبقية.`}
+                {confirm.type === 'claim' && 'تزال المطالبة من قائمتك، ويمكنك التراجع بعدها.'}
+                {confirm.type === 'renew' && target && `وثيقة جديدة لمدة سنة بقسط ${money(target.total)} شامل الضريبة. لا يُخصم مبلغ الآن.`}
+                {confirm.type === 'remove' && 'تحذف من قائمتك ولا يمكن استعادتها.'}
+              </p>
               <div className={x.actions}>
-                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>تراجع</button>
-                <button type="button" className={s.btnDanger} onClick={doConfirm}>{confirm.type === 'policy' ? 'ألغ الوثيقة' : 'اسحب المطالبة'}</button>
+                <button type="button" className={x.btn} onClick={() => setConfirm(null)}>رجوع</button>
+                <button type="button" className={confirm.type === 'renew' ? x.primary : x.danger} onClick={doConfirm}>
+                  {{ policy: 'ألغ الوثيقة', claim: 'اسحب المطالبة', renew: 'جدد', remove: 'احذف' }[confirm.type]}
+                </button>
               </div>
-            </Dialog>
+            </Sheet>
           )}
           <Toast toast={toast} />
         </>

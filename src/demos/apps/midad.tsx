@@ -1,11 +1,12 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/noto-naskh-arabic/600.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
+import '@fontsource/almarai/800.css';
+import '@fontsource/noto-naskh-arabic/400.css';
 import '@fontsource/noto-naskh-arabic/700.css';
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Icon, type IconName } from '../icons';
-import { uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Icon } from '../icons';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { arCount } from '../gulf';
 import { Toast } from '../ui';
 import w from './midad.module.css';
 
@@ -17,6 +18,7 @@ interface Msg {
   role: 'user' | 'ai';
   text: string;
   at: number;
+  tone?: Tone;
 }
 interface Chat {
   id: string;
@@ -26,88 +28,213 @@ interface Chat {
   pinned?: boolean;
 }
 
-/* ───────── «النموذج»: ردود جاهزة تُختار حسب نية الطلب ثم تُبث كلمة كلمة ───────── */
-type Intent = 'email' | 'post' | 'summary' | 'code' | 'plan' | 'reply' | 'chat';
-function intentOf(t: string): Intent {
-  if (/بريد|إيميل|ايميل|رسالة رسمية|خطاب/.test(t)) return 'email';
-  if (/منشور|لينكد|تويت|انستغرام|بوست/.test(t)) return 'post';
-  if (/لخّص|لخص|تلخيص|ملخص/.test(t)) return 'summary';
-  if (/كود|برمج|دالة|function|javascript|python|جافا|react/i.test(t)) return 'code';
-  if (/خطة|جدول|برنامج دراسي|أسبوع/.test(t)) return 'plan';
-  if (/رد على|ردّ على|عميل|زبون|شكوى/.test(t)) return 'reply';
-  return 'chat';
+/* ───────── بيانات المرسل ───────── */
+interface Me {
+  name: string;
+  business: string;
+  phone: string;
+  signature: string;
 }
+const defaultMe: Me = { name: 'سلمان العتيبي', business: 'مؤسسة سطر للتوريدات', phone: '', signature: '' };
+const signOff = (me: Me) =>
+  me.signature.trim() || [me.name || '[اسمك]', me.business || '[اسم النشاط]', me.phone || '[رقم الهاتف]'].join('\n');
+
+/* ───────── صياغة المسودات من قوالب جاهزة حسب نية الطلب ───────── */
+type Intent = 'remind' | 'email' | 'post' | 'summary' | 'code' | 'plan' | 'reply' | 'note';
+function intentOf(t: string): Intent {
+  // the instruction comes before the first colon, so pasted text never changes the intent
+  const head = t.split(':')[0];
+  if (/^\s*(لخّص|لخص|تلخيص|ملخص)/.test(head)) return 'summary';
+  if (/^\s*(ذكّر|ذكر |تذكير)|تذكير بدفعة|دفعة متأخرة/.test(head)) return 'remind';
+  if (/رد على|ردّ على|عميل|زبون|شكوى/.test(head)) return 'reply';
+  if (/منشور|لينكد|تويت|انستغرام|بوست/.test(head)) return 'post';
+  if (/بريد|إيميل|ايميل|رسالة رسمية|خطاب|عرض سعر|اعتذار/.test(head)) return 'email';
+  if (/كود|برمج|دالة|function|javascript|python/i.test(head)) return 'code';
+  if (/خطة|جدول|أسبوع/.test(head)) return 'plan';
+  return 'note';
+}
+// prepositions must be whole words: the final letter of «اعمل» is not «ل»
 const topicOf = (t: string) => {
-  const m = t.match(/(?:عن|حول|بخصوص|لـ|ل)\s+([^،.؟\n]{3,40})/);
-  return m ? m[1].trim() : 'الموضوع المطلوب';
+  const m = t.match(/(?:^|\s)(?:عن|حول|بخصوص|بشأن|لـ|ل)\s+([^،؟\n]{3,60})/) ?? t.match(/(?:^|\s)ل(تعلم\s[^،؟\n]{2,50})/);
+  return m ? m[1].replace(/[.\s]+$/, '') : '';
 };
 
-function answer(prompt: string, tone: Tone, variant = 0): string {
+const stopWords = new Set(['في', 'من', 'على', 'إلى', 'الى', 'عن', 'أن', 'ان', 'إن', 'التي', 'الذي', 'هذا', 'هذه', 'ذلك', 'مع', 'ما', 'لا', 'كان', 'قد', 'أو', 'ثم', 'كل', 'بعد', 'قبل', 'هو', 'هي', 'لم', 'لن']);
+const wordsOf = (t: string) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x));
+const stem = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, '').replace(/^(و|ف|ب)?ال/, '');
+const count = (n: number) => arCount(n, 'كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة');
+
+/** Extractive summary: the three sentences with the most frequent words, kept in their original order. */
+function summarize(body: string): string {
+  const total = wordsOf(body).length;
+  if (total < 40) return '## لم يُلخّص النص\nطول النص المرسل ' + count(total) + '. الصق 40 كلمة أو أكثر.';
+  const freq = new Map<string, number>();
+  wordsOf(body).map(stem).filter((x) => x.length > 2 && !stopWords.has(x)).forEach((x) => freq.set(x, (freq.get(x) ?? 0) + 1));
+  const sentences = body.split(/(?:[.!؟?]+(?=\s|$)|\n)+/).map((x) => x.trim()).filter((x) => wordsOf(x).length > 2);
+  const top = sentences
+    .map((text, i) => {
+      const ws = wordsOf(text).map(stem);
+      return { text, i, score: ws.reduce((n, x) => n + (freq.get(x) ?? 0), 0) / Math.sqrt(ws.length) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .sort((a, b) => a.i - b.i);
+  const kept = top.reduce((n, x) => n + wordsOf(x.text).length, 0);
+  return '## أهم الجمل\n' + top.map((x) => '- ' + x.text).join('\n') + '\n\nالأصل ' + count(total) + '، والملخص ' + count(kept) + '.';
+}
+
+function reminder(customer: string, invoice: string, amount: string, due: string, me: Me): string {
+  const late = due ? daysBetween(due, todayIso()) : 0;
+  const days = arCount(Math.abs(late), 'يوم واحد', 'يومين', 'أيام', 'يوماً');
+  const state = !due ? 'تاريخ استحقاقها [تاريخ الاستحقاق]' : late > 0 ? 'استحقت بتاريخ ' + due + ' ومتأخرة ' + days : late === 0 ? 'تستحق اليوم' : 'تستحق بعد ' + days;
+  const body =
+    late > 14
+      ? 'لم يصلنا سداد المبلغ حتى الآن. نرجو التحويل قبل [الموعد]، أو الرد بموعد السداد. بعده نوقف الطلبات الآجلة إلى حين التسوية.'
+      : 'ربما فاتكم الموعد وسط الأعمال. نرجو التحويل عند أقرب فرصة، وإن كان قد تم فأرسلوا لنا إيصال التحويل.';
+  return '## الموضوع: تذكير بالفاتورة ' + invoice + '\n\nالسادة ' + customer + '،\nالسلام عليكم،\n\nالفاتورة ' + invoice + ' بقيمة **' + amount + ' ر.س** ' + state + '.\n\n' + body + '\n\nمع التحية،\n' + signOff(me);
+}
+
+function codeFor(task: string): string {
+  const snippets: [RegExp, string][] = [
+    [/ضريبة/, "// adds 15% VAT and rounds to halalas\nfunction withVat(amount) {\n  return Math.round(amount * 1.15 * 100) / 100;\n}\n\nwithVat(200); // 230"],
+    [/سلة|مجموع/, "// cart total in SAR\nfunction cartTotal(items) {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\n\ncartTotal([{ price: 45, qty: 2 }]); // 90"],
+    [/جوال|هاتف|رقم/, "// Saudi mobile: 05 followed by 8 digits\nfunction isMobile(value) {\n  return /^05\\d{8}$/.test(value);\n}"],
+    [/تاريخ|أيام|تأخر/, "// whole days between two ISO dates\nfunction daysBetween(from, to) {\n  return Math.round((new Date(to) - new Date(from)) / 86400000);\n}"],
+  ];
+  const hit = snippets.find(([re]) => re.test(task));
+  const fence = String.fromCharCode(96).repeat(3);
+  if (hit) return '## ' + task + '\n\n' + fence + 'javascript\n' + hit[1] + '\n' + fence;
+  return '## لا يوجد قالب جاهز لهذه المهمة\nالمهمة: ' + task + '\n\nالقوالب المتاحة: مجموع السلة، ضريبة القيمة المضافة، التحقق من رقم الجوال، عدد الأيام بين تاريخين.';
+}
+
+function answer(prompt: string, tone: Tone, me: Me): string {
   const topic = topicOf(prompt);
-  const open = { friendly: 'أكيد! ', formal: 'بكل سرور. ', brief: '' }[tone];
-  const intent = intentOf(prompt);
-  if (variant === 1) return `${open}إليك نسخة أقصر:\n\n${shorten(answer(prompt, tone))}`;
-  if (variant === 2)
-    return `إليك صياغة أكثر رسمية:\n\n${answer(prompt, 'formal')
-      .replace(/أكيد! |يلا |😊|👋|🚀/g, '')
-      .replace(/مرحباً/g, 'تحية طيبة وبعد،')}`;
-  if (variant === 3) return `بأبسط الكلمات:\n\n- **الفكرة:** ${topic} أبسط مما يبدو.\n- **الخطوة الأولى:** ابدأ بجزء صغير واحد اليوم.\n- **السر:** الاستمرار أهم من الكمال.`;
-  switch (intent) {
-    case 'email':
-      return `${open}هذه مسودة بريد ${tone === 'friendly' ? 'بنبرة ودّية ومهنية' : 'رسمي'} ${topic !== 'الموضوع المطلوب' ? `بخصوص ${topic}` : ''}:\n\n## الموضوع: ${topic === 'الموضوع المطلوب' ? 'طلب اجتماع للمتابعة' : topic}\n\n${tone === 'formal' ? 'السيد المحترم،\nتحية طيبة وبعد،' : 'مرحباً،\nأتمنى أن تكون بخير.'}\n\nأكتب إليك بخصوص **${topic}**. بعد مراجعة ما اتفقنا عليه، أقترح أن نحدد موعداً قصيراً هذا الأسبوع لنراجع النقاط التالية:\n\n1. ما أُنجز حتى الآن والنتائج الأولية\n2. العقبات الحالية وما نحتاجه لتجاوزها\n3. الخطوات القادمة والموعد النهائي المقترح\n\nيناسبني **الثلاثاء أو الأربعاء** بعد الساعة الحادية عشرة، وأنا مرن إن كان لديك وقت آخر.\n\n${tone === 'formal' ? 'وتفضلوا بقبول فائق الاحترام،' : 'شكراً لوقتك، وبانتظار ردك،'}\n[اسمك]`;
-    case 'post':
-      return `${open}إليك منشور جاهز${tone === 'brief' ? '' : ' مع عنوان يشدّ الانتباه'}:\n\n---\n\n**${topic === 'الموضوع المطلوب' ? 'تعلّمت هذا الشهر شيئاً غيّر طريقة عملي' : `ثلاثة دروس تعلمتها عن ${topic}`}** 👇\n\n1. **ابدأ صغيراً.** الخطوة الأولى لا تحتاج خطة كاملة، تحتاج قراراً فقط.\n2. **اسأل مبكراً.** سؤال واحد في البداية يوفّر أسبوعاً من التخمين.\n3. **وثّق ما تتعلمه.** ما تكتبه اليوم يصبح مرجعك غداً.\n\nما الدرس الذي تعلمته أنت مؤخراً؟ شاركني في التعليقات.\n\n#تطوير_الذات #عمل #تعلم\n\n---\n\n> نصيحة: انشره صباحاً بين 8 و10، وأرفق صورة بسيطة بخلفية فاتحة.`;
-    case 'summary': {
-      const body = prompt.replace(/^.*?:/, '').trim();
-      const words = body.split(/\s+/).length;
-      return `${open}إليك الملخص:\n\n## الفكرة الرئيسية\n${words > 12 ? `النص يتناول ${body.split(/\s+/).slice(0, 8).join(' ')}…` : `يدور النص حول ${topic}.`}\n\n## أهم النقاط\n- النقطة الأولى توضح السياق والمشكلة الأساسية\n- النقطة الثانية تعرض الحل المقترح ومزاياه\n- النقطة الثالثة تحدد الخطوات التالية\n\n| البند | قبل | بعد |\n|---|---|---|\n| عدد الكلمات | ${words} | ${Math.max(12, Math.round(words / 4))} |\n| وقت القراءة | ${Math.max(1, Math.round(words / 180))} د | أقل من دقيقة |\n\nهل تريد الملخص بنقاط أقل أو بفقرة واحدة؟`;
+  const hello = tone === 'formal' ? 'السلام عليكم ورحمة الله،' : 'مرحباً،';
+  const bye = tone === 'formal' ? 'وتفضلوا بقبول فائق الاحترام،' : 'مع التحية،';
+  switch (intentOf(prompt)) {
+    case 'summary':
+      return summarize(prompt.slice(prompt.indexOf(':') + 1).trim());
+    case 'remind':
+      return reminder(
+        prompt.match(/^ذكّر\s+(.+?)\s+بدفعة/)?.[1] ?? '[اسم العميل]',
+        prompt.match(/الفاتورة\s+([A-Za-z0-9][\w/-]*)/)?.[1] ?? prompt.match(/INV-[\w-]+/)?.[0] ?? '[رقم الفاتورة]',
+        prompt.match(/بقيمة\s+([\d,.]*\d)/)?.[1] ?? '[المبلغ]',
+        prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '',
+        me,
+      );
+    case 'email': {
+      const to = prompt.match(/(?:إلى\s+|\sل(?=مدير))(.+?)\s+بخصوص/)?.[1];
+      const subject = topic || '[موضوع الرسالة]';
+      return '## الموضوع: ' + subject + '\n\n' + (to ? 'إلى ' + to + '،\n' : '') + hello + '\n\nأكتب إليكم بخصوص ' + subject + '.\n\nالتفاصيل: [ما حدث أو ما تطلبه]\n\nأرجو الرد قبل [الموعد] لنرتب الخطوة التالية.\n\n' + bye + '\n' + signOff(me);
     }
-    case 'code':
-      return `${open}إليك دالة صغيرة وواضحة، مع شرح سريع:\n\n\`\`\`javascript\n// تحسب مجموع سلة المشتريات مع خصم اختياري\nfunction cartTotal(items, discount = 0) {\n  const subtotal = items.reduce(\n    (sum, item) => sum + item.price * item.qty,\n    0,\n  );\n  return Math.round(subtotal * (1 - discount));\n}\n\ncartTotal([{ price: 18000, qty: 2 }], 0.2); // 28800\n\`\`\`\n\n**كيف تعمل:**\n- \`reduce\` تمر على كل عنصر وتجمع \`السعر × الكمية\`\n- الخصم نسبة بين 0 و1، و\`Math.round\` يزيل الكسور\n\nتريد نسخة بـ **TypeScript** مع أنواع البيانات؟`;
-    case 'plan':
-      return `${open}هذه خطة أسبوعية متوازنة لـ ${topic}:\n\n| اليوم | الهدف | المدة |\n|---|---|---|\n| السبت | الأساسيات ومراجعة المفاهيم | 45 د |\n| الأحد | تمرين عملي قصير | 30 د |\n| الإثنين | مشروع صغير — الجزء الأول | 60 د |\n| الثلاثاء | راحة أو قراءة خفيفة | 15 د |\n| الأربعاء | مشروع صغير — الجزء الثاني | 60 د |\n| الخميس | مراجعة الأخطاء وتدوين الملاحظات | 30 د |\n| الجمعة | عرض ما أنجزته على صديق | 20 د |\n\n**نصيحتان:**\n1. ثبّت الوقت نفسه كل يوم، فالعادة أقوى من الحماس.\n2. إن فاتك يوم، لا تعوّضه بمضاعفة اليوم التالي — فقط تابع.`;
     case 'reply':
-      return `${open}إليك رداً يحافظ على العميل ويحل المشكلة:\n\n---\n\n${tone === 'formal' ? 'عزيزنا العميل،' : 'أهلاً بك،'}\n\nشكراً لأنك أخبرتنا، ونعتذر فعلاً عن الإزعاج. ${topic !== 'الموضوع المطلوب' ? `فهمنا أن المشكلة تتعلق بـ **${topic}**.` : 'راجعنا طلبك بالتفصيل.'}\n\nهذا ما سنفعله:\n- **اليوم:** نتواصل معك هاتفياً لتأكيد التفاصيل\n- **خلال 48 ساعة:** نرسل البديل أو نعيد المبلغ كاملاً، كما تفضّل\n- **هدية منا:** خصم 15% على طلبك القادم\n\nنقدّر صبرك، ونحن هنا لأي سؤال.\n\n---\n\n> لماذا ينجح هذا الرد؟ يعترف بالمشكلة أولاً، ثم يعطي خطوات بمواعيد محددة، وينتهي بلفتة تعيد الثقة.`;
+      return hello + '\n\nنعتذر عن ' + (topic || 'ما حدث') + '.\n\nراجعنا طلبكم رقم [رقم الطلب]، والموعد الجديد هو [الموعد]. التعويض: [التعويض].\n\nإن كان الموعد لا يناسبكم فأبلغونا لنرتب بديلاً.\n\n' + bye + '\n' + signOff(me);
+    case 'post':
+      return (topic || '[عنوان المنشور]') + '\n\n' + (me.business || '[اسم النشاط]') + ' تبلغكم بالتفاصيل:\n- التاريخ: [من ... إلى ...]\n- الأوقات: [ساعات العمل]\n- للتواصل: ' + (me.phone || '[رقم الهاتف]');
+    case 'code':
+      return codeFor(prompt.replace(/^[^:]*:\s*/, ''));
+    case 'plan':
+      return '## خطة أسبوع: ' + (topic || '[الهدف]') + '\n\n| اليوم | المهمة | المدة |\n|---|---|---|\n| الأحد | تحديد النتيجة المطلوبة | 30 دقيقة |\n| الإثنين | جمع المراجع والأدوات | 45 دقيقة |\n| الثلاثاء | تطبيق أول | 60 دقيقة |\n| الأربعاء | تصحيح الأخطاء | 45 دقيقة |\n| الخميس | تطبيق ثانٍ ومتابعة | 60 دقيقة |';
     default:
-      return tone === 'brief'
-        ? `باختصار: ${topic} يحتاج إلى **هدف واضح**، و**خطوة أولى صغيرة**، و**مراجعة أسبوعية**. تريد أن أفصّل أياً منها؟`
-        : `${open}سؤال جميل. دعني أرتب الفكرة:\n\n## الجواب المختصر\nأفضل طريقة للتعامل مع **${topic}** هي تقسيمه إلى أجزاء صغيرة يمكنك إنجازها وقياسها.\n\n## بالتفصيل\n1. **حدّد النتيجة** التي تريدها بجملة واحدة\n2. **اكتب ثلاث خطوات** فقط توصلك إليها\n3. **ابدأ بالأسهل** لتكسب زخماً\n4. **راجع كل أسبوع** ما نجح وما لم ينجح\n\nإن أعطيتني تفاصيل أكثر عن وضعك، أكتب لك خطة مخصّصة.`;
+      return hello + '\n\nبخصوص ' + (topic || prompt.trim()) + ':\n\n[التفاصيل]\n\n' + bye + '\n' + signOff(me);
   }
 }
-function shorten(t: string) {
-  return t
-    .split('\n')
-    .filter((l) => l.trim() && !l.startsWith('>') && !l.startsWith('|---'))
-    .slice(0, 7)
-    .join('\n');
-}
 
-const suggestions: { icon: IconName; title: string; prompt: string }[] = [
-  { icon: 'send', title: 'اكتب بريداً رسمياً', prompt: 'اكتب بريد لمديري بخصوص تأجيل موعد تسليم المشروع أسبوعاً' },
-  { icon: 'sparkle', title: 'منشور لينكدإن', prompt: 'اكتب منشور لينكدإن عن العمل عن بعد' },
-  { icon: 'grid', title: 'اشرح لي كود', prompt: 'اكتب دالة javascript تحسب مجموع سلة المشتريات' },
-  { icon: 'calendar', title: 'خطة دراسة', prompt: 'اعمل لي خطة أسبوعية لتعلم التصميم' },
+/* ───────── تعديلات على المسودة الحالية ───────── */
+const formalPairs: [string, string][] = [
+  ['مرحباً،', 'السلام عليكم ورحمة الله،'],
+  ['مع التحية،', 'وتفضلوا بقبول فائق الاحترام،'],
+  ['نعتذر عن', 'نتقدم إليكم بالاعتذار عن'],
+  ['أرجو الرد', 'نأمل التكرم بالرد'],
+  ['نرجو التحويل', 'نأمل التكرم بالتحويل'],
+  ['أكتب إليكم', 'نكتب إليكم'],
+];
+const swap = (t: string, pairs: [string, string][]) => pairs.reduce((s, [a, b]) => s.split(a).join(b), t);
+const rewrites: { label: string; tone: Tone; run: (t: string) => string }[] = [
+  {
+    label: 'أقصر',
+    tone: 'brief',
+    run: (t) => {
+      // keep subject, greeting, first body paragraph and signature
+      const blocks = t.split('\n\n');
+      const body = blocks[0].startsWith('## ') ? 3 : 2;
+      return blocks.length > body + 1 ? [...blocks.slice(0, body), blocks[blocks.length - 1]].join('\n\n') : t;
+    },
+  },
+  { label: 'أرسمي', tone: 'formal', run: (t) => swap(t, formalPairs) },
+  { label: 'أبسط', tone: 'friendly', run: (t) => swap(t, [...formalPairs.map(([a, b]): [string, string] => [b, a]), ['إلى حين التسوية', 'حتى السداد'], ['عند أقرب فرصة', 'قريباً']]) },
 ];
 
-const templates: { id: string; icon: IconName; title: string; desc: string; fields: { k: string; label: string; ph: string; long?: boolean }[]; build: (v: Record<string, string>) => string }[] = [
-  { id: 'email', icon: 'send', title: 'بريد رسمي', desc: 'طلب، اعتذار، متابعة — بنبرة مهنية', fields: [{ k: 'to', label: 'إلى من؟', ph: 'مديري، عميل، جامعة…' }, { k: 'about', label: 'عن ماذا؟', ph: 'تأجيل موعد التسليم' }], build: (v) => `اكتب بريد رسمي إلى ${v.to || 'المسؤول'} بخصوص ${v.about || 'طلب اجتماع'}` },
-  { id: 'post', icon: 'sparkle', title: 'منشور تواصل', desc: 'لينكدإن أو انستغرام مع وسوم', fields: [{ k: 'about', label: 'الموضوع', ph: 'أول وظيفة لي' }], build: (v) => `اكتب منشور لينكدإن عن ${v.about || 'تجربة مهنية'}` },
-  { id: 'sum', icon: 'doc', title: 'تلخيص نص', desc: 'الصق أي نص واحصل على الزبدة', fields: [{ k: 'text', label: 'النص', ph: 'الصق النص هنا…', long: true }], build: (v) => `لخّص النص التالي: ${v.text || 'نص تجريبي عن أهمية القراءة اليومية'}` },
-  { id: 'reply', icon: 'message', title: 'رد على عميل', desc: 'حوّل الشكوى إلى فرصة', fields: [{ k: 'issue', label: 'ما المشكلة؟', ph: 'تأخر التوصيل ثلاثة أيام' }], build: (v) => `اكتب رد على عميل غاضب بخصوص ${v.issue || 'تأخر الطلب'}` },
-  { id: 'plan', icon: 'calendar', title: 'خطة أسبوعية', desc: 'دراسة، رياضة، أو مشروع', fields: [{ k: 'goal', label: 'الهدف', ph: 'تعلم Figma' }], build: (v) => `اعمل لي خطة أسبوعية لـ ${v.goal || 'تعلم مهارة جديدة'}` },
-  { id: 'code', icon: 'grid', title: 'مساعد برمجة', desc: 'دالة، شرح، أو إصلاح خطأ', fields: [{ k: 'task', label: 'ماذا تريد؟', ph: 'دالة تحسب مجموع السلة' }], build: (v) => `اكتب كود javascript: ${v.task || 'دالة بسيطة'}` },
+/* ───────── تصدير المسودة كنص عادي ───────── */
+const subjectOf = (t: string, fallback: string) => t.match(/^## الموضوع: (.+)$/m)?.[1] ?? fallback;
+const plain = (t: string) =>
+  t
+    .split('\n')
+    .filter((l) => !l.startsWith('## الموضوع:') && !l.startsWith(String.fromCharCode(96).repeat(3)) && !/^\|[-|\s]+\|$/.test(l))
+    .map((l) => (l.startsWith('|') ? l.split('|').map((c) => c.trim()).filter(Boolean).join('، ') : l.replace(/^## /, '')))
+    .join('\n')
+    .trim();
+const forWhatsApp = (t: string) => plain(t).replace(/\*\*/g, '*');
+function downloadTxt(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name.replace(/[\\/:*?"<>|]/g, ' ') + '.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const suggestions: { title: string; prompt: string }[] = [
+  { title: 'بريد لمديرك', prompt: 'اكتب بريد إلى مديري بخصوص تأجيل تسليم جرد المستودع أسبوعاً' },
+  { title: 'إعلان للمحل', prompt: 'اكتب منشور عن دوام رمضان في المحل' },
+  { title: 'رد على زبون', prompt: 'اكتب رد على زبون بخصوص تأخر الطلبية 2417 يومين' },
+  { title: 'تذكير بدفعة', prompt: 'ذكّر مكتبة الواحة بدفعة الفاتورة INV-0938 بقيمة 1,284.50' },
+];
+
+type Field = { k: string; label: string; ph: string; long?: boolean; type?: string };
+const templates: { id: string; title: string; fields: Field[]; build: (v: Record<string, string>) => string }[] = [
+  { id: 'email', title: 'بريد رسمي', fields: [{ k: 'to', label: 'المرسل إليه', ph: 'مديري، قسم المشتريات' }, { k: 'about', label: 'الموضوع', ph: 'تأجيل موعد التسليم' }], build: (v) => 'اكتب بريد رسمي إلى ' + (v.to || '[المرسل إليه]') + ' بخصوص ' + (v.about || '[الموضوع]') },
+  { id: 'remind', title: 'تذكير بدفعة', fields: [{ k: 'who', label: 'العميل', ph: 'مكتبة الواحة' }, { k: 'no', label: 'رقم الفاتورة', ph: 'INV-0938' }, { k: 'amount', label: 'المبلغ (ر.س)', ph: '1,284.50' }, { k: 'due', label: 'تاريخ الاستحقاق', ph: '', type: 'date' }], build: (v) => 'ذكّر ' + (v.who || '[اسم العميل]') + ' بدفعة الفاتورة ' + (v.no || '[رقم الفاتورة]') + ' بقيمة ' + (v.amount || '[المبلغ]') + ' ر.س، استحقاقها ' + (v.due || '[التاريخ]') },
+  { id: 'reply', title: 'رد على عميل', fields: [{ k: 'issue', label: 'المشكلة', ph: 'تأخر التوصيل ثلاثة أيام' }], build: (v) => 'اكتب رد على عميل بخصوص ' + (v.issue || 'تأخر الطلب') },
+  { id: 'sum', title: 'تلخيص نص', fields: [{ k: 'text', label: 'النص (40 كلمة أو أكثر)', ph: 'الصق النص هنا', long: true }], build: (v) => 'لخّص النص التالي: ' + (v.text || '') },
+  { id: 'post', title: 'إعلان أو منشور', fields: [{ k: 'about', label: 'الموضوع', ph: 'دوام العيد' }], build: (v) => 'اكتب منشور عن ' + (v.about || '[الموضوع]') },
+  { id: 'plan', title: 'خطة أسبوعية', fields: [{ k: 'goal', label: 'الهدف', ph: 'ترتيب المستودع' }], build: (v) => 'اعمل لي خطة أسبوعية عن ' + (v.goal || '[الهدف]') },
+  { id: 'code', title: 'دالة برمجية', fields: [{ k: 'task', label: 'المهمة', ph: 'حساب ضريبة القيمة المضافة' }], build: (v) => 'اكتب كود javascript: ' + (v.task || 'مجموع السلة') },
 ];
 
 const seedChats = (): Chat[] => {
   const now = Date.now();
-  const p = 'اكتب منشور لينكدإن عن أول سنة لي في التصميم';
+  const min = 60_000;
+  const day = 86_400_000;
+  const chat = (id: string, title: string, ago: number, prompt: string, reply: string, pinned?: boolean, tone: Tone = 'friendly'): Chat => ({
+    id,
+    title,
+    pinned,
+    at: now - ago,
+    msgs: [
+      { id: id + 'u', role: 'user', text: prompt, at: now - ago },
+      { id: id + 'a', role: 'ai', text: reply, at: now - ago, tone },
+    ],
+  });
+  const due = addDays(todayIso(), -12);
+  const remind = 'ذكّر مكتبة الواحة بدفعة الفاتورة INV-0938 بقيمة 1,284.50 ر.س، استحقاقها ' + due;
+  const sign = signOff(defaultMe);
+  // a long request, stopped while the draft was still being written
+  const order = 'اكتب بريد رسمي إلى مدير المشتريات في شركة الأفق بخصوص تعديل كمية أمر الشراء PO-3381 قبل الشحن';
+  const full = answer(order, 'formal', defaultMe);
+  const partial = full.slice(0, full.indexOf('كمية', full.indexOf('أكتب')) + 4) + ' …';
   return [
-    { id: 'c1', title: 'منشور عن أول سنة في التصميم', at: now - 3_600_000, msgs: [{ id: 'm1', role: 'user', text: p, at: now - 3_600_000 }, { id: 'm2', role: 'ai', text: answer(p, 'friendly'), at: now - 3_590_000 }] },
-    { id: 'c2', title: 'خطة لتعلم البرمجة', at: now - 86_400_000 * 2, msgs: [{ id: 'm3', role: 'user', text: 'اعمل لي خطة أسبوعية لتعلم البرمجة', at: now - 86_400_000 * 2 }, { id: 'm4', role: 'ai', text: answer('اعمل لي خطة أسبوعية لتعلم البرمجة', 'friendly'), at: now - 86_400_000 * 2 }] },
+    chat('c1', 'رد على أم عبد الرحمن: طلبية 2417 تأخرت يومين', 40 * min, 'اكتب رد على أم عبد الرحمن، طلبية 2417 تأخرت يومين', 'مرحباً أم عبد الرحمن،\n\nنعتذر عن تأخر الطلبية 2417 يومين.\n\nالموعد الجديد للتسليم هو [الموعد]، والتعويض: [التعويض].\n\nإن كان الموعد لا يناسبك فأبلغينا لنرتب بديلاً.\n\nمع التحية،\n' + sign),
+    chat('c2', 'عرض سعر لمطبعة الشام الحديثة، 1,500 بروشور', 5 * 60 * min, 'اكتب عرض سعر لمطبعة الشام الحديثة، 1,500 بروشور', '## الموضوع: عرض سعر 1,500 بروشور\n\nالسادة مطبعة الشام الحديثة،\nالسلام عليكم،\n\nنقدم لكم عرض السعر التالي:\n- الكمية: 1,500 بروشور\n- المقاس والورق: [المقاس والوزن]\n- سعر النسخة: [السعر] ر.س، تضاف ضريبة القيمة المضافة 15%\n- التسليم: [الموعد]\n\nالعرض صالح حتى [التاريخ].\n\nمع التحية،\n' + sign, true, 'formal'),
+    chat('c3', 'تذكير دفعة متأخرة، فاتورة INV-0938 بقيمة 1,284.50', day, remind, answer(remind, 'friendly', defaultMe)),
+    chat('c7', order.slice(0, 60) + '…', 2 * day + 7 * 60 * min, order, partial, false, 'formal'),
+    chat('c4', 'اعتذار عن تأجيل اجتماع الأحد', 4 * day, 'اكتب اعتذار عن تأجيل اجتماع الأحد', '## الموضوع: تأجيل اجتماع الأحد\n\nمرحباً،\n\nأعتذر عن تأجيل اجتماع الأحد بسبب [السبب].\n\nأقترح يوم [اليوم] الساعة [الوقت]. إن لم يناسبك فأرسل الوقت الأقرب لك.\n\nمع التحية،\n' + sign),
+    chat('c5', 'منشور: دوام رمضان في المحل', 9 * day, 'اكتب منشور عن دوام رمضان في المحل', 'دوام رمضان في المحل\n\n- صباحاً: من 10 إلى 3\n- مساءً: من 9 إلى 1 بعد منتصف الليل\n- الجمعة: المساء فقط\n\nطلبات الطباعة المستعجلة تُستلم قبل [الموعد].'),
+    chat('c6', 'ملخص اجتماع المورد', 19 * day, 'اكتب ملخص متابعة بعد اجتماع المورد', '## الموضوع: متابعة اجتماع المورد\n\nمرحباً،\n\nاتفقنا في الاجتماع على التالي:\n- توريد ورق A4 على دفعتين\n- الدفعة الأولى تصل [الموعد]\n- الأسعار ثابتة حتى [التاريخ]\n\nللتأكيد يرجى الرد على هذه الرسالة أو الاتصال على [رقم الهاتف].\n\nمع التحية،\n' + defaultMe.name),
   ];
 };
 
-const pages = ['chat', 'templates'] as const;
+const pages = ['chat', 'templates', 'me'] as const;
 
 /* ───────── عرض Markdown مبسّط: عناوين، قوائم، جداول، اقتباس، كود ───────── */
 function inline(t: string, key: string): ReactNode[] {
@@ -218,19 +345,28 @@ function highlight(src: string) {
   );
 }
 
+// history rows show the time for today and the day otherwise
+const dayFmt = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' });
+const timeFmt = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+const rowDate = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? timeFmt : dayFmt).format(at);
+
 /* ───────── التطبيق ───────── */
 export default function Midad() {
   const { page, param, go } = useRoute('midad', pages, 'chat');
-  const [chats, setChats] = usePersisted<Chat[]>('midad:chats', seedChats);
+  const [chats, setChats] = usePersisted<Chat[]>('midad:chats:v2', seedChats);
   const [tone, setTone] = usePersisted<Tone>('midad:tone', 'friendly');
-  const [dark, setDark] = usePersisted('midad:dark', true);
+  const [me, setMe] = usePersisted<Me>('midad:me', defaultMe);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [resend, setResend] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ text: string; chats: Chat[] } | null>(null);
   const [q, setQ] = useState('');
   const [draft, setDraft] = useState('');
   const [stream, setStream] = useState<{ chat: string; id: string; full: string; shown: number; thinking: boolean } | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
   const [toast, show] = useToast();
   const active = chats.find((c) => c.id === param);
-  useTitle(`${page === 'templates' ? 'القوالب' : active?.title ?? 'محادثة جديدة'} — مِداد`);
+  const heading = page === 'templates' ? 'القوالب' : page === 'me' ? 'بياناتي' : active?.title ?? 'مسودة جديدة';
+  useTitle(`${heading} | مِداد`);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -265,46 +401,102 @@ export default function Midad() {
   const stop = () => {
     if (!stream) return;
     const cut = stream.full.slice(0, stream.shown);
-    setChats((all) => all.map((c) => (c.id === stream.chat ? { ...c, msgs: c.msgs.map((m) => (m.id === stream.id ? { ...m, text: cut + ' …' } : m)) } : c)));
+    setChats((all) => all.map((c) => (c.id === stream.chat ? { ...c, msgs: c.msgs.map((m) => (m.id === stream.id ? { ...m, text: cut.trim() ? cut + ' …' : '' } : m)) } : c)));
     setStream(null);
   };
 
-  const send = (text: string, variant = 0, chatId = active?.id) => {
-    const t = text.trim();
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  const newDraft = () => {
+    go('chat');
+    setDraft('');
+    setResend(null);
+    setSideOpen(false);
+    setTimeout(() => input.current?.focus(), 50);
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
+        e.preventDefault();
+        newDraft();
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+
+  const send = (text: string, chatId = active?.id) => {
+    const t = text.trim().slice(0, 4000);
     if (!t || stream) return;
     const now = Date.now();
     const aiId = uid();
-    const full = answer(t, tone, variant);
+    const replaces = !!resend && !!chats.find((c) => c.id === chatId)?.msgs.some((m) => m.id === resend);
+    // an older snapshot must not undo past this message
+    setUndo(replaces ? { text: 'استُبدل الطلب', chats } : null);
+    const full = answer(t, tone, me);
+    const msgs: Msg[] = [
+      { id: uid(), role: 'user', text: t, at: now },
+      { id: aiId, role: 'ai', text: '', at: now, tone },
+    ];
     let id = chatId;
     if (!id) {
       id = uid();
-      const title = t.length > 34 ? t.slice(0, 34) + '…' : t;
-      setChats((all) => [{ id: id!, title, at: now, msgs: [{ id: uid(), role: 'user', text: t, at: now }, { id: aiId, role: 'ai', text: '', at: now }] }, ...all]);
+      const title = t.length > 60 ? t.slice(0, 60) + '…' : t;
+      setChats((all) => [{ id: id!, title, at: now, msgs }, ...all]);
       go('chat', id);
     } else {
-      const msgs: Msg[] = variant ? [{ id: aiId, role: 'ai', text: '', at: now }] : [{ id: uid(), role: 'user', text: t, at: now }, { id: aiId, role: 'ai', text: '', at: now }];
-      setChats((all) => all.map((c) => (c.id === id ? { ...c, at: now, msgs: [...c.msgs, ...msgs] } : c)));
+      setChats((all) =>
+        all.map((c) => {
+          if (c.id !== id) return c;
+          // an edited request replaces itself and everything after it
+          const cut = resend ? c.msgs.findIndex((m) => m.id === resend) : -1;
+          return { ...c, at: now, msgs: [...(cut >= 0 ? c.msgs.slice(0, cut) : c.msgs), ...msgs] };
+        }),
+      );
     }
     setStream({ chat: id, id: aiId, full, shown: 0, thinking: true });
     setDraft('');
+    setResend(null);
   };
-  const regenerate = (c: Chat, m: Msg) => {
-    const idx = c.msgs.findIndex((x) => x.id === m.id);
-    const prompt = [...c.msgs.slice(0, idx)].reverse().find((x) => x.role === 'user')?.text ?? '';
-    setChats((all) => all.map((x) => (x.id === c.id ? { ...x, msgs: x.msgs.filter((y) => y.id !== m.id) } : x)));
-    const full = answer(prompt, tone, 0).replace(/^(أكيد! |بكل سرور. )?/, tone === 'formal' ? 'إليك صياغة أخرى. ' : 'إليك محاولة أخرى! ');
-    const aiId = uid();
-    setTimeout(() => {
-      setChats((all) => all.map((x) => (x.id === c.id ? { ...x, msgs: [...x.msgs, { id: aiId, role: 'ai', text: '', at: Date.now() }] } : x)));
-      setStream({ chat: c.id, id: aiId, full, shown: 0, thinking: true });
-    }, 50);
+  const setText = (chatId: string, msgId: string, text: string, next?: Tone) =>
+    setChats((all) => all.map((c) => (c.id === chatId ? { ...c, msgs: c.msgs.map((m) => (m.id === msgId ? { ...m, text, tone: next ?? m.tone } : m)) } : c)));
+  // writes a draft that was stopped before its first word
+  const retry = (chat: Chat, idx: number) => {
+    const request = chat.msgs[idx - 1];
+    const m = chat.msgs[idx];
+    if (stream || !request) return;
+    setStream({ chat: chat.id, id: m.id, full: answer(request.text, m.tone ?? tone, me), shown: 0, thinking: true });
   };
+  const removeChats = (next: Chat[], text: string) => {
+    setUndo({ text, chats });
+    setChats(next);
+    if (!next.some((c) => c.id === param) && page === 'chat' && param) go('chat');
+  };
+  // seeded chats have ids c1..c7 and the sender profile starts filled; the visitor's own stay
+  useStartBlank(() => {
+    const seeded = (id: string) => /^c\d$/.test(id);
+    setStream(null);
+    setUndo(null);
+    setEditing(null);
+    setResend(null);
+    setChats((all) => all.filter((c) => !seeded(c.id)));
+    setMe((v) => (v.name === defaultMe.name && v.business === defaultMe.business ? { ...v, name: '', business: '' } : v));
+    if (page === 'chat' && seeded(param)) go('chat');
+  });
   const copy = (t: string) => {
-    navigator.clipboard?.writeText(t).catch(() => {});
-    show('نُسخ النص');
+    if (!navigator.clipboard) return show('تعذر النسخ في هذا المتصفح', 'err');
+    navigator.clipboard.writeText(t).then(
+      () => show('نُسخ النص'),
+      () => show('تعذر النسخ', 'err'),
+    );
   };
 
   const filtered = chats.filter((c) => !q.trim() || c.title.includes(q.trim()) || c.msgs.some((m) => m.text.includes(q.trim())));
+  const messages = chats.reduce((n, c) => n + c.msgs.length, 0);
   const groups = useMemo(() => {
     const day = 86_400_000;
     const now = Date.now();
@@ -316,32 +508,25 @@ export default function Midad() {
     ] as const;
   }, [filtered]);
 
-  const lastUser = active?.msgs.filter((m) => m.role === 'user').at(-1);
+  const composer = <Composer inputRef={input} value={draft} setValue={setDraft} busy={!!stream} onSend={() => send(draft)} onStop={stop} />;
 
   return (
-    <div className={`${w.theme} ${dark ? w.dark : ''}`}>
+    <div className={w.theme}>
       <aside className={`${w.side} ${sideOpen ? w.sideOpen : ''}`}>
         <div className={w.sideTop}>
           <span className={w.brand}>
-            <InkDrop size={26} /> مِداد
+            مِداد
           </span>
           <button className={w.ghost} onClick={() => setSideOpen(false)} aria-label="إغلاق القائمة">
             <Icon name="x" size={18} />
           </button>
         </div>
-        <button
-          className={w.newChat}
-          onClick={() => {
-            go('chat');
-            setSideOpen(false);
-            setTimeout(() => input.current?.focus(), 50);
-          }}
-        >
-          <Icon name="plus" size={18} /> محادثة جديدة
+        <button className={w.newChat} onClick={newDraft}>
+          <Icon name="plus" size={16} /> مسودة جديدة
           <kbd>Ctrl K</kbd>
         </button>
         <button className={`${w.sideLink} ${page === 'templates' ? w.sideOn : ''}`} onClick={() => (go('templates'), setSideOpen(false))}>
-          <Icon name="layers" size={18} /> مكتبة القوالب
+          مكتبة القوالب
         </button>
         <label className={w.sideSearch}>
           <Icon name="search" size={16} />
@@ -354,50 +539,44 @@ export default function Midad() {
                 <div key={label}>
                   <small>{label}</small>
                   {list.map((c) => (
-                    <div key={c.id} className={`${w.hItem} ${c.id === param && page === 'chat' ? w.sideOn : ''}`}>
-                      <button className={w.hTitle} onClick={() => (go('chat', c.id), setSideOpen(false))}>
+                    <div key={c.id} className={`${w.hItem} ${c.id === param && page === 'chat' ? w.current : ''}`}>
+                      <button className={w.hTitle} aria-current={c.id === param && page === 'chat' ? 'page' : undefined} onClick={() => (go('chat', c.id), setSideOpen(false))}>
                         {c.title}
                       </button>
-                      <button className={w.hAct} title={c.pinned ? 'إلغاء التثبيت' : 'تثبيت'} onClick={() => setChats(chats.map((x) => (x.id === c.id ? { ...x, pinned: !x.pinned } : x)))}>
-                        <Icon name="pin" size={14} />
-                      </button>
-                      <button
-                        className={w.hAct}
-                        title="حذف"
-                        onClick={() => {
-                          setChats(chats.filter((x) => x.id !== c.id));
-                          if (c.id === param) go('chat');
-                          show('حُذفت المحادثة');
-                        }}
-                      >
-                        <Icon name="trash" size={14} />
-                      </button>
+                      <span className={w.hDate}>{rowDate(c.at)}</span>
+                      <span className={w.hActs}>
+                        <button className={w.hAct} title={c.pinned ? 'إلغاء التثبيت' : 'تثبيت'} aria-label={(c.pinned ? 'ألغِ تثبيت ' : 'ثبّت ') + c.title} onClick={() => setChats(chats.map((x) => (x.id === c.id ? { ...x, pinned: !x.pinned } : x)))}>
+                          <Icon name="pin" size={14} />
+                        </button>
+                        <button className={w.hAct} title="حذف" aria-label={'احذف ' + c.title} onClick={() => removeChats(chats.filter((x) => x.id !== c.id), 'حُذفت المحادثة')}>
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </span>
                     </div>
                   ))}
                 </div>
               ),
           )}
-          {!filtered.length && <p className={w.noHits}>لا نتائج لـ «{q}»</p>}
+          {!filtered.length && <p className={w.noHits}>{chats.length ? 'لا نتائج لـ «' + q + '»' : 'لا توجد محادثات. ابدأ مسودة جديدة.'}</p>}
         </div>
         <div className={w.sideFoot}>
-          <span className={w.me}>ز</span>
-          <span className={w.grow}>
-            <b>زائر</b>
-            <small>الخطة المجانية · 18/30 رسالة</small>
-          </span>
-          <button className={w.ghost} onClick={() => setDark(!dark)} aria-label={dark ? 'الوضع الفاتح' : 'الوضع الداكن'}>
-            <Icon name={dark ? 'sun' : 'moon'} size={18} />
+          <button className={w.profile} onClick={() => (go('me'), setSideOpen(false))}>
+            <b>{me.name || 'أضف اسمك'}</b>
+            <span>بياناتي</span>
           </button>
+          <p>
+            {arCount(chats.length, 'محادثة واحدة', 'محادثتان', 'محادثات', 'محادثة')}، {arCount(messages, 'رسالة واحدة', 'رسالتان', 'رسائل', 'رسالة')}
+          </p>
         </div>
       </aside>
       {sideOpen && <div className={w.scrim} onClick={() => setSideOpen(false)} />}
 
       <section className={w.stage}>
         <header className={w.bar}>
-          <button className={`${w.ghost} ${w.menuBtn}`} onClick={() => setSideOpen(true)} aria-label="القائمة">
-            <Icon name="grid" size={18} />
+          <button className={w.menuBtn} onClick={() => setSideOpen(true)}>
+            القائمة
           </button>
-          <b className={w.barTitle}>{page === 'templates' ? 'مكتبة القوالب' : active?.title ?? 'محادثة جديدة'}</b>
+          <b className={w.barTitle}>{heading}</b>
           <div className={w.toneSwitch} role="radiogroup" aria-label="نبرة الكتابة">
             {(Object.keys(toneLabel) as Tone[]).map((t) => (
               <button key={t} role="radio" aria-checked={tone === t} onClick={() => setTone(t)}>
@@ -407,11 +586,13 @@ export default function Midad() {
           </div>
         </header>
 
-        {page === 'templates' ? (
+        {page === 'me' ? (
+          <Profile key={me.name + me.business} me={me} onSave={(v) => (setMe(v), show('حُفظت بياناتك'))} />
+        ) : page === 'templates' ? (
           <Templates
             onUse={(prompt) => {
               go('chat');
-              setTimeout(() => send(prompt, 0, undefined), 30);
+              setTimeout(() => send(prompt, ''), 30);
             }}
           />
         ) : (
@@ -419,18 +600,18 @@ export default function Midad() {
             <div className={w.scroll} ref={scroller}>
               {!active ? (
                 <div className={w.welcome}>
-                  <InkDrop size={72} animated />
-                  <h1>بماذا أساعدك اليوم؟</h1>
-                  <p>أكتب معك بالعربية: بريد، منشور، تلخيص، كود، أو خطة. اختر النبرة من الأعلى.</p>
-                  <div className={w.sugs}>
-                    {suggestions.map((sg, i) => (
-                      <button key={sg.title} onClick={() => send(sg.prompt)} style={{ '--i': i } as CSSProperties}>
-                        <Icon name={sg.icon} size={20} />
-                        <b>{sg.title}</b>
-                        <small>{sg.prompt}</small>
-                      </button>
+                  <h1>ماذا تريد أن تكتب؟</h1>
+                  {composer}
+                  <ul className={w.sugs}>
+                    {suggestions.map((sg) => (
+                      <li key={sg.title}>
+                        <button onClick={() => send(sg.prompt)}>
+                          <b>{sg.title}</b>
+                          <span>{sg.prompt}</span>
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               ) : (
                 <div className={w.thread}>
@@ -441,58 +622,91 @@ export default function Midad() {
                     if (m.role === 'user')
                       return (
                         <div key={m.id} className={w.user}>
+                          <span className={w.userTag}>الطلب</span>
                           <p>{m.text}</p>
                           <button
-                            className={w.editBtn}
+                            className={w.chip}
                             onClick={() => {
                               setDraft(m.text);
+                              setResend(m.id);
                               input.current?.focus();
                             }}
-                            aria-label="تعديل وإعادة الإرسال"
+                            aria-label="عدّل الطلب"
                           >
-                            <Icon name="edit" size={14} />
+                            عدّل
                           </button>
                         </div>
                       );
+                    const number = active.msgs.slice(0, idx + 1).filter((x) => x.role === 'ai').length;
+                    const stopped = !live && !m.text;
                     return (
                       <div key={m.id} className={w.ai}>
-                        <span className={w.aiMark}>
-                          <InkDrop size={22} animated={live} />
-                        </span>
+                        <div className={w.margin}>
+                          <span className={w.draftNo} title="رقم المسودة">
+                            {number}
+                          </span>
+                          {m.tone && <span>{toneLabel[m.tone]}</span>}
+                          {!!text && !(live && stream.thinking) && <span>{count(wordsOf(plain(text).replace(/…/g, '')).length)}</span>}
+                        </div>
                         <div className={w.aiBody}>
                           {live && stream.thinking ? (
-                            <span className={w.thinking}>
-                              <i />
-                              <i />
-                              <i /> يفكّر…
-                            </span>
+                            <p className={w.thinking} role="status">يكتب المسودة</p>
+                          ) : stopped ? (
+                            <p className={w.thinking}>
+                              توقفت الكتابة قبل أن تبدأ{' '}
+                              <button className={w.chip} onClick={() => retry(active, idx)}>
+                                أعد المحاولة
+                              </button>
+                            </p>
+                          ) : editing?.id === m.id ? (
+                            <div className={w.sheet}>
+                              <textarea className={w.sheetEdit} aria-label="نص المسودة" rows={12} maxLength={4000} value={editing.text} onChange={(e) => setEditing({ id: m.id, text: e.target.value })} autoFocus />
+                              <div className={w.actions}>
+                                <button className={w.chip} onClick={() => (setText(active.id, m.id, editing.text), setEditing(null))}>
+                                  احفظ
+                                </button>
+                                <button className={w.chip} onClick={() => setEditing(null)}>
+                                  ألغِ
+                                </button>
+                              </div>
+                            </div>
                           ) : (
-                            <div className={`${w.prose} ${live ? w.streaming : ''}`}>
+                            <div className={`${w.sheet} ${w.prose} ${live ? w.streaming : ''}`}>
                               <Markdown text={text} onCopy={copy} />
                             </div>
                           )}
-                          {!live && (
+                          {!live && !stopped && editing?.id !== m.id && (
                             <div className={w.actions}>
-                              <button onClick={() => copy(m.text)} title="نسخ">
-                                <Icon name="copy" size={15} />
+                              <button className={w.chip} onClick={() => copy(plain(m.text))}>
+                                انسخ
                               </button>
-                              {last && (
-                                <>
-                                  <button onClick={() => regenerate(active, m)} title="إعادة التوليد">
-                                    <Icon name="refresh" size={15} />
+                              <button className={w.chip} onClick={() => copy(forWhatsApp(m.text))}>
+                                نسخ لواتساب
+                              </button>
+                              <a className={w.chip} href={'mailto:?subject=' + encodeURIComponent(subjectOf(m.text, active.title)) + '&body=' + encodeURIComponent(plain(m.text).replace(/\*\*/g, ''))}>
+                                فتح في البريد
+                              </a>
+                              <button className={w.chip} onClick={() => downloadTxt(active.title, plain(m.text).replace(/\*\*/g, ''))}>
+                                تنزيل .txt
+                              </button>
+                              <button className={w.chip} onClick={() => setEditing({ id: m.id, text: m.text })}>
+                                عدّل
+                              </button>
+                              {last &&
+                                rewrites.map((r) => (
+                                  <button
+                                    key={r.label}
+                                    className={w.chip}
+                                    onClick={() => {
+                                      const next = r.run(m.text);
+                                      if (next === m.text) return show('لا تغيير على هذه المسودة', 'err');
+                                      setUndo({ text: 'عُدّلت المسودة', chats });
+                                      setText(active.id, m.id, next, r.tone);
+                                    }}
+                                  >
+                                    {r.label}
                                   </button>
-                                  <span className={w.sep} />
-                                  {[
-                                    [1, 'أقصر'],
-                                    [2, 'أرسمي'],
-                                    [3, 'أبسط'],
-                                  ].map(([v, label]) => (
-                                    <button key={label} className={w.chip} onClick={() => lastUser && send(lastUser.text, v as number, active.id)}>
-                                      {label}
-                                    </button>
-                                  ))}
-                                </>
-                              )}
+                                ))}
                             </div>
                           )}
                         </div>
@@ -502,37 +716,52 @@ export default function Midad() {
                 </div>
               )}
             </div>
-            <Composer
-              inputRef={input}
-              value={draft}
-              setValue={setDraft}
-              busy={!!stream}
-              onSend={() => send(draft)}
-              onStop={stop}
-              onMic={() => show('الإدخال الصوتي غير متاح في النموذج التجريبي', 'err')}
-              onNew={() => go('chat')}
-            />
+            {active && composer}
           </>
         )}
       </section>
+      {undo && (
+        <div className={w.undo} role="status">
+          <span>{undo.text}</span>
+          <button onClick={() => (stream && !undo.chats.some((c) => c.msgs.some((m) => m.id === stream.id)) && setStream(null), setChats(undo.chats), setUndo(null))}>تراجع</button>
+        </div>
+      )}
       <Toast toast={toast} />
     </div>
   );
 }
 
-function InkDrop({ size, animated }: { size: number; animated?: boolean }) {
+function Profile({ me, onSave }: { me: Me; onSave: (v: Me) => void }) {
+  const [v, setV] = useState(me);
+  const fields: [keyof Me, string, string][] = [
+    ['name', 'الاسم', 'سلمان العتيبي'],
+    ['business', 'اسم النشاط', 'مؤسسة سطر للتوريدات'],
+    ['phone', 'رقم الجوال', '05xxxxxxxx'],
+  ];
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} className={animated ? w.dropLive : ''} aria-hidden="true">
-      <defs>
-        <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f08aa9" />
-          <stop offset=".55" stopColor="#a05bd6" />
-          <stop offset="1" stopColor="#4b55d8" />
-        </linearGradient>
-      </defs>
-      <path d="M24 4c7 10 15 17 15 26a15 15 0 0 1-30 0c0-9 8-16 15-26z" fill="url(#ink)" />
-      <path d="M17 30a7 7 0 0 0 7 7" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" fill="none" />
-    </svg>
+    <div className={w.scroll}>
+      <form
+        className={`${w.tplWrap} ${w.tplForm} ${w.profileForm}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(v);
+        }}
+      >
+        <h1>بياناتي</h1>
+        <p>تظهر في توقيع مسودات البريد والردود الجديدة، وتُحفظ في هذا المتصفح فقط.</p>
+        {fields.map(([k, label, ph]) => (
+          <label key={k}>
+            <span>{label}</span>
+            <input value={v[k]} placeholder={ph} inputMode={k === 'phone' ? 'tel' : undefined} pattern={k === 'phone' ? '05[0-9]{8}' : undefined} title={k === 'phone' ? '10 أرقام تبدأ بـ 05' : undefined} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+          </label>
+        ))}
+        <label>
+          <span>التوقيع (يحل محل الأسطر أعلاه)</span>
+          <textarea rows={3} value={v.signature} onChange={(e) => setV({ ...v, signature: e.target.value })} />
+        </label>
+        <button className={w.useBtn}>احفظ</button>
+      </form>
+    </div>
   );
 }
 
@@ -543,8 +772,6 @@ function Composer({
   busy,
   onSend,
   onStop,
-  onMic,
-  onNew,
 }: {
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
@@ -552,8 +779,6 @@ function Composer({
   busy: boolean;
   onSend: () => void;
   onStop: () => void;
-  onMic: () => void;
-  onNew: () => void;
 }) {
   useEffect(() => {
     const el = inputRef.current;
@@ -561,17 +786,6 @@ function Composer({
     el.style.height = 'auto';
     el.style.height = `${Math.min(200, el.scrollHeight)}px`;
   }, [value, inputRef]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        onNew();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onNew, inputRef]);
   return (
     <div className={w.composerWrap}>
       <form
@@ -585,6 +799,7 @@ function Composer({
           ref={inputRef}
           value={value}
           rows={1}
+          maxLength={4000}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -596,22 +811,19 @@ function Composer({
           aria-label="رسالتك"
         />
         <div className={w.composerRow}>
-          <button type="button" className={w.ghost} onClick={onMic} aria-label="إدخال صوتي">
-            <Icon name="mic" size={18} />
-          </button>
           <span className={w.count}>{value.length > 0 && <span dir="ltr">{value.length}/4000</span>}</span>
           {busy ? (
-            <button type="button" className={`${w.sendBtn} ${w.stopBtn}`} onClick={onStop} aria-label="إيقاف">
-              <Icon name="stop" size={16} />
+            <button type="button" className={`${w.sendBtn} ${w.stopBtn}`} onClick={onStop}>
+              أوقف
             </button>
           ) : (
-            <button className={w.sendBtn} disabled={!value.trim()} aria-label="إرسال">
-              <Icon name="arrowL" size={18} />
+            <button className={w.sendBtn} disabled={!value.trim()}>
+              اكتب
             </button>
           )}
         </div>
       </form>
-      <p className={w.disclaimer}>مِداد نموذج تجريبي يرد بإجابات معدّة مسبقاً. راجع أي نص قبل استخدامه.</p>
+      <p className={w.disclaimer}>الردود من قوالب جاهزة وليست من نموذج ذكاء اصطناعي. راجع النص قبل إرساله.</p>
     </div>
   );
 }
@@ -624,22 +836,15 @@ function Templates({ onUse }: { onUse: (prompt: string) => void }) {
       <div className={w.tplWrap}>
         <div className={w.tplHead}>
           <h1>قوالب جاهزة</h1>
-          <p>املأ حقلاً أو اثنين، ومِداد يصوغ الطلب عنك.</p>
         </div>
         <div className={w.tplGrid}>
-          {templates.map((t, i) => {
+          {templates.map((t) => {
             const on = open === t.id;
             return (
-              <div key={t.id} className={`${w.tpl} ${on ? w.tplOn : ''}`} style={{ '--i': i } as CSSProperties}>
+              <div key={t.id} className={`${w.tpl} ${on ? w.tplOn : ''}`}>
                 <button className={w.tplTop} onClick={() => (setOpen(on ? null : t.id), setVals({}))} aria-expanded={on}>
-                  <span className={w.tplIcon}>
-                    <Icon name={t.icon} size={20} />
-                  </span>
-                  <span className={w.grow}>
-                    <b>{t.title}</b>
-                    <small>{t.desc}</small>
-                  </span>
-                  <Icon name="chevD" size={16} style={{ transform: on ? 'rotate(180deg)' : undefined, transition: 'transform .3s' }} />
+                  <b>{t.title}</b>
+                  <Icon name="chevD" size={16} style={{ transform: on ? 'rotate(180deg)' : undefined }} />
                 </button>
                 {on && (
                   <form
@@ -649,21 +854,21 @@ function Templates({ onUse }: { onUse: (prompt: string) => void }) {
                       onUse(t.build(vals));
                     }}
                   >
-                    {t.fields.map((f) => (
+                    {t.fields.map((f, i) => (
                       <label key={f.k}>
                         <span>{f.label}</span>
                         {f.long ? (
-                          <textarea rows={4} value={vals[f.k] ?? ''} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} placeholder={f.ph} />
+                          <textarea rows={4} maxLength={4000} required value={vals[f.k] ?? ''} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} placeholder={f.ph} />
                         ) : (
-                          <input value={vals[f.k] ?? ''} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} placeholder={f.ph} autoFocus />
+                          <input type={f.type} value={vals[f.k] ?? ''} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} placeholder={f.ph} autoFocus={i === 0} />
                         )}
                       </label>
                     ))}
                     <p className={w.preview}>
-                      <Icon name="sparkle" size={14} /> {t.build(vals)}
+                      <b>نص الطلب:</b> {t.build(vals)}
                     </p>
                     <button className={w.useBtn}>
-                      ابدأ <Icon name="arrowL" size={16} />
+                      اكتب المسودة
                     </button>
                   </form>
                 )}

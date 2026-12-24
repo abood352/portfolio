@@ -1,15 +1,15 @@
-import '@fontsource/tajawal/400.css';
-import '@fontsource/tajawal/500.css';
-import '@fontsource/tajawal/700.css';
-import '@fontsource/reem-kufi/600.css';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-naskh-arabic/400.css';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import x from './tabib.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, Sheet, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { addDays, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
-const PAGES = ['home', 'doctor', 'room', 'call', 'visits'] as const;
+const PAGES = ['home', 'doctor', 'room', 'call', 'visits', 'file'] as const;
 type Page = (typeof PAGES)[number];
 interface Nav {
   href: (p: Page, param?: string) => string;
@@ -28,11 +28,11 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { id: 'family', name: 'طب الأسرة', hint: 'إرهاق، صداع، متابعة عامة', meds: [{ name: 'مكمل غذائي تجريبي', how: 'حبة بعد الفطور لمدة 30 يوماً' }, { name: 'محلول إرواء تجريبي', how: 'كيس في كوب ماء عند الحاجة' }], advice: 'نوم منتظم وشرب ماء كاف خلال اليوم.', tasks: ['تسجيل ساعات النوم لمدة أسبوع', 'إجراء تحاليل الفحص العام', 'المشي 20 دقيقة يومياً'] },
-  { id: 'derm', name: 'الجلدية', hint: 'جفاف، حساسية، حبوب', meds: [{ name: 'كريم ترطيب تجريبي', how: 'طبقة رقيقة صباحاً ومساءً' }, { name: 'غسول لطيف تجريبي', how: 'مرة يومياً بماء فاتر' }], advice: 'تجنب الماء الساخن وفرك الجلد.', tasks: ['تصوير المنطقة كل ثلاثة أيام', 'استخدام واقي الشمس', 'إيقاف أي مستحضر جديد'] },
-  { id: 'peds', name: 'الأطفال', hint: 'نمو، تغذية، زكام', meds: [{ name: 'بخاخ ملحي تجريبي', how: 'بخة في كل فتحة أنف مرتين' }], advice: 'سوائل بكميات صغيرة ومتكررة.', tasks: ['قياس الحرارة صباحاً ومساءً', 'تدوين الوجبات ليومين'] },
+  { id: 'family', name: 'طب الأسرة', hint: 'إرهاق، صداع، متابعة عامة', meds: [{ name: 'فيتامين د3 1000 وحدة، 30 حبة', how: 'حبة واحدة بعد الفطور، يومياً، 30 يوماً' }, { name: 'محلول إرواء فموي، 10 أكياس', how: 'كيس في 200 مل ماء عند الحاجة' }], advice: 'نوم منتظم وشرب ماء كاف خلال اليوم.', tasks: ['تسجيل ساعات النوم لمدة أسبوع', 'إجراء تحاليل الفحص العام', 'المشي 20 دقيقة يومياً'] },
+  { id: 'derm', name: 'الجلدية', hint: 'جفاف، حساسية، حبوب', meds: [{ name: 'كريم يوريا 10%، 100 غ', how: 'طبقة رقيقة على المكان، مرتين يومياً، 14 يوماً' }, { name: 'غسول خال من الصابون، 250 مل', how: 'مرة يومياً بماء فاتر' }], advice: 'تجنب الماء الساخن وفرك الجلد.', tasks: ['تصوير المنطقة كل ثلاثة أيام', 'استخدام واقي الشمس', 'إيقاف أي مستحضر جديد'] },
+  { id: 'peds', name: 'الأطفال', hint: 'نمو، تغذية، زكام', meds: [{ name: 'محلول ملحي 0.9% بخاخ أنفي، عبوة 1', how: 'بخة في كل فتحة، مرتين يومياً، 5 أيام' }], advice: 'سوائل بكميات صغيرة ومتكررة.', tasks: ['قياس الحرارة صباحاً ومساءً', 'تدوين الوجبات ليومين'] },
   { id: 'mind', name: 'الصحة النفسية', hint: 'قلق، ضغط العمل، الأرق', meds: [], advice: 'تمرين تنفس هادئ عشر دقائق قبل النوم.', tasks: ['تدوين المزاج يومياً', 'تقليل المنبهات بعد العصر', 'موعد جلسة متابعة'] },
-  { id: 'ent', name: 'الأنف والأذن', hint: 'احتقان، طنين، التهاب الحلق', meds: [{ name: 'غرغرة تجريبية', how: 'ثلاث مرات يومياً لمدة 5 أيام' }, { name: 'بخاخ ملحي تجريبي', how: 'عند الاحتقان' }], advice: 'راحة للصوت وتجنب المشروبات شديدة البرودة.', tasks: ['متابعة الأعراض بعد 3 أيام', 'ترطيب هواء الغرفة'] },
+  { id: 'ent', name: 'الأنف والأذن', hint: 'احتقان، طنين، التهاب الحلق', meds: [{ name: 'غرغرة كلورهيكسيدين 0.12%، 200 مل', how: '15 مل غرغرة، مرتين يومياً، 5 أيام' }, { name: 'محلول ملحي 0.9% بخاخ أنفي، عبوة 1', how: 'بخة في كل فتحة عند الاحتقان، 5 أيام' }], advice: 'راحة للصوت وتجنب المشروبات شديدة البرودة.', tasks: ['متابعة الأعراض بعد 3 أيام', 'ترطيب هواء الغرفة'] },
   { id: 'nutri', name: 'التغذية', hint: 'الوزن، خطة الأكل', meds: [], advice: 'طبق متوازن نصفه خضار، ووجبات في مواعيد ثابتة.', tasks: ['تسجيل الوجبات لمدة أسبوع', 'وزن صباحي مرة كل أسبوع'] },
 ];
 
@@ -45,6 +45,10 @@ interface Doc {
   city: string;
   years: number;
   rating: string;
+  reviews: number;
+  /** first bookable day offset and the doctor's daily slots */
+  from: number;
+  slots: number[];
   fee: number;
   online: boolean;
   queue: number;
@@ -56,16 +60,18 @@ interface Doc {
 }
 
 const DOCS: Doc[] = [
-  { id: 'd1', name: 'د. ريم القحطاني', spec: 'family', title: 'استشارية طب أسرة', city: 'الرياض', years: 12, rating: '4.9', fee: 115, online: true, queue: 3, head: 'hijab', skin: '#e0ac85', bg: '#b2dfdb', about: 'تهتم بالمتابعة طويلة المدى وشرح الخيارات بهدوء قبل أي قرار.', langs: 'العربية، الإنجليزية' },
-  { id: 'd2', name: 'د. فهد الدوسري', spec: 'family', title: 'طبيب أسرة', city: 'الدمام', years: 7, rating: '4.7', fee: 92, online: false, queue: 2, head: 'ghutra', skin: '#c99168', bg: '#d5ecd9', about: 'يركز على نمط الحياة والوقاية لدى الموظفين والطلاب.', langs: 'العربية' },
-  { id: 'd3', name: 'د. نوف العتيبي', spec: 'derm', title: 'أخصائية جلدية', city: 'جدة', years: 9, rating: '4.8', fee: 138, online: true, queue: 2, head: 'hijab', skin: '#eabd96', bg: '#f6dcd0', about: 'تتابع حالات الجفاف والحساسية بخطط عناية بسيطة.', langs: 'العربية، الإنجليزية' },
-  { id: 'd4', name: 'د. سلطان الحربي', spec: 'peds', title: 'استشاري أطفال', city: 'المدينة المنورة', years: 15, rating: '4.9', fee: 138, online: true, queue: 4, head: 'ghutra', skin: '#d29a72', bg: '#dbe7f6', about: 'يشرح للأهل متى تكفي الرعاية المنزلية ومتى يلزم الفحص.', langs: 'العربية، الإنجليزية' },
-  { id: 'd5', name: 'د. لمى الشهري', spec: 'mind', title: 'أخصائية نفسية', city: 'أبها', years: 8, rating: '4.8', fee: 172.5, online: false, queue: 1, head: 'hijab', skin: '#dca27d', bg: '#e5dcf2', about: 'جلسات هادئة حول القلق وضغط العمل وجودة النوم.', langs: 'العربية' },
-  { id: 'd6', name: 'د. ماجد الزهراني', spec: 'ent', title: 'أخصائي أنف وأذن', city: 'الطائف', years: 11, rating: '4.6', fee: 126.5, online: true, queue: 2, head: 'hair', skin: '#c68b63', bg: '#fde8bd', about: 'يهتم بمشكلات الاحتقان المتكرر والتهاب الحلق.', langs: 'العربية، الإنجليزية' },
-  { id: 'd7', name: 'د. هيا السبيعي', spec: 'nutri', title: 'أخصائية تغذية', city: 'بريدة', years: 6, rating: '4.7', fee: 80.5, online: true, queue: 1, head: 'hijab', skin: '#e6b48e', bg: '#dcefc4', about: 'خطط أكل واقعية تناسب المائدة السعودية.', langs: 'العربية' },
+  { id: 'd1', name: 'د. ريم القحطاني', spec: 'family', title: 'استشارية طب أسرة', city: 'الرياض', years: 12, rating: '4.8', reviews: 312, from: 0, slots: [620, 700, 1115, 1215], fee: 115, online: true, queue: 3, head: 'hijab', skin: '#e0ac85', bg: '#dfe3e6', about: 'البورد السعودي لطب الأسرة. متابعة سكري وضغط.', langs: 'العربية، الإنجليزية' },
+  { id: 'd2', name: 'د. عبدالرحمن بن محمد آل الشيخ', spec: 'family', title: 'طبيب أسرة', city: 'الدمام', years: 7, rating: '4.2', reviews: 86, from: 1, slots: [975, 1110, 1265], fee: 92, online: false, queue: 2, head: 'ghutra', skin: '#c99168', bg: '#e6e2da', about: 'البورد العربي لطب الأسرة. فحص دوري وإقلاع عن التدخين.', langs: 'العربية' },
+  { id: 'd3', name: 'د. نوف العتيبي', spec: 'derm', title: 'أخصائية جلدية', city: 'جدة', years: 9, rating: '4.6', reviews: 204, from: 0, slots: [700, 1025, 1215, 1300], fee: 138, online: true, queue: 2, head: 'hijab', skin: '#eabd96', bg: '#e8e0dc', about: 'ماجستير أمراض جلدية. إكزيما وحب شباب وحساسية.', langs: 'العربية، الإنجليزية' },
+  { id: 'd4', name: 'د. سلطان الحربي', spec: 'peds', title: 'استشاري أطفال', city: 'المدينة المنورة', years: 15, rating: '4.9', reviews: 441, from: 0, slots: [665, 1050, 1235], fee: 138, online: true, queue: 4, head: 'ghutra', skin: '#d29a72', bg: '#dde2e8', about: 'البورد السعودي لطب الأطفال. نمو وتغذية وأمراض تنفسية.', langs: 'العربية، الإنجليزية' },
+  { id: 'd5', name: 'د. لمى الشهري', spec: 'mind', title: 'أخصائية نفسية', city: 'أبها', years: 8, rating: '4.4', reviews: 127, from: 3, slots: [975, 1020, 1145], fee: 172.5, online: false, queue: 1, head: 'hijab', skin: '#dca27d', bg: '#e3e3e3', about: 'ماجستير علم نفس إكلينيكي. قلق وأرق وضغط العمل.', langs: 'العربية' },
+  { id: 'd6', name: 'د. ماجد الزهراني', spec: 'ent', title: 'أخصائي أنف وأذن', city: 'الطائف', years: 11, rating: '4.3', reviews: 93, from: 2, slots: [620, 975, 1185], fee: 126.5, online: true, queue: 2, head: 'hair', skin: '#c68b63', bg: '#e9e4d6', about: 'البورد السعودي للأنف والأذن والحنجرة. حساسية وجيوب أنفية.', langs: 'العربية، الإنجليزية' },
+  { id: 'd7', name: 'د. هيا السبيعي', spec: 'nutri', title: 'أخصائية تغذية', city: 'بريدة', years: 6, rating: '', reviews: 0, from: 1, slots: [575, 780, 1145], fee: 80.5, online: true, queue: 1, head: 'hijab', skin: '#e6b48e', bg: '#dfe4dc', about: 'أخصائية تغذية علاجية مسجلة. سكري وإدارة الوزن.', langs: 'العربية' },
 ];
 
 const docById = (id: string) => DOCS.find((d) => d.id === id);
+/** Picks the masculine or feminine wording for a doctor (the women in the sample wear a hijab). */
+const byDoc = (d: Doc, male: string, female: string) => (d.head === 'hijab' ? female : male);
 const specById = (id: string) => SPECS.find((p) => p.id === id);
 
 interface Msg {
@@ -86,26 +92,90 @@ interface Appt {
   fee: number;
   done: number[];
   chat: Msg[];
+  /** doctor messages already read */
+  read: number;
+  who: 'self' | 'child';
+  /** id of the visit this free follow-up belongs to */
+  followOf?: string;
+}
+interface Patient {
+  name: string;
+  age: string;
+  mobile: string;
+  allergies: string;
+  meds: string;
+  childName: string;
+  childAge: string;
 }
 
-const seed = (): Appt[] => [
-  { id: 'tb-204', doc: 'd4', date: addDays(todayIso(), 2), time: 17 * 60 + 30, reason: 'متابعة زكام الطفل', status: 'upcoming', queue: 2, seconds: 0, fee: 138, done: [], chat: [] },
-  { id: 'tb-188', doc: 'd3', date: addDays(todayIso(), -4), time: 20 * 60, reason: 'جفاف في اليدين', status: 'done', queue: 0, seconds: 642, fee: 138, done: [0], chat: [{ id: 'm1', from: 'doc', text: 'أرسلت لك خطة العناية في ملخص الزيارة.' }] },
-];
+const PATIENT: Patient = { name: 'سارة المطيري', age: '34', mobile: '0551234567', allergies: 'البنسلين', meds: 'لا يوجد', childName: 'يزن', childAge: '6' };
+const SEED_IDS = ['TB-26-10617', 'TB-26-10655', 'TB-26-10482', 'TB-26-10391', 'TB-26-10307', 'TB-26-10154'];
+// earlier links keep opening the matching sample record
+const ALIAS: Record<string, string> = { 'tb-204': 'TB-26-10617', 'tb-188': 'TB-26-10482' };
 
-const SLOTS = [10 * 60, 11 * 60 + 30, 16 * 60, 18 * 60 + 30, 20 * 60];
+const seed = (): Appt[] => {
+  const make = (id: string, docId: string, days: number, time: number, reason: string, status: Appt['status'], fee: number, more: Partial<Appt> = {}): Appt => ({
+    id, doc: docId, date: addDays(today(), days), time, reason, status, fee, queue: status === 'upcoming' ? 2 : 0, seconds: 0, done: [], chat: [], read: 0, who: 'self', ...more,
+  });
+  return [
+    make('TB-26-10617', 'd4', 2, 17 * 60 + 30, 'متابعة زكام الطفل', 'upcoming', 138, { who: 'child' }),
+    make('TB-26-10655', 'd1', 9, 10 * 60, '', 'upcoming', 115),
+    make('TB-26-10482', 'd3', -4, 20 * 60, 'جفاف في اليدين', 'done', 138, { seconds: 642, done: [0], read: 1, chat: [{ id: 'm1', from: 'doc', text: 'المطلوب منك مكتوب في ملخص الزيارة.' }] }),
+    make('TB-26-10391', 'd5', -27, 19 * 60, 'صعوبة في النوم منذ ثلاثة أسابيع مع تفكير مستمر في العمل، وصداع خفيف عند الاستيقاظ وتركيز أقل خلال النهار', 'done', 172.5, { seconds: 1265 }),
+    make('TB-26-10307', 'd6', -58, 16 * 60, 'احتقان متكرر', 'cancelled', 126.5),
+    make('TB-26-10154', 'd1', -109, 11 * 60 + 30, 'مراجعة نتائج تحليل فيتامين د', 'done', 0, { seconds: 418, done: [0, 1], followOf: 'TB-26-10098' }),
+  ];
+};
+
 const CAPTIONS = [
   'السلام عليكم، أسمعك وأراك بوضوح.',
   'حدثني متى بدأت الأعراض؟',
   'هل تزداد في وقت معين من اليوم؟',
   'هل جربت أي شيء قبل هذه المكالمة؟',
-  'ممتاز، سأكتب لك ملخصاً وخطة متابعة.',
+  'سأكتب لك الوصفة والمطلوب منك.',
   'إذا ساءت الأعراض فراجع أقرب منشأة صحية.',
 ];
-const REPLIES = ['وصلتني رسالتك، سأعلق عليها الآن.', 'شكراً للتوضيح، أضفت الملاحظة إلى ملفك.', 'خذ راحتك، اكتب أي سؤال آخر.'];
+const REPLIES = ['تمام، من متى؟', 'أرسل صورة للمكان لو أمكن', 'سجلت الملاحظة في ملفك.', 'اكتب أي سؤال آخر.'];
 
 const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 const money = (n: number) => sar(n, Number.isInteger(n) ? 0 : 2);
+const fee = (n: number) => (n === 0 ? 'متابعة مجانية' : money(n));
+const reasonOf = (a: Appt) => a.reason || 'لم يُكتب السبب';
+const isOpen = (a: Appt) => a.status === 'waiting' || a.status === 'upcoming';
+const patientName = (p: Patient, who: Appt['who']) => (who === 'child' ? p.childName : p.name);
+const minutes = (n: number) => arCount(n, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
+const norm = (v: string) => v.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+
+/** Stable queue number for a visit, between 14 and 33. */
+const turnOf = (id: string) => 14 + ([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) % 20);
+
+/** Local calendar date (the UTC date is still yesterday just after midnight in Riyadh). */
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const nowMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
+const dayLabel = (days: number) => (days === 0 ? 'اليوم' : days === 1 ? 'غداً' : gDate(addDays(today(), days), { weekday: 'short', day: 'numeric' }));
+const slotFree = (appts: Appt[], date: string, time: number) =>
+  !(date === today() && time <= nowMinutes()) && !appts.some((a) => isOpen(a) && a.date === date && a.time === time);
+function nextSlot(d: Doc, appts: Appt[]) {
+  for (let day = d.from; day < 14; day++) {
+    const time = d.slots.find((n) => slotFree(appts, addDays(today(), day), n));
+    if (time !== undefined) return `${dayLabel(day)} ${timeLabel(time)}`;
+  }
+  return '';
+}
+
+function downloadIcs(a: Appt, d: Doc) {
+  const stamp = (date: string, mins: number) => `${date.replace(/-/g, '')}T${String(Math.floor(mins / 60)).padStart(2, '0')}${String(mins % 60).padStart(2, '0')}00`;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tabib//ar', 'BEGIN:VEVENT', `UID:${a.id}@tabib`, `DTSTAMP:${stamp(today(), nowMinutes())}`, `DTSTART:${stamp(a.date, a.time)}`, `DTEND:${stamp(a.date, a.time + 20)}`, `SUMMARY:استشارة مع ${d.name}`, `DESCRIPTION:رقم الموعد ${a.id}`, 'END:VEVENT', 'END:VCALENDAR'];
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${a.id}.ics`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /* ───────── drawings ───────── */
 function Face({ doc, size = 56 }: { doc: Doc; size?: number }) {
@@ -114,7 +184,7 @@ function Face({ doc, size = 56 }: { doc: Doc; size?: number }) {
       <rect width="100" height="100" fill={doc.bg} />
       {doc.head === 'hijab' && <path d="M50 12C28 12 24 34 24 50c0 18-6 28-10 34h72c-4-6-10-16-10-34 0-16-4-38-26-38Z" fill="#35505c" />}
       <path d="M14 100c3-22 17-28 36-28s33 6 36 28Z" fill="#fff" />
-      <path d="M42 72l8 20 8-20Z" fill="#00796b" />
+      <path d="M42 72l8 20 8-20Z" fill="#2b3136" />
       <ellipse cx="50" cy="46" rx="18" ry="22" fill={doc.skin} />
       {doc.head === 'hair' && <path d="M31 46c-3-20 8-28 19-28s23 6 19 28c-2-10-5-14-8-15-8 5-19 6-27 4-2 3-3 6-3 11Z" fill="#2b211d" />}
       {doc.head === 'ghutra' && (
@@ -127,22 +197,6 @@ function Face({ doc, size = 56 }: { doc: Doc; size?: number }) {
       <circle cx="43" cy="45" r="2.2" fill="#22302f" />
       <circle cx="57" cy="45" r="2.2" fill="#22302f" />
       <path d="M44 61q6 4 12 0" stroke="#7a3d33" strokeWidth="2" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SpecGlyph({ id }: { id: SpecId }) {
-  const paths: Record<SpecId, ReactNode> = {
-    family: <path d="M6 4v6a5 5 0 0 0 10 0V4M11 15v1a4 4 0 0 0 8 0v-2m0 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />,
-    derm: <path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12Zm-3 13a3 3 0 0 0 3 3" />,
-    peds: <path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-16c0-2 2-3 3-2M9 12h.01M15 12h.01M9 16c2 1.500 4 1.500 6 0" />,
-    mind: <path d="M4 13c2-8 6-8 8 0s6 8 8 0M4 7h.01M20 17h.01" />,
-    ent: <path d="M7 9a5 5 0 0 1 10 0c0 4-4 4-4 8a3 3 0 0 1-6 0M10 10a2 2 0 0 1 4 0" />,
-    nutri: <path d="M12 7c-5-3-8 1-8 5s3 9 6 9c1 0 1-.500 2-.500s1 .500 2 .500c3 0 6-5 6-9s-3-8-8-5Zm0 0c0-2 1-4 3-4" />,
-  };
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {paths[id]}
     </svg>
   );
 }
@@ -176,13 +230,12 @@ function Missing({ nav }: { nav: Nav }) {
   return (
     <div className={x.page}>
       <Head title="غير موجود" nav={nav} />
-      <Empty
-        icon="search"
+      <Blank
         title="لم نعثر على ما تبحث عنه"
         hint="ربما أعيدت البيانات أو تغير الرابط."
         action={
-          <Link className={s.btnPrimary} to={nav.href('home')} go={() => nav.go('home')}>
-            العودة للرئيسية
+          <Link className={x.btnPrimary} to={nav.href('home')} go={() => nav.go('home')}>
+            ارجع للرئيسية
           </Link>
         }
       />
@@ -190,26 +243,36 @@ function Missing({ nav }: { nav: Nav }) {
   );
 }
 
-function ApptCard({ a, nav }: { a: Appt; nav: Nav }) {
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+/** Date-led timeline row for one visit. */
+function ApptRow({ a, nav }: { a: Appt; nav: Nav }) {
   const doc = docById(a.doc);
   if (!doc) return null;
   const target: Page = a.status === 'done' || a.status === 'cancelled' ? 'visits' : 'room';
-  const state = { waiting: 'في غرفة الانتظار', upcoming: 'موعد قادم', done: 'مكتملة', cancelled: 'ملغاة' }[a.status];
-  const icon: IconName = a.status === 'done' ? 'check' : a.status === 'cancelled' ? 'x' : a.status === 'waiting' ? 'clock' : 'calendar';
+  const state = { waiting: 'في الانتظار', upcoming: 'قادم', done: 'مكتملة', cancelled: 'ملغاة' }[a.status];
   return (
-    <Link className={x.ticket} to={nav.href(target, a.id)} go={() => nav.go(target, a.id)}>
-      <Face doc={doc} size={52} />
-      <span className={x.ticketBody}>
+    <Link className={x.row} to={nav.href(target, a.id)} go={() => nav.go(target, a.id)}>
+      <span className={x.date}>
+        <b>{gDate(a.date, { day: 'numeric' })}</b>
+        <span>{gDate(a.date, { month: 'long' })}</span>
+      </span>
+      <span className={x.rowBody}>
         <strong>{doc.name}</strong>
-        <span>{a.reason}</span>
+        <span>{reasonOf(a)}</span>
         <span className={x.muted}>
-          {gDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })}، {timeLabel(a.time)}
+          {gDate(a.date, { weekday: 'long' })}، {timeLabel(a.time)}
         </span>
       </span>
-      <span className={`${x.state} ${x[a.status]}`}>
-        <Icon name={icon} size={14} />
-        {state}
-      </span>
+      <span className={`${x.state} ${x[a.status]}`}>{state}</span>
     </Link>
   );
 }
@@ -217,17 +280,16 @@ function ApptCard({ a, nav }: { a: Appt; nav: Nav }) {
 /* ───────── home: specialties and doctors ───────── */
 function Home({ spec, appts, nav }: { spec: string; appts: Appt[]; nav: Nav }) {
   const [q, setQ] = useState('');
-  const [onlyOnline, setOnlyOnline] = useState(false);
+  const [onlyOnline, setOnlyOnline] = useState(spec === 'online');
   const current = specById(spec);
-  if (spec && spec !== 'all' && !current) return <Missing nav={nav} />;
-  const term = q.trim();
+  if (spec && spec !== 'all' && spec !== 'online' && !current) return <Missing nav={nav} />;
+  const term = norm(q);
   const listing = !!spec || !!term;
-  const list = DOCS.filter((d) => (!current || d.spec === current.id) && (!onlyOnline || d.online) && (!term || `${d.name} ${d.title} ${d.city} ${specById(d.spec)?.name}`.includes(term)));
+  const list = DOCS.filter((d) => (!current || d.spec === current.id) && (!onlyOnline || d.online) && (!term || norm(`${d.name} ${d.title} ${d.city} ${specById(d.spec)?.name}`).includes(term)));
   const next = appts.find((a) => a.status === 'waiting') ?? appts.filter((a) => a.status === 'upcoming').sort((a, b) => a.date.localeCompare(b.date))[0];
-  const online = DOCS.filter((d) => d.online);
   return (
     <div className={x.page}>
-      <Head title={current ? current.name : spec === 'all' ? 'كل الأطباء' : 'كيف نساعدك اليوم؟'} back={spec ? ['home'] : undefined} nav={nav} />
+      <Head title={current ? current.name : spec === 'all' ? 'كل الأطباء' : spec === 'online' ? 'المتصلون الآن' : 'حجز استشارة'} back={spec ? ['home'] : undefined} nav={nav} />
       <label className={x.search}>
         <Icon name="search" size={18} />
         <span className={x.sr}>ابحث عن طبيب أو مدينة</span>
@@ -241,36 +303,39 @@ function Home({ spec, appts, nav }: { spec: string; appts: Appt[]; nav: Nav }) {
 
       {!listing && (
         <>
-          <Link className={x.now} to={nav.href('home', 'all')} go={() => nav.go('home', 'all')}>
-            <span className={x.stack}>
-              {online.slice(0, 4).map((d) => (
-                <Face key={d.id} doc={d} size={44} />
-              ))}
-            </span>
-            <span>
-              <strong>{arCount(online.length, 'طبيب متصل', 'طبيبان متصلان', 'أطباء متصلون', 'طبيباً متصلاً')} الآن</strong>
-              <span>ادخل غرفة الانتظار خلال دقيقة</span>
-            </span>
-            <Icon name="chevL" />
-          </Link>
           {next && (
             <section>
               <h2 className={x.h2}>{next.status === 'waiting' ? 'دورك محفوظ' : 'موعدك القادم'}</h2>
-              <ApptCard a={next} nav={nav} />
+              <div className={x.list}>
+                <ApptRow a={next} nav={nav} />
+              </div>
             </section>
           )}
           <section>
             <h2 className={x.h2}>التخصصات</h2>
-            <ul className={x.specs}>
-              {SPECS.map((p) => (
-                <li key={p.id}>
-                  <Link to={nav.href('home', p.id)} go={() => nav.go('home', p.id)} className={x.spec}>
-                    <SpecGlyph id={p.id} />
-                    <strong>{p.name}</strong>
-                    <span>{p.hint}</span>
-                  </Link>
-                </li>
-              ))}
+            <ul className={x.list}>
+              {SPECS.map((p) => {
+                const connected = DOCS.filter((d) => d.spec === p.id && d.online).length;
+                return (
+                  <li key={p.id}>
+                    <Link to={nav.href('home', p.id)} go={() => nav.go('home', p.id)} className={x.row}>
+                      <span className={x.rowBody}>
+                        <strong>{p.name}</strong>
+                        <span className={x.muted}>{p.hint}</span>
+                      </span>
+                      <span className={connected ? x.on : x.off}>{connected ? arCount(connected, 'طبيب متصل', 'طبيبان متصلان', 'أطباء متصلين', 'طبيباً متصلاً') : 'بموعد فقط'}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              <li>
+                <Link to={nav.href('home', 'all')} go={() => nav.go('home', 'all')} className={x.row}>
+                  <span className={x.rowBody}>
+                    <strong>كل الأطباء</strong>
+                  </span>
+                  <Icon name="chevL" size={18} />
+                </Link>
+              </li>
             </ul>
           </section>
         </>
@@ -278,25 +343,24 @@ function Home({ spec, appts, nav }: { spec: string; appts: Appt[]; nav: Nav }) {
 
       {listing && (
         <>
-          <button type="button" className={x.toggle} aria-pressed={onlyOnline} onClick={() => setOnlyOnline((v) => !v)}>
-            <Icon name={onlyOnline ? 'check' : 'filter'} size={16} />
-            المتصلون الآن فقط
-          </button>
+          <label className={x.check}>
+            <input type="checkbox" checked={onlyOnline} onChange={(e) => setOnlyOnline(e.target.checked)} />
+            <span>المتصلون الآن فقط</span>
+          </label>
           {list.length === 0 ? (
-            <Empty
-              icon="search"
+            <Blank
               title="لا يوجد طبيب مطابق"
-              hint="جرب اسماً آخر أو ألغ التصفية."
+              hint="جرّب اسماً آخر أو ألغِ التصفية."
               action={
                 <button
                   type="button"
-                  className={s.btn}
+                  className={x.btn}
                   onClick={() => {
                     setQ('');
                     setOnlyOnline(false);
                   }}
                 >
-                  مسح البحث والتصفية
+                  امسح البحث
                 </button>
               }
             />
@@ -304,20 +368,18 @@ function Home({ spec, appts, nav }: { spec: string; appts: Appt[]; nav: Nav }) {
             <ul className={x.list}>
               {list.map((d) => (
                 <li key={d.id}>
-                  <Link className={x.docRow} to={nav.href('doctor', d.id)} go={() => nav.go('doctor', d.id)}>
-                    <Face doc={d} size={64} />
-                    <span className={x.ticketBody}>
+                  <Link className={`${x.row} ${x.docRow}`} to={nav.href('doctor', d.id)} go={() => nav.go('doctor', d.id)}>
+                    <Face doc={d} size={48} />
+                    <span className={x.rowBody}>
                       <strong>{d.name}</strong>
                       <span className={x.muted}>
                         {d.title}، {d.city}
                       </span>
-                      <span className={d.online ? x.on : x.off}>{d.online ? 'متصل الآن' : 'بموعد فقط'}</span>
+                      <span className={x.muted}>{d.reviews ? <bdi className={x.num}>{`${d.rating} (${d.reviews})`}</bdi> : 'لا تقييمات بعد'}</span>
+                      <span className={d.online ? x.on : x.off}>{d.online ? byDoc(d, 'متصل الآن', 'متصلة الآن') : 'بموعد فقط'}</span>
+                      <span className={x.nextSlot}>أقرب موعد: {nextSlot(d, appts)}</span>
                     </span>
-                    <span className={x.price}>
-                      <span className={s.num}>{d.rating}</span>
-                      <Icon name="star" size={13} />
-                      <b>{money(d.fee)}</b>
-                    </span>
+                    <b className={x.price}>{money(d.fee)}</b>
                   </Link>
                 </li>
               ))}
@@ -330,45 +392,57 @@ function Home({ spec, appts, nav }: { spec: string; appts: Appt[]; nav: Nav }) {
 }
 
 /* ───────── booking sheet ───────── */
-function BookSheet({ doc, mode, onClose, onBook }: { doc: Doc; mode: 'now' | 'later'; onClose: () => void; onBook: (date: string, time: number, reason: string) => void }) {
+function BookSheet({ doc, mode, appts, patient, onClose, onBook }: { doc: Doc; mode: 'now' | 'later'; appts: Appt[]; patient: Patient; onClose: () => void; onBook: (date: string, time: number, reason: string, who: Appt['who']) => void }) {
+  const [who, setWho] = useState<Appt['who']>(doc.spec === 'peds' && patient.childName ? 'child' : 'self');
   const [reason, setReason] = useState('');
-  const [day, setDay] = useState(1);
+  const [day, setDay] = useState(doc.from);
   const [slot, setSlot] = useState<number | null>(null);
   const [agree, setAgree] = useState(false);
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const errReason = reason.trim().length < 5 ? 'اكتب سبب الاستشارة في 5 أحرف على الأقل.' : '';
-  const errSlot = mode === 'later' && slot === null ? 'اختر وقتاً للموعد.' : '';
+  const free = (t: number) => day >= doc.from && slotFree(appts, addDays(today(), day), t);
+  const errSlot = mode === 'later' && (slot === null || !free(slot)) ? 'اختر وقتاً للموعد.' : '';
   const errAgree = !agree ? 'يلزم تأكيد أن الحالة ليست طارئة.' : '';
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
     if (errReason || errSlot || errAgree) return;
-    const now = new Date();
-    run(() => onBook(mode === 'now' ? todayIso() : addDays(todayIso(), day), mode === 'now' ? now.getHours() * 60 + now.getMinutes() : (slot ?? SLOTS[0]), reason.trim()));
+    run(() => onBook(mode === 'now' ? today() : addDays(today(), day), mode === 'now' ? nowMinutes() : (slot ?? doc.slots[0]), reason.trim(), who));
   }
 
   return (
     <Sheet title={mode === 'now' ? 'استشارة فورية' : 'حجز موعد'} onClose={onClose}>
       <form className={x.form} onSubmit={submit} noValidate>
-        <label className={s.field}>
+        <div className={x.choice} role="group" aria-label="المريض">
+          <button type="button" aria-pressed={who === 'self'} onClick={() => setWho('self')}>
+            أنا
+          </button>
+          {patient.childName && (
+            <button type="button" aria-pressed={who === 'child'} onClick={() => setWho('child')}>
+              طفلي
+            </button>
+          )}
+        </div>
+        <p className={x.patient}>المريض: {patientName(patient, who)}</p>
+        <label className={x.field}>
           <span>ما سبب الاستشارة؟</span>
-          <textarea className={s.input} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={tried && !!errReason} />
+          <textarea className={x.input} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={tried && !!errReason} />
           {tried && errReason && <em className={x.err}>{errReason}</em>}
         </label>
         {mode === 'later' && (
           <>
-            <div className={x.chips} role="group" aria-label="اليوم">
-              {[1, 2, 3, 4].map((n) => (
-                <button key={n} type="button" aria-pressed={day === n} onClick={() => setDay(n)}>
-                  {gDate(addDays(todayIso(), n), { weekday: 'short', day: 'numeric' })}
+            <div className={x.days} role="group" aria-label="اليوم">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <button key={n} type="button" aria-pressed={day === n} disabled={n < doc.from} onClick={() => setDay(n)}>
+                  {dayLabel(n)}
                 </button>
               ))}
             </div>
-            <div className={x.chips} role="group" aria-label="الوقت">
-              {SLOTS.map((t) => (
-                <button key={t} type="button" aria-pressed={slot === t} onClick={() => setSlot(t)}>
+            <div className={x.times} role="group" aria-label="الوقت">
+              {doc.slots.map((t) => (
+                <button key={t} type="button" aria-pressed={slot === t && free(t)} disabled={!free(t)} onClick={() => setSlot(t)}>
                   {timeLabel(t)}
                 </button>
               ))}
@@ -378,15 +452,15 @@ function BookSheet({ doc, mode, onClose, onBook }: { doc: Doc; mode: 'now' | 'la
         )}
         <label className={x.check}>
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          <span>حالتي ليست طارئة، وأعلم أن هذا عرض تجريبي لا يقدم مشورة طبية.</span>
+          <span>حالتي ليست طارئة</span>
         </label>
         {tried && errAgree && <em className={x.err}>{errAgree}</em>}
         <p className={x.total}>
-          <span>الرسوم شاملة ضريبة 15%</span>
+          <span>الرسوم شاملة الضريبة 15%</span>
           <b>{money(doc.fee)}</b>
         </p>
-        <button type="submit" className={`${s.btnPrimary} ${x.big}`} disabled={pending}>
-          {pending ? 'جارٍ التأكيد' : mode === 'now' ? 'دخول غرفة الانتظار' : 'تأكيد الموعد'}
+        <button type="submit" className={`${x.btnPrimary} ${x.big}`} disabled={pending}>
+          {pending ? 'جارٍ الحجز' : mode === 'now' ? 'ادخل غرفة الانتظار' : 'احجز الموعد'}
         </button>
       </form>
     </Sheet>
@@ -397,38 +471,44 @@ function BookSheet({ doc, mode, onClose, onBook }: { doc: Doc; mode: 'now' | 'la
 function Profile({ doc, nav, onPick }: { doc: Doc; nav: Nav; onPick: (mode: 'now' | 'later') => void }) {
   return (
     <div className={x.page}>
-      <Head title="ملف الطبيب" back={['home', doc.spec]} nav={nav} />
-      <div className={x.hero}>
-        <Face doc={doc} size={112} />
-        <h2>{doc.name}</h2>
-        <p>{doc.title}</p>
-        <span className={doc.online ? x.on : x.off}>{doc.online ? 'متصل الآن' : 'غير متصل حالياً'}</span>
+      <Head title={byDoc(doc, 'ملف الطبيب', 'ملف الطبيبة')} back={['home', doc.spec]} nav={nav} />
+      <div className={x.profile}>
+        <Face doc={doc} size={72} />
+        <div>
+          <h2>{doc.name}</h2>
+          <p className={x.muted}>{doc.title}</p>
+        </div>
       </div>
       <dl className={x.facts}>
+        <div>
+          <dt>الحالة</dt>
+          <dd className={doc.online ? x.on : x.off}>{doc.online ? byDoc(doc, 'متصل الآن', 'متصلة الآن') : byDoc(doc, 'غير متصل حالياً', 'غير متصلة حالياً')}</dd>
+        </div>
         <div>
           <dt>الخبرة</dt>
           <dd>{arCount(doc.years, 'سنة', 'سنتان', 'سنوات', 'سنة')}</dd>
         </div>
         <div>
           <dt>التقييم</dt>
-          <dd className={s.num}>{doc.rating}</dd>
+          <dd>{doc.reviews ? <bdi className={x.num}>{`${doc.rating} (${doc.reviews})`}</bdi> : 'لا تقييمات بعد'}</dd>
         </div>
         <div>
           <dt>المدينة</dt>
           <dd>{doc.city}</dd>
         </div>
+        <div>
+          <dt>اللغات</dt>
+          <dd>{doc.langs}</dd>
+        </div>
       </dl>
       <p>{doc.about}</p>
-      <p className={x.muted}>اللغات: {doc.langs}</p>
       <div className={x.actions}>
-        <button type="button" className={`${s.btnPrimary} ${x.big}`} disabled={!doc.online} onClick={() => onPick('now')}>
-          <Glyph d={CAM} />
-          استشارة فورية، {money(doc.fee)}
+        <button type="button" className={`${x.btnPrimary} ${x.big}`} disabled={!doc.online} onClick={() => onPick('now')}>
+          ابدأ الآن، {money(doc.fee)} شامل الضريبة
         </button>
-        {!doc.online && <p className={x.muted}>الاستشارة الفورية متاحة عندما يتصل الطبيب.</p>}
-        <button type="button" className={`${s.btn} ${x.big}`} onClick={() => onPick('later')}>
-          <Icon name="calendar" size={18} />
-          حجز موعد لاحق
+        {!doc.online && <p className={x.muted}>الاستشارة الفورية متاحة عندما {byDoc(doc, 'يتصل الطبيب', 'تتصل الطبيبة')}.</p>}
+        <button type="button" className={`${x.btn} ${x.big}`} onClick={() => onPick('later')}>
+          احجز موعداً
         </button>
       </div>
     </div>
@@ -436,10 +516,10 @@ function Profile({ doc, nav, onPick }: { doc: Doc; nav: Nav; onPick: (mode: 'now
 }
 
 /* ───────── waiting room ───────── */
-function Room({ a, doc, nav, patch, onCancel }: { a: Appt; doc: Doc; nav: Nav; patch: (p: Partial<Appt>) => void; onCancel: () => void }) {
-  const [paused, setPaused] = useState(false);
+function Room({ a, doc, patient, nav, patch, onCancel }: { a: Appt; doc: Doc; patient: Patient; nav: Nav; patch: (p: Partial<Appt>) => void; onCancel: () => void }) {
   const [mic, setMic] = useState(false);
   const [cam, setCam] = useState(false);
+  const [paused, setPaused] = useState(false);
   const waiting = a.status === 'waiting';
 
   useEffect(() => {
@@ -450,82 +530,100 @@ function Room({ a, doc, nav, patch, onCancel }: { a: Appt; doc: Doc; nav: Nav; p
 
   if (a.status === 'done' || a.status === 'cancelled') return <Missing nav={nav} />;
   const ready = waiting && a.queue === 0;
+  const turn = turnOf(a.id);
+  const serving = turn - a.queue;
   return (
     <div className={x.page}>
       <Head title={waiting ? 'غرفة الانتظار' : 'تفاصيل الموعد'} back={['home']} nav={nav} />
-      <div className={x.who}>
-        <Face doc={doc} size={56} />
-        <span className={x.ticketBody}>
-          <strong>{doc.name}</strong>
-          <span className={x.muted}>{a.reason}</span>
-        </span>
-      </div>
+      <section className={x.slip} aria-live="polite">
+        <strong>{doc.name}</strong>
+        <span className={x.muted}>{doc.title}</span>
+        <div className={x.tear} />
+        {waiting ? (
+          <>
+            <p>{ready ? 'حان دورك' : 'رقمك'}</p>
+            <b className={x.turn}>{turn}</b>
+            <p className={x.muted}>{ready ? byDoc(doc, 'الطبيب جاهز لاستقبالك', 'الطبيبة جاهزة لاستقبالك') : `التقدير: ${minutes(a.queue * 2)}`}</p>
+          </>
+        ) : (
+          <>
+            <p>موعدك</p>
+            <h2>{gDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+            <p>{timeLabel(a.time)}</p>
+          </>
+        )}
+        <p className={x.muted}>
+          المريض: {patientName(patient, a.who)}، <bdi>{a.id}</bdi>، {fee(a.fee)}
+        </p>
+        <p className={x.muted}>{reasonOf(a)}</p>
+      </section>
 
-      {waiting ? (
-        <section className={x.queue} aria-live="polite">
-          <p>{ready ? 'الطبيب جاهز لاستقبالك' : 'ترتيبك في الطابور'}</p>
-          <strong className={s.num}>{ready ? <Icon name="check" size={56} /> : a.queue}</strong>
-          <div className={x.seats} role="img" aria-label={ready ? 'حان دورك' : `أمامك ${a.queue - 1} في الطابور`}>
-            {[5, 4, 3, 2, 1, 0].map((n) => (
-              <i key={n} className={n === a.queue ? x.mine : n < a.queue ? x.ahead : ''} />
+      {waiting && !ready && (
+        <section>
+          <ol className={x.queueRows}>
+            <li>
+              <span>{byDoc(doc, 'عند الطبيب الآن', 'عند الطبيبة الآن')}</span>
+              <b>{serving}</b>
+            </li>
+            {Array.from({ length: a.queue - 1 }, (_, i) => serving + i + 1).map((n) => (
+              <li key={n}>
+                <span>قبلك</span>
+                <b>{n}</b>
+              </li>
             ))}
-            <Face doc={doc} size={34} />
-          </div>
-          {!ready && (
-            <>
-              <p>التقدير: {arCount(a.queue * 2, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة')}</p>
-              <button type="button" className={x.ghost} aria-pressed={paused} onClick={() => setPaused((v) => !v)}>
-                <Icon name={paused ? 'play' : 'pause'} size={16} />
-                {paused ? 'استئناف المحاكاة' : 'إيقاف المحاكاة مؤقتاً'}
-              </button>
-            </>
-          )}
-        </section>
-      ) : (
-        <section className={x.queue}>
-          <p>موعدك</p>
-          <h2>{gDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-          <p>{timeLabel(a.time)}</p>
-          <button type="button" className={x.ghost} onClick={() => patch({ status: 'waiting', queue: Math.max(1, doc.queue) })}>
-            تجربة دخول غرفة الانتظار الآن
+            <li className={x.mine}>
+              <span>أنت</span>
+              <b>{turn}</b>
+            </li>
+          </ol>
+          <button type="button" className={x.btn} aria-pressed={paused} onClick={() => setPaused((v) => !v)}>
+            {paused ? 'استئناف التحديث' : 'إيقاف التحديث'}
           </button>
         </section>
       )}
 
-      <section>
-        <h2 className={x.h2}>جهز نفسك</h2>
-        <div className={x.tests}>
-          <button type="button" aria-pressed={mic} onClick={() => setMic((v) => !v)}>
-            <Glyph d={MIC} />
-            {mic ? 'الميكروفون يعمل' : 'اختبر الميكروفون'}
-            {mic && <Icon name="check" size={16} />}
+      {!waiting && (
+        <div className={x.actions}>
+          <button type="button" className={`${x.btnPrimary} ${x.big}`} onClick={() => patch({ status: 'waiting', queue: Math.max(1, doc.queue) })}>
+            دخول غرفة الانتظار
           </button>
-          <button type="button" aria-pressed={cam} onClick={() => setCam((v) => !v)}>
-            <Glyph d={CAM} />
-            {cam ? 'الكاميرا تعمل' : 'اختبر الكاميرا'}
-            {cam && <Icon name="check" size={16} />}
+          <button type="button" className={`${x.btn} ${x.big}`} onClick={() => downloadIcs(a, doc)}>
+            إضافة للتقويم
           </button>
         </div>
-        <p className={x.muted}>الاختبار محاكاة، ولا يصل التطبيق إلى أجهزتك.</p>
+      )}
+
+      <section>
+        <h2 className={x.h2}>فحص الصوت والصورة</h2>
+        <div className={x.tests}>
+          <button type="button" aria-pressed={mic} onClick={() => setMic((v) => !v)}>
+            <span>الميكروفون</span>
+            <span>{mic ? 'جاهز' : 'لم يُفحص'}</span>
+          </button>
+          <button type="button" aria-pressed={cam} onClick={() => setCam((v) => !v)}>
+            <span>الكاميرا</span>
+            <span>{cam ? 'جاهزة' : 'لم تُفحص'}</span>
+          </button>
+        </div>
+        <p className={x.muted}>علّم على ما تأكدت منه قبل دورك.</p>
       </section>
 
       <div className={x.actions}>
         {waiting && (
           <button
             type="button"
-            className={`${s.btnPrimary} ${x.big}`}
+            className={`${x.btnPrimary} ${x.big}`}
             disabled={!ready}
             onClick={() => {
               if (!a.started) patch({ started: Date.now() });
               nav.go('call', a.id);
             }}
           >
-            <Glyph d={CAM} />
-            {ready ? 'انضم للمكالمة' : 'بانتظار دورك'}
+            {ready ? 'ادخل المكالمة' : 'بانتظار دورك'}
           </button>
         )}
-        <button type="button" className={`${s.btnDanger} ${x.big}`} onClick={onCancel}>
-          إلغاء الاستشارة
+        <button type="button" className={`${x.btnDanger} ${x.big}`} onClick={onCancel}>
+          ألغِ الموعد
         </button>
       </div>
     </div>
@@ -558,26 +656,17 @@ function Call({ a, doc, onChat, onEnd, unread }: { a: Appt; doc: Doc; onChat: ()
             'جارٍ الاتصال'
           ) : (
             <>
-              <span className={x.live} />
-              متصل <span className={s.num}>{clock(elapsed)}</span>
+              متصل <span className={x.num}>{clock(elapsed)}</span>
             </>
           )}
         </p>
       </header>
 
-      <div className={`${x.remote} ${speaking ? x.speaking : ''} ${connecting ? x.connecting : ''}`}>
-        <div className={x.orb}>
-          <i />
-          <i />
-          <i />
+      <div className={x.remote}>
+        <div className={`${x.portrait} ${speaking ? x.speaking : ''}`}>
           <Face doc={doc} size={184} />
         </div>
-        <div className={x.wave} aria-hidden="true">
-          {[10, 18, 28, 16, 34, 22, 12, 30, 20, 14, 24].map((h, i) => (
-            <b key={i} style={{ height: h, animationDelay: `${(i % 5) * 90}ms` }} />
-          ))}
-        </div>
-        {captions && <p className={x.caption}>{connecting ? 'لحظات ويظهر الطبيب' : caption}</p>}
+        {captions && <p className={x.caption}>{connecting ? byDoc(doc, 'لحظات ويظهر الطبيب', 'لحظات وتظهر الطبيبة') : caption}</p>}
       </div>
 
       <button type="button" className={`${x.pip} ${pipEnd ? x.pipEnd : x.pipStart}`} onClick={() => setPipEnd((v) => !v)} aria-label="نقل نافذة صورتك إلى الجهة الأخرى">
@@ -619,7 +708,7 @@ function Call({ a, doc, onChat, onEnd, unread }: { a: Appt; doc: Doc; onChat: ()
         <button type="button" onClick={onChat}>
           <span>
             <Icon name="message" size={24} />
-            {unread > 0 && <em className={s.num}>{unread}</em>}
+            {unread > 0 && <em>{unread}</em>}
           </span>
           المحادثة
         </button>
@@ -641,30 +730,18 @@ function Call({ a, doc, onChat, onEnd, unread }: { a: Appt; doc: Doc; onChat: ()
 }
 
 /* ───────── chat ───────── */
-function Chat({ msgs, doc, onSend }: { msgs: Msg[]; doc: Doc; onSend: (m: Msg) => void }) {
+function Chat({ msgs, doc, typing, onSend }: { msgs: Msg[]; doc: Doc; typing: boolean; onSend: (text: string) => void }) {
   const [text, setText] = useState('');
-  const [typing, setTyping] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const send = useRef(onSend);
-  useEffect(() => {
-    send.current = onSend;
-  }, [onSend]);
-  useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
   function submit(e: FormEvent) {
     e.preventDefault();
     const value = text.trim();
     if (!value || typing) return;
-    send.current({ id: uid(), from: 'me', text: value });
+    onSend(value);
     setText('');
-    setTyping(true);
-    timer.current = setTimeout(() => {
-      setTyping(false);
-      send.current({ id: uid(), from: 'doc', text: REPLIES[msgs.length % REPLIES.length] });
-    }, 1600);
   }
   return (
     <div className={x.chat}>
-      {msgs.length === 0 && <p className={x.muted}>لا رسائل بعد. اكتب ما تريد أن يقرأه {doc.name}.</p>}
+      {msgs.length === 0 && <p className={x.muted}>لا رسائل بعد. اكتب ما تريد أن {byDoc(doc, 'يقرأه', 'تقرأه')} {doc.name}.</p>}
       <ul aria-live="polite">
         {msgs.map((m) => (
           <li key={m.id} className={m.from === 'me' ? x.me : x.them}>
@@ -672,14 +749,14 @@ function Chat({ msgs, doc, onSend }: { msgs: Msg[]; doc: Doc; onSend: (m: Msg) =
             {m.text}
           </li>
         ))}
-        {typing && <li className={x.them}>يكتب الآن</li>}
+        {typing && <li className={x.them}>{byDoc(doc, 'يكتب الآن', 'تكتب الآن')}</li>}
       </ul>
       <form onSubmit={submit}>
         <label className={x.grow}>
           <span className={x.sr}>رسالتك</span>
-          <input className={s.input} value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالتك" />
+          <input className={x.input} value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالتك" />
         </label>
-        <button type="submit" className={`${s.btnPrimary} ${x.send}`} disabled={!text.trim() || typing} aria-label="إرسال">
+        <button type="submit" className={`${x.btnPrimary} ${x.send}`} disabled={!text.trim() || typing} aria-label="إرسال">
           <Icon name="send" size={18} />
         </button>
       </form>
@@ -688,89 +765,151 @@ function Chat({ msgs, doc, onSend }: { msgs: Msg[]; doc: Doc; onSend: (m: Msg) =
 }
 
 /* ───────── visit summary and history ───────── */
-function Summary({ a, doc, nav, patch, onFollow, onChat }: { a: Appt; doc: Doc; nav: Nav; patch: (p: Partial<Appt>) => void; onFollow: () => void; onChat: () => void }) {
+function Summary({ a, doc, patient, followUp, nav, patch, onFollow, onChat, show }: { a: Appt; doc: Doc; patient: Patient; followUp?: Appt; nav: Nav; patch: (p: Partial<Appt>) => void; onFollow: () => void; onChat: () => void; show: (text: string, tone?: 'ok' | 'err') => void }) {
   const spec = specById(doc.spec)!;
   if (a.status === 'cancelled') {
     return (
       <div className={x.page}>
         <Head title="استشارة ملغاة" back={['visits']} nav={nav} />
-        <Empty
-          icon="x"
+        <Blank
           title="أُلغيت هذه الاستشارة"
-          hint="لم تُحتسب أي رسوم."
+          hint={`${a.id}، ${gDate(a.date)}. لم تُحتسب رسوم.`}
           action={
-            <Link className={s.btnPrimary} to={nav.href('doctor', doc.id)} go={() => nav.go('doctor', doc.id)}>
-              حجز من جديد
+            <Link className={x.btnPrimary} to={nav.href('doctor', doc.id)} go={() => nav.go('doctor', doc.id)}>
+              احجز من جديد
             </Link>
           }
         />
       </div>
     );
   }
+  const name = patientName(patient, a.who);
+  const age = a.who === 'child' ? patient.childAge : patient.age;
+
+  function copy() {
+    const text = [
+      `ملخص زيارة ${a.id}`,
+      `التاريخ: ${gDate(a.date, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+      `${byDoc(doc, 'الطبيب', 'الطبيبة')}: ${doc.name}`,
+      `المريض: ${name}`,
+      `السبب: ${reasonOf(a)}`,
+      'الأدوية:',
+      ...(spec.meds.length ? spec.meds.map((m) => `- ${m.name}: ${m.how}`) : ['لا توجد']),
+      'المطلوب منك:',
+      ...spec.tasks.map((t) => `- ${t}`),
+      'للاطلاع فقط، لا يصلح للصرف',
+    ].join('\n');
+    const fail = () => show('تعذر النسخ. اطبع الملخص بدلاً منه', 'err');
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(text).then(() => show('نُسخ الملخص، الصقه في واتساب'), fail);
+  }
+
   return (
     <div className={x.page}>
       <Head title="ملخص الزيارة" back={['visits']} nav={nav} />
-      <div className={x.who}>
-        <Face doc={doc} size={56} />
-        <span className={x.ticketBody}>
-          <strong>{doc.name}</strong>
-          <span className={x.muted}>
-            {gDate(a.date)}، مدة المكالمة <span className={s.num}>{clock(a.seconds)}</span>
-          </span>
-        </span>
-      </div>
-      <section>
-        <h2 className={x.h2}>ما ناقشناه</h2>
-        <p>
-          سبب الاستشارة: {a.reason}. {spec.advice}
-        </p>
-      </section>
-      <section className={x.rx}>
+      <article className={x.rx}>
         <header>
-          <h2>وصفة إلكترونية تجريبية</h2>
-          <span className={s.num}>{a.id.toUpperCase()}</span>
+          <h2>وصفة إلكترونية</h2>
+          <bdi className={x.num}>{a.id}</bdi>
         </header>
-        {spec.meds.length ? (
-          <ul>
-            {spec.meds.map((m) => (
-              <li key={m.name}>
-                <strong>{m.name}</strong>
-                <span>{m.how}</span>
+        <dl className={x.sheetFacts}>
+          <dt>{byDoc(doc, 'الطبيب', 'الطبيبة')}</dt>
+          <dd>
+            {doc.name}، {doc.title}
+          </dd>
+          <dt>المريض</dt>
+          <dd>
+            {name}
+            {Number(age) > 0 && `، ${arCount(Number(age), 'سنة', 'سنتان', 'سنوات', 'سنة')}`}
+          </dd>
+          {a.who === 'self' && patient.allergies && (
+            <>
+              <dt>الحساسية</dt>
+              <dd>{patient.allergies}</dd>
+            </>
+          )}
+          <dt>التاريخ</dt>
+          <dd>{gDate(a.date, { day: 'numeric', month: 'long', year: 'numeric' })}</dd>
+          <dt>مدة المكالمة</dt>
+          <dd>
+            <bdi className={x.num}>{clock(a.seconds)}</bdi>
+          </dd>
+        </dl>
+        <section>
+          <h3>سبب الزيارة</h3>
+          <p>{reasonOf(a)}</p>
+        </section>
+        <section>
+          <h3>التوصية</h3>
+          <p>{spec.advice}</p>
+        </section>
+        <section>
+          <h3>الأدوية</h3>
+          {spec.meds.length ? (
+            <ul>
+              {spec.meds.map((m) => (
+                <li key={m.name}>
+                  <strong>{m.name}</strong>
+                  <span>{m.how}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>لم تُكتب أدوية في هذه الزيارة.</p>
+          )}
+        </section>
+        <section>
+          <h3>
+            المطلوب منك: <bdi className={x.num}>{a.done.length}/{spec.tasks.length}</bdi>
+          </h3>
+          <ul className={x.tasks}>
+            {spec.tasks.map((t, i) => (
+              <li key={t}>
+                <label className={x.check}>
+                  <input type="checkbox" checked={a.done.includes(i)} onChange={(e) => patch({ done: e.target.checked ? [...a.done, i] : a.done.filter((n) => n !== i) })} />
+                  <span className={a.done.includes(i) ? x.struck : ''}>{t}</span>
+                </label>
               </li>
             ))}
           </ul>
-        ) : (
-          <p>لم تُكتب أدوية في هذه الزيارة.</p>
-        )}
-        <footer>عرض توضيحي، لا يصلح للصرف وليس مشورة طبية.</footer>
-      </section>
-      <section>
-        <h2 className={x.h2}>
-          خطة المتابعة: <span className={s.num}>{a.done.length}/{spec.tasks.length}</span>
-        </h2>
-        <ul className={x.tasks}>
-          {spec.tasks.map((t, i) => (
-            <li key={t}>
-              <label className={x.check}>
-                <input type="checkbox" checked={a.done.includes(i)} onChange={(e) => patch({ done: e.target.checked ? [...a.done, i] : a.done.filter((n) => n !== i) })} />
-                <span className={a.done.includes(i) ? x.struck : ''}>{t}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <p className={x.total}>
-        <span>المدفوع، ومنه ضريبة {money(Math.round((a.fee - a.fee / 1.15) * 100) / 100)}</span>
-        <b>{money(a.fee)}</b>
-      </p>
-      <div className={x.actions}>
-        <button type="button" className={`${s.btnPrimary} ${x.big}`} onClick={onFollow}>
-          <Icon name="calendar" size={18} />
-          حجز متابعة مجانية بعد أسبوع
+        </section>
+        <section>
+          <h3>الدفع</h3>
+          <p className={x.total}>
+            {a.fee > 0 ? (
+              <>
+                <span>المدفوع، ومنه الضريبة {money(Math.round((a.fee - a.fee / 1.15) * 100) / 100)}</span>
+                <b>{money(a.fee)}</b>
+              </>
+            ) : (
+              <b>متابعة مجانية</b>
+            )}
+          </p>
+        </section>
+        <footer>للاطلاع فقط، لا يصلح للصرف</footer>
+      </article>
+      <div className={x.tools}>
+        <button type="button" className={x.btn} onClick={copy}>
+          نسخ للواتساب
         </button>
-        <button type="button" className={`${s.btn} ${x.big}`} onClick={onChat}>
-          <Icon name="message" size={18} />
-          مراسلة الطبيب
+        <button type="button" className={x.btn} onClick={() => window.print()}>
+          طباعة
+        </button>
+      </div>
+      <div className={x.actions}>
+        {followUp ? (
+          <Link className={`${x.btnPrimary} ${x.big}`} to={nav.href(isOpen(followUp) ? 'room' : 'visits', followUp.id)} go={() => nav.go(isOpen(followUp) ? 'room' : 'visits', followUp.id)}>
+            اعرض المتابعة
+          </Link>
+        ) : (
+          !a.followOf && (
+            <button type="button" className={`${x.btnPrimary} ${x.big}`} onClick={onFollow}>
+              احجز متابعة مجانية
+            </button>
+          )
+        )}
+        <button type="button" className={`${x.btn} ${x.big}`} onClick={onChat}>
+          {byDoc(doc, 'راسل الطبيب', 'راسل الطبيبة')}
         </button>
       </div>
     </div>
@@ -783,7 +922,7 @@ function Visits({ appts, nav }: { appts: Appt[]; nav: Nav }) {
   return (
     <div className={x.page}>
       <Head title="استشاراتي" nav={nav} />
-      <div className={x.chips} role="group" aria-label="عرض الاستشارات">
+      <div className={x.filterTabs} role="group" aria-label="عرض الاستشارات">
         <button type="button" aria-pressed={tab === 'open'} onClick={() => setTab('open')}>
           القادمة
         </button>
@@ -792,13 +931,12 @@ function Visits({ appts, nav }: { appts: Appt[]; nav: Nav }) {
         </button>
       </div>
       {list.length === 0 ? (
-        <Empty
-          icon="calendar"
+        <Blank
           title={tab === 'open' ? 'لا مواعيد قادمة' : 'لا زيارات سابقة'}
-          hint="اختر تخصصاً لتبدأ استشارتك."
+          hint="اختر تخصصاً واحجز موعداً."
           action={
-            <Link className={s.btnPrimary} to={nav.href('home')} go={() => nav.go('home')}>
-              تصفح التخصصات
+            <Link className={x.btnPrimary} to={nav.href('home')} go={() => nav.go('home')}>
+              احجز استشارة
             </Link>
           }
         />
@@ -806,11 +944,56 @@ function Visits({ appts, nav }: { appts: Appt[]; nav: Nav }) {
         <ul className={x.list}>
           {list.map((a) => (
             <li key={a.id}>
-              <ApptCard a={a} nav={nav} />
+              <ApptRow a={a} nav={nav} />
             </li>
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/* ───────── patient file ───────── */
+const FIELDS: { key: keyof Patient; label: string; numeric?: boolean }[] = [
+  { key: 'name', label: 'الاسم' },
+  { key: 'age', label: 'العمر بالسنوات', numeric: true },
+  { key: 'mobile', label: 'الجوال', numeric: true },
+  { key: 'allergies', label: 'الحساسية' },
+  { key: 'meds', label: 'أدوية حالية' },
+  { key: 'childName', label: 'اسم الطفل (اختياري)' },
+  { key: 'childAge', label: 'عمر الطفل بالسنوات', numeric: true },
+];
+
+function File({ patient, onSave, nav }: { patient: Patient; onSave: (p: Patient) => void; nav: Nav }) {
+  const [draft, setDraft] = useState(patient);
+  const [tried, setTried] = useState(false);
+  const errors: Partial<Record<keyof Patient, string>> = {};
+  if (draft.name.trim().length < 2) errors.name = 'اكتب الاسم.';
+  if (!(Number(draft.age) >= 1 && Number(draft.age) <= 120)) errors.age = 'اكتب العمر بين 1 و120.';
+  if (!/^05\d{8}$/.test(draft.mobile)) errors.mobile = 'اكتب 10 أرقام تبدأ بـ 05.';
+  if (draft.childName.trim() && !(Number(draft.childAge) >= 1 && Number(draft.childAge) <= 17)) errors.childAge = 'اكتب عمر الطفل بين 1 و17.';
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    if (Object.keys(errors).length === 0) onSave(draft);
+  }
+
+  return (
+    <div className={x.page}>
+      <Head title="ملفي" nav={nav} />
+      <form className={x.form} onSubmit={submit} noValidate>
+        {FIELDS.map((f) => (
+          <label key={f.key} className={x.field}>
+            <span>{f.label}</span>
+            <input className={x.input} inputMode={f.numeric ? 'numeric' : undefined} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} aria-invalid={tried && !!errors[f.key]} />
+            {tried && errors[f.key] && <em className={x.err}>{errors[f.key]}</em>}
+          </label>
+        ))}
+        <button type="submit" className={`${x.btnPrimary} ${x.big}`}>
+          احفظ الملف
+        </button>
+      </form>
     </div>
   );
 }
@@ -821,53 +1004,81 @@ type Overlay = { kind: 'book'; mode: 'now' | 'later' } | { kind: 'chat' } | { ki
 export default function Tabib() {
   const { page, param, go, href } = useRoute('tabib', PAGES, PAGES[0]);
   const nav: Nav = { go, href };
-  const [appts, setAppts] = usePersisted<Appt[]>('tabib:appts', seed);
+  const [appts, setAppts] = usePersisted<Appt[]>('tabib:visits-v2', seed);
+  const [patient, setPatient] = usePersisted<Patient>('tabib:file', PATIENT);
+  const [typing, setTyping] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [seen, setSeen] = useState<Record<string, number>>({});
   const [toast, show] = useToast();
 
-  const appt = appts.find((a) => a.id === param);
+  const appt = appts.find((a) => a.id === (ALIAS[param] ?? param));
+  const apptId = appt?.id;
   const doc = page === 'doctor' ? docById(param) : appt ? docById(appt.doc) : undefined;
   const inCall = page === 'call' && appt?.status === 'waiting' && !!appt.started && !!doc;
 
-  useTitle(`${{ home: 'الرئيسية', doctor: 'ملف الطبيب', room: 'غرفة الانتظار', call: 'المكالمة', visits: 'استشاراتي' }[page]} — طبيب`);
+  useTitle(`${{ home: 'الرئيسية', doctor: 'ملف الطبيب', room: 'غرفة الانتظار', call: 'المكالمة', visits: 'استشاراتي', file: 'ملفي' }[page]} | طبيب`);
   useEffect(() => setOverlay(null), [page, param]);
 
-  // stable per appointment so the queue timer is not restarted by unrelated renders
-  const patch = useCallback((p: Partial<Appt>) => setAppts((all) => all.map((a) => (a.id === param ? { ...a, ...p } : a))), [param, setAppts]);
-  const addMsg = (m: Msg) => setAppts((all) => all.map((a) => (a.id === param ? { ...a, chat: [...a.chat, m] } : a)));
+  useStartBlank(() => {
+    // seeded ids are known, so visits the visitor booked stay
+    setAppts((all) => all.filter((a) => !SEED_IDS.includes(a.id)));
+    setOverlay(null);
+    go('home');
+  });
 
-  function create(a: Omit<Appt, 'id' | 'seconds' | 'done' | 'chat'>) {
-    const id = `tb-${uid().slice(0, 5)}`;
-    setAppts((all) => [{ ...a, id, seconds: 0, done: [], chat: [] }, ...all]);
+  // stable per appointment so the queue timer is not restarted by unrelated renders
+  const patch = useCallback((p: Partial<Appt>) => setAppts((all) => all.map((a) => (a.id === apptId ? { ...a, ...p } : a))), [apptId, setAppts]);
+  const addMsg = (id: string, from: Msg['from'], text: string) => setAppts((all) => all.map((a) => (a.id === id ? { ...a, chat: [...a.chat, { id: uid(), from, text }] } : a)));
+  // the reply timer lives here so closing the chat sheet does not drop it
+  function send(a: Appt, text: string) {
+    addMsg(a.id, 'me', text);
+    setTyping((v) => [...v, a.id]);
+    const reply = REPLIES[a.chat.filter((m) => m.from === 'doc').length % REPLIES.length];
+    setTimeout(() => {
+      addMsg(a.id, 'doc', reply);
+      setTyping((v) => v.filter((n) => n !== a.id));
+    }, 1600);
+  }
+  const fromDoc = appt?.chat.filter((m) => m.from === 'doc').length ?? 0;
+
+  function create(a: Omit<Appt, 'id' | 'seconds' | 'done' | 'chat' | 'read'>) {
+    const id = `TB-${today().slice(2, 4)}-${10700 + Math.floor(Math.random() * 89000)}`;
+    setAppts((all) => [{ ...a, id, seconds: 0, done: [], chat: [], read: 0 }, ...all]);
     return id;
   }
 
-  function book(mode: 'now' | 'later', d: Doc, date: string, time: number, reason: string) {
-    const id = create({ doc: d.id, date, time, reason, status: mode === 'now' ? 'waiting' : 'upcoming', queue: d.queue, fee: d.fee });
+  function book(mode: 'now' | 'later', d: Doc, date: string, time: number, reason: string, who: Appt['who']) {
+    const id = create({ doc: d.id, date, time, reason, status: mode === 'now' ? 'waiting' : 'upcoming', queue: d.queue, fee: d.fee, who });
     setOverlay(null);
-    if (mode === 'now') go('room', id);
-    else {
-      show('تم حجز الموعد');
-      go('visits');
-    }
+    if (mode === 'later') show('حُجز الموعد');
+    go('room', id);
   }
 
   let body: ReactNode;
   if (page === 'home') body = <Home spec={param} appts={appts} nav={nav} />;
+  else if (page === 'file')
+    body = (
+      <File
+        patient={patient}
+        nav={nav}
+        onSave={(p) => {
+          setPatient(p);
+          show('حُفظ الملف');
+        }}
+      />
+    );
   else if (page === 'visits' && !param) body = <Visits appts={appts} nav={nav} />;
   else if (!doc) body = <Missing nav={nav} />;
   else if (page === 'doctor') body = <Profile doc={doc} nav={nav} onPick={(mode) => setOverlay({ kind: 'book', mode })} />;
   else if (!appt) body = <Missing nav={nav} />;
-  else if (page === 'room') body = <Room key={appt.id} a={appt} doc={doc} nav={nav} patch={patch} onCancel={() => setOverlay({ kind: 'cancel' })} />;
+  else if (page === 'room') body = <Room key={appt.id} a={appt} doc={doc} patient={patient} nav={nav} patch={patch} onCancel={() => setOverlay({ kind: 'cancel' })} />;
   else if (page === 'call') {
     body = inCall ? (
       <Call
         a={appt}
         doc={doc}
-        unread={Math.max(0, appt.chat.filter((m) => m.from === 'doc').length - (seen[appt.id] ?? 0))}
+        unread={Math.max(0, fromDoc - appt.read)}
         onChat={() => {
-          setSeen((v) => ({ ...v, [appt.id]: appt.chat.filter((m) => m.from === 'doc').length }));
+          patch({ read: fromDoc });
           setOverlay({ kind: 'chat' });
         }}
         onEnd={(sec) => setOverlay({ kind: 'end', sec })}
@@ -875,11 +1086,10 @@ export default function Tabib() {
     ) : (
       <div className={x.page}>
         <Head title="لا توجد مكالمة جارية" back={['visits']} nav={nav} />
-        <Empty
-          icon="phone"
+        <Blank
           title="المكالمة غير نشطة"
           action={
-            <Link className={s.btnPrimary} to={href(appt.status === 'done' ? 'visits' : 'room', appt.id)} go={() => go(appt.status === 'done' ? 'visits' : 'room', appt.id)}>
+            <Link className={x.btnPrimary} to={href(appt.status === 'done' ? 'visits' : 'room', appt.id)} go={() => go(appt.status === 'done' ? 'visits' : 'room', appt.id)}>
               {appt.status === 'done' ? 'عرض ملخص الزيارة' : 'الذهاب لغرفة الانتظار'}
             </Link>
           }
@@ -893,21 +1103,30 @@ export default function Tabib() {
         doc={doc}
         nav={nav}
         patch={patch}
-        onChat={() => setOverlay({ kind: 'chat' })}
+        patient={patient}
+        show={show}
+        followUp={appts.find((a) => a.followOf === appt.id && a.status !== 'cancelled')}
+        onChat={() => {
+          patch({ read: fromDoc });
+          setOverlay({ kind: 'chat' });
+        }}
         onFollow={() => {
-          const date = addDays(todayIso(), 7);
-          if (appts.some((a) => a.doc === doc.id && a.status === 'upcoming' && a.fee === 0)) {
-            show('لديك متابعة محجوزة مع هذا الطبيب', 'err');
+          // first free slot of this doctor, a week from today or later
+          for (let day = 7; day < 21; day++) {
+            const date = addDays(today(), day);
+            const time = doc.slots.find((n) => slotFree(appts, date, n));
+            if (time === undefined) continue;
+            create({ doc: doc.id, date, time, reason: !appt.reason ? 'متابعة' : appt.reason.startsWith('متابعة') ? appt.reason : `متابعة: ${appt.reason}`, status: 'upcoming', queue: 1, fee: 0, who: appt.who, followOf: appt.id });
+            show(`حُجزت المتابعة: ${gDate(date)}، ${timeLabel(time)}`);
             return;
           }
-          create({ doc: doc.id, date, time: appt.time, reason: `متابعة: ${appt.reason}`, status: 'upcoming', queue: 1, fee: 0 });
-          show(`حُجزت المتابعة يوم ${gDate(date)}`);
+          show('لا يوجد وقت متاح. احجز من ملف الطبيب', 'err');
         }}
       />
     );
   } else body = <Missing nav={nav} />;
 
-  const open = appts.filter((a) => a.status === 'waiting' || a.status === 'upcoming').length;
+  const open = appts.filter(isOpen).length;
 
   return (
     <PhoneStage
@@ -916,55 +1135,60 @@ export default function Tabib() {
       aside={
         <div className={x.aside}>
           <p className={x.brand}>طبيب</p>
-          <p>استشارتك من مكانك: اختر التخصص، انتظر دورك، ثم تحدث مع الطبيب وجهاً لوجه.</p>
-          <p className={x.muted}>عرض تجريبي بأطباء ووصفات من الخيال، ولا يقدم أي مشورة طبية. في الحالات الطارئة اتصل بالإسعاف.</p>
+          <p>احجز استشارة طبية بالصوت والصورة وارجع إلى ملخص كل زيارة.</p>
+          <p className={x.muted}>للطوارئ اتصل 997</p>
         </div>
       }
       tabs={
         page === 'call' || page === 'room' ? undefined : (
-          <TabBar<Page>
-            items={[
-              { id: 'home', label: 'الرئيسية', icon: 'home' },
-              { id: 'visits', label: 'استشاراتي', icon: 'calendar', count: open },
-            ]}
-            current={page === 'visits' ? 'visits' : 'home'}
-            href={(p) => href(p)}
-            go={(p) => go(p)}
-          />
+          <nav className={x.tabs} aria-label="أقسام التطبيق">
+            {(
+              [
+                ['home', 'الرئيسية', 0],
+                ['visits', 'استشاراتي', open],
+                ['file', 'ملفي', 0],
+              ] as const
+            ).map(([id, label, count]) => (
+              <Link key={id} to={href(id)} go={() => go(id)} current={(page === 'visits' || page === 'file' ? page : 'home') === id} className={x.tab}>
+                {label}
+                {count > 0 && <span className={x.num}>({count})</span>}
+              </Link>
+            ))}
+          </nav>
         )
       }
       overlay={
         <>
-          {overlay?.kind === 'book' && doc && <BookSheet doc={doc} mode={overlay.mode} onClose={() => setOverlay(null)} onBook={(date, time, reason) => book(overlay.mode, doc, date, time, reason)} />}
+          {overlay?.kind === 'book' && doc && <BookSheet doc={doc} mode={overlay.mode} appts={appts} patient={patient} onClose={() => setOverlay(null)} onBook={(date, time, reason, who) => book(overlay.mode, doc, date, time, reason, who)} />}
           {overlay?.kind === 'chat' && appt && doc && (
             <Sheet
               title={`محادثة ${doc.name}`}
               onClose={() => {
-                setSeen((v) => ({ ...v, [appt.id]: appt.chat.filter((m) => m.from === 'doc').length }));
+                patch({ read: fromDoc });
                 setOverlay(null);
               }}
             >
-              <Chat msgs={appt.chat} doc={doc} onSend={addMsg} />
+              <Chat msgs={appt.chat} doc={doc} typing={typing.includes(appt.id)} onSend={(text) => send(appt, text)} />
             </Sheet>
           )}
           {overlay?.kind === 'cancel' && (
-            <Dialog title="إلغاء الاستشارة؟" onClose={() => setOverlay(null)}>
+            <Dialog title="إلغاء الموعد؟" onClose={() => setOverlay(null)}>
               <p>ستفقد دورك أو موعدك، ولن تُحتسب رسوم.</p>
               <div className={x.dialogRow}>
-                <button type="button" className={s.btn} onClick={() => setOverlay(null)}>
+                <button type="button" className={x.btn} onClick={() => setOverlay(null)}>
                   تراجع
                 </button>
                 <button
                   type="button"
-                  className={s.btnDanger}
+                  className={x.btnDanger}
                   onClick={() => {
                     patch({ status: 'cancelled' });
                     setOverlay(null);
-                    show('أُلغيت الاستشارة');
+                    show('أُلغي الموعد');
                     go('visits');
                   }}
                 >
-                  نعم، ألغها
+                  ألغِ الموعد
                 </button>
               </div>
             </Dialog>
@@ -973,12 +1197,12 @@ export default function Tabib() {
             <Dialog title="إنهاء المكالمة؟" onClose={() => setOverlay(null)}>
               <p>سيظهر ملخص الزيارة والوصفة بعد الإنهاء.</p>
               <div className={x.dialogRow}>
-                <button type="button" className={s.btn} onClick={() => setOverlay(null)}>
+                <button type="button" className={x.btn} onClick={() => setOverlay(null)}>
                   متابعة المكالمة
                 </button>
                 <button
                   type="button"
-                  className={s.btnDanger}
+                  className={x.btnDanger}
                   onClick={() => {
                     patch({ status: 'done', seconds: overlay.sec });
                     setOverlay(null);
@@ -990,7 +1214,9 @@ export default function Tabib() {
               </div>
             </Dialog>
           )}
-          <Toast toast={toast} />
+          <div className={x.toastHost}>
+            <Toast toast={toast} />
+          </div>
         </>
       }
     >

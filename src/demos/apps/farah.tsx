@@ -1,12 +1,12 @@
-import '@fontsource/el-messiri/400.css';
-import '@fontsource/el-messiri/500.css';
-import '@fontsource/el-messiri/700.css';
-import '@fontsource/noto-naskh-arabic/700.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/600.css';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { arCount, Empty, gDate, hijri, sar, usePending } from '../gulf';
+import { arCount, gDate, hijri, sar, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, fmt, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Bar, Dialog, Link, s, Toast } from '../ui';
+import { addDays, daysBetween, fmt, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 import x from './farah.module.css';
 
 const pages = ['halls', 'hall', 'vendors', 'budget', 'plan'] as const;
@@ -24,6 +24,7 @@ interface Hall {
   women: number;
   price: number;
   rating: number;
+  reviews: number;
   about: string;
   perks: string[];
 }
@@ -35,69 +36,80 @@ interface Vendor {
   price: number;
   perGuest: boolean;
   rating: number;
+  phone: string;
   note: string;
 }
 interface Wedding { date: string; men: number; women: number }
-interface Booking { hallId: string; date: string; section: Section; name: string; phone: string; ref: string }
-interface Expense { id: string; cat: Cat; title: string; amount: number; paid: boolean }
+interface Booking { hallId: string; date: string; section: Section; name: string; phone: string; ref: string; confirmed?: boolean }
+interface Expense { id: string; cat: Cat; title: string; amount: number; paid: number; due: string }
+interface Payment { paid: number; due: string }
 interface Task { id: string; title: string; before: number }
 interface Group { id: string; label: string; men: number; women: number }
 interface Estimate { groups: Group[]; companions: number; rate: number }
 
 const halls: Hall[] = [
-  { id: 'lulua', name: 'قاعة اللؤلؤة الملكية', city: 'الرياض', area: 'حي الياسمين', men: 350, women: 450, price: 38000, rating: 4.8, about: 'قاعة واسعة بسقف مرتفع وثريات كريستالية، مع ممر عرائسي طويل ومدخل منفصل لكل قسم.', perks: ['جناح خاص للعروس', 'مواقف لمئتي سيارة', 'نظام صوت وإضاءة', 'مصلى في كل قسم'] },
-  { id: 'nakheel', name: 'قصر النخيل للاحتفالات', city: 'الرياض', area: 'طريق الخرج', men: 500, women: 600, price: 52000, rating: 4.6, about: 'قصر أفراح بحديقة نخيل مضاءة، مناسب للأعداد الكبيرة والعشاء المفتوح.', perks: ['حديقة خارجية', 'مطبخ تجهيز كبير', 'جناح خاص للعروس', 'خدمة اصطفاف سيارات'] },
-  { id: 'yasmin', name: 'دار الياسمين', city: 'جدة', area: 'حي الشاطئ', men: 150, women: 220, price: 21000, rating: 4.7, about: 'قاعة هادئة قريبة من البحر بطابع حجازي ورواشين خشبية، للأفراح العائلية المتوسطة.', perks: ['شرفة تطل على البحر', 'غرفة للضيافة', 'كوشة أساسية ضمن السعر'] },
-  { id: 'warda', name: 'قاعة الوردة الدمشقية', city: 'جدة', area: 'حي الروضة', men: 250, women: 320, price: 29500, rating: 4.4, about: 'تصميم دائري يمنح كل الطاولات رؤية واضحة للمنصة، مع إضاءة دافئة.', perks: ['منصة دائرية', 'شاشتا عرض', 'مصلى في كل قسم'] },
-  { id: 'sharq', name: 'استراحة ليالي الشرق', city: 'الدمام', area: 'حي الفيصلية', men: 120, women: 160, price: 12500, rating: 4.2, about: 'خيار اقتصادي للأفراح الصغيرة والملكة، بجلسات داخلية وخارجية.', perks: ['جلسة تراثية', 'مواقف واسعة', 'مطبخ صغير'] },
-  { id: 'murjan', name: 'قاعة المرجان', city: 'الدمام', area: 'الواجهة البحرية', men: 300, women: 380, price: 33000, rating: 4.5, about: 'واجهة زجاجية على الخليج وقاعتان متجاورتان يمكن حجز إحداهما أو كلتيهما.', perks: ['إطلالة بحرية', 'جناح خاص للعروس', 'نظام صوت وإضاءة'] },
+  { id: 'lulua', name: 'قاعة الدانة', city: 'الرياض', area: 'حي الياسمين', men: 340, women: 460, price: 38750, rating: 4.6, reviews: 87, about: 'قاعتان بمدخلين. العشاء غير مشمول. العربون 30%. الخروج 2 ص.', perks: ['جناح للعروس', 'مواقف 180 سيارة', 'نظام صوت وإضاءة', 'مصلى في كل قسم'] },
+  { id: 'nakheel', name: 'قصر العليّان للاحتفالات والمناسبات', city: 'الرياض', area: 'طريق الخرج', men: 520, women: 610, price: 51400, rating: 4.4, reviews: 132, about: 'حديقة خارجية ومطبخ تجهيز. العشاء من متعهد خارجي. العربون 25%. الخروج 3 ص.', perks: ['حديقة خارجية', 'مطبخ تجهيز', 'جناح للعروس', 'اصطفاف سيارات'] },
+  { id: 'yasmin', name: 'دار الياسمين', city: 'جدة', area: 'حي الشاطئ', men: 160, women: 230, price: 21850, rating: 4.7, reviews: 41, about: 'قسمان في دورين مع مصعد. الكوشة الأساسية ضمن السعر. العربون 30%. الخروج 1 ص.', perks: ['شرفة على البحر', 'غرفة ضيافة', 'كوشة أساسية'] },
+  { id: 'warda', name: 'قاعة البيلسان', city: 'جدة', area: 'حي الروضة', men: 260, women: 330, price: 29300, rating: 4.3, reviews: 58, about: 'قاعتان بمدخلين وشاشتا عرض. القهوة والشاي مشمولان. العربون 30%. الخروج 2 ص.', perks: ['منصة دائرية', 'شاشتا عرض', 'مصلى في كل قسم'] },
+  { id: 'sharq', name: 'استراحة السيف', city: 'الدمام', area: 'حي الفيصلية', men: 110, women: 150, price: 12600, rating: 4.1, reviews: 23, about: 'جلسات داخلية وخارجية ومطبخ صغير. الضيافة غير مشمولة. العربون 1,500 ر.س. الخروج 1 ص.', perks: ['جلسة خارجية', 'مواقف 60 سيارة', 'مطبخ صغير'] },
+  { id: 'murjan', name: 'قاعة المرجان', city: 'الدمام', area: 'الواجهة البحرية', men: 290, women: 370, price: 32200, rating: 4.5, reviews: 64, about: 'قاعتان متجاورتان يمكن حجز إحداهما. العشاء غير مشمول. العربون 30%. الخروج 2 ص.', perks: ['إطلالة بحرية', 'جناح للعروس', 'نظام صوت وإضاءة'] },
+  { id: 'rimal', name: 'قاعة الرمال', city: 'الرياض', area: 'حي الملقا', men: 210, women: 260, price: 0, rating: 0, reviews: 0, about: 'قاعة افتتحت هذا الموسم، قسمان بمدخلين. العربون 30%. الخروج 2 ص.', perks: ['جناح للعروس', 'مصلى في كل قسم'] },
 ];
 
 const vendors: Vendor[] = [
-  { id: 'd1', cat: 'decor', name: 'كوشة الأميرة', city: 'الرياض', price: 9500, perGuest: false, rating: 4.7, note: 'كوشة ورد طبيعي مع ممر مضاء' },
-  { id: 'd2', cat: 'decor', name: 'بيت الزهر للتنسيق', city: 'جدة', price: 7200, perGuest: false, rating: 4.5, note: 'طابع كلاسيكي بألوان العاج والذهب' },
-  { id: 'd3', cat: 'decor', name: 'ظلال المسرح', city: 'الدمام', price: 5800, perGuest: false, rating: 4.3, note: 'منصة حديثة بخلفية قماشية وإضاءة' },
-  { id: 'c1', cat: 'catering', name: 'مطابخ سفرة الكرم', city: 'الرياض', price: 85, perGuest: true, rating: 4.8, note: 'ذبائح ومقبلات وحلا للشخص' },
-  { id: 'c2', cat: 'catering', name: 'ضيافة المذاق', city: 'جدة', price: 70, perGuest: true, rating: 4.4, note: 'بوفيه حجازي مع ركن القهوة' },
-  { id: 'c3', cat: 'catering', name: 'مائدة الخليج', city: 'الدمام', price: 62, perGuest: true, rating: 4.2, note: 'بوفيه بحري وشعبي للشخص' },
-  { id: 'p1', cat: 'photo', name: 'عدسة الذكرى', city: 'الرياض', price: 6500, perGuest: false, rating: 4.9, note: 'مصورة ومصور، ألبوم وفيلم قصير' },
-  { id: 'p2', cat: 'photo', name: 'استوديو لحظة', city: 'جدة', price: 4800, perGuest: false, rating: 4.6, note: 'تغطية كاملة للقسمين وألبوم' },
-  { id: 'p3', cat: 'photo', name: 'إطار العمر', city: 'الدمام', price: 3900, perGuest: false, rating: 4.3, note: 'تغطية أربع ساعات وصور رقمية' },
+  { id: 'd1', cat: 'decor', name: 'ورد وتنسيق أم ريان', city: 'الرياض', price: 9350, perGuest: false, rating: 4.7, phone: '0551284736', note: 'كوشة ورد طبيعي مع ممر مضاء' },
+  { id: 'd2', cat: 'decor', name: 'بيت الزهر للتنسيق', city: 'جدة', price: 7150, perGuest: false, rating: 4.5, phone: '0563019482', note: 'كوشة بألوان العاج والذهب' },
+  { id: 'd3', cat: 'decor', name: 'ظلال المسرح', city: 'الدمام', price: 5850, perGuest: false, rating: 4.3, phone: '', note: 'منصة بخلفية قماشية وإضاءة' },
+  { id: 'c1', cat: 'catering', name: 'مطابخ سفرة الكرم', city: 'الرياض', price: 87, perGuest: true, rating: 4.6, phone: '0504471920', note: 'ذبائح ومقبلات وحلا للشخص' },
+  { id: 'c2', cat: 'catering', name: 'ضيافة المذاق', city: 'جدة', price: 72, perGuest: true, rating: 4.4, phone: '0538862015', note: 'بوفيه حجازي مع ركن القهوة' },
+  { id: 'c3', cat: 'catering', name: 'مائدة الخليج', city: 'الدمام', price: 64, perGuest: true, rating: 4.2, phone: '0592237841', note: 'بوفيه بحري وشعبي' },
+  { id: 'p1', cat: 'photo', name: 'المصورة نوف الدوسري', city: 'الرياض', price: 6400, perGuest: false, rating: 4.9, phone: '0556903127', note: 'تغطية قسم النساء، ألبوم وفيلم قصير' },
+  { id: 'p2', cat: 'photo', name: 'استوديو لحظة', city: 'جدة', price: 4850, perGuest: false, rating: 4.6, phone: '0541178563', note: 'تغطية القسمين وألبوم' },
+  { id: 'p3', cat: 'photo', name: 'إطار العمر', city: 'الدمام', price: 3950, perGuest: false, rating: 4.3, phone: '0507734290', note: '' },
 ];
 
 const catLabel: Record<Cat, string> = { hall: 'القاعة', decor: 'الكوشة والتنسيق', catering: 'الضيافة', photo: 'التصوير', attire: 'الملابس والزينة', invites: 'الدعوات', other: 'متفرقات' };
 const share: Record<Cat, number> = { hall: 36, catering: 30, decor: 10, photo: 7, attire: 11, invites: 2, other: 4 };
 const cats = Object.keys(catLabel) as Cat[];
 const vcats: VCat[] = ['decor', 'catering', 'photo'];
-const sectionLabel: Record<Section, string> = { men: 'قسم الرجال', women: 'قسم النساء', both: 'القسمان معاً' };
+const sectionLabel: Record<Section, string> = { men: 'قسم الرجال', women: 'قسم النساء', both: 'القسمين' };
 const sectionFactor: Record<Section, number> = { men: 0.6, women: 0.7, both: 1 };
 const weekDays = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
 const seedTasks: Task[] = [
-  { id: 'budget', title: 'تحديد ميزانية الفرح مع العائلتين', before: 180 },
-  { id: 'hall', title: 'حجز القاعة', before: 150 },
-  { id: 'catering', title: 'اختيار متعهد الضيافة', before: 100 },
-  { id: 'decor', title: 'الاتفاق على الكوشة والتنسيق', before: 80 },
-  { id: 'photo', title: 'حجز المصور أو المصورة', before: 70 },
-  { id: 'dress', title: 'تفصيل الفستان والبشت', before: 60 },
-  { id: 'cards', title: 'إرسال بطاقات الدعوة', before: 30 },
-  { id: 'confirm', title: 'تأكيد المواعيد مع جميع المزودين', before: 7 },
-  { id: 'bag', title: 'تجهيز حقيبة ليلة الفرح', before: 2 },
+  { id: 'budget', title: 'اتفق على الميزانية مع العائلتين', before: 180 },
+  { id: 'hall', title: 'احجز القاعة', before: 150 },
+  { id: 'catering', title: 'اختر متعهد الضيافة', before: 100 },
+  { id: 'decor', title: 'اتفق على الكوشة', before: 80 },
+  { id: 'photo', title: 'احجز المصور أو المصورة', before: 70 },
+  { id: 'dress', title: 'فصّل الفستان والبشت', before: 60 },
+  { id: 'cards', title: 'أرسل بطاقات الدعوة', before: 30 },
+  { id: 'confirm', title: 'أكّد المواعيد مع الموردين', before: 7 },
+  { id: 'bag', title: 'جهّز حقيبة ليلة الفرح', before: 2 },
 ];
 
 const seedWedding = (): Wedding => ({ date: addDays(todayIso(), 112), men: 180, women: 240 });
-const seedExpenses: Expense[] = [
-  { id: 'e1', cat: 'attire', title: 'عربون تفصيل الفستان', amount: 4500, paid: true },
-  { id: 'e2', cat: 'invites', title: 'تصميم بطاقة الدعوة', amount: 650, paid: false },
-];
+const seedExpenses = (): Expense[] => {
+  const row = (id: string, cat: Cat, title: string, amount: number, paid: number, due: number): Expense => ({ id, cat, title, amount, paid, due: addDays(todayIso(), due) });
+  return [
+    row('e1', 'attire', 'عربون الفستان (مشغل هيا)', 4350, 4350, -30),
+    row('e2', 'attire', 'بشت', 2275, 0, 45),
+    row('e3', 'other', 'طقم الذهب (الدفعة الثانية)', 8640, 0, -6),
+    row('e4', 'invites', 'بطاقات دعوة 250 نسخة', 687.5, 0, 20),
+    row('e5', 'other', 'ضيافة ليلة الملكة في بيت أهل العروس: قهوة وتمر وحلا مع صبابتين', 1865, 500, 9),
+    row('e6', 'attire', 'عربون صالون العروس', 850, 850, -12),
+    row('e7', 'other', 'توزيعات الضيوف 240 علبة', 2160, 0, 75),
+  ];
+};
 const seedEstimate: Estimate = {
   companions: 1,
   rate: 75,
   groups: [
-    { id: 'near', label: 'الأسرة والأقارب المقربون', men: 45, women: 60 },
-    { id: 'far', label: 'الأقارب والأنساب', men: 70, women: 85 },
-    { id: 'friends', label: 'الأصدقاء', men: 30, women: 35 },
-    { id: 'work', label: 'زملاء العمل والجيران', men: 25, women: 20 },
+    { id: 'near', label: 'الأسرة والأقارب المقربون', men: 35, women: 50 },
+    { id: 'far', label: 'الأقارب والأنساب', men: 45, women: 65 },
+    { id: 'friends', label: 'الأصدقاء', men: 25, women: 30 },
+    { id: 'work', label: 'زملاء العمل والجيران', men: 15, women: 15 },
   ],
 };
 
@@ -107,58 +119,32 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const hallPrice = (h: Hall, sec: Section) => Math.round(h.price * sectionFactor[sec]);
 const fits = (h: Hall, w: Wedding) => h.men >= w.men && h.women >= w.women;
 const vendorCost = (v: Vendor, guests: number) => (v.perGuest ? v.price * guests : v.price);
-const days = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
+const days = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوم');
+const beforeWedding = (n: number) => `قبل الفرح ${n === 1 ? 'بيوم' : n === 2 ? 'بيومين' : `بـ ${days(n)}`}`;
 
 // Native number fields follow the browser locale (Eastern Arabic digits), so these are text fields.
 const digits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/\D/g, '');
+const decimal = (v: string) => {
+  const [whole, ...rest] = v.replace(/٫/g, '.').split('.');
+  return rest.length ? `${digits(whole)}.${digits(rest.join('')).slice(0, 2)}` : digits(whole);
+};
+const money = (n: number) => sar(n, n % 1 ? 2 : 0);
+const longDate = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-function Frame({ children, className = '' }: { children: ReactNode; className?: string }) {
+const ratingText = (value: number, count?: number) => (count === 0 ? 'لا تقييمات بعد' : `${value.toFixed(1)} من 5${count === undefined ? '' : `، ${count} تقييم`}`);
+const priceText = (n: number) => (n ? money(n) : 'عند الطلب');
+
+function PrintButton() {
+  return <button type="button" className={x.btn} onClick={() => window.print()}>طباعة</button>;
+}
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className={`${x.frame} ${className}`}>
-      {[x.tl, x.tr, x.bl, x.br].map((c) => (
-        <svg key={c} className={`${x.corner} ${c}`} viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M2 38V14C2 7 7 2 14 2h24M8 30V18c0-6 4-10 10-10h12" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M14 9l5 5-5 5-5-5z" fill="currentColor" />
-          <circle cx="23" cy="14" r="1.6" fill="currentColor" />
-          <circle cx="14" cy="23" r="1.6" fill="currentColor" />
-        </svg>
-      ))}
-      {children}
+    <div className={x.empty}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
     </div>
-  );
-}
-
-function Arch({ seed }: { seed: string }) {
-  const n = hash(seed);
-  const lamps = 3 + (n % 3);
-  return (
-    <svg className={x.arch} viewBox="0 0 240 150" aria-hidden="true">
-      <rect width="240" height="150" className={x.archBg} />
-      <path d="M45 150V70C45 38 90 34 120 10c30 24 75 28 75 60v80" className={x.archDoor} />
-      <path d="M58 150V74c0-24 36-30 62-50 26 20 62 26 62 50v76" className={x.archLine} />
-      {Array.from({ length: lamps }, (_, i) => {
-        const cx = 75 + (i * 90) / (lamps - 1);
-        const y = 62 + ((n + i * 13) % 22);
-        return (
-          <g key={i} className={x.archLamp}>
-            <path d={`M${cx} 30V${y}`} />
-            <circle cx={cx} cy={y + 4} r="4" />
-          </g>
-        );
-      })}
-      <path d="M30 150c20-26 40-26 60 0M150 150c20-26 40-26 60 0" className={x.archLine} />
-      <rect x="96" y="118" width="48" height="32" rx="24" className={x.archSeat} />
-    </svg>
-  );
-}
-
-function Stars({ value }: { value: number }) {
-  return (
-    <span className={x.rating}>
-      <Icon name="star" size={15} />
-      <span className={s.num}>{value.toFixed(1)}</span>
-      <span className={x.srOnly}>من 5</span>
-    </span>
   );
 }
 
@@ -177,8 +163,8 @@ function HallsPage({ wedding, booking, go, href, setWedding }: Shared & { setWed
   const [max, setMax] = useState(0);
   const [sort, setSort] = useState<'rating' | 'price'>('rating');
   const list = halls
-    .filter((h) => (!city || h.city === city) && (!fitOnly || fits(h, wedding)) && (!freeOnly || isFree(h.id, wedding.date)) && (!max || h.price <= max))
-    .sort((a, b) => (sort === 'price' ? a.price - b.price : b.rating - a.rating));
+    .filter((h) => (!city || h.city === city) && (!fitOnly || fits(h, wedding)) && (!freeOnly || isFree(h.id, wedding.date)) && (!max || (h.price > 0 && h.price <= max)))
+    .sort((a, b) => (sort === 'price' ? (a.price || Infinity) - (b.price || Infinity) : b.rating - a.rating));
   const clear = () => {
     setCity('');
     setFitOnly(false);
@@ -187,108 +173,113 @@ function HallsPage({ wedding, booking, go, href, setWedding }: Shared & { setWed
   };
   const num = (v: string) => Math.max(0, Math.min(2000, Number(v) || 0));
   return (
-    <>
-      <Frame className={x.hero}>
-        <h1>قاعة تتسع لفرحكم كله</h1>
-        <p>اكتبوا موعدكم وعدد ضيوفكم، ونعرض لكم القاعات التي تستقبلهم في قسمين مستقلين.</p>
-        <div className={x.searchBar}>
-          <label className={s.field}>
-            <span>موعد الفرح</span>
-            <span className={x.date}>
-              <input className={s.input} type="date" min={todayIso()} value={wedding.date} onClick={(e) => e.currentTarget.showPicker?.()} onKeyDown={(e) => e.key !== 'Tab' && (e.currentTarget.dataset.typing = '')} onBlur={(e) => delete e.currentTarget.dataset.typing} onChange={(e) => e.target.value && setWedding({ ...wedding, date: e.target.value })} />
-              <span aria-hidden="true"><bdi dir="ltr">{wedding.date.split('-').reverse().join('/')}</bdi></span>
-            </span>
+    <div className={x.two}>
+      <div className={x.side}>
+        <label className={x.field}>
+          <span>موعد الفرح</span>
+          <span className={x.date}>
+            <input className={x.input} type="date" min={todayIso()} value={wedding.date} onClick={(e) => e.currentTarget.showPicker?.()} onKeyDown={(e) => e.key !== 'Tab' && (e.currentTarget.dataset.typing = '')} onBlur={(e) => delete e.currentTarget.dataset.typing} onChange={(e) => e.target.value && setWedding({ ...wedding, date: e.target.value })} />
+            <span aria-hidden="true"><bdi dir="ltr">{wedding.date.split('-').reverse().join('/')}</bdi></span>
+          </span>
+        </label>
+        <div className={x.pair}>
+          <label className={x.field}>
+            <span>ضيوف الرجال</span>
+            <input className={x.input} type="text" inputMode="numeric" value={wedding.men || ''} onChange={(e) => setWedding({ ...wedding, men: num(digits(e.target.value)) })} />
           </label>
-          <label className={s.field}>
-            <span>ضيوف قسم الرجال</span>
-            <input className={s.input} type="text" inputMode="numeric" value={wedding.men || ''} onChange={(e) => setWedding({ ...wedding, men: num(digits(e.target.value)) })} />
-          </label>
-          <label className={s.field}>
-            <span>ضيوف قسم النساء</span>
-            <input className={s.input} type="text" inputMode="numeric" value={wedding.women || ''} onChange={(e) => setWedding({ ...wedding, women: num(digits(e.target.value)) })} />
-          </label>
-          <label className={s.field}>
-            <span>المدينة</span>
-            <select className={s.input} value={city} onChange={(e) => setCity(e.target.value)}>
-              <option value="">كل المدن</option>
-              {['الرياض', 'جدة', 'الدمام'].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+          <label className={x.field}>
+            <span>ضيوف النساء</span>
+            <input className={x.input} type="text" inputMode="numeric" value={wedding.women || ''} onChange={(e) => setWedding({ ...wedding, women: num(digits(e.target.value)) })} />
           </label>
         </div>
-        <p className={x.hijri}>{gDate(wedding.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}، الموافق {hijri(wedding.date)}</p>
-      </Frame>
-
-      <div className={x.filters}>
-        <button type="button" className={x.chip} aria-pressed={fitOnly} onClick={() => setFitOnly(!fitOnly)}>
-          {fitOnly && <Icon name="check" size={14} />}تتسع لعددنا
-        </button>
-        <button type="button" className={x.chip} aria-pressed={freeOnly} onClick={() => setFreeOnly(!freeOnly)}>
-          {freeOnly && <Icon name="check" size={14} />}متاحة في موعدنا
-        </button>
-        <label className={x.inline}>
+        <label className={x.field}>
+          <span>المدينة</span>
+          <select className={x.input} value={city} onChange={(e) => setCity(e.target.value)}>
+            <option value="">كل المدن</option>
+            {['الرياض', 'جدة', 'الدمام'].map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label className={x.field}>
           <span>السعر حتى</span>
-          <select className={s.input} value={max} onChange={(e) => setMax(Number(e.target.value))}>
+          <select className={x.input} value={max} onChange={(e) => setMax(Number(e.target.value))}>
             <option value={0}>بلا حد</option>
             {[20000, 30000, 40000].map((p) => (
               <option key={p} value={p}>{sar(p)}</option>
             ))}
           </select>
         </label>
-        <label className={x.inline}>
+        <label className={x.field}>
           <span>الترتيب</span>
-          <select className={s.input} value={sort} onChange={(e) => setSort(e.target.value as 'rating' | 'price')}>
+          <select className={x.input} value={sort} onChange={(e) => setSort(e.target.value as 'rating' | 'price')}>
             <option value="rating">الأعلى تقييماً</option>
             <option value="price">الأقل سعراً</option>
           </select>
         </label>
-        <span className={x.count} role="status">{list.length ? arCount(list.length, 'قاعة واحدة', 'قاعتان', 'قاعات', 'قاعة') : 'لا نتائج'}</span>
+        <label className={x.check}>
+          <input type="checkbox" checked={fitOnly} onChange={() => setFitOnly(!fitOnly)} />
+          <span>تتسع للعدد</span>
+        </label>
+        <label className={x.check}>
+          <input type="checkbox" checked={freeOnly} onChange={() => setFreeOnly(!freeOnly)} />
+          <span>متاحة في الموعد</span>
+        </label>
+        <PrintButton />
       </div>
 
-      {list.length === 0 ? (
-        <Empty icon="search" title="لا توجد قاعة بهذه الشروط" hint="جرّبوا موعداً آخر أو أزيلوا أحد المرشحات." action={<button type="button" className={`${s.btnPrimary} ${x.tap}`} onClick={clear}>مسح المرشحات</button>} />
-      ) : (
-        <ul className={x.grid}>
-          {list.map((h) => {
-            const mine = booking?.hallId === h.id;
-            const free = isFree(h.id, wedding.date);
-            return (
-              <li key={h.id} className={x.card}>
-                <Arch seed={h.id} />
-                <div className={x.cardBody}>
-                  <div className={s.spread}>
-                    <h2>{h.name}</h2>
-                    <Stars value={h.rating} />
-                  </div>
-                  <p className={x.muted}><Icon name="pin" size={14} /> {h.city}، {h.area}</p>
-                  <p className={x.caps}>
-                    <span>رجال <b className={s.num}>{h.men}</b></span>
-                    <span>نساء <b className={s.num}>{h.women}</b></span>
-                  </p>
-                  <p className={mine || free ? x.good : x.taken}>
-                    <Icon name={mine ? 'heart' : free ? 'check' : 'lock'} size={14} />
-                    {mine ? 'هذه قاعتكم المحجوزة' : free ? 'متاحة في موعدكم' : 'محجوزة في موعدكم'}
-                  </p>
-                  <div className={s.spread}>
-                    <strong className={x.price}>{sar(h.price)}</strong>
-                    <Link to={href('hall', h.id)} go={() => go('hall', h.id)} className={x.cta}>عرض التقويم</Link>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
+      <section className={x.paper}>
+        <header className={x.docHead}>
+          <h1>قائمة القاعات</h1>
+          <p className={x.pen}>{longDate(wedding.date)}، الموافق {hijri(wedding.date)}</p>
+          <p className={x.muted} role="status">{list.length ? arCount(list.length, 'قاعة واحدة', 'قاعتان', 'قاعات', 'قاعة') : 'لا نتائج'}</p>
+        </header>
+        {booking && booking.date !== wedding.date && (
+          <p className={x.warn} role="alert">
+            موعد البحث يختلف عن موعد حجزك ({longDate(booking.date)}).
+            <button type="button" className={x.btn} onClick={() => setWedding({ ...wedding, date: booking.date })}>استخدم موعد الحجز</button>
+          </p>
+        )}
+        {list.length === 0 ? (
+          <Blank title="لا توجد قاعة بهذه الشروط" hint="غيّر الموعد أو أزل أحد المرشحات." action={<button type="button" className={x.btnPri} onClick={clear}>امسح المرشحات</button>} />
+        ) : (
+          <div className={x.scroll}>
+            <table className={`${x.table} ${x.halls}`}>
+              <thead>
+                <tr><th>القاعة</th><th>الحي</th><th className={x.end}>رجال</th><th className={x.end}>نساء</th><th>موعدك</th><th className={x.end}>السعر</th></tr>
+              </thead>
+              <tbody>
+                {list.map((h) => {
+                  const mine = booking?.hallId === h.id;
+                  const free = isFree(h.id, wedding.date);
+                  return (
+                    <tr key={h.id}>
+                      <td className={x.lead}>
+                        <Link to={href('hall', h.id)} go={() => go('hall', h.id)} className={x.link}>{h.name}</Link>
+                        <small>{ratingText(h.rating, h.reviews)}</small>
+                      </td>
+                      <td data-label="الحي">{h.area}، {h.city}</td>
+                      <td data-label="رجال" className={x.end}>{h.men}</td>
+                      <td data-label="نساء" className={x.end}>{h.women}</td>
+                      <td data-label="موعدك" className={mine ? x.pen : free ? x.good : x.taken}>{mine ? 'في طلبكم' : free ? 'متاحة' : 'محجوزة'}</td>
+                      <td data-label="السعر" className={x.end}>{priceText(h.price)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
-function Calendar({ hallId, value, onPick, booking }: { hallId: string; value: string; onPick: (iso: string) => void; booking: Booking | null }) {
+function Calendar({ hallId, month, value, onPick, booking }: { hallId: string; month: string; value: string; onPick: (iso: string) => void; booking: Booking | null }) {
   const today = todayIso();
   const [offset, setOffset] = useState(() => {
     const a = today.split('-').map(Number);
-    const b = value.split('-').map(Number);
+    const b = month.split('-').map(Number);
     return Math.max(0, Math.min(17, (b[0] - a[0]) * 12 + b[1] - a[1]));
   });
   const [ty, tm] = today.split('-').map(Number);
@@ -296,10 +287,11 @@ function Calendar({ hallId, value, onPick, booking }: { hallId: string; value: s
   const y = first.getFullYear();
   const m = first.getMonth();
   const length = new Date(y, m + 1, 0).getDate();
+  const locked = booking?.hallId === hallId;
   const title = gDate(`${y}-${pad(m + 1)}-01`, { month: 'long', year: 'numeric' });
   return (
     <div className={x.cal}>
-      <div className={s.spread}>
+      <div className={x.calHead}>
         <button type="button" className={x.iconBtn} aria-label="الشهر السابق" disabled={offset === 0} onClick={() => setOffset(offset - 1)}><Icon name="chevR" /></button>
         <strong aria-live="polite">{title}</strong>
         <button type="button" className={x.iconBtn} aria-label="الشهر التالي" disabled={offset === 17} onClick={() => setOffset(offset + 1)}><Icon name="chevL" /></button>
@@ -316,33 +308,33 @@ function Calendar({ hallId, value, onPick, booking }: { hallId: string; value: s
           const past = iso <= today;
           const mine = booking?.hallId === hallId && booking.date === iso;
           const free = isFree(hallId, iso);
-          const state = mine ? 'حجزكم' : past ? 'يوم مضى' : free ? 'متاح' : 'محجوز';
+          const state = mine ? 'حجزك' : past ? 'يوم مضى' : free ? 'متاح' : 'محجوز';
           return (
             <button
               key={iso}
               type="button"
               className={`${x.day} ${mine ? x.dayMine : past ? x.dayPast : free ? '' : x.dayBusy}`}
-              disabled={past || (!free && !mine)}
+              disabled={past || (locked ? !mine : !free)}
               aria-pressed={value === iso}
               aria-label={`${gDate(iso)}، ${state}`}
               onClick={() => onPick(iso)}
             >
-              <span className={s.num}>{i + 1}</span>
-              {mine && <Icon name="heart" size={10} />}
+              {i + 1}
             </button>
           );
         })}
       </div>
       <p className={x.legend}>
-        <span><i className={x.kFree} />متاح</span>
-        <span><i className={x.kBusy} />محجوز (مشطوب)</span>
-        <span><i className={x.kMine} />حجزكم</span>
+        <span><i />متاح</span>
+        <span><s>12</s> محجوز</span>
+        <span><i className={x.kMine} />حجزك</span>
       </p>
     </div>
   );
 }
 
-function HallPage({ hall, wedding, booking, go, href, notify, onBook, onCancel }: Shared & { hall: Hall; onBook: (b: Booking) => void; onCancel: () => void }) {
+function HallPage({ hall, wedding, booking, go, href, notify, onBook, onCancel, onConfirmed }: Shared & { hall: Hall; onBook: (b: Booking) => void; onCancel: () => void; onConfirmed: (v: boolean) => void }) {
+  const [replace, setReplace] = useState(false);
   const [date, setDate] = useState(() => (wedding.date > todayIso() && isFree(hall.id, wedding.date) ? wedding.date : ''));
   const [section, setSection] = useState<Section>('both');
   const [name, setName] = useState('');
@@ -351,101 +343,165 @@ function HallPage({ hall, wedding, booking, go, href, notify, onBook, onCancel }
   const [confirm, setConfirm] = useState(false);
   const [pending, run] = usePending();
   const mine = booking?.hallId === hall.id;
-  const errName = name.trim().length < 3 ? 'اكتبوا الاسم كاملاً (ثلاثة أحرف على الأقل)' : '';
+  const errName = name.trim().length < 3 ? 'اكتب الاسم كاملاً' : '';
   const errPhone = /^05\d{8}$/.test(phone) ? '' : 'رقم الجوال من 10 أرقام ويبدأ بـ 05';
-  const errDate = !date ? 'اختاروا يوماً متاحاً من التقويم' : '';
+  const errDate = !date ? 'اختر يوماً متاحاً من التقويم' : '';
   const tight = section === 'men' ? hall.men < wedding.men : section === 'women' ? hall.women < wedding.women : !fits(hall, wedding);
+  const save = () =>
+    run(() => {
+      onBook({ hallId: hall.id, date, section, name: name.trim(), phone, ref: `FR-${1000 + (hash(hall.id + date) % 9000)}` });
+      notify('حُفظ الطلب. أرسله للقاعة');
+    }, 600);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (errName || errPhone || errDate) return;
-    run(() => {
-      onBook({ hallId: hall.id, date, section, name: name.trim(), phone, ref: `FR-${1000 + (hash(hall.id + date) % 9000)}` });
-      notify('أُرسل طلب الحجز وأضيف إلى ميزانيتكم');
-    }, 900);
+    if (booking) setReplace(true);
+    else save();
   };
+  const copy = (b: Booking) => {
+    const count = b.section === 'men' ? wedding.men : b.section === 'women' ? wedding.women : wedding.men + wedding.women;
+    const text = [
+      `طلب حجز: ${hall.name}`,
+      `التاريخ: ${longDate(b.date)}`,
+      `الموافق: ${hijri(b.date)}`,
+      `القسم: ${sectionLabel[b.section]}`,
+      `الضيوف: ${count} ضيف`,
+      `السعر: ${priceText(hallPrice(hall, b.section))}`,
+      `الاسم: ${b.name}`,
+      `الجوال: ${b.phone}`,
+    ].join('\n');
+    navigator.clipboard.writeText(text).then(() => notify('نُسخ الطلب'), () => notify('تعذر النسخ', 'err'));
+  };
+  const shownSection = mine ? booking.section : section;
+  const shownDate = mine ? booking.date : date;
+  const clauses = (
+    <>
+      <header className={x.docHead}>
+        <h1>طلب حجز قاعة</h1>
+        {mine && (
+          <div className={x.stamp} role="status">
+            <strong>{booking.confirmed ? 'أكدت القاعة' : 'قيد المراجعة'}</strong>
+            <bdi dir="ltr">{booking.ref}</bdi>
+            <span>{gDate(booking.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+        )}
+      </header>
+      <ol className={x.clauses}>
+        <li>
+          <h2>القاعة</h2>
+          <p><strong>{hall.name}</strong>، {hall.area}، {hall.city}. {ratingText(hall.rating, hall.reviews)}.</p>
+          <p>{hall.about}</p>
+        </li>
+        <li>
+          <h2>الموعد</h2>
+          <p className={x.fill}>{shownDate ? `${longDate(shownDate)}، الموافق ${hijri(shownDate)}` : 'اختر يوماً من التقويم'}</p>
+          {!mine && tried && errDate && <small className={x.err}>{errDate}</small>}
+        </li>
+        <li>
+          <h2>القسم</h2>
+          {mine ? (
+            <p className={x.fill}>{sectionLabel[shownSection]}</p>
+          ) : (
+            <fieldset className={x.choices}>
+              <legend className={x.srOnly}>القسم المطلوب</legend>
+              {(['both', 'men', 'women'] as const).map((k) => (
+                <label key={k} className={section === k ? x.choiceOn : ''}>
+                  <input type="radio" name="section" checked={section === k} onChange={() => setSection(k)} />
+                  <span>{sectionLabel[k]}</span>
+                  <b>{priceText(hallPrice(hall, k))}</b>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </li>
+        <li>
+          <h2>السعة</h2>
+          {(['men', 'women'] as const).map((k) => (
+            <p key={k}>
+              {sectionLabel[k]}: {hall[k]} ضيف، وضيوفك <span className={x.pen}>{wedding[k]}</span>
+              {wedding[k] > hall[k] && <span className={x.taken}> (يزيد {wedding[k] - hall[k]} عن السعة)</span>}
+            </p>
+          ))}
+          {!mine && tight && <p className={x.taken}>السعة أقل من عدد ضيوفك في هذا الاختيار.</p>}
+        </li>
+        <li>
+          <h2>المشمولات</h2>
+          <p>{hall.perks.join('، ')}.</p>
+        </li>
+        <li>
+          <h2>صاحب الطلب</h2>
+          {mine ? (
+            <p className={x.fill}>{booking.name}، <bdi dir="ltr">{booking.phone}</bdi></p>
+          ) : (
+            <>
+              <label className={x.blank}>
+                <span>الاسم</span>
+                <input value={name} autoComplete="off" placeholder="الاسم الثلاثي" aria-invalid={tried && !!errName} onChange={(e) => setName(e.target.value)} />
+              </label>
+              {tried && errName && <small className={x.err}>{errName}</small>}
+              <label className={x.blank}>
+                <span>رقم الجوال</span>
+                <input dir="ltr" inputMode="numeric" value={phone} autoComplete="off" placeholder="05XXXXXXXX" aria-invalid={tried && !!errPhone} onChange={(e) => setPhone(digits(e.target.value).slice(0, 10))} />
+              </label>
+              {tried && errPhone && <small className={x.err}>{errPhone}</small>}
+            </>
+          )}
+        </li>
+        <li>
+          <h2>المبلغ التقديري</h2>
+          <p className={x.sumTotal}>{priceText(hallPrice(hall, shownSection))}</p>
+        </li>
+      </ol>
+    </>
+  );
   return (
     <>
       <Link to={href('halls')} go={() => go('halls')} className={x.back}><Icon name="arrowR" size={16} /> كل القاعات</Link>
-      <Frame className={x.hallTop}>
-        <Arch seed={hall.id} />
-        <div>
-          <h1>{hall.name}</h1>
-          <p className={x.muted}>{hall.city}، {hall.area} <Stars value={hall.rating} /></p>
-          <p>{hall.about}</p>
-          <ul className={x.perks}>
-            {hall.perks.map((p) => (
-              <li key={p}><Icon name="sparkle" size={13} />{p}</li>
-            ))}
-          </ul>
-          <div className={x.sections}>
-            {(['men', 'women'] as const).map((k) => (
-              <div key={k}>
-                <span>{sectionLabel[k]}</span>
-                <b className={s.num}>{hall[k]}</b>
-                <Bar value={(wedding[k] / hall[k]) * 100} />
-                <small>{wedding[k] > hall[k] ? `يزيد ضيوفكم ${wedding[k] - hall[k]} عن السعة` : `ضيوفكم ${wedding[k]}`}</small>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Frame>
       <div className={x.two}>
-        <section className={x.panel}>
-          <h2>تقويم التوفر</h2>
-          <Calendar hallId={hall.id} value={date || wedding.date} onPick={setDate} booking={booking} />
-        </section>
-        <section className={x.panel}>
-          {mine ? (
-            <div className={s.stack}>
-              <h2>طلبكم قيد المراجعة</h2>
-              <dl className={x.summary}>
-                <div><dt>رقم الطلب</dt><dd className={s.num}>{booking.ref}</dd></div>
-                <div><dt>الموعد</dt><dd>{gDate(booking.date, { weekday: 'long', day: 'numeric', month: 'long' })}</dd></div>
-                <div><dt>القسم</dt><dd>{sectionLabel[booking.section]}</dd></div>
-                <div><dt>المبلغ التقديري</dt><dd>{sar(hallPrice(hall, booking.section))}</dd></div>
-              </dl>
-              <Link to={href('budget')} go={() => go('budget')} className={x.cta}>عرض الميزانية</Link>
-              <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={() => setConfirm(true)}>إلغاء الطلب</button>
-            </div>
-          ) : (
-            <form className={s.stack} onSubmit={submit} noValidate>
-              <h2>طلب حجز</h2>
-              <fieldset className={x.choices}>
-                <legend>القسم المطلوب</legend>
-                {(['both', 'men', 'women'] as const).map((k) => (
-                  <label key={k} className={section === k ? x.choiceOn : ''}>
-                    <input type="radio" name="section" checked={section === k} onChange={() => setSection(k)} />
-                    <span>{sectionLabel[k]}</span>
-                    <b>{sar(hallPrice(hall, k))}</b>
-                  </label>
-                ))}
-              </fieldset>
-              {tight && <p className={x.taken}><Icon name="alert" size={14} /> السعة أقل من عدد ضيوفكم في هذا الاختيار.</p>}
-              <p className={x.picked}>{date ? `الموعد المختار: ${gDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'لم تختاروا الموعد بعد'}</p>
-              {tried && errDate && <small className={x.err}>{errDate}</small>}
-              <label className={s.field}>
-                <span>اسم صاحب الطلب</span>
-                <input className={s.input} value={name} autoComplete="off" placeholder="عبدالرحمن القحطاني" aria-invalid={tried && !!errName} onChange={(e) => setName(e.target.value)} />
-                {tried && errName && <small className={x.err}>{errName}</small>}
+        <div className={x.side}>
+          <h2>تقويم {hall.name}</h2>
+          <Calendar hallId={hall.id} month={shownDate || wedding.date} value={shownDate} onPick={setDate} booking={booking} />
+          {mine && (
+            <>
+              <button type="button" className={x.btnPri} onClick={() => copy(booking)}>انسخ للواتساب</button>
+              <label className={x.check}>
+                <input type="checkbox" checked={!!booking.confirmed} onChange={(e) => onConfirmed(e.target.checked)} />
+                <span>أكدت القاعة</span>
               </label>
-              <label className={s.field}>
-                <span>رقم الجوال</span>
-                <input className={s.input} dir="ltr" inputMode="numeric" value={phone} autoComplete="off" placeholder="05XXXXXXXX" aria-invalid={tried && !!errPhone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
-                {tried && errPhone && <small className={x.err}>{errPhone}</small>}
-              </label>
-              {booking && <p className={x.muted}>لديكم طلب في قاعة أخرى، وسيحل هذا الطلب مكانه.</p>}
-              <button type="submit" className={`${s.btnPrimary} ${x.tap}`} disabled={pending}>{pending ? 'جارٍ الإرسال…' : 'إرسال طلب الحجز'}</button>
-            </form>
+              <Link to={href('budget')} go={() => go('budget')} className={x.btn}>الميزانية</Link>
+              <button type="button" className={x.btnDanger} onClick={() => setConfirm(true)}>ألغ الطلب</button>
+            </>
           )}
-        </section>
+          <PrintButton />
+        </div>
+        {mine ? (
+          <section className={x.paper}>{clauses}</section>
+        ) : (
+          <form className={x.paper} onSubmit={submit} noValidate>
+            {clauses}
+            <div className={x.actions}>
+              {booking && <p className={x.muted}>لديك طلب محفوظ، وسيحل هذا مكانه بعد تأكيدك.</p>}
+              <button type="submit" className={x.btnPri} disabled={pending}>{pending ? 'جارٍ الحفظ…' : 'احجز'}</button>
+            </div>
+          </form>
+        )}
       </div>
+      {replace && booking && (
+        <Dialog title="استبدال الطلب السابق" onClose={() => setReplace(false)}>
+          <p>سيُحذف طلب {halls.find((h) => h.id === booking.hallId)?.name} وما سُجل عليه من دفعات.</p>
+          <div className={x.btnRow}>
+            <button type="button" className={x.btnDanger} onClick={() => { setReplace(false); save(); }}>استبدل</button>
+            <button type="button" className={x.btn} onClick={() => setReplace(false)}>تراجع</button>
+          </div>
+        </Dialog>
+      )}
       {confirm && (
         <Dialog title="إلغاء طلب الحجز" onClose={() => setConfirm(false)}>
-          <p>سيُحذف الطلب من الميزانية ويعود حجز القاعة إلى قائمة المهام.</p>
-          <div className={s.row}>
-            <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={() => { onCancel(); setConfirm(false); notify('أُلغي طلب الحجز'); }}>نعم، ألغوا الطلب</button>
-            <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setConfirm(false)}>تراجع</button>
+          <p>سيُحذف الطلب من الميزانية مع دفعاته، ويعود حجز القاعة إلى المهام.</p>
+          <div className={x.btnRow}>
+            <button type="button" className={x.btnDanger} onClick={() => { onCancel(); setConfirm(false); notify('أُلغي طلب الحجز'); }}>ألغ الطلب</button>
+            <button type="button" className={x.btn} onClick={() => setConfirm(false)}>تراجع</button>
           </div>
         </Dialog>
       )}
@@ -453,195 +509,301 @@ function HallPage({ hall, wedding, booking, go, href, notify, onBook, onCancel }
   );
 }
 
-function VendorsPage({ guests, list, chosen, toggle, choose }: { guests: number; list: string[]; chosen: Partial<Record<VCat, string>>; toggle: (id: string) => void; choose: (v: Vendor) => void }) {
-  const [cat, setCat] = useState<VCat>('decor');
+function VendorsPage({ start, guests, list, chosen, toggle, choose }: { start: string; guests: number; list: string[]; chosen: Partial<Record<VCat, string>>; toggle: (id: string) => void; choose: (v: Vendor) => void }) {
+  const [cat, setCat] = useState<VCat>(() => vcats.find((c) => c === start) ?? 'decor');
+  const [city, setCity] = useState('');
   const [q, setQ] = useState('');
-  const found = vendors.filter((v) => v.cat === cat && `${v.name} ${v.city} ${v.note}`.includes(q.trim()));
+  const found = vendors.filter((v) => v.cat === cat && (!city || v.city === city) && `${v.name} ${v.city} ${v.note}`.includes(q.trim()));
   const short = vendors.filter((v) => list.includes(v.id));
   return (
-    <>
-      <header className={x.head}>
-        <h1>مزودو الفرح</h1>
-        <p>احفظوا من يعجبكم في القائمة المختصرة، ثم اعتمدوا واحداً من كل فئة. أسعار الضيافة محسوبة على <b className={s.num}>{guests}</b> ضيفاً.</p>
-      </header>
-      <div className={x.filters}>
-        {vcats.map((c) => (
-          <button key={c} type="button" className={x.chip} aria-pressed={cat === c} onClick={() => setCat(c)}>
-            {chosen[c] && <Icon name="check" size={14} />}{catLabel[c]}
-          </button>
-        ))}
-        <label className={x.search}>
-          <Icon name="search" size={16} />
-          <span className={x.srOnly}>بحث في المزودين</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحثوا بالاسم أو المدينة" />
-        </label>
-      </div>
-      <div className={x.two}>
-        <div>
-          {found.length === 0 ? (
-            <Empty icon="search" title="لا يوجد مزود مطابق" action={<button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setQ('')}>مسح البحث</button>} />
-          ) : (
-            <ul className={x.vendors}>
-              {found.map((v) => (
-                <li key={v.id} className={x.vendor}>
-                  <div className={s.spread}>
-                    <h2>{v.name}</h2>
-                    <Stars value={v.rating} />
-                  </div>
-                  <p className={x.muted}>{v.city}، {v.note}</p>
-                  <p className={x.price}>{sar(v.price)}{v.perGuest && <small> للشخص، المجموع {sar(vendorCost(v, guests))}</small>}</p>
-                  <div className={s.row}>
-                    <button type="button" className={x.chip} aria-pressed={list.includes(v.id)} onClick={() => toggle(v.id)}>
-                      <Icon name="heart" size={14} />{list.includes(v.id) ? 'في القائمة' : 'أضيفوا للقائمة'}
-                    </button>
-                    <button type="button" className={chosen[v.cat] === v.id ? `${s.btn} ${x.tap}` : `${s.btnPrimary} ${x.tap}`} onClick={() => choose(v)}>
-                      {chosen[v.cat] === v.id ? 'إلغاء الاعتماد' : 'اعتماد'}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+    <div className={x.two}>
+      <section className={x.paper}>
+        <header className={x.docHead}>
+          <h1>عروض الموردين</h1>
+          <p className={x.muted}>الضيافة محسوبة على <b className={x.pen}>{guests}</b> ضيف</p>
+        </header>
+        <div className={x.tabs} role="group" aria-label="نوع المورد">
+          {vcats.map((c) => (
+            <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>
+              {chosen[c] && <Icon name="check" size={14} />}{catLabel[c]}
+            </button>
+          ))}
         </div>
-        <Frame className={x.shortlist}>
-          <h2>القائمة المختصرة</h2>
-          {short.length === 0 ? (
-            <p className={x.muted}>لم تضيفوا أحداً بعد. اضغطوا على «أضيفوا للقائمة» لمقارنة الأسعار هنا.</p>
-          ) : (
-            vcats.map((c) => {
-              const rows = short.filter((v) => v.cat === c).sort((a, b) => vendorCost(a, guests) - vendorCost(b, guests));
-              return rows.length === 0 ? null : (
-                <div key={c}>
-                  <h3>{catLabel[c]}</h3>
-                  <ul>
-                    {rows.map((v) => (
-                      <li key={v.id}>
-                        <span>{v.name}{chosen[c] === v.id && <em> (معتمد)</em>}</span>
-                        <b>{sar(vendorCost(v, guests))}</b>
-                        <button type="button" className={x.iconBtn} aria-label={`إزالة ${v.name} من القائمة`} onClick={() => toggle(v.id)}><Icon name="x" size={14} /></button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })
-          )}
-        </Frame>
+        <div className={x.toolbar}>
+          <label className={x.field}>
+            <span>ابحث بالاسم</span>
+            <input className={x.input} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <label className={x.field}>
+            <span>المدينة</span>
+            <select className={x.input} value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="">كل المدن</option>
+              {['الرياض', 'جدة', 'الدمام'].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {found.length === 0 ? (
+          <Blank title="لا يوجد مورد مطابق" action={<button type="button" className={x.btn} onClick={() => { setQ(''); setCity(''); }}>امسح البحث</button>} />
+        ) : (
+          <div className={x.scroll}>
+            <table className={`${x.table} ${x.quotes}`}>
+              <thead>
+                <tr><th>المورد</th><th className={x.end}>سعر الوحدة</th><th className={x.end}>لضيوفك</th><th>القرار</th></tr>
+              </thead>
+              <tbody>
+                {found.map((v) => (
+                  <tr key={v.id}>
+                    <td className={x.lead}>
+                      <strong>{v.name}</strong>
+                      <small>{v.city}{v.note && `، ${v.note}`}. {ratingText(v.rating)}</small>
+                      <small className={x.phone}>{v.phone ? <a href={`tel:${v.phone}`} dir="ltr">{v.phone}</a> : 'بدون رقم'}</small>
+                    </td>
+                    <td data-label="سعر الوحدة" className={x.end}>{sar(v.price)}{v.perGuest && <small>للشخص</small>}</td>
+                    <td data-label="لضيوفك" className={x.end}>{v.perGuest && !guests ? 'أدخل عدد الضيوف' : sar(vendorCost(v, guests))}</td>
+                    <td className={x.decide}>
+                      <button type="button" className={chosen[v.cat] === v.id ? x.btn : x.btnPri} onClick={() => choose(v)}>
+                        {chosen[v.cat] === v.id ? 'ألغ الاعتماد' : 'اعتمد'}
+                      </button>
+                      <button type="button" className={x.textBtn} aria-pressed={list.includes(v.id)} onClick={() => toggle(v.id)}>
+                        {list.includes(v.id) ? 'في القائمة' : 'أضف للقائمة'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <div className={x.side}>
+        <h2>القائمة المختصرة</h2>
+        {short.length === 0 ? (
+          <p className={x.muted}>القائمة فارغة. أضف موردين لمقارنة الأسعار.</p>
+        ) : (
+          vcats.map((c) => {
+            const rows = short.filter((v) => v.cat === c).sort((a, b) => vendorCost(a, guests) - vendorCost(b, guests));
+            return rows.length === 0 ? null : (
+              <div key={c}>
+                <h3>{catLabel[c]}</h3>
+                <ul className={x.shortlist}>
+                  {rows.map((v) => (
+                    <li key={v.id}>
+                      <span>{v.name}{chosen[c] === v.id && <em> (معتمد)</em>}</span>
+                      <b>{sar(vendorCost(v, guests))}</b>
+                      <button type="button" className={x.iconBtn} aria-label={`إزالة ${v.name} من القائمة`} onClick={() => toggle(v.id)}><Icon name="x" size={14} /></button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
+        <PrintButton />
       </div>
-    </>
+    </div>
   );
 }
 
-interface Line { id: string; cat: Cat; title: string; amount: number; paid: boolean; manual: boolean }
+interface Line extends Expense { manual: boolean }
 
-function BudgetPage({ total, setTotal, lines, onAdd, onPaid, onRemove }: { total: number; setTotal: (n: number) => void; lines: Line[]; onAdd: (e: Expense) => void; onPaid: (id: string) => void; onRemove: (id: string) => void }) {
+const rest = (l: Line) => Math.max(0, Math.round((l.amount - l.paid) * 100) / 100);
+const isLate = (l: Line) => rest(l) > 0 && !!l.due && l.due < todayIso();
+const sum = (list: Line[], of: (l: Line) => number) => Math.round(list.reduce((a, l) => a + of(l), 0) * 100) / 100;
+const byDue = (a: Line, b: Line) => Number(rest(a) === 0) - Number(rest(b) === 0) || (a.due || '9999').localeCompare(b.due || '9999');
+
+function budgetText(lines: Line[]) {
+  return [
+    'ميزانية الفرح',
+    ...lines.map((l) => `• ${l.title}: ${money(l.amount)}، المتبقي ${money(rest(l))}${l.due && rest(l) ? `، يستحق ${gDate(l.due)}` : ''}`),
+    `المدفوع: ${money(sum(lines, (l) => l.paid))}`,
+    `المتبقي: ${money(sum(lines, rest))}`,
+  ].join('\n');
+}
+
+function downloadCsv(lines: Line[]) {
+  const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [['بند', 'فئة', 'مبلغ', 'مدفوع', 'باقي', 'استحقاق'], ...lines.map((l) => [l.title, catLabel[l.cat], l.amount, l.paid, rest(l), l.due])];
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'farah-budget.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function PayDialog({ line, onClose, onSave }: { line: Line; onClose: () => void; onSave: (p: Payment) => void }) {
+  const [value, setValue] = useState(() => String(rest(line)));
+  const [due, setDue] = useState(line.due);
+  const [error, setError] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(value || 0);
+    if (!Number.isFinite(n)) return setError('اكتب مبلغاً صحيحاً');
+    if (n > rest(line)) return setError(`المبلغ أكبر من المتبقي ${money(rest(line))}`);
+    onSave({ paid: Math.round((line.paid + n) * 100) / 100, due });
+  };
+  return (
+    <Dialog title="سجّل دفعة" onClose={onClose}>
+      <form className={x.stack} onSubmit={submit} noValidate>
+        <p>{line.title}. المتبقي {money(rest(line))}</p>
+        <label className={x.field}>
+          <span>مبلغ الدفعة (ر.س)</span>
+          <input className={x.input} type="text" inputMode="decimal" value={value} aria-invalid={!!error} onChange={(e) => setValue(decimal(e.target.value))} />
+          {error && <small className={x.err}>{error}</small>}
+        </label>
+        <label className={x.field}>
+          <span>المتبقي يستحق في</span>
+          <input className={x.input} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        <div className={x.btnRow}>
+          <button type="submit" className={x.btnPri}>سجّل</button>
+          {line.paid > 0 && <button type="button" className={x.btn} onClick={() => onSave({ paid: 0, due })}>صفّر المدفوع</button>}
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function BudgetPage({ total, setTotal, lines, onAdd, onPay, onRemove, notify, go, href }: { total: number; setTotal: (n: number) => void; lines: Line[]; onAdd: (e: Expense) => void; onPay: (id: string, p: Payment) => void; onRemove: (id: string) => void; notify: Shared['notify']; go: Shared['go']; href: Shared['href'] }) {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [paidNow, setPaidNow] = useState('');
+  const [due, setDue] = useState('');
   const [cat, setCat] = useState<Cat>('attire');
   const [tried, setTried] = useState(false);
-  const [filter, setFilter] = useState<Cat | ''>('');
-  const spent = lines.reduce((a, l) => a + l.amount, 0);
-  const paid = lines.filter((l) => l.paid).reduce((a, l) => a + l.amount, 0);
-  const left = total - spent;
-  const errTitle = title.trim().length < 2 ? 'اكتبوا وصف المصروف' : '';
-  const errAmount = Number(amount) > 0 ? '' : 'اكتبوا مبلغاً أكبر من صفر';
-  const shown = lines.filter((l) => !filter || l.cat === filter);
+  const [paying, setPaying] = useState<Line | null>(null);
+  const spent = sum(lines, (l) => l.amount);
+  const paid = sum(lines, (l) => l.paid);
+  const owed = sum(lines, rest);
+  const late = sum(lines.filter(isLate), rest);
+  const left = Math.round((total - spent) * 100) / 100;
+  const errTitle = title.trim().length < 2 ? 'اكتب وصف المصروف' : '';
+  const errAmount = Number(amount) > 0 ? '' : 'اكتب مبلغاً أكبر من صفر';
+  const errPaid = !Number.isFinite(Number(paidNow || 0)) ? 'اكتب مبلغاً صحيحاً' : Number(paidNow || 0) > Number(amount || 0) ? 'المدفوع أكبر من المبلغ' : '';
+  const copy = () => navigator.clipboard.writeText(budgetText([...lines].sort(byDue))).then(() => notify('نُسخت الميزانية'), () => notify('تعذر النسخ', 'err'));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (errTitle || errAmount) return;
-    onAdd({ id: uid(), cat, title: title.trim(), amount: Math.round(Number(amount)), paid: false });
+    if (errTitle || errAmount || errPaid) return;
+    onAdd({ id: uid(), cat, title: title.trim(), amount: Number(amount), paid: Number(paidNow || 0), due });
     setTitle('');
     setAmount('');
+    setPaidNow('');
+    setDue('');
     setTried(false);
   };
   return (
-    <>
-      <header className={x.head}>
-        <h1>ميزانية الفرح</h1>
-        <p>القاعة والمزودون المعتمدون يظهرون هنا تلقائياً.</p>
-      </header>
-      <Frame className={x.money}>
-        <div>
-          <span>{left < 0 ? 'تجاوزتم الميزانية بمقدار' : 'المتبقي من الميزانية'}</span>
-          <strong className={left < 0 ? x.over : ''}>{sar(Math.abs(left))}</strong>
-          <Bar value={total ? (spent / total) * 100 : 100} />
-          <p>ملتزم به {sar(spent)}، منها مدفوع {sar(paid)}</p>
+    <div className={x.two}>
+      <section className={x.paper}>
+        <header className={x.docHead}>
+          <h1>كشف مصاريف الفرح</h1>
+          <p className={x.muted}>المبالغ بالريال السعودي{late ? <span className={x.taken}>، منها متأخر {money(late)}</span> : ''}</p>
+        </header>
+        {lines.length === 0 && <Blank title="لا مصروفات بعد" action={<button type="button" className={x.btnPri} onClick={() => document.getElementById('farah-expense')?.focus()}>أضف أول مصروف</button>} />}
+        <div className={x.scroll}>
+          <table className={`${x.table} ${x.statement}`}>
+            <thead>
+              <tr><th>البند</th><th className={x.end}>المقترح</th><th className={x.end}>الملتزم به</th><th className={x.end}>المدفوع</th></tr>
+            </thead>
+            {cats.map((c) => {
+              const group = lines.filter((l) => l.cat === c).sort(byDue);
+              const used = sum(group, (l) => l.amount);
+              const plan = Math.round((total * share[c]) / 100);
+              return (
+                <tbody key={c}>
+                  <tr className={x.group}>
+                    <th scope="rowgroup" className={x.lead}>{catLabel[c]}{total > 0 && used > plan && <small className={x.over}>أعلى من المقترح بـ {money(used - plan)}</small>}</th>
+                    <td data-label="المقترح" className={x.end}>{money(plan)}</td>
+                    <td data-label="الملتزم به" className={`${x.end} ${total > 0 && used > plan ? x.over : ''}`}>{money(used)}</td>
+                    <td data-label="المدفوع" className={x.end}>{money(sum(group, (l) => l.paid))}</td>
+                  </tr>
+                  {group.map((l) => (
+                    <tr key={l.id}>
+                      <td className={x.lead}>
+                        <span>{l.title}</span>
+                        <small className={isLate(l) ? x.over : ''}>
+                          {!l.amount ? (l.cat === 'hall' ? 'السعر عند الطلب' : 'أدخل عدد الضيوف لحساب المبلغ') : rest(l) > 0 ? `${isLate(l) ? 'متأخر، ' : ''}المتبقي ${money(rest(l))}${l.due ? `، يستحق ${gDate(l.due)}` : ''}` : 'مدفوع'}
+                        </small>
+                        <span className={x.lineActions}>
+                          {l.amount > 0 && <button type="button" className={x.textBtn} onClick={() => setPaying(l)}>{rest(l) > 0 ? 'سجّل دفعة' : 'عدّل الدفعة'}</button>}
+                          {l.manual ? (
+                            <button type="button" className={x.iconBtn} aria-label={`حذف ${l.title}`} onClick={() => onRemove(l.id)}><Icon name="trash" size={16} /></button>
+                          ) : (
+                            <Link to={l.cat === 'hall' ? href('hall', l.id.slice(5)) : href('vendors', l.cat)} go={() => (l.cat === 'hall' ? go('hall', l.id.slice(5)) : go('vendors', l.cat))} className={x.textBtn}>
+                              {l.cat === 'hall' ? 'طلب الحجز' : 'العرض'}<span className={x.srOnly}> {l.title}</span>
+                            </Link>
+                          )}
+                        </span>
+                      </td>
+                      <td className={x.none} />
+                      <td data-label="الملتزم به" className={`${x.end} ${x.pen}`}>{l.cat === 'hall' ? priceText(l.amount) : money(l.amount)}</td>
+                      <td data-label="المدفوع" className={`${x.end} ${x.pen}`}>{money(l.paid)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+            <tfoot>
+              <tr>
+                <th scope="row" className={x.lead}>الإجمالي</th>
+                <td data-label="السقف" className={x.end}>{money(total)}</td>
+                <td data-label="الملتزم به" className={x.end}>{money(spent)}</td>
+                <td data-label="المدفوع" className={x.end}>{money(paid)}</td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
-        <label className={s.field}>
-          <span>سقف الميزانية</span>
-          <input className={s.input} type="text" inputMode="numeric" value={total || ''} onChange={(e) => setTotal(Number(digits(e.target.value)))} />
+        <dl className={x.balance}>
+          <div><dt>الباقي على الموردين</dt><dd>{money(owed)}</dd></div>
+          {total > 0 && <div className={left < 0 ? x.over : ''}><dt>{left < 0 ? 'تجاوزت الميزانية بمقدار' : 'المتبقي من الميزانية'}</dt><dd>{money(Math.abs(left))}</dd></div>}
+        </dl>
+      </section>
+      <div className={x.side}>
+        <label className={x.field}>
+          <span>سقف الميزانية (ر.س)</span>
+          <input className={x.input} type="text" inputMode="numeric" value={total || ''} onChange={(e) => setTotal(Number(digits(e.target.value)))} />
         </label>
-      </Frame>
-      <ul className={x.cats}>
-        {cats.map((c) => {
-          const used = lines.filter((l) => l.cat === c).reduce((a, l) => a + l.amount, 0);
-          const plan = Math.round((total * share[c]) / 100);
-          return (
-            <li key={c}>
-              <button type="button" aria-pressed={filter === c} onClick={() => setFilter(filter === c ? '' : c)}>
-                <span>{catLabel[c]}</span>
-                <b>{sar(used)}</b>
-                <Bar value={plan ? (used / plan) * 100 : used ? 100 : 0} color={used > plan ? 'var(--danger)' : undefined} />
-                <small className={used > plan ? x.over : ''}>{used > plan ? `أعلى من المقترح بـ ${sar(used - plan)}` : `المقترح ${sar(plan)}`}</small>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className={x.two}>
-        <section className={x.panel}>
-          <h2>{filter ? `مصروفات ${catLabel[filter]}` : 'كل المصروفات'}</h2>
-          {shown.length === 0 ? (
-            <Empty icon="wallet" title="لا مصروفات هنا" action={filter ? <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setFilter('')}>عرض الكل</button> : undefined} />
-          ) : (
-            <ul className={x.lines}>
-              {shown.map((l) => (
-                <li key={l.id}>
-                  <div>
-                    <b>{l.title}</b>
-                    <small>{catLabel[l.cat]}</small>
-                  </div>
-                  <strong>{sar(l.amount)}</strong>
-                  <button type="button" className={x.chip} aria-pressed={l.paid} onClick={() => onPaid(l.id)}>
-                    {l.paid && <Icon name="check" size={14} />}{l.paid ? 'مدفوع' : 'غير مدفوع'}
-                  </button>
-                  {l.manual ? (
-                    <button type="button" className={x.iconBtn} aria-label={`حذف ${l.title}`} onClick={() => onRemove(l.id)}><Icon name="trash" size={16} /></button>
-                  ) : (
-                    <span className={x.auto}><Icon name="link" size={14} /><span className={x.srOnly}>من الحجوزات</span></span>
-                  )}
-                </li>
+        <div className={x.btnRow}>
+          <button type="button" className={x.btn} disabled={!lines.length} onClick={copy}>انسخ للواتساب</button>
+          <button type="button" className={x.btn} disabled={!lines.length} onClick={() => downloadCsv([...lines].sort(byDue))}>نزّل CSV</button>
+          <PrintButton />
+        </div>
+        <h2>إضافة مصروف</h2>
+        <form className={x.stack} onSubmit={submit} noValidate>
+          <label className={x.field}>
+            <span>الوصف</span>
+            <input id="farah-expense" className={x.input} value={title} placeholder="مثال: البشت" aria-invalid={tried && !!errTitle} onChange={(e) => setTitle(e.target.value)} />
+            {tried && errTitle && <small className={x.err}>{errTitle}</small>}
+          </label>
+          <label className={x.field}>
+            <span>المبلغ (ر.س)</span>
+            <input className={x.input} type="text" inputMode="decimal" value={amount} aria-invalid={tried && !!errAmount} onChange={(e) => setAmount(decimal(e.target.value))} />
+            {tried && errAmount && <small className={x.err}>{errAmount}</small>}
+          </label>
+          <label className={x.field}>
+            <span>المدفوع (ر.س)</span>
+            <input className={x.input} type="text" inputMode="decimal" value={paidNow} aria-invalid={tried && !!errPaid} onChange={(e) => setPaidNow(decimal(e.target.value))} />
+            {tried && errPaid && <small className={x.err}>{errPaid}</small>}
+          </label>
+          <label className={x.field}>
+            <span>يستحق في</span>
+            <input className={x.input} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          </label>
+          <label className={x.field}>
+            <span>الفئة</span>
+            <select className={x.input} value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
+              {cats.map((c) => (
+                <option key={c} value={c}>{catLabel[c]}</option>
               ))}
-            </ul>
-          )}
-        </section>
-        <section className={x.panel}>
-          <h2>إضافة مصروف</h2>
-          <form className={s.stack} onSubmit={submit} noValidate>
-            <label className={s.field}>
-              <span>الوصف</span>
-              <input className={s.input} value={title} placeholder="مثال: البشت" aria-invalid={tried && !!errTitle} onChange={(e) => setTitle(e.target.value)} />
-              {tried && errTitle && <small className={x.err}>{errTitle}</small>}
-            </label>
-            <label className={s.field}>
-              <span>المبلغ بالريال</span>
-              <input className={s.input} type="text" inputMode="numeric" value={amount} aria-invalid={tried && !!errAmount} onChange={(e) => setAmount(digits(e.target.value))} />
-              {tried && errAmount && <small className={x.err}>{errAmount}</small>}
-            </label>
-            <label className={s.field}>
-              <span>الفئة</span>
-              <select className={s.input} value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
-                {cats.map((c) => (
-                  <option key={c} value={c}>{catLabel[c]}</option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className={`${s.btnPrimary} ${x.tap}`}>أضيفوا المصروف</button>
-          </form>
-        </section>
+            </select>
+          </label>
+          <button type="submit" className={x.btnPri}>أضف المصروف</button>
+        </form>
       </div>
-    </>
+      {paying && <PayDialog line={paying} onClose={() => setPaying(null)} onSave={(p) => { onPay(paying.id, p); setPaying(null); notify('حُفظت الدفعة'); }} />}
+    </div>
   );
 }
 
@@ -652,120 +814,140 @@ function Estimator({ est, setEst, onApply }: { est: Estimate; setEst: (e: Estima
   const setGroup = (id: string, k: 'men' | 'women', v: string) =>
     setEst({ ...est, groups: est.groups.map((g) => (g.id === id ? { ...g, [k]: Math.max(0, Math.min(999, Number(v) || 0)) } : g)) });
   return (
-    <section className={x.panel}>
-      <h2>تقدير عدد الضيوف</h2>
-      <p className={x.muted}>عدد الدعوات لكل فئة، ثم متوسط المرافقين ونسبة الحضور المتوقعة.</p>
-      <div className={x.groups}>
-        <span />
-        <b>رجال</b>
-        <b>نساء</b>
-        {est.groups.map((g) => (
-          <div key={g.id} className={x.groupRow}>
-            <span>{g.label}</span>
-            {(['men', 'women'] as const).map((k) => (
-              <input key={k} className={s.input} type="text" inputMode="numeric" aria-label={`دعوات ${g.label}، ${k === 'men' ? 'رجال' : 'نساء'}`} value={g[k] || ''} onChange={(e) => setGroup(g.id, k, digits(e.target.value))} />
-            ))}
-          </div>
-        ))}
-      </div>
+    <section className={x.estimate}>
+      <h2>تقدير الضيوف</h2>
+      <p className={x.muted}>عدد الدعوات، والمرافقون، ونسبة الحضور.</p>
+      <table className={x.groups}>
+        <thead>
+          <tr><th>الفئة</th><th>رجال</th><th>نساء</th></tr>
+        </thead>
+        <tbody>
+          {est.groups.map((g) => (
+            <tr key={g.id}>
+              <td>{g.label}</td>
+              {(['men', 'women'] as const).map((k) => (
+                <td key={k}>
+                  <input className={x.input} type="text" inputMode="numeric" aria-label={`دعوات ${g.label}، ${k === 'men' ? 'رجال' : 'نساء'}`} value={g[k] || ''} onChange={(e) => setGroup(g.id, k, digits(e.target.value))} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot role="status">
+          <tr><td>المتوقع حضوره</td><td>{fmt(men)}</td><td>{fmt(women)}</td></tr>
+        </tfoot>
+      </table>
       <label className={x.range}>
-        <span>مرافقون لكل دعوة: <b className={s.num}>{est.companions}</b></span>
+        <span>مرافقون لكل دعوة: <b>{est.companions}</b></span>
         <input type="range" min={0} max={3} step={0.5} value={est.companions} onChange={(e) => setEst({ ...est, companions: Number(e.target.value) })} />
       </label>
       <label className={x.range}>
-        <span>نسبة الحضور: <b className={s.num}>{est.rate}%</b></span>
+        <span>نسبة الحضور: <b>{est.rate}%</b></span>
         <input type="range" min={40} max={100} step={5} value={est.rate} onChange={(e) => setEst({ ...est, rate: Number(e.target.value) })} />
       </label>
-      <div className={x.result} role="status">
-        <p><span>قسم الرجال</span><b className={s.num}>{fmt(men)}</b></p>
-        <p><span>قسم النساء</span><b className={s.num}>{fmt(women)}</b></p>
-      </div>
-      <button type="button" className={`${s.btnPrimary} ${x.tap}`} disabled={men + women === 0} onClick={() => onApply(men, women)}>اعتماد هذا العدد في البحث والميزانية</button>
+      <button type="button" className={x.btnPri} disabled={men + women === 0} onClick={() => onApply(men, women)}>اعتمد العدد</button>
     </section>
   );
 }
 
-function PlanPage({ wedding, tasks, isDone, auto, onToggle, onAdd, onRemove, estimator }: { wedding: Wedding; tasks: Task[]; isDone: (id: string) => boolean; auto: string[]; onToggle: (id: string) => void; onAdd: (t: Task) => void; onRemove: (id: string) => void; estimator: ReactNode }) {
+function PlanPage({ booking, onSync, go, href, wedding, tasks, isDone, auto, onToggle, onAdd, onRemove, estimator }: { booking: Booking | null; onSync: () => void; go: Shared['go']; href: Shared['href']; wedding: Wedding; tasks: Task[]; isDone: (id: string) => boolean; auto: string[]; onToggle: (id: string) => void; onAdd: (t: Task) => void; onRemove: (id: string) => void; estimator: ReactNode }) {
   const [title, setTitle] = useState('');
   const [before, setBefore] = useState(14);
   const [hide, setHide] = useState(false);
   const [error, setError] = useState('');
   const today = todayIso();
-  const left = Math.max(0, daysBetween(today, wedding.date));
+  const left = daysBetween(today, wedding.date);
   const done = tasks.filter((t) => isDone(t.id)).length;
   const rows = [...tasks].sort((a, b) => b.before - a.before).filter((t) => !hide || !isDone(t.id));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (title.trim().length < 3) return setError('اكتبوا المهمة بثلاثة أحرف على الأقل');
+    if (title.trim().length < 3) return setError('اكتب المهمة بثلاثة أحرف على الأقل');
     onAdd({ id: `t-${uid()}`, title: title.trim(), before });
     setTitle('');
     setError('');
   };
   return (
-    <>
-      <Frame className={x.countdown}>
-        <h1>{left === 0 ? 'ليلة الفرح هنا' : `بقي على الفرح ${days(left)}`}</h1>
-        <p>{gDate(wedding.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-        <Bar value={tasks.length ? (done / tasks.length) * 100 : 0} />
-        <p>أنجزتم <b className={s.num}>{done}</b> من <b className={s.num}>{tasks.length}</b> مهمة</p>
-      </Frame>
-      <div className={x.two}>
-        <section className={x.panel}>
-          <div className={s.spread}>
-            <h2>خط الاستعداد</h2>
-            <button type="button" className={x.chip} aria-pressed={hide} onClick={() => setHide(!hide)}>إخفاء المنجز</button>
+    <div className={x.two}>
+      <section className={x.paper}>
+        <header className={x.docHead}>
+          <h1>جدول التحضير</h1>
+          <p>{left < 0 ? 'مضى الموعد' : left === 0 ? 'ليلة الفرح اليوم' : `بقي على الفرح ${days(left)}`}، <span className={x.pen}>{longDate(wedding.date)}</span></p>
+          <p className={x.muted}>أُنجز {done} من {tasks.length}</p>
+          {left < 0 && <Link to={href('halls')} go={() => go('halls')} className={x.btn}>غيّر الموعد</Link>}
+        </header>
+        {booking && booking.date !== wedding.date && (
+          <p className={x.warn} role="alert">
+            موعد البحث يختلف عن موعد حجزك ({longDate(booking.date)}).
+            <button type="button" className={x.btn} onClick={onSync}>استخدم موعد الحجز</button>
+          </p>
+        )}
+        <label className={x.check}>
+          <input type="checkbox" checked={hide} onChange={() => setHide(!hide)} />
+          <span>إخفاء المنجز</span>
+        </label>
+        {rows.length === 0 ? (
+          <Blank title="كل المهام منجزة" hint="أظهر المنجز أو أضف مهمة." />
+        ) : (
+          <div className={x.scroll}>
+            <table className={`${x.table} ${x.tasks}`}>
+              <thead>
+                <tr><th>المهمة</th><th>التاريخ</th><th><span className={x.srOnly}>حذف</span></th></tr>
+              </thead>
+              <tbody>
+                {rows.map((t) => {
+                  const due = addDays(wedding.date, -t.before);
+                  const ok = isDone(t.id);
+                  const late = !ok && due < today;
+                  return (
+                    <tr key={t.id} className={ok ? x.done : late ? x.late : ''}>
+                      <td>
+                        <label className={x.check}>
+                          <input type="checkbox" checked={ok} disabled={auto.includes(t.id)} onChange={() => onToggle(t.id)} />
+                          <span>
+                            <b>{t.title}</b>
+                            <small>{beforeWedding(t.before)}{late && '، متأخرة'}{auto.includes(t.id) && '، أُنجزت من حجوزاتك'}</small>
+                          </span>
+                        </label>
+                      </td>
+                      <td>{gDate(due)}</td>
+                      <td><button type="button" className={x.iconBtn} aria-label={`حذف مهمة ${t.title}`} onClick={() => onRemove(t.id)}><Icon name="trash" size={16} /></button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          {rows.length === 0 ? (
-            <Empty icon="check" title="كل المهام منجزة" hint="أظهروا المنجز أو أضيفوا مهمة جديدة." />
-          ) : (
-            <ol className={x.timeline}>
-              {rows.map((t) => {
-                const due = addDays(wedding.date, -t.before);
-                const ok = isDone(t.id);
-                const late = !ok && due < today;
-                return (
-                  <li key={t.id} className={ok ? x.done : late ? x.late : ''}>
-                    <label>
-                      <input type="checkbox" checked={ok} disabled={auto.includes(t.id)} onChange={() => onToggle(t.id)} />
-                      <span>
-                        <b>{t.title}</b>
-                        <small>{gDate(due)}، قبل الفرح بـ {days(t.before)}{late && '، متأخرة'}{auto.includes(t.id) && '، أُنجزت من حجوزاتكم'}</small>
-                      </span>
-                    </label>
-                    {t.id.startsWith('t-') && <button type="button" className={x.iconBtn} aria-label={`حذف مهمة ${t.title}`} onClick={() => onRemove(t.id)}><Icon name="trash" size={16} /></button>}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          <form className={x.addTask} onSubmit={submit} noValidate>
-            <label className={s.field}>
-              <span>مهمة جديدة</span>
-              <input className={s.input} value={title} aria-invalid={!!error} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: ترتيب ضيافة الأقارب القادمين" />
-            </label>
-            <label className={s.field}>
-              <span>موعدها</span>
-              <select className={s.input} value={before} onChange={(e) => setBefore(Number(e.target.value))}>
-                {[90, 45, 14, 3].map((n) => (
-                  <option key={n} value={n}>قبل الفرح بـ {days(n)}</option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className={`${s.btn} ${x.tap}`}><Icon name="plus" size={16} />إضافة</button>
-            {error && <small className={x.err}>{error}</small>}
-          </form>
-        </section>
+        )}
+        <form className={x.addTask} onSubmit={submit} noValidate>
+          <label className={x.field}>
+            <span>مهمة جديدة</span>
+            <input className={x.input} value={title} aria-invalid={!!error} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: رتّب سكن الأقارب القادمين" />
+          </label>
+          <label className={x.field}>
+            <span>موعدها</span>
+            <select className={x.input} value={before} onChange={(e) => setBefore(Number(e.target.value))}>
+              {[90, 45, 14, 3].map((n) => (
+                <option key={n} value={n}>{beforeWedding(n)}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={x.btn}>أضف</button>
+          {error && <small className={x.err}>{error}</small>}
+        </form>
+      </section>
+      <div className={x.side}>
         {estimator}
+        <PrintButton />
       </div>
-    </>
+    </div>
   );
 }
 
 const nav: { id: Page; label: string; icon: IconName }[] = [
   { id: 'halls', label: 'القاعات', icon: 'building' },
-  { id: 'vendors', label: 'المزودون', icon: 'camera' },
+  { id: 'vendors', label: 'الموردون', icon: 'camera' },
   { id: 'budget', label: 'الميزانية', icon: 'wallet' },
-  { id: 'plan', label: 'الاستعداد', icon: 'calendar' },
+  { id: 'plan', label: 'المهام', icon: 'calendar' },
 ];
 
 export default function Farah() {
@@ -776,28 +958,47 @@ export default function Farah() {
   const [booking, setBooking] = usePersisted<Booking | null>('farah:booking', null);
   const [short, setShort] = usePersisted<string[]>('farah:short', ['p1']);
   const [chosen, setChosen] = usePersisted<Partial<Record<VCat, string>>>('farah:chosen', {});
-  const [expenses, setExpenses] = usePersisted<Expense[]>('farah:expenses', seedExpenses);
-  const [paidAuto, setPaidAuto] = usePersisted<string[]>('farah:paid', []);
-  const [total, setTotal] = usePersisted<number>('farah:total', 110000);
+  const [expenses, setExpenses] = usePersisted<Expense[]>('farah:expenses2', seedExpenses);
+  const [pay, setPay] = usePersisted<Record<string, Payment>>('farah:payments', {});
+  const [total, setTotal] = usePersisted<number>('farah:total3', 108500);
+  // bumped to remount the page after its records are cleared
+  const [round, setRound] = useState(0);
   const [tasks, setTasks] = usePersisted<Task[]>('farah:tasks', seedTasks);
   const [checked, setChecked] = usePersisted<string[]>('farah:done', ['budget']);
-  const [est, setEst] = usePersisted<Estimate>('farah:estimate', seedEstimate);
+  const [est, setEst] = usePersisted<Estimate>('farah:estimate2', seedEstimate);
 
   const guests = wedding.men + wedding.women;
   const hall = halls.find((h) => h.id === param);
+  const without = (...ids: (string | undefined)[]) => Object.fromEntries(Object.entries(pay).filter(([k]) => !ids.includes(k)));
+  const withoutHall = () => Object.fromEntries(Object.entries(pay).filter(([k]) => !k.startsWith('hall-')));
+  const payment = (id: string): Payment => pay[id] ?? { paid: 0, due: '' };
   const booked = booking ? halls.find((h) => h.id === booking.hallId) : undefined;
   const auto = [...(booking ? ['hall'] : []), ...vcats.filter((c) => chosen[c])];
   const isDone = (id: string) => auto.includes(id) || checked.includes(id);
 
   const lines: Line[] = [
-    ...(booking && booked ? [{ id: 'hall', cat: 'hall' as const, title: booked.name, amount: hallPrice(booked, booking.section), paid: paidAuto.includes('hall'), manual: false }] : []),
-    ...vendors.filter((v) => chosen[v.cat] === v.id).map((v) => ({ id: v.id, cat: v.cat, title: v.name, amount: vendorCost(v, guests), paid: paidAuto.includes(v.id), manual: false })),
+    ...(booking && booked ? [{ id: `hall-${booked.id}`, cat: 'hall' as const, title: booked.name, amount: hallPrice(booked, booking.section), ...payment(`hall-${booked.id}`), manual: false }] : []),
+    ...vendors.filter((v) => chosen[v.cat] === v.id).map((v) => ({ id: v.id, cat: v.cat, title: v.name, amount: vendorCost(v, guests), ...payment(v.id), manual: false })),
     ...expenses.map((e) => ({ ...e, manual: true })),
   ];
 
-  const titles: Record<Page, string> = { halls: 'القاعات', hall: hall?.name ?? 'القاعة', vendors: 'المزودون', budget: 'الميزانية', plan: 'الاستعداد' };
-  useTitle(`${titles[page]} — فرح`);
+  const titles: Record<Page, string> = { halls: 'القاعات', hall: hall?.name ?? 'القاعة', vendors: 'الموردون', budget: 'الميزانية', plan: 'المهام' };
+  useTitle(`فرح · ${titles[page]}`);
   const shared: Shared = { wedding, booking, go, href, notify };
+
+  // Drops the seeded records and keeps what the visitor booked, chose or typed.
+  useStartBlank(() => {
+    const sampleExpense = /^e[1-7]$/;
+    const sample = { ...seedWedding(), total: 108500 };
+    setExpenses((list) => list.filter((e) => !sampleExpense.test(e.id)));
+    setShort((list) => list.filter((id) => id !== 'p1' || chosen.photo === id));
+    setChecked((list) => list.filter((id) => id !== 'budget'));
+    setEst((e) => ({ ...e, groups: e.groups.map((g) => (seedEstimate.groups.some((s) => s.id === g.id && s.men === g.men && s.women === g.women) ? { ...g, men: 0, women: 0 } : g)) }));
+    setWedding((w) => ({ ...w, men: w.men === sample.men ? 0 : w.men, women: w.women === sample.women ? 0 : w.women }));
+    setTotal((n) => (n === sample.total ? 0 : n));
+    setUndo(null);
+    setRound((n) => n + 1);
+  });
   // drop a pending undo on page change so it never restores stale data
   const [undoPage, setUndoPage] = useState(page);
   if (undoPage !== page) {
@@ -806,7 +1007,7 @@ export default function Farah() {
   }
   const current = page === 'hall' ? 'halls' : page;
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((i) => i !== id) : [...list, id]);
-  const left = Math.max(0, daysBetween(todayIso(), wedding.date));
+  const left = daysBetween(todayIso(), wedding.date);
 
   const links = nav.map((n) => (
     <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={current === n.id} className={x.navLink}>
@@ -819,20 +1020,15 @@ export default function Farah() {
     <div className={x.theme}>
       <header className={x.top}>
         <Link to={href('halls')} go={() => go('halls')} className={x.brand}>
-          <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-            <path d="M6 38V18C6 9 14 9 20 2c6 7 14 7 14 16v20z" fill="var(--accent)" />
-            <path d="M20 29c-9-6-6-12-3-12 2 0 3 2 3 2s1-2 3-2c3 0 6 6-3 12z" fill="var(--gold-soft)" />
-          </svg>
           <span>فرح</span>
         </Link>
         <nav className={x.nav} aria-label="أقسام التطبيق">{links}</nav>
-        <Link to={href('plan')} go={() => go('plan')} className={x.pill}>
-          <Icon name="heart" size={14} />
-          {left === 0 ? 'الليلة' : `بقي ${days(left)}`}
+        <Link to={href('plan')} go={() => go('plan')} className={x.when}>
+          {left < 0 ? 'مضى الموعد' : left === 0 ? 'الليلة' : `بقي ${days(left)}`}
         </Link>
       </header>
 
-      <main className={x.main} key={`${page}/${param}`}>
+      <main className={x.main} key={`${page}/${param}/${round}`}>
         {page === 'halls' && <HallsPage {...shared} setWedding={setWedding} />}
         {page === 'hall' &&
           (hall ? (
@@ -841,22 +1037,24 @@ export default function Farah() {
               hall={hall}
               onBook={(b) => {
                 setBooking(b);
-                setPaidAuto(paidAuto.filter((i) => i !== 'hall'));
+                setPay(withoutHall());
                 setWedding({ ...wedding, date: b.date });
               }}
               onCancel={() => {
                 setBooking(null);
-                setPaidAuto(paidAuto.filter((i) => i !== 'hall'));
+                setPay(withoutHall());
               }}
+              onConfirmed={(v) => booking && setBooking({ ...booking, confirmed: v })}
             />
           ) : (
             <>
               <h1>القاعة غير موجودة</h1>
-              <Empty icon="building" title="لم نجد هذه القاعة" action={<Link to={href('halls')} go={() => go('halls')} className={x.cta}>العودة إلى القاعات</Link>} />
+              <Blank title="لم نجد هذه القاعة" action={<Link to={href('halls')} go={() => go('halls')} className={x.btn}>العودة إلى القاعات</Link>} />
             </>
           ))}
         {page === 'vendors' && (
           <VendorsPage
+            start={param}
             guests={guests}
             list={short}
             chosen={chosen}
@@ -864,9 +1062,9 @@ export default function Farah() {
             choose={(v) => {
               const off = chosen[v.cat] === v.id;
               setChosen({ ...chosen, [v.cat]: off ? undefined : v.id });
-              setPaidAuto(paidAuto.filter((i) => i !== v.id && i !== chosen[v.cat]));
+              setPay(without(v.id, chosen[v.cat]));
               if (!off && !short.includes(v.id)) setShort([...short, v.id]);
-              notify(off ? 'أُلغي الاعتماد وحُذف من الميزانية' : 'تم الاعتماد وأضيف إلى الميزانية');
+              notify(off ? 'أُلغي الاعتماد وحُذف من الميزانية' : 'اعتُمد وأضيف للميزانية');
             }}
           />
         )}
@@ -880,11 +1078,14 @@ export default function Farah() {
               setUndo(null);
               notify('أضيف المصروف');
             }}
-            onPaid={(id) => {
+            onPay={(id, p) => {
               setUndo(null);
-              if (expenses.some((e) => e.id === id)) setExpenses(expenses.map((e) => (e.id === id ? { ...e, paid: !e.paid } : e)));
-              else setPaidAuto(flip(paidAuto, id));
+              if (expenses.some((e) => e.id === id)) setExpenses(expenses.map((e) => (e.id === id ? { ...e, ...p } : e)));
+              else setPay({ ...pay, [id]: p });
             }}
+            notify={notify}
+            go={go}
+            href={href}
             onRemove={(id) => {
               setExpenses(expenses.filter((e) => e.id !== id));
               setUndo({ text: 'حُذف المصروف', run: () => setExpenses(expenses) });
@@ -893,6 +1094,10 @@ export default function Farah() {
         )}
         {page === 'plan' && (
           <PlanPage
+            booking={booking}
+            onSync={() => booking && setWedding({ ...wedding, date: booking.date })}
+            go={go}
+            href={href}
             wedding={wedding}
             tasks={tasks}
             auto={auto}
@@ -924,12 +1129,14 @@ export default function Farah() {
       {undo && (
         <div className={x.undo} role="status">
           <span>{undo.text}</span>
-          <button type="button" className={x.chip} onClick={() => { undo.run(); setUndo(null); }}>تراجع</button>
+          <button type="button" className={x.btn} onClick={() => { undo.run(); setUndo(null); }}>تراجع</button>
           <button type="button" className={x.iconBtn} aria-label="إغلاق" onClick={() => setUndo(null)}><Icon name="x" size={14} /></button>
         </div>
       )}
       <nav className={x.dock} aria-label="التنقل السفلي">{links}</nav>
-      <Toast toast={toast} />
+      <div className={x.toastHost}>
+        <Toast toast={toast} />
+      </div>
     </div>
   );
 }

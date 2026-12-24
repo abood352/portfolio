@@ -1,14 +1,13 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/cairo/800.css';
-import '@fontsource/reem-kufi/700.css';
-import { useEffect, useState, type FormEvent } from 'react';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/noto-kufi-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import { useEffect, useState, useRef, type FormEvent, type ReactNode } from 'react';
 import x from './jiwar.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
 const PAGES = ['home', 'passes', 'book', 'fees', 'requests'] as const;
 type Page = (typeof PAGES)[number];
@@ -32,37 +31,21 @@ interface Pass {
   code: string;
   state: PassState;
   usedAt: number | null;
+  sample?: boolean;
 }
-interface Invoice { id: string; title: string; note: string; due: string; amount: number; paidAt: string | null; method: string; }
-interface Request { id: string; cat: string; place: string; desc: string; date: string; when: string; stage: number; rating: number; }
+interface Invoice { id: string; title: string; note: string; due: string; amount: number; paidAt: string | null; method: string; ref: string; txn?: string; own?: boolean; }
+interface Request { id: string; cat: string; place: string; desc: string; date: string; when: string; stage: number; rating: number; ref: string; tech: string; cancelled?: boolean; }
+interface Profile { name: string; villa: string; compound: string; }
 type FacilityId = 'pool' | 'hall' | 'court';
 interface Booking { id: string; facility: FacilityId; date: string; slot: number; }
 
 /* ───────── fixed content ───────── */
-const KINDS: Record<Kind, { label: string; icon: IconName }> = {
-  family: { label: 'أقارب', icon: 'users' },
-  guest: { label: 'ضيف', icon: 'user' },
-  delivery: { label: 'توصيل', icon: 'truck' },
-  worker: { label: 'عامل صيانة', icon: 'wrench' },
-};
+const KINDS: Record<Kind, string> = { family: 'أقارب', guest: 'ضيف', delivery: 'توصيل', worker: 'عامل صيانة' };
 const KIND_IDS = Object.keys(KINDS) as Kind[];
 
-const STATUS: Record<Status, { label: string; icon: IconName }> = {
-  active: { label: 'ساري', icon: 'check' },
-  soon: { label: 'لم يبدأ بعد', icon: 'clock' },
-  used: { label: 'تم الدخول', icon: 'door' },
-  expired: { label: 'انتهت صلاحيته', icon: 'clock' },
-  cancelled: { label: 'ملغى', icon: 'x' },
-};
+const STATUS: Record<Status, string> = { active: 'ساري', soon: 'لم يبدأ بعد', used: 'تم الدخول', expired: 'انتهت صلاحيته', cancelled: 'ملغى' };
 
-const CATS: { label: string; icon: IconName }[] = [
-  { label: 'تكييف', icon: 'snow' },
-  { label: 'سباكة', icon: 'wrench' },
-  { label: 'كهرباء', icon: 'bulb' },
-  { label: 'أبواب ونوافذ', icon: 'door' },
-  { label: 'حديقة', icon: 'leaf' },
-  { label: 'أخرى', icon: 'building' },
-];
+const CATS = ['تكييف', 'سباكة', 'كهرباء', 'أبواب ونوافذ', 'حديقة', 'عطل آخر'];
 const PLACES = ['المجلس', 'المطبخ', 'غرف النوم', 'دورة المياه', 'الحوش', 'السطح'];
 const TIMES = ['صباحاً من 8 إلى 12', 'ظهراً من 12 إلى 4', 'مساءً من 4 إلى 8'];
 const STAGES = ['استلمنا الطلب', 'أُسند إلى الفني', 'الفني في الطريق', 'اكتمل العمل'];
@@ -71,19 +54,19 @@ interface Facility { name: string; hint: string; price: number; slots: [number, 
 const FACILITIES: Record<FacilityId, Facility> = {
   pool: {
     name: 'المسبح',
-    hint: 'حصة خاصة لأسرتك، حتى 6 أشخاص',
+    hint: '6 أشخاص كحد أقصى',
     price: 0,
     slots: [[360, 480], [480, 600], [960, 1080], [1080, 1200], [1200, 1320], [1320, 1440]],
   },
   hall: {
     name: 'قاعة المناسبات',
-    hint: 'تتسع لأربعين ضيفاً مع ركن للضيافة',
+    hint: '40 شخصاً، ضيافة غير مشمولة',
     price: 300,
     slots: [[540, 780], [900, 1140], [1200, 1440]],
   },
   court: {
     name: 'ملعب الحي',
-    hint: 'عشب صناعي لخماسيات القدم والكرة الطائرة',
+    hint: 'عشب صناعي 25×15 م',
     price: 0,
     slots: [[420, 480], [960, 1020], [1020, 1080], [1140, 1200], [1260, 1320], [1380, 1440]],
   },
@@ -91,9 +74,9 @@ const FACILITIES: Record<FacilityId, Facility> = {
 const FACILITY_IDS = Object.keys(FACILITIES) as FacilityId[];
 
 const NEWS = [
-  { id: 'water', title: 'إيقاف المياه لتنظيف الخزان', day: 0, tag: 'تنبيه', body: 'تتوقف المياه عن المنطقة الشرقية يوم غد من 9 صباحاً حتى 12 ظهراً لتنظيف الخزان الرئيسي. ننصح بتعبئة ما تحتاجه قبل الموعد.' },
-  { id: 'eve', title: 'أمسية الجيران الشتوية', day: -2, tag: 'فعالية', body: 'نلتقي في الساحة الوسطى مساء الخميس بعد صلاة العشاء. ركن للقهوة والحطب ومساحة ألعاب للأطفال. أحضر ما تحب مشاركته.' },
-  { id: 'park', title: 'ترقيم مواقف الزوار', day: -6, tag: 'إدارة', body: 'رُقّمت مواقف الزوار قرب البوابة الجنوبية. يرجى توجيه ضيوفك إليها وترك مداخل الفلل خالية.' },
+  { id: 'water', title: 'إيقاف المياه لتنظيف الخزان', day: 0, tag: 'تنبيه', body: 'خزان المنطقة الشرقية، فلل 9-22. تنقطع المياه غداً من 9:00 ص إلى 12:00 م.' },
+  { id: 'eve', title: 'أمسية الجيران الشتوية', day: -2, tag: 'فعالية', body: 'الخميس 8:30 م في الساحة الوسطى. قهوة وحطب من الإدارة، وألعاب أطفال حتى 10:30 م.' },
+  { id: 'park', title: 'ترقيم مواقف الزوار', day: -6, tag: 'إدارة', body: 'مواقف الزوار 1-18 بجانب البوابة الجنوبية. مداخل الفلل لسيارات السكان فقط.' },
 ];
 
 const POLLS = [
@@ -123,15 +106,32 @@ const isOpen = (st: Status) => st === 'active' || st === 'soon';
 
 function remaining(ms: number) {
   const min = Math.max(1, Math.round(ms / 60_000));
-  if (min >= 1440) return `${Math.floor(min / 1440)} يوم و${Math.floor((min % 1440) / 60)} س`;
-  return min >= 60 ? `${Math.floor(min / 60)} س و${min % 60} د` : `${min} د`;
+  const days = Math.floor(min / 1440);
+  const hrs = Math.floor((min % 1440) / 60);
+  const mins = min % 60;
+  const d = days ? arCount(days, 'يوم', 'يومين', 'أيام', 'يوماً') : '';
+  const h = hrs ? arCount(hrs, 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : '';
+  const m = mins && !days ? arCount(mins, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة') : '';
+  return [d, h, m].filter(Boolean).join(' و');
 }
 
 const dayLabel = (iso: string) =>
   iso === todayIso() ? 'اليوم' : iso === addDays(todayIso(), 1) ? 'غداً' : gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
 const withVat = (n: number) => Math.round(n * (1 + VAT) * 100) / 100;
-const money = (n: number) => sar(n, Number.isInteger(n) ? 0 : 2);
+const money = (n: number) => sar(n, 2);
+const endLabel = (p: Pass) => `${timeLabel(p.from + p.hours * 60)}${p.from + p.hours * 60 >= 1440 ? ' (اليوم التالي)' : ''}`;
+const serial = (prefix: string) => `${prefix}${1000 + (hash(uid()) % 9000)}`;
+/** rounds shares so they always add up to 100 (largest remainder) */
+function percents(counts: number[]) {
+  const total = counts.reduce((a, b) => a + b, 0) || 1;
+  const exact = counts.map((c) => (c * 100) / total);
+  const out = exact.map(Math.floor);
+  const order = exact.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]);
+  const rest = counts.some(Boolean) ? 100 - out.reduce((a, b) => a + b, 0) : 0;
+  for (let k = 0; k < rest; k++) out[order[k][1]] += 1;
+  return out;
+}
 const range = (a: number, b: number) => `${timeLabel(a)} - ${timeLabel(b)}`;
 
 function hash(text: string) {
@@ -146,127 +146,152 @@ const takenByOthers = (f: FacilityId, date: string, i: number) => hash(`${f}:${d
 /* ───────── seeds ───────── */
 function seedPasses(): Pass[] {
   const t = todayIso();
+  const row = (id: string, name: string, kind: Kind, phone: string, plate: string, day: number, from: number, hours: number, code: string, state: PassState = 'active', usedAt: number | null = null): Pass =>
+    ({ id, name, kind, phone, plate, date: addDays(t, day), from, hours, code, state, usedAt, sample: true });
   return [
-    { id: 'p-fahad', name: 'فهد العتيبي', kind: 'guest', phone: '0551203344', plate: 'ح ر ن 4821', date: t, from: 0, hours: 24, code: '482913', state: 'active', usedAt: null },
-    { id: 'p-nora', name: 'نورة الشهري', kind: 'family', phone: '0503317788', plate: '', date: addDays(t, 2), from: 1020, hours: 6, code: '730158', state: 'active', usedAt: null },
-    { id: 'p-parcel', name: 'مندوب طرود', kind: 'delivery', phone: '0560019922', plate: '', date: addDays(t, -1), from: 840, hours: 2, code: '216604', state: 'used', usedAt: 875 },
-    { id: 'p-ac', name: 'ماجد الزهراني', kind: 'worker', phone: '0534440012', plate: 'ب ط ك 1190', date: addDays(t, -4), from: 600, hours: 4, code: '905527', state: 'active', usedAt: null },
+    row('p-fahad', 'فهد بن عبدالرحمن العتيبي (أبو ريان)', 'guest', '0551839206', 'ح ر ن 4821', 0, 990, 4, '482913'),
+    row('p-nora', 'نورة الشهري', 'family', '0503862719', '', 2, 1035, 8, '073158'),
+    row('p-parcel', 'سمسا - شحنة 29184467', 'delivery', '', '', -1, 840, 2, '216604', 'used', 872),
+    row('p-ac', 'فني تكييف - محمد أشرف', 'worker', '0537264058', 'ب ط ك 1190', -4, 600, 4, '905527', 'used', 617),
+    row('p-um', 'أم خالد', 'family', '0569017342', '', -9, 1110, 4, '640281', 'cancelled'),
+    row('p-tank', 'Rajesh - تنظيف خزان', 'worker', '0582450917', '', -19, 450, 4, '358042'),
   ];
 }
 function seedInvoices(): Invoice[] {
   const t = todayIso();
+  const row = (id: string, ref: string, title: string, note: string, due: number, amount: number, paid: number | null = null, method = '', txn?: string): Invoice =>
+    ({ id, ref, title, note, due: addDays(t, due), amount, paidAt: paid === null ? null : addDays(t, paid), method, txn });
   return [
-    { id: 'inv-311', title: 'رسوم الخدمات ربع السنوية', note: 'الحراسة والنظافة وصيانة المرافق المشتركة', due: addDays(t, 6), amount: 1200, paidAt: null, method: '' },
-    { id: 'inv-312', title: 'مياه مشتركة للحدائق', note: 'حصة الفيلا من استهلاك الشهر الماضي', due: addDays(t, -3), amount: 140, paidAt: null, method: '' },
-    { id: 'inv-288', title: 'رسوم الخدمات ربع السنوية', note: 'الربع السابق', due: addDays(t, -85), amount: 1200, paidAt: addDays(t, -88), method: 'مدى' },
-    { id: 'inv-291', title: 'ملصق سيارة إضافي', note: 'دخول دائم للسيارة الثانية', due: addDays(t, -40), amount: 50, paidAt: addDays(t, -41), method: 'تحويل بنكي' },
+    row('inv-311', 'WG-V14-2026-0417', 'رسوم الخدمات، الربع الرابع', 'الحراسة والنظافة وصيانة المرافق المشتركة', 6, 1284.5),
+    row('inv-312', 'WG-V14-2026-0398', 'مياه الحدائق، تشرين الثاني', 'حصة الفيلا 14 من عداد الحدائق', -3, 86.35),
+    row('inv-291', 'WG-V14-2026-0351', 'ملصق سيارة إضافي', 'السيارة الثانية', -40, 50, -41, 'تحويل بنكي', '7730418265'),
+    row('inv-288', 'WG-V14-2026-0309', 'رسوم الخدمات، الربع الثالث', 'الحراسة والنظافة وصيانة المرافق المشتركة', -85, 1284.5, -88, 'مدى'),
+    row('inv-264', 'WG-V14-2026-0188', 'رسوم الخدمات، الربع الثاني', 'الحراسة والنظافة وصيانة المرافق المشتركة', -176, 1246, -173, 'تحويل بنكي', '5519027743'),
   ];
 }
 function seedRequests(): Request[] {
   const t = todayIso();
   return [
-    { id: 'r-204', cat: 'تكييف', place: 'المجلس', desc: 'المكيف يبرّد بضعف ويصدر صوتاً عند التشغيل.', date: addDays(t, -1), when: TIMES[2], stage: 1, rating: 0 },
-    { id: 'r-188', cat: 'سباكة', place: 'المطبخ', desc: 'تسريب بسيط تحت المغسلة.', date: addDays(t, -12), when: TIMES[0], stage: 3, rating: 0 },
+    { id: 'r-204', ref: 'MN-2291', cat: 'تكييف', place: 'المجلس', desc: 'مكيف المجلس ينقط ماء ولا يبرد بعد ربع ساعة', date: addDays(t, -1), when: TIMES[2], stage: 1, rating: 0, tech: 'محمد أشرف' },
+    { id: 'r-188', ref: 'MN-2207', cat: 'سباكة', place: 'المطبخ', desc: 'تسريب تحت المغسلة عند وصلة التصريف', date: addDays(t, -12), when: TIMES[0], stage: 3, rating: 4, tech: 'عمران خان' },
   ];
 }
 const SEED_BOOKINGS: Booking[] = [];
 
 /* ───────── small pieces ───────── */
-function CodeArt({ code }: { code: string }) {
-  const cells: number[] = [];
-  for (let i = 0; i < 121; i++) if (hash(`${code}-${i}`) % 2) cells.push(i);
-  return (
-    <svg className={x.codeArt} viewBox="0 0 11 11" role="img" aria-label="رسم توضيحي لرمز الدخول">
-      {cells.map((i) => (
-        <rect key={i} x={(i % 11) + 0.08} y={Math.floor(i / 11) + 0.08} width="0.84" height="0.84" rx="0.3" />
-      ))}
-    </svg>
-  );
-}
-
 function Badge({ st }: { st: Status }) {
-  return <span className={`${x.badge} ${x[st]}`}><Icon name={STATUS[st].icon} size={14} />{STATUS[st].label}</span>;
+  return <span className={`${x.status} ${x[st]}`}>{STATUS[st]}</span>;
 }
 
-/** the signature: a perforated gate ticket with the visit on top and the code stub below */
-function Ticket({ pass, now }: { pass: Pass; now: number }) {
+/** paper gate slip: labelled cells, a tear line, then the guard's stub with the code and stamp box */
+function Ticket({ pass, now, gate }: { pass: Pass; now: number; gate: string }) {
   const st = statusOf(pass, now);
+  const cell = (label: string, value: ReactNode, wide?: boolean) => (
+    <div className={wide ? x.wide : undefined}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
   return (
-    <article className={`${x.ticket} ${isOpen(st) ? '' : x.spent}`} aria-label={`تصريح دخول ${pass.name}`}>
-      <div className={x.ticketTop}>
-        <div className={s.spread}><span className={x.ticketMark}>تصريح البوابة</span><Badge st={st} /></div>
-        <strong className={x.ticketName}>{pass.name}</strong>
-        <span>{KINDS[pass.kind].label}{pass.plate && `، لوحة ${pass.plate}`}</span>
-        <dl className={x.ticketGrid}>
-          <div><dt>اليوم</dt><dd>{dayLabel(pass.date)}</dd></div>
-          <div><dt>من</dt><dd>{timeLabel(pass.from)}</dd></div>
-          <div><dt>حتى</dt><dd>{timeLabel(pass.from + pass.hours * 60)}</dd></div>
-        </dl>
-      </div>
-      <div className={x.perf} aria-hidden="true" />
+    <article className={x.slip} aria-label={`تصريح دخول ${pass.name}`}>
+      <header className={x.slipHead}>
+        <strong>تصريح دخول زائر</strong>
+        <span>{gate}</span>
+      </header>
+      <dl className={x.cells}>
+        {cell('اسم الزائر', pass.name, true)}
+        {cell('نوع الزيارة', KINDS[pass.kind])}
+        {cell('لوحة السيارة', pass.plate ? <bdi>{pass.plate}</bdi> : 'لا يوجد')}
+        {cell('التاريخ', dayLabel(pass.date), true)}
+        {cell('من', timeLabel(pass.from))}
+        {cell('حتى', endLabel(pass))}
+      </dl>
       <div className={x.stub}>
-        <CodeArt code={pass.code} />
         <div>
-          <small>رمز الدخول</small>
-          <b className={`${x.code} ${s.num}`}>{pass.code}</b>
-          <small>
+          <span className={x.label}>رمز الدخول</span>
+          <b className={`${x.code} ${x.num} ${isOpen(st) ? '' : x.void}`}>{pass.code}</b>
+          <span className={x.label}>
             {st === 'active' && `ينتهي بعد ${remaining(passEnd(pass) - now)}`}
             {st === 'soon' && `يبدأ بعد ${remaining(localMs(pass.date, pass.from) - now)}`}
-            {st === 'used' && pass.usedAt !== null && `دخل الساعة ${timeLabel(pass.usedAt)}`}
-            {st === 'expired' && 'لن تقبله البوابة'}
-            {st === 'cancelled' && 'أُلغي ولن تقبله البوابة'}
-          </small>
+            {st === 'used' && 'استُخدم الرمز'}
+            {(st === 'expired' || st === 'cancelled') && 'لن تقبله البوابة'}
+          </span>
+        </div>
+        <div className={x.stampBox}>
+          <span className={x.label}>ختم البوابة</span>
+          {st === 'used' && (
+            <span className={x.stamp}>
+              دخل
+              {pass.usedAt !== null && <small>{timeLabel(pass.usedAt)}</small>}
+            </span>
+          )}
+          {(st === 'expired' || st === 'cancelled') && <b className={x[st]}>{STATUS[st]}</b>}
         </div>
       </div>
     </article>
   );
 }
 
-function FacilityArt({ id }: { id: FacilityId }) {
+function Head({ title, meta, back }: { title: string; meta?: string; back?: { to: string; go: () => void } }) {
   return (
-    <svg className={x.art} viewBox="0 0 64 48" aria-hidden="true">
-      {id === 'pool' && (
-        <>
-          <path d="M6 24q6-5 13 0t13 0 13 0 13 0M6 34q6-5 13 0t13 0 13 0 13 0" />
-          <path d="M42 22V9a4 4 0 0 1 8 0M30 22V9a4 4 0 0 1 8 0M30 13h12" />
-        </>
-      )}
-      {id === 'hall' && <path d="M6 42h52M10 42V20q10-18 22 0 12-18 22 0v22M32 20v22M16 42V28q5-9 10 0v14M38 42V28q5-9 10 0v14" />}
-      {id === 'court' && <path d="M5 8h54v32H5zM32 8v32M32 17a7 7 0 1 0 0 14 7 7 0 1 0 0-14M5 16h9v16H5M59 16h-9v16h9" />}
-    </svg>
-  );
-}
-
-function Head({ title, sub, back }: { title: string; sub?: string; back?: { to: string; go: () => void } }) {
-  return (
-    <header className={x.head}>
+    <header>
       {back && (
         <Link to={back.to} go={back.go} className={x.back}>
-          <Icon name="arrowR" size={18} />
           رجوع
         </Link>
       )}
       <h1>{title}</h1>
-      {sub && <p>{sub}</p>}
+      {meta && <p className={x.fine}>{meta}</p>}
     </header>
+  );
+}
+
+function Panel({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={x.panel} aria-label={title}>
+      <div className={x.bar}>
+        <h2>{title}</h2>
+        {tools}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Nothing({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.nothing}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
 function Missing({ to, go }: { to: string; go: () => void }) {
   return (
-    <Empty
-      icon="search"
-      title="لم نجد ما تبحث عنه"
-      hint="ربما حُذف العنصر أو أن الرابط غير صحيح."
+    <Nothing
+      title="الصفحة غير موجودة"
+      hint="حُذف العنصر أو الرابط غير صحيح."
       action={
-        <Link to={to} go={go} className={s.btnPrimary}>العودة إلى القائمة</Link>
+        <Link to={to} go={go} className={x.btnPrimary}>ارجع إلى القائمة</Link>
       }
     />
   );
 }
 
+/** submit button and the visible way out of a dialog form */
+function Actions({ label, disabled, onCancel }: { label: string; disabled?: boolean; onCancel: () => void }) {
+  return (
+    <div className={x.row}>
+      <button type="submit" className={x.btnPrimary} disabled={disabled}>{label}</button>
+      <button type="button" className={x.btn} onClick={onCancel}>إلغاء</button>
+    </div>
+  );
+}
+
 /* ───────── forms ───────── */
-function PassForm({ now, onSave }: { now: number; onSave: (p: Pass) => void }) {
+function PassForm({ now, onSave, onCancel }: { onCancel: () => void; now: number; onSave: (p: Pass) => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [plate, setPlate] = useState('');
@@ -290,36 +315,36 @@ function PassForm({ now, onSave }: { now: number; onSave: (p: Pass) => void }) {
   };
   const err = (text: string) => tried && text && <em className={x.error}>{text}</em>;
   return (
-    <form className={s.stack} onSubmit={submit} noValidate>
+    <form className={x.stack} onSubmit={submit} noValidate>
       <div className={x.chips} role="group" aria-label="نوع الزيارة">
         {KIND_IDS.map((k) => (
-          <button type="button" key={k} className={x.chip} aria-pressed={kind === k} onClick={() => setKind(k)}><Icon name={KINDS[k].icon} size={16} />{KINDS[k].label}</button>
+          <button type="button" key={k} className={x.chip} aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k]}</button>
         ))}
       </div>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>اسم الزائر</span>
-        <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!errors.name} autoComplete="off" />
+        <input className={x.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!errors.name} autoComplete="off" />
         {err(errors.name)}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>جوال الزائر</span>
-        <input className={s.input} dir="ltr" inputMode="numeric" maxLength={10} placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} aria-invalid={tried && !!errors.phone} />
+        <input className={x.input} dir="ltr" inputMode="numeric" maxLength={10} placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} aria-invalid={tried && !!errors.phone} />
         {err(errors.phone)}
       </label>
-      <label className={s.field}><span>لوحة السيارة (اختياري)</span><input className={s.input} value={plate} maxLength={14} onChange={(e) => setPlate(e.target.value)} /></label>
-      <label className={s.field}><span>تاريخ الزيارة</span><input className={s.input} type="date" min={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />{err(errors.date)}</label>
+      <label className={x.field}><span>لوحة السيارة (اختياري)</span><input className={x.input} value={plate} maxLength={14} onChange={(e) => setPlate(e.target.value)} /></label>
+      <label className={x.field}><span>تاريخ الزيارة</span><input className={x.input} type="date" min={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />{err(errors.date)}</label>
       <div className={x.pair}>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>من الساعة</span>
-          <select className={s.input} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+          <select className={x.input} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h * 60}>{timeLabel(h * 60)}</option>
             ))}
           </select>
         </label>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>مدة الصلاحية</span>
-          <select className={s.input} value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          <select className={x.input} value={hours} onChange={(e) => setHours(Number(e.target.value))}>
             <option value={2}>ساعتان</option>
             <option value={4}>4 ساعات</option>
             <option value={8}>8 ساعات</option>
@@ -328,12 +353,12 @@ function PassForm({ now, onSave }: { now: number; onSave: (p: Pass) => void }) {
         </label>
       </div>
       {err(errors.time)}
-      <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'جارٍ إصدار التصريح' : 'أصدر التصريح'}</button>
+      <Actions label={pending ? 'جارٍ إصدار التصريح' : 'أصدر التصريح'} disabled={pending} onCancel={onCancel} />
     </form>
   );
 }
 
-function RequestForm({ onSave }: { onSave: (r: Request) => void }) {
+function RequestForm({ onSave, onCancel }: { onCancel: () => void; onSave: (r: Request) => void }) {
   const [cat, setCat] = useState('');
   const [place, setPlace] = useState(PLACES[0]);
   const [when, setWhen] = useState(TIMES[0]);
@@ -346,53 +371,56 @@ function RequestForm({ onSave }: { onSave: (r: Request) => void }) {
     e.preventDefault();
     setTried(true);
     if (catError || descError) return;
-    run(() => onSave({ id: `r-${uid()}`, cat, place, when, desc: desc.trim(), date: todayIso(), stage: 0, rating: 0 }));
+    run(() => onSave({ id: `r-${uid()}`, ref: serial('MN-'), tech: '', cat, place, when, desc: desc.trim(), date: todayIso(), stage: 0, rating: 0 }));
   };
   return (
-    <form className={s.stack} onSubmit={submit} noValidate>
+    <form className={x.stack} onSubmit={submit} noValidate>
       <div className={x.chips} role="group" aria-label="نوع العطل">
         {CATS.map((c) => (
-          <button type="button" key={c.label} className={x.chip} aria-pressed={cat === c.label} onClick={() => setCat(c.label)}><Icon name={c.icon} size={16} />{c.label}</button>
+          <button type="button" key={c} className={x.chip} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>
         ))}
       </div>
       {tried && catError && <em className={x.error}>{catError}</em>}
-      <label className={s.field}>
+      <label className={x.field}>
         <span>المكان في المنزل</span>
-        <select className={s.input} value={place} onChange={(e) => setPlace(e.target.value)}>
+        <select className={x.input} value={place} onChange={(e) => setPlace(e.target.value)}>
           {PLACES.map((p) => (
             <option key={p}>{p}</option>
           ))}
         </select>
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>وصف المشكلة</span>
-        <textarea className={`${s.input} ${x.area}`} rows={3} maxLength={240} value={desc} onChange={(e) => setDesc(e.target.value)} aria-invalid={tried && !!descError} />
+        <textarea className={`${x.input} ${x.area}`} rows={3} maxLength={240} value={desc} onChange={(e) => setDesc(e.target.value)} aria-invalid={tried && !!descError} />
         {tried && descError && <em className={x.error}>{descError}</em>}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>الوقت المناسب للزيارة</span>
-        <select className={s.input} value={when} onChange={(e) => setWhen(e.target.value)}>
+        <select className={x.input} value={when} onChange={(e) => setWhen(e.target.value)}>
           {TIMES.map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
       </label>
-      <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'جارٍ الإرسال' : 'أرسل الطلب'}</button>
+      <Actions label={pending ? 'جارٍ الإرسال' : 'أرسل الطلب'} disabled={pending} onCancel={onCancel} />
     </form>
   );
 }
 
-function PaySheet({ total, onPaid }: { total: number; onPaid: (method: string) => void }) {
+function PaySheet({ total, onPaid, onCancel }: { onCancel: () => void; total: number; onPaid: (method: string, txn?: string) => void }) {
   const [method, setMethod] = useState('');
+  const [txn, setTxn] = useState('');
+  const transfer = method === 'تحويل بنكي';
+  const txnError = transfer && txn.length < 6 ? 'اكتب رقم الحوالة، 6 أرقام على الأقل' : '';
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (method) run(() => onPaid(method), 1100);
+    if (method && !txnError) run(() => onPaid(method, transfer ? txn : undefined), 1100);
   };
   return (
-    <form className={s.stack} onSubmit={submit} noValidate>
+    <form className={x.stack} onSubmit={submit} noValidate>
       <fieldset className={x.methods}>
         <legend>طريقة الدفع</legend>
         {['مدى', 'بطاقة ائتمانية', 'تحويل بنكي'].map((m) => (
@@ -400,52 +428,156 @@ function PaySheet({ total, onPaid }: { total: number; onPaid: (method: string) =
         ))}
       </fieldset>
       {tried && !method && <em className={x.error}>اختر طريقة الدفع</em>}
-      <p className={x.fine}>دفع تجريبي: لا تُطلب بيانات بطاقة ولا يُخصم أي مبلغ.</p>
-      <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'جارٍ تأكيد الدفع' : `ادفع ${money(total)}`}</button>
+      {transfer && (
+        <label className={x.field}>
+          <span>رقم الحوالة</span>
+          <input className={x.input} dir="ltr" inputMode="numeric" maxLength={20} value={txn} onChange={(e) => setTxn(e.target.value.replace(/\D/g, ''))} aria-invalid={tried && !!txnError} />
+          {tried && txnError && <em className={x.error}>{txnError}</em>}
+        </label>
+      )}
+      <p className={x.fine}>لا يُخصم أي مبلغ من هنا.</p>
+      <Actions label={pending ? 'جارٍ تأكيد السداد' : `سدّد ${money(total)}`} disabled={pending} onCancel={onCancel} />
     </form>
   );
 }
 
+function ProfileForm({ initial, onSave, onCancel }: { onCancel: () => void; initial: Profile | null; onSave: (p: Profile) => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [villa, setVilla] = useState(initial?.villa ?? '');
+  const [compound, setCompound] = useState(initial?.compound ?? '');
+  const [tried, setTried] = useState(false);
+  const ok = name.trim() && villa.trim() && compound.trim();
+  const field = (label: string, value: string, set: (v: string) => void, max: number) => (
+    <label className={x.field}>
+      <span>{label}</span>
+      <input className={x.input} value={value} maxLength={max} onChange={(e) => set(e.target.value)} aria-invalid={tried && !value.trim()} />
+      {tried && !value.trim() && <em className={x.error}>الحقل مطلوب</em>}
+    </label>
+  );
+  return (
+    <form
+      className={x.stack}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (ok) onSave({ name: name.trim(), villa: villa.trim(), compound: compound.trim() });
+      }}
+    >
+      {field('اسمك', name, setName, 40)}
+      {field('رقم الفيلا', villa, setVilla, 8)}
+      {field('اسم المجمع', compound, setCompound, 40)}
+      <Actions label="احفظ" onCancel={onCancel} />
+    </form>
+  );
+}
+
+function InvoiceForm({ onSave, onCancel }: { onCancel: () => void; onSave: (i: Invoice) => void }) {
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [due, setDue] = useState(todayIso());
+  const [tried, setTried] = useState(false);
+  const value = Math.round(Number(amount) * 100) / 100;
+  const errors = { title: title.trim() ? '' : 'اكتب عنوان الفاتورة', amount: value > 0 ? '' : 'اكتب مبلغاً أكبر من صفر', due: due ? '' : 'اختر تاريخ الاستحقاق' };
+  const err = (text: string) => tried && text && <em className={x.error}>{text}</em>;
+  return (
+    <form
+      className={x.stack}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (Object.values(errors).some(Boolean)) return;
+        onSave({ id: `inv-${uid()}`, ref: serial('WG-'), title: title.trim(), note: 'أضفتها يدوياً', due, amount: value, paidAt: null, method: '', own: true });
+      }}
+    >
+      <label className={x.field}><span>العنوان</span><input className={x.input} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />{err(errors.title)}</label>
+      <label className={x.field}><span>المبلغ قبل الضريبة (ر.س)</span><input className={x.input} dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />{err(errors.amount)}</label>
+      <label className={x.field}><span>تاريخ الاستحقاق</span><input className={x.input} type="date" value={due} onChange={(e) => setDue(e.target.value)} />{err(errors.due)}</label>
+      <Actions label="أضف الفاتورة" onCancel={onCancel} />
+    </form>
+  );
+}
+
+function downloadCsv(rows: Invoice[]) {
+  const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+  const head = ['المرجع', 'العنوان', 'الاستحقاق', 'المبلغ', 'الضريبة', 'الإجمالي', 'تاريخ السداد', 'الطريقة'];
+  const body = rows.map((i) => [i.ref, i.title, i.due, i.amount.toFixed(2), (withVat(i.amount) - i.amount).toFixed(2), withVat(i.amount).toFixed(2), i.paidAt ?? '', i.method]);
+  const csv = [head, ...body].map((r) => r.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'jiwar-invoices.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /* ───────── app ───────── */
-type Overlay = { t: 'newPass' } | { t: 'newRequest' } | { t: 'pay'; ids: string[] } | { t: 'cancelPass'; id: string } | { t: 'cancelBooking'; id: string } | { t: 'confirmSlot'; facility: FacilityId; date: string; slot: number } | null;
+type Overlay = { t: 'profile' } | { t: 'newInvoice' } | { t: 'cancelRequest'; id: string } | { t: 'newPass' } | { t: 'newRequest' } | { t: 'pay'; ids: string[] } | { t: 'cancelPass'; id: string } | { t: 'cancelBooking'; id: string } | { t: 'confirmSlot'; facility: FacilityId; date: string; slot: number } | null;
 
 export default function Jiwar() {
   const { page, param, go, href } = useRoute('jiwar', PAGES, PAGES[0]);
-  const [passes, setPasses] = usePersisted<Pass[]>('jiwar:passes', seedPasses);
-  const [invoices, setInvoices] = usePersisted<Invoice[]>('jiwar:invoices', seedInvoices);
-  const [requests, setRequests] = usePersisted<Request[]>('jiwar:requests', seedRequests);
+  const [passes, setPasses] = usePersisted<Pass[]>('jiwar:passes2', seedPasses);
+  const [invoices, setInvoices] = usePersisted<Invoice[]>('jiwar:invoices2', seedInvoices);
+  const [requests, setRequests] = usePersisted<Request[]>('jiwar:requests2', seedRequests);
   const [bookings, setBookings] = usePersisted<Booking[]>('jiwar:bookings', SEED_BOOKINGS);
   const [votes, setVotes] = usePersisted<Record<string, number>>('jiwar:votes', {});
   const [read, setRead] = usePersisted<string[]>('jiwar:read', ['park']);
+  const [profile, setProfile] = usePersisted<Profile | null>('jiwar:profile', null);
+  // Set once the records are cleared: hides the seeded announcements, polls and neighbour slots.
+  const [blank, setBlank] = usePersisted('jiwar:blank', false);
+  const [removed, setRemoved] = useState<Invoice | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [day, setDay] = useState(todayIso());
   const [passTab, setPassTab] = useState<'open' | 'past'>('open');
   const [query, setQuery] = useState('');
   const [toast, say] = useToast();
   const [now, setNow] = useState(() => Date.now());
+  const shell = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    shell.current?.scrollTo({ top: 0 });
+  }, [page, param]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 20_000);
     return () => clearInterval(t);
   }, []);
 
+  useStartBlank(() => {
+    const seededInvoices = new Set(seedInvoices().map((i) => i.id));
+    const seededRequests = new Set(seedRequests().map((r) => r.id));
+    setPasses((list) => list.filter((p) => !p.sample));
+    setInvoices((list) => list.filter((i) => !seededInvoices.has(i.id)));
+    setRequests((list) => list.filter((r) => !seededRequests.has(r.id)));
+    setVotes({});
+    setRemoved(null);
+    setOverlay(null);
+    setBlank(true);
+    say('حُذفت السجلات');
+  });
+
   const titles: Record<Page, string> = { home: 'الرئيسية', passes: 'تصاريح الزوار', book: 'حجز المرافق', fees: 'الرسوم', requests: 'الصيانة' };
-  useTitle(`${titles[page]} — جوار`);
+  useTitle(`${titles[page]} | جوار`);
+  const me = profile ?? { name: 'أبا سلمان', villa: '14', compound: 'واحة الغدير' };
+  const gate = `${me.compound} - البوابة الجنوبية`;
+  const news = blank ? [] : NEWS;
 
   const openPasses = passes.filter((p) => isOpen(statusOf(p, now))).sort((a, b) => localMs(a.date, a.from) - localMs(b.date, b.from));
   const due = invoices.filter((i) => !i.paidAt);
   const dueTotal = due.reduce((a, i) => a + withVat(i.amount), 0);
-  const liveRequests = requests.filter((r) => r.stage < 3);
+  const liveRequests = requests.filter((r) => r.stage < 3 && !r.cancelled);
   const upcoming = bookings
     .filter((b) => localMs(b.date, FACILITIES[b.facility].slots[b.slot][1]) > now)
     .sort((a, b) => localMs(a.date, FACILITIES[a.facility].slots[a.slot][0]) - localMs(b.date, FACILITIES[b.facility].slots[b.slot][0]));
   const close = () => setOverlay(null);
   const back = (to: Page) => ({ to: href(to), go: () => go(to) });
 
+  const passText = (p: Pass) =>
+    [`تصريح دخول، ${me.compound}`, `فيلا ${me.villa}`, `الزائر: ${p.name}`, `${gDate(p.date)}، من ${timeLabel(p.from)} إلى ${endLabel(p)}`, `الرمز: ${p.code}`].join('\n');
+  const whatsApp = (p: Pass) => `https://wa.me/${!p.sample && p.phone ? `966${p.phone.slice(1)}` : ''}?text=${encodeURIComponent(passText(p))}`;
   const share = async (p: Pass) => {
-    const text = `تصريح دخول ${p.name}: الرمز ${p.code}، ${dayLabel(p.date)} من ${timeLabel(p.from)}`;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(passText(p));
       say('نُسخت تفاصيل التصريح');
     } catch {
       say('تعذّر النسخ، انسخ الرمز يدوياً', 'err');
@@ -460,93 +592,108 @@ export default function Jiwar() {
   /* ── home ── */
   const home = () => {
     if (param) {
-      const item = NEWS.find((n) => n.id === param);
+      const item = news.find((n) => n.id === param);
       if (!item) return <Missing to={href('home')} go={() => go('home')} />;
-      return <div className={x.page}><Head title={item.title} sub={`${item.tag}، ${gDate(addDays(todayIso(), item.day))}`} back={back('home')} /><p className={x.body}>{item.body}</p></div>;
+      return <div className={x.narrow}><Head title={item.title} meta={`${item.tag}، ${gDate(addDays(todayIso(), item.day))}`} back={back('home')} /><p>{item.body}</p></div>;
     }
-    const next = openPasses[0];
     return (
-      <div className={x.page}>
-        <header className={x.hello}>
-          <div><h1>أهلاً أبا سلمان</h1><p>فيلا 14، مجمع واحة الغدير</p></div>
-          <button type="button" className={x.round} aria-label="تصريح جديد" onClick={() => setOverlay({ t: 'newPass' })}><Icon name="plus" size={22} /></button>
-        </header>
-        {next ? (
-          <Link to={href('passes', next.id)} go={() => go('passes', next.id)} className={x.ticketLink}><Ticket pass={next} now={now} /></Link>
-        ) : (
-          <Empty
-            icon="door"
-            title="لا يوجد زائر منتظر"
-            hint="أصدر تصريحاً ليدخل ضيفك دون اتصال من البوابة."
-            action={
-              <button type="button" className={s.btnPrimary} onClick={() => setOverlay({ t: 'newPass' })}>تصريح جديد</button>
-            }
-          />
-        )}
-        <ul className={x.shortcuts}>
-          <li><Link to={href('fees')} go={() => go('fees')}><Icon name="receipt" size={20} /><span>المستحق عليك</span><b>{due.length ? money(dueTotal) : 'لا شيء'}</b></Link></li>
-          <li>
-            <Link to={href('requests')} go={() => go('requests')}>
-              <Icon name="wrench" size={20} />
-              <span>طلبات الصيانة</span>
-              <b>{liveRequests.length ? arCount(liveRequests.length, 'طلب جارٍ', 'طلبان جاريان', 'طلبات جارية', 'طلباً جارياً') : 'لا طلبات جارية'}</b>
-            </Link>
-          </li>
-          <li>
-            <Link to={href('book')} go={() => go('book')}>
-              <Icon name="calendar" size={20} />
-              <span>حجزك القادم</span>
-              <b>{upcoming[0] ? `${FACILITIES[upcoming[0].facility].name}، ${dayLabel(upcoming[0].date)}` : 'احجز مرفقاً'}</b>
-            </Link>
-          </li>
-        </ul>
-        <section className={s.stack} aria-labelledby="jw-news">
-          <h2 id="jw-news">إعلانات الإدارة</h2>
-          <ul className={x.news}>
-            {NEWS.map((n) => (
-              <li key={n.id}>
-                <Link
-                  to={href('home', n.id)}
-                  go={() => {
-                    setRead((r) => (r.includes(n.id) ? r : [...r, n.id]));
-                    go('home', n.id);
-                  }}
-                >
-                  <span><strong>{n.title}</strong><small>{n.tag}، {gDate(addDays(todayIso(), n.day))}</small></span>
-                  {!read.includes(n.id) && <em className={x.fresh}>جديد</em>}
-                  <Icon name="chevL" size={16} />
+      <div className={x.columns}>
+        <div className={x.page}>
+          <Panel title="زوار اليوم والقادمون" tools={<button type="button" className={x.textBtn} onClick={() => setOverlay({ t: 'newPass' })}>أصدر تصريحاً</button>}>
+            {openPasses.length ? passTable(openPasses) : <Nothing title="لا يوجد زائر منتظر" />}
+          </Panel>
+          {!blank && (
+            <Panel title="إعلانات الإدارة">
+              <ul className={x.news}>
+                {news.map((n) => (
+                  <li key={n.id}>
+                    <time>{gDate(addDays(todayIso(), n.day))}</time>
+                    <Link
+                      to={href('home', n.id)}
+                      go={() => {
+                        setRead((r) => (r.includes(n.id) ? r : [...r, n.id]));
+                        go('home', n.id);
+                      }}
+                      className={read.includes(n.id) ? undefined : x.unread}
+                    >
+                      {n.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
+        <div className={x.page}>
+          <Panel title="حسابك" tools={<button type="button" className={x.textBtn} onClick={() => setOverlay({ t: 'profile' })}>عدّل بياناتي</button>}>
+            <ul className={x.account}>
+              <li><span>المستحق عليك</span><Link to={href('fees')} go={() => go('fees')}>{due.length ? money(dueTotal) : 'لا شيء'}</Link></li>
+              <li>
+                <span>طلبات الصيانة</span>
+                <Link to={href('requests')} go={() => go('requests')}>
+                  {liveRequests.length ? arCount(liveRequests.length, 'طلب جارٍ', 'طلبان جاريان', 'طلبات جارية', 'طلباً جارياً') : 'لا طلبات جارية'}
                 </Link>
               </li>
-            ))}
-          </ul>
-        </section>
-        <section className={s.stack} aria-labelledby="jw-polls">
-          <h2 id="jw-polls">رأي الجيران</h2>
-          {POLLS.map((poll) => {
-            const mine: number | undefined = votes[poll.id];
-            const counts = poll.votes.map((v, i) => v + (mine === i ? 1 : 0));
-            const total = counts.reduce((a, b) => a + b, 0);
-            return (
-              <div key={poll.id} className={x.poll}>
-                <h3>{poll.q}</h3>
-                {poll.options.map((o, i) => {
-                  const pct = Math.round((counts[i] / total) * 100);
-                  return (
-                    <button key={o} type="button" className={x.option} aria-pressed={mine === i} onClick={() => setVotes((v) => ({ ...v, [poll.id]: i }))}>
-                      {mine !== undefined && <i style={{ transform: `scaleX(${pct / 100})` }} aria-hidden="true" />}
-                      <span>{mine === i && <Icon name="check" size={15} />}{o}</span>
-                      {mine !== undefined && <b className={s.num}>{pct}%</b>}
-                    </button>
-                  );
-                })}
-                <small>{mine === undefined ? 'صوّت لترى النتيجة' : `${total} صوتاً، ويمكنك تغيير اختيارك`}</small>
-              </div>
-            );
-          })}
-        </section>
+              <li>
+                <span>حجزك القادم</span>
+                <Link to={href('book')} go={() => go('book')}>{upcoming[0] ? `${FACILITIES[upcoming[0].facility].name}، ${dayLabel(upcoming[0].date)}` : 'احجز مرفقاً'}</Link>
+              </li>
+            </ul>
+          </Panel>
+          {!blank && (
+            <Panel title="تصويت السكان">
+              {POLLS.map((poll) => {
+                const mine: number | undefined = votes[poll.id];
+                const counts = poll.votes.map((v, i) => v + (mine === i ? 1 : 0));
+                const total = counts.reduce((a, b) => a + b, 0);
+                const shares = percents(counts);
+                return (
+                  <fieldset key={poll.id} className={x.poll}>
+                    <legend>{poll.q}</legend>
+                    {poll.options.map((o, i) => (
+                      <label key={o}>
+                        <input type="radio" name={`poll-${poll.id}`} checked={mine === i} onChange={() => setVotes((v) => ({ ...v, [poll.id]: i }))} />
+                        <span>{o}</span>
+                        {mine !== undefined && <b className={x.num}>{shares[i]}%</b>}
+                      </label>
+                    ))}
+                    <p className={x.fine}>{mine === undefined ? 'صوّت لترى النتيجة' : `${total} صوتاً، ويمكنك تغيير اختيارك`}</p>
+                  </fieldset>
+                );
+              })}
+            </Panel>
+          )}
+        </div>
       </div>
     );
   };
+
+  const passTable = (rows: Pass[]) => (
+    <div className={x.scroll}>
+      <table className={x.table}>
+        <thead>
+          <tr>
+            <th scope="col">الزائر</th>
+            <th scope="col" className={x.extra}>النوع</th>
+            <th scope="col" className={x.extra}>اللوحة</th>
+            <th scope="col">الموعد</th>
+            <th scope="col">الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id}>
+              <td><Link to={href('passes', p.id)} go={() => go('passes', p.id)} className={x.cellLink}>{p.name}</Link></td>
+              <td className={x.extra}>{KINDS[p.kind]}</td>
+              <td className={x.extra}>{p.plate ? <bdi>{p.plate}</bdi> : 'لا يوجد'}</td>
+              <td>{dayLabel(p.date)}، {timeLabel(p.from)}</td>
+              <td><Badge st={statusOf(p, now)} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   /* ── passes ── */
   const passesPage = () => {
@@ -555,27 +702,23 @@ export default function Jiwar() {
       if (!p) return <Missing to={href('passes')} go={() => go('passes')} />;
       const st = statusOf(p, now);
       return (
-        <div className={x.page}>
-          <Head title="تصريح الدخول" sub="أرسل الرمز لزائرك ليعرضه عند البوابة" back={back('passes')} />
-          <Ticket pass={p} now={now} />
+        <div className={x.narrow}>
+          <Head title="تصريح الدخول" back={back('passes')} />
+          <Ticket pass={p} now={now} gate={gate} />
           {isOpen(st) ? (
-            <div className={s.stack}>
-              <button type="button" className={s.btnPrimary} onClick={() => void share(p)}>
-                <Icon name="copy" />
-                انسخ التفاصيل للزائر
-              </button>
+            <div className={x.stack}>
+              <a className={`${x.btnPrimary} ${x.wa}`} href={whatsApp(p)} target="_blank" rel="noreferrer">أرسل واتساب</a>
+              <p className={x.fine}>أبرز الرمز للحارس عند البوابة.</p>
+              <button type="button" className={x.textBtn} onClick={() => void share(p)}>انسخ التفاصيل</button>
               {st === 'active' && (
-                <button type="button" className={s.btn} onClick={() => enter(p)}>
-                  <Icon name="door" />
-                  محاكاة وصول الزائر إلى البوابة
-                </button>
+                <button type="button" className={x.textBtn} onClick={() => enter(p)}>سجّل دخول الزائر</button>
               )}
-              <button type="button" className={s.btnDanger} onClick={() => setOverlay({ t: 'cancelPass', id: p.id })}>ألغِ التصريح</button>
+              <button type="button" className={x.btnDanger} onClick={() => setOverlay({ t: 'cancelPass', id: p.id })}>ألغِ التصريح</button>
             </div>
           ) : (
             <button
               type="button"
-              className={s.btnPrimary}
+              className={x.btnPrimary}
               onClick={() => {
                 const copy: Pass = { ...p, id: `p-${uid()}`, date: todayIso(), from: new Date().getHours() * 60, hours: 4, code: newCode(), state: 'active', usedAt: null };
                 setPasses((list) => [copy, ...list]);
@@ -583,50 +726,38 @@ export default function Jiwar() {
                 say('صدر تصريح جديد لأربع ساعات');
               }}
             >
-              <Icon name="refresh" />
-              أعد إصداره لليوم
+              أعد إصداره اليوم
             </button>
           )}
         </div>
       );
     }
     const past = passes.filter((p) => !isOpen(statusOf(p, now)));
-    const list = (passTab === 'open' ? openPasses : past).filter((p) => p.name.includes(query.trim()));
+    const list = (passTab === 'open' ? openPasses : past).filter((p) => {
+      const q = query.trim();
+      const flat = (v: string) => v.replace(/\s/g, '');
+      return !q || p.name.includes(q) || p.phone.includes(flat(q)) || flat(p.plate).includes(flat(q));
+    });
     return (
       <div className={x.page}>
         <Head title="تصاريح الزوار" />
-        <button type="button" className={s.btnPrimary} onClick={() => setOverlay({ t: 'newPass' })}>
-          <Icon name="plus" />
-          تصريح جديد
-        </button>
-        <label className={s.field}><span>ابحث باسم الزائر</span><input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-        <div className={x.switch} role="group" aria-label="عرض التصاريح">
-          <button type="button" aria-pressed={passTab === 'open'} onClick={() => setPassTab('open')}>القادمة ({openPasses.length})</button>
-          <button type="button" aria-pressed={passTab === 'past'} onClick={() => setPassTab('past')}>السابقة ({past.length})</button>
+        <div className={x.toolbar}>
+          <label className={x.field}><span>ابحث بالاسم أو الجوال أو اللوحة</span><input className={x.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+          <button type="button" className={x.btnPrimary} onClick={() => setOverlay({ t: 'newPass' })}>أصدر تصريحاً</button>
         </div>
-        {list.length === 0 ? (
-          query.trim() ? (
-            <Empty
-              icon="search"
-              title="لا نتائج بهذا الاسم"
-              action={
-                <button type="button" className={s.btn} onClick={() => setQuery('')}>امسح البحث</button>
-              }
-            />
-          ) : <Empty icon="door" title={passTab === 'open' ? 'لا تصاريح قادمة' : 'لا تصاريح سابقة'} hint="تظهر التصاريح هنا بعد إصدارها." />
-        ) : (
-          <ul className={x.rows}>
-            {list.map((p) => (
-              <li key={p.id}>
-                <Link to={href('passes', p.id)} go={() => go('passes', p.id)} className={x.rowLink}>
-                  <span className={x.disc}><Icon name={KINDS[p.kind].icon} size={20} /></span>
-                  <span className={x.grow}><strong>{p.name}</strong><small>{dayLabel(p.date)}، {timeLabel(p.from)}</small></span>
-                  <Badge st={statusOf(p, now)} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div>
+          <div className={x.tabs} role="group" aria-label="عرض التصاريح">
+            <button type="button" aria-pressed={passTab === 'open'} onClick={() => setPassTab('open')}>القادمة ({openPasses.length})</button>
+            <button type="button" aria-pressed={passTab === 'past'} onClick={() => setPassTab('past')}>السابقة ({past.length})</button>
+          </div>
+          <div className={x.panel}>
+            {list.length === 0 ? (
+              query.trim() ? (
+                <Nothing title="لا نتائج" action={<button type="button" className={x.btn} onClick={() => setQuery('')}>امسح البحث</button>} />
+              ) : <Nothing title={passTab === 'open' ? 'لا تصاريح قادمة' : 'لا تصاريح سابقة'} action={<button type="button" className={x.btn} onClick={() => setOverlay({ t: 'newPass' })}>أصدر تصريحاً</button>} />
+            ) : passTable(list)}
+          </div>
+        </div>
       </div>
     );
   };
@@ -636,50 +767,71 @@ export default function Jiwar() {
     if (param && !FACILITY_IDS.includes(param as FacilityId)) return <Missing to={href('book')} go={() => go('book')} />;
     const current: FacilityId = param ? (param as FacilityId) : 'pool';
     const f = FACILITIES[current];
+    const week = Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i));
     return (
       <div className={x.page}>
-        <Head title="حجز المرافق" sub="حجز واحد لكل مرفق في اليوم" />
-        <nav className={x.facilities} aria-label="المرافق">
-          {FACILITY_IDS.map((id) => (
-            <Link key={id} to={href('book', id)} go={() => go('book', id)} current={id === current} className={x.facility}><FacilityArt id={id} />{FACILITIES[id].name}</Link>
-          ))}
-        </nav>
-        <p className={x.body}>{f.hint}. {f.price ? `رسوم الفترة ${sar(f.price)} قبل ضريبة القيمة المضافة.` : 'دون رسوم.'}</p>
-        <div className={x.days} role="group" aria-label="اليوم">
-          {Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i)).map((d) => (
-            <button type="button" key={d} aria-pressed={day === d} onClick={() => setDay(d)}><small>{gDate(d, { weekday: 'short' })}</small><b className={s.num}>{gDate(d, { day: 'numeric' })}</b></button>
-          ))}
+        <Head title="حجز المرافق" />
+        <div>
+          <nav className={x.tabs} aria-label="المرافق">
+            {FACILITY_IDS.map((id) => (
+              <Link key={id} to={href('book', id)} go={() => go('book', id)} current={id === current}>{FACILITIES[id].name}</Link>
+            ))}
+          </nav>
+          <div className={x.panel}>
+            <p className={x.rule}>{f.hint}. {f.price ? `رسوم الفترة ${money(f.price)} قبل ضريبة القيمة المضافة.` : 'دون رسوم.'} حجز واحد لكل مرفق في اليوم.</p>
+            <div id="jw-grid" className={x.scroll}>
+              <table className={x.grid}>
+                <thead>
+                  <tr>
+                    <th scope="col">الفترة</th>
+                    {week.map((d, i) => (
+                      <th scope="col" key={d}>{i === 0 ? 'اليوم' : gDate(d, { weekday: 'long' })}<small>{gDate(d, { day: 'numeric', month: 'numeric' })}</small></th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {f.slots.map(([a, b], i) => (
+                    <tr key={a}>
+                      <th scope="row">{timeLabel(a)}<small>إلى {timeLabel(b)}</small></th>
+                      {week.map((d) => {
+                        const mine = bookings.some((k) => k.facility === current && k.date === d && k.slot === i);
+                        const over = localMs(d, b) <= now;
+                        const taken = !mine && !blank && takenByOthers(current, d, i);
+                        return (
+                          <td key={d} className={mine ? x.mine : undefined}>
+                            {mine ? 'حجزك' : over ? 'انتهى' : taken ? 'محجوز' : (
+                              <button type="button" className={x.free} aria-label={`متاح، ${dayLabel(d)}، ${range(a, b)}`} onClick={() => setOverlay({ t: 'confirmSlot', facility: current, date: d, slot: i })}>متاح</button>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <ul className={x.slots}>
-          {f.slots.map(([a, b], i) => {
-            const mine = bookings.some((k) => k.facility === current && k.date === day && k.slot === i);
-            const over = localMs(day, b) <= now;
-            const taken = !mine && takenByOthers(current, day, i);
-            return (
-              <li key={a}>
-                <button type="button" className={`${x.slot} ${mine ? x.mine : ''}`} disabled={mine || over || taken} onClick={() => setOverlay({ t: 'confirmSlot', facility: current, date: day, slot: i })}>
-                  <span>{range(a, b)}</span>
-                  <small>{mine ? 'حجزك' : over ? 'انتهت' : taken ? 'محجوزة' : 'متاحة'}</small>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <section className={s.stack} aria-labelledby="jw-mine">
-          <h2 id="jw-mine">حجوزاتك القادمة</h2>
+        <Panel title="حجوزاتك القادمة">
           {upcoming.length === 0 ? (
-            <Empty icon="calendar" title="لا حجوزات بعد" hint="اختر فترة متاحة من الأعلى." />
+            <Nothing title="لا حجوزات" action={<button type="button" className={x.btn} onClick={() => document.querySelector<HTMLElement>('#jw-grid button')?.focus()}>اختر فترة</button>} />
           ) : (
-            <ul className={x.rows}>
-              {upcoming.map((b) => (
-                <li key={b.id} className={x.rowLink}>
-                  <span className={x.grow}><strong>{FACILITIES[b.facility].name}</strong><small>{dayLabel(b.date)}، {range(...FACILITIES[b.facility].slots[b.slot])}</small></span>
-                  <button type="button" className={s.btnDanger} onClick={() => setOverlay({ t: 'cancelBooking', id: b.id })}>إلغاء</button>
-                </li>
-              ))}
-            </ul>
+            <div className={x.scroll}>
+              <table className={x.table}>
+                <thead><tr><th scope="col">المرفق</th><th scope="col">الموعد</th><th scope="col">إجراء</th></tr></thead>
+                <tbody>
+                  {upcoming.map((b) => (
+                    <tr key={b.id}>
+                      <td>{FACILITIES[b.facility].name}</td>
+                      <td>{dayLabel(b.date)}، {range(...FACILITIES[b.facility].slots[b.slot])}</td>
+                      <td><button type="button" className={x.btnDanger} onClick={() => setOverlay({ t: 'cancelBooking', id: b.id })}>ألغِ</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </section>
+        </Panel>
       </div>
     );
   };
@@ -690,10 +842,11 @@ export default function Jiwar() {
       const inv = invoices.find((i) => i.id === param);
       if (!inv) return <Missing to={href('fees')} go={() => go('fees')} />;
       return (
-        <div className={x.page}>
-          <Head title={inv.title} sub={inv.note} back={back('fees')} />
+        <div className={x.narrow}>
+          <Head title={inv.title} back={back('fees')} />
           <dl className={x.receipt}>
-            <div><dt>رقم الفاتورة</dt><dd className={s.num}>{inv.id.toUpperCase()}</dd></div>
+            <div><dt>البيان</dt><dd>{inv.note}</dd></div>
+            <div><dt>رقم الفاتورة</dt><dd className={x.num}><bdi>{inv.ref}</bdi></dd></div>
             <div><dt>تاريخ الاستحقاق</dt><dd>{gDate(inv.due)}</dd></div>
             <div><dt>المبلغ</dt><dd>{money(inv.amount)}</dd></div>
             <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{money(withVat(inv.amount) - inv.amount)}</dd></div>
@@ -701,40 +854,88 @@ export default function Jiwar() {
           </dl>
           {inv.paidAt ? (
             <p className={x.paid}>
-              <Icon name="check" />
-              دُفعت يوم {gDate(inv.paidAt)} عبر {inv.method}
+              سُدّدت يوم {gDate(inv.paidAt)} عبر {inv.method}
+              {inv.txn && `، حوالة ${inv.txn}`}
             </p>
-          ) : <button type="button" className={s.btnPrimary} onClick={() => setOverlay({ t: 'pay', ids: [inv.id] })}>ادفع {money(withVat(inv.amount))}</button>}
+          ) : <button type="button" className={x.btnPrimary} onClick={() => setOverlay({ t: 'pay', ids: [inv.id] })}>سدّد {money(withVat(inv.amount))}</button>}
+          {inv.own && (
+            <button
+              type="button"
+              className={x.btnDanger}
+              onClick={() => {
+                setInvoices((list) => list.filter((i) => i.id !== inv.id));
+                setRemoved(inv);
+                go('fees');
+              }}
+            >
+              احذف الفاتورة
+            </button>
+          )}
         </div>
       );
     }
     const paid = invoices.filter((i) => i.paidAt);
-    const line = (i: Invoice) => {
-      const late = !i.paidAt && i.due < todayIso();
-      return (
-        <li key={i.id}>
-          <Link to={href('fees', i.id)} go={() => go('fees', i.id)} className={x.rowLink}>
-            <span className={x.grow}>
-              <strong>{i.title}</strong>
-              <small className={late ? x.late : undefined}>{i.paidAt ? `مدفوعة، ${gDate(i.paidAt)}` : late ? `متأخرة منذ ${gDate(i.due)}` : `تستحق ${gDate(i.due)}`}</small>
-            </span>
-            <b>{money(withVat(i.amount))}</b>
-          </Link>
-        </li>
-      );
-    };
+    const invoiceRows = (rows: Invoice[]) =>
+      rows.map((i) => {
+        const late = !i.paidAt && i.due < todayIso();
+        return (
+          <tr key={i.id}>
+            <td><bdi>{i.ref}</bdi></td>
+            <td><Link to={href('fees', i.id)} go={() => go('fees', i.id)} className={x.cellLink}>{i.title}</Link></td>
+            <td className={late ? x.late : undefined}>{i.paidAt ? `مسددة، ${gDate(i.paidAt)}` : late ? `متأخرة منذ ${gDate(i.due)}` : gDate(i.due)}</td>
+            <td className={x.amount}>{money(withVat(i.amount))}</td>
+          </tr>
+        );
+      });
+    const invoiceHead = (
+      <thead>
+        <tr><th scope="col">رقم الفاتورة</th><th scope="col">البيان</th><th scope="col">الاستحقاق</th><th scope="col" className={x.amount}>المبلغ</th></tr>
+      </thead>
+    );
     return (
       <div className={x.page}>
-        <Head title="الرسوم والمدفوعات" />
-        <div className={x.balance}>
-          <span>المستحق عليك شاملاً الضريبة</span>
-          <strong>{money(dueTotal)}</strong>
+        <Head title="الرسوم" />
+        {removed && (
+          <p className={x.undo} role="status">
+            حُذفت الفاتورة: {removed.title}
+            <button
+              type="button"
+              className={x.textBtn}
+              onClick={() => {
+                setInvoices((list) => [removed, ...list]);
+                setRemoved(null);
+              }}
+            >
+              تراجع
+            </button>
+          </p>
+        )}
+        <Panel title="بانتظار السداد" tools={<button type="button" className={x.textBtn} onClick={() => setOverlay({ t: 'newInvoice' })}>أضف فاتورة</button>}>
           {due.length > 0 ? (
-            <button type="button" className={x.goldBtn} onClick={() => setOverlay({ t: 'pay', ids: due.map((i) => i.id) })}>ادفع الكل</button>
-          ) : <span>حسابك مسدد بالكامل</span>}
-        </div>
-        {due.length > 0 && <section className={s.stack} aria-labelledby="jw-due"><h2 id="jw-due">بانتظار الدفع</h2><ul className={x.rows}>{due.map(line)}</ul></section>}
-        <section className={s.stack} aria-labelledby="jw-paid"><h2 id="jw-paid">سجل المدفوعات</h2>{paid.length ? <ul className={x.rows}>{paid.map(line)}</ul> : <Empty icon="receipt" title="لا مدفوعات بعد" />}</section>
+            <>
+              <div className={x.scroll}>
+                <table className={x.table}>
+                  {invoiceHead}
+                  <tbody>{invoiceRows(due)}</tbody>
+                </table>
+              </div>
+              <div className={x.totalRow}>
+                <span>الإجمالي شامل الضريبة <b className={x.amount}>{money(dueTotal)}</b></span>
+                <button type="button" className={x.btnPrimary} onClick={() => setOverlay({ t: 'pay', ids: due.map((i) => i.id) })}>سدّد الكل</button>
+              </div>
+            </>
+          ) : <Nothing title="حسابك مسدد بالكامل" />}
+        </Panel>
+        <Panel title="سجل المدفوعات" tools={invoices.length > 0 && <button type="button" className={x.textBtn} onClick={() => downloadCsv(invoices)}>تصدير CSV</button>}>
+          {paid.length ? (
+            <div className={x.scroll}>
+              <table className={x.table}>
+                {invoiceHead}
+                <tbody>{invoiceRows(paid)}</tbody>
+              </table>
+            </div>
+          ) : <Nothing title="لا مدفوعات" action={<button type="button" className={x.btn} onClick={() => setOverlay(due.length ? { t: 'pay', ids: due.map((i) => i.id) } : { t: 'newInvoice' })}>{due.length ? 'سدّد المستحق' : 'أضف فاتورة'}</button>} />}
+        </Panel>
       </div>
     );
   };
@@ -746,75 +947,82 @@ export default function Jiwar() {
       if (!r) return <Missing to={href('requests')} go={() => go('requests')} />;
       const patch = (change: Partial<Request>) => setRequests((list) => list.map((i) => (i.id === r.id ? { ...i, ...change } : i)));
       return (
-        <div className={x.page}>
-          <Head title={`${r.cat} في ${r.place}`} sub={`${gDate(r.date)}، ${r.when}`} back={back('requests')} />
-          <p className={x.body}>{r.desc}</p>
-          <ol className={x.stages} aria-label="مراحل الطلب">
-            {STAGES.map((label, i) => (
-              <li key={label} className={i <= r.stage ? x.done : undefined} aria-current={i === r.stage ? 'step' : undefined}>
-                <span>{i <= r.stage ? <Icon name="check" size={14} /> : i + 1}</span>
-                <div><strong>{label}</strong><small>{i < r.stage ? 'تم' : i === r.stage ? 'المرحلة الحالية' : 'لم تبدأ'}</small></div>
-              </li>
-            ))}
-          </ol>
+        <div className={x.narrow}>
+          <Head title={`${r.cat} في ${r.place}`} meta={`${r.ref}، ${gDate(r.date)}، ${r.when}`} back={back('requests')} />
+          <p>{r.desc}</p>
+          {r.tech && <p className={x.fine}>الفني: {r.tech}</p>}
+          {r.cancelled ? <p className={x.error}>طلب ملغى</p> : (
+          <>
+          <div className={x.panel}>
+            <table className={x.table} aria-label="مراحل الطلب">
+              <thead><tr><th scope="col">الخطوة</th><th scope="col">المرحلة</th><th scope="col">الحالة</th></tr></thead>
+              <tbody>
+                {STAGES.map((label, i) => (
+                  <tr key={label} className={i === r.stage ? x.current : undefined} aria-current={i === r.stage ? 'step' : undefined}>
+                    <td>{i + 1}</td>
+                    <td>{label}</td>
+                    <td>{i < r.stage ? 'تم' : i === r.stage ? 'المرحلة الحالية' : 'لم تبدأ'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {r.stage < 3 ? (
-            <button
-              type="button"
-              className={s.btn}
-              onClick={() => {
-                patch({ stage: r.stage + 1 });
-                say(STAGES[r.stage + 1]);
-              }}
-            >
-              <Icon name="play" />
-              محاكاة تحديث من فريق الصيانة
-            </button>
+            <div className={x.stack}>
+              <button
+                type="button"
+                className={x.textBtn}
+                onClick={() => {
+                  patch({ stage: r.stage + 1, tech: r.tech || 'محمد أشرف' });
+                  say(STAGES[r.stage + 1]);
+                }}
+              >
+                انقل إلى المرحلة التالية
+              </button>
+              {r.stage < 2 && <button type="button" className={x.btnDanger} onClick={() => setOverlay({ t: 'cancelRequest', id: r.id })}>ألغِ الطلب</button>}
+            </div>
           ) : (
             <div className={x.rate}>
-              <h2>{r.rating ? 'شكراً على تقييمك' : 'كيف كانت الخدمة؟'}</h2>
+              <h2>{r.rating ? 'تقييم الزيارة' : 'قيّم الزيارة'}</h2>
               <div role="group" aria-label="تقييم الخدمة من 5">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <button type="button" key={n} aria-label={`${n} من 5`} aria-pressed={r.rating === n} className={n <= r.rating ? x.lit : undefined} onClick={() => patch({ rating: n })}>
-                    <Icon name="star" size={26} />
+                  <button type="button" key={n} aria-label={`${n} من 5`} aria-pressed={r.rating === n} onClick={() => patch({ rating: n })}>
+                    {n}
                   </button>
                 ))}
               </div>
-              {r.rating > 0 && <small>تقييمك {r.rating} من 5</small>}
+              {r.rating > 0 && <p className={x.fine}>تقييمك {r.rating} من 5</p>}
             </div>
+          )}
+          </>
           )}
         </div>
       );
     }
     return (
       <div className={x.page}>
-        <Head title="طلبات الصيانة" sub="تابع طلبك من الاستلام حتى الإنجاز" />
-        <button type="button" className={s.btnPrimary} onClick={() => setOverlay({ t: 'newRequest' })}>
-          <Icon name="plus" />
-          طلب صيانة جديد
-        </button>
-        {requests.length === 0 ? (
-          <Empty icon="wrench" title="لا طلبات بعد" hint="أبلغنا عن أي عطل وسنرسل الفني." />
-        ) : (
-          <ul className={x.rows}>
-            {requests.map((r) => (
-              <li key={r.id}>
-                <Link to={href('requests', r.id)} go={() => go('requests', r.id)} className={x.rowLink}>
-                  <span className={x.disc}><Icon name={CATS.find((c) => c.label === r.cat)?.icon ?? 'wrench'} size={20} /></span>
-                  <span className={x.grow}>
-                    <strong>{r.cat} في {r.place}</strong>
-                    <small>{STAGES[r.stage]}</small>
-                    <span className={x.meter} aria-hidden="true">
-                      {STAGES.map((st, i) => (
-                        <i key={st} className={i <= r.stage ? x.on : undefined} />
-                      ))}
-                    </span>
-                  </span>
-                  <Icon name="chevL" size={16} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Head title="طلبات الصيانة" />
+        <Panel title="طلباتك" tools={<button type="button" className={x.textBtn} onClick={() => setOverlay({ t: 'newRequest' })}>أرسل طلباً</button>}>
+          {requests.length === 0 ? (
+            <Nothing title="لا طلبات" action={<button type="button" className={x.btn} onClick={() => setOverlay({ t: 'newRequest' })}>أبلغ عن عطل</button>} />
+          ) : (
+            <div className={x.scroll}>
+              <table className={x.table}>
+                <thead><tr><th scope="col">الرقم</th><th scope="col">الطلب</th><th scope="col" className={x.extra}>التاريخ</th><th scope="col">الحالة</th></tr></thead>
+                <tbody>
+                  {requests.map((r) => (
+                    <tr key={r.id}>
+                      <td><bdi>{r.ref}</bdi></td>
+                      <td><Link to={href('requests', r.id)} go={() => go('requests', r.id)} className={x.cellLink}>{r.cat} في {r.place}</Link></td>
+                      <td className={x.extra}>{gDate(r.date)}</td>
+                      <td className={r.cancelled ? x.cancelled : r.stage === 3 ? x.active : x.soon}>{r.cancelled ? 'ملغى' : STAGES[r.stage]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
       </div>
     );
   };
@@ -823,10 +1031,58 @@ export default function Jiwar() {
   const renderOverlay = () => {
     if (!overlay) return null;
     switch (overlay.t) {
+      case 'profile':
+        return (
+          <Dialog title="بياناتي" onClose={close}>
+            <ProfileForm
+              onCancel={close}
+              initial={profile}
+              onSave={(p) => {
+                setProfile(p);
+                close();
+                say(`حُفظت بيانات فيلا ${p.villa}`);
+              }}
+            />
+          </Dialog>
+        );
+      case 'newInvoice':
+        return (
+          <Dialog title="فاتورة جديدة" onClose={close}>
+            <InvoiceForm
+              onCancel={close}
+              onSave={(i) => {
+                setInvoices((list) => [i, ...list]);
+                close();
+                say(`أضيفت الفاتورة ${i.ref}`);
+              }}
+            />
+          </Dialog>
+        );
+      case 'cancelRequest':
+        return (
+          <Dialog title="إلغاء الطلب؟" onClose={close}>
+            <p>لن يزورك الفني لهذا الطلب.</p>
+            <div className={x.row}>
+              <button
+                type="button"
+                className={x.btnDanger}
+                onClick={() => {
+                  setRequests((list) => list.map((i) => (i.id === overlay.id ? { ...i, cancelled: true } : i)));
+                  close();
+                  say('أُلغي الطلب');
+                }}
+              >
+                ألغِ الطلب
+              </button>
+              <button type="button" className={x.btn} onClick={close}>أبقِه</button>
+            </div>
+          </Dialog>
+        );
       case 'newPass':
         return (
-          <Sheet title="تصريح زائر جديد" onClose={close}>
+          <Dialog title="تصريح زائر جديد" onClose={close}>
             <PassForm
+              onCancel={close}
               now={now}
               onSave={(p) => {
                 setPasses((list) => [p, ...list]);
@@ -835,12 +1091,13 @@ export default function Jiwar() {
                 say('صدر التصريح');
               }}
             />
-          </Sheet>
+          </Dialog>
         );
       case 'newRequest':
         return (
-          <Sheet title="طلب صيانة جديد" onClose={close}>
+          <Dialog title="طلب صيانة جديد" onClose={close}>
             <RequestForm
+              onCancel={close}
               onSave={(r) => {
                 setRequests((list) => [r, ...list]);
                 close();
@@ -848,31 +1105,32 @@ export default function Jiwar() {
                 say('أُرسل طلب الصيانة');
               }}
             />
-          </Sheet>
+          </Dialog>
         );
       case 'pay': {
         const total = invoices.filter((i) => overlay.ids.includes(i.id) && !i.paidAt).reduce((a, i) => a + withVat(i.amount), 0);
         return (
-          <Sheet title="إتمام الدفع" onClose={close}>
+          <Dialog title="سداد الفواتير" onClose={close}>
             <PaySheet
+              onCancel={close}
               total={total}
-              onPaid={(method) => {
-                setInvoices((list) => list.map((i) => (overlay.ids.includes(i.id) && !i.paidAt ? { ...i, paidAt: todayIso(), method } : i)));
+              onPaid={(method, txn) => {
+                setInvoices((list) => list.map((i) => (overlay.ids.includes(i.id) && !i.paidAt ? { ...i, paidAt: todayIso(), method, txn } : i)));
                 close();
-                say('تم الدفع التجريبي وحُفظ الإيصال');
+                say(`سُدّد ${money(total)}`);
               }}
             />
-          </Sheet>
+          </Dialog>
         );
       }
       case 'cancelPass':
         return (
           <Dialog title="إلغاء التصريح؟" onClose={close}>
             <p>لن تقبل البوابة هذا الرمز بعد الإلغاء.</p>
-            <div className={s.row}>
+            <div className={x.row}>
               <button
                 type="button"
-                className={s.btnDanger}
+                className={x.btnDanger}
                 onClick={() => {
                   setPasses((list) => list.map((i) => (i.id === overlay.id ? { ...i, state: 'cancelled' } : i)));
                   close();
@@ -881,7 +1139,7 @@ export default function Jiwar() {
               >
                 ألغِ التصريح
               </button>
-              <button type="button" className={s.btn} onClick={close}>أبقِه</button>
+              <button type="button" className={x.btn} onClick={close}>أبقِه</button>
             </div>
           </Dialog>
         );
@@ -891,19 +1149,19 @@ export default function Jiwar() {
           <Dialog title="إلغاء الحجز؟" onClose={close}>
             <p>
               {invoice?.paidAt
-                ? 'دُفعت رسوم هذا الحجز. عند الإلغاء تُسجّل ملاحظة استرداد تجريبية وتبقى الفاتورة في السجل.'
+                ? 'دُفعت رسوم هذا الحجز. عند الإلغاء تُسجّل ملاحظة استرداد وتبقى الفاتورة في السجل.'
                 : invoice
                   ? 'ستُحذف فاتورة الحجز غير المدفوعة وتصبح الفترة متاحة للجيران.'
                   : 'تصبح الفترة متاحة للجيران.'}
             </p>
-            <div className={s.row}>
+            <div className={x.row}>
               <button
                 type="button"
-                className={s.btnDanger}
+                className={x.btnDanger}
                 onClick={() => {
                   setBookings((list) => list.filter((b) => b.id !== overlay.id));
                   setInvoices((list) =>
-                    list.flatMap((i) => (i.id !== `inv-${overlay.id}` ? [i] : i.paidAt ? [{ ...i, note: 'حجز ملغى، المبلغ قيد الاسترداد (تجريبي)' }] : [])),
+                    list.flatMap((i) => (i.id !== `inv-${overlay.id}` ? [i] : i.paidAt ? [{ ...i, note: 'حجز ملغى، المبلغ قيد الاسترداد' }] : [])),
                   );
                   close();
                   say('أُلغي الحجز');
@@ -911,7 +1169,7 @@ export default function Jiwar() {
               >
                 ألغِ الحجز
               </button>
-              <button type="button" className={s.btn} onClick={close}>أبقِه</button>
+              <button type="button" className={x.btn} onClick={close}>أبقِه</button>
             </div>
           </Dialog>
         );
@@ -921,20 +1179,20 @@ export default function Jiwar() {
         const f = FACILITIES[facility];
         const dup = bookings.some((b) => b.facility === facility && b.date === date);
         return (
-          <Sheet title={`حجز ${f.name}`} onClose={close}>
-            <div className={s.stack}>
-              <p className={x.body}>{dayLabel(date)}، {range(...f.slots[slot])}</p>
+          <Dialog title={`حجز ${f.name}`} onClose={close}>
+            <div className={x.stack}>
+              <p>{dayLabel(date)}، {range(...f.slots[slot])}</p>
               {f.price > 0 && <p className={x.fine}>تضاف فاتورة بمبلغ {money(withVat(f.price))} شاملاً الضريبة إلى الرسوم.</p>}
               {dup && <em className={x.error}>لديك حجز لهذا المرفق في اليوم نفسه. ألغه أولاً أو اختر يوماً آخر.</em>}
               <button
                 type="button"
-                className={s.btnPrimary}
+                className={x.btnPrimary}
                 disabled={dup}
                 onClick={() => {
                   const id = uid();
                   setBookings((list) => [...list, { id, facility, date, slot }]);
                   if (f.price) {
-                    setInvoices((list) => [{ id: `inv-${id}`, title: `حجز ${f.name}`, note: `${gDate(date)}، ${range(...f.slots[slot])}`, due: date, amount: f.price, paidAt: null, method: '' }, ...list]);
+                    setInvoices((list) => [{ id: `inv-${id}`, ref: serial('WG-'), title: `حجز ${f.name}`, note: `${gDate(date)}، ${range(...f.slots[slot])}`, due: date, amount: f.price, paidAt: null, method: '' }, ...list]);
                   }
                   close();
                   say(f.price ? 'تم الحجز وأضيفت الفاتورة' : 'تم الحجز');
@@ -942,8 +1200,9 @@ export default function Jiwar() {
               >
                 أكّد الحجز
               </button>
+              <button type="button" className={x.btn} onClick={close}>إلغاء</button>
             </div>
-          </Sheet>
+          </Dialog>
         );
       }
     }
@@ -951,39 +1210,38 @@ export default function Jiwar() {
 
   const views: Record<Page, () => React.ReactNode> = { home, passes: passesPage, book: bookPage, fees: feesPage, requests: requestsPage };
 
+  const nav: { id: Page; label: string; count?: number }[] = [
+    { id: 'home', label: 'الرئيسية' },
+    { id: 'passes', label: 'التصاريح', count: openPasses.length },
+    { id: 'book', label: 'الحجز' },
+    { id: 'fees', label: 'الرسوم', count: due.length },
+    { id: 'requests', label: 'الصيانة', count: liveRequests.length },
+  ];
+
   return (
-    <PhoneStage
-      className={x.theme}
-      scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}>
-          <p className={x.brand}>جوار</p>
-          <p>تطبيق سكان المجمعات: تصريح الزائر والرسوم والصيانة وحجز المرافق في مكان واحد.</p>
-          <p>جرّب إصدار تصريح جديد، ثم افتحه وحاكِ وصول الزائر إلى البوابة.</p>
+    <div className={x.theme} ref={shell} data-demo-scroll>
+      <header className={x.masthead}>
+        <div className={x.inner}>
+          <b className={x.brand}>جوار</b>
+          <span>مجمع {me.compound}</span>
+          <span className={x.who}>{profile ? me.name : 'عبدالرحمن السبيعي'}، فيلا {me.villa}</span>
         </div>
-      }
-      tabs={
-        <TabBar<Page>
-          current={page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'home', label: 'الرئيسية', icon: 'home' },
-            { id: 'passes', label: 'التصاريح', icon: 'door' },
-            { id: 'book', label: 'الحجز', icon: 'calendar' },
-            { id: 'fees', label: 'الرسوم', icon: 'receipt', count: due.length },
-            { id: 'requests', label: 'الصيانة', icon: 'wrench', count: liveRequests.length },
-          ]}
-        />
-      }
-      overlay={
-        <>
-          {renderOverlay()}
-          <Toast toast={toast} />
-        </>
-      }
-    >
-      {views[page]()}
-    </PhoneStage>
+      </header>
+      <nav className={x.strip} aria-label="أقسام الموقع">
+        <div className={x.inner}>
+          {nav.map((n) => (
+            <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={page === n.id}>
+              {n.label}
+              {!!n.count && <span> ({n.count})</span>}
+            </Link>
+          ))}
+        </div>
+      </nav>
+      <main className={x.main} key={`${page}/${param}`}>
+        {views[page]()}
+      </main>
+      {renderOverlay()}
+      <Toast toast={toast} />
+    </div>
   );
 }

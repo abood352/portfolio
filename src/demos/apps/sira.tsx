@@ -1,13 +1,12 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/ibm-plex-sans-arabic/700.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
 import '@fontsource/noto-naskh-arabic/700.css';
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Empty, gDate, usePending } from '../gulf';
-import { Dialog, Link, s, Toast } from '../ui';
+import { addDays, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { arCount, gDate, usePending } from '../gulf';
+import { Link } from '../ui';
 import x from './sira.module.css';
 
 const PAGES = ['cvs', 'editor', 'design', 'score', 'preview'] as const;
@@ -63,17 +62,107 @@ const ADD_LABEL: Record<ListKey, string> = { experience: 'أضف خبرة', educ
 const LEVELS = ['مبتدئ', 'أساسي', 'متوسط', 'متقدم', 'متقن'];
 const LEVELS_EN = ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Fluent'];
 const ACCENTS = [
-  { c: '#2563eb', n: 'أزرق' },
-  { c: '#0f172a', n: 'كحلي' },
-  { c: '#0f766e', n: 'فيروزي داكن' },
-  { c: '#7c2d6e', n: 'برقوقي' },
-  { c: '#9f3412', n: 'طوبي' },
+  { c: '#14315c', n: 'كحلي' },
+  { c: '#1f5582', n: 'أزرق' },
+  { c: '#0f5f58', n: 'فيروزي داكن' },
+  { c: '#7a1f2b', n: 'عنابي' },
+  { c: '#8a3b12', n: 'طوبي' },
 ];
 const TEMPLATES: { id: Template; name: string; hint: string }[] = [
-  { id: 'classic', name: 'ديوان', hint: 'عمود واحد بعناوين نسخية، للجهات الرسمية والأكاديمية' },
-  { id: 'modern', name: 'عمودان', hint: 'المهارات واللغات في عمود جانبي ملوّن' },
-  { id: 'band', name: 'ترويسة', hint: 'شريط لوني للاسم وخط زمني للخبرات' },
+  { id: 'classic', name: 'ديوان', hint: 'عمود واحد · جهات حكومية' },
+  { id: 'modern', name: 'عمودان', hint: 'عمود جانبي للمهارات' },
+  { id: 'band', name: 'ترويسة', hint: 'شريط علوي وخط زمني' },
 ];
+
+const SEED_IDS = ['cv-lama', 'cv-faisal', 'cv-qahtani'];
+/** Arabic-Indic and Persian digits to Latin */
+const latin = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+/** accepts spaces, dashes, +966 and Arabic digits */
+const normPhone = (v: string) => latin(v).replace(/[\s\-()]/g, '').replace(/^(\+|00)?966/, '0').replace(/^00(?=5)/, '0');
+const phoneOk = (v: string) => /^05\d{8}$/.test(normPhone(v));
+const byDate = (list: Entry[]) => [...list].sort((a, b) => b.from.localeCompare(a.from));
+const range = (e: Entry, lang: Lang) => (e.from ? `${e.from} - ${e.to || (lang === 'en' ? 'Present' : 'الآن')}` : '');
+
+/** keywords looked up in a job ad: first item is the label, the rest are aliases */
+const KEYWORDS: string[][] = [
+  ['Excel', 'اكسل', 'إكسل', 'spreadsheets'],
+  ['Power BI', 'powerbi'],
+  ['SQL'],
+  ['SAP'],
+  ['ERP'],
+  ['Figma', 'فيجما'],
+  ['HTML', 'HTML وCSS'],
+  ['CSS', 'وCSS'],
+  ['بحث المستخدم', 'user research', 'أبحاث المستخدم'],
+  ['النماذج التفاعلية', 'prototyping', 'prototypes'],
+  ['أنظمة التصميم', 'نظام التصميم', 'design systems', 'design system'],
+  ['قابلية الاستخدام', 'usability'],
+  ['إمكانية الوصول', 'accessibility'],
+  ['تحليل البيانات', 'data analysis', 'data analytics'],
+  ['إدارة المشاريع', 'project management'],
+  ['Agile', 'أجايل'],
+  ['Scrum'],
+  ['خدمة العملاء', 'customer service'],
+  ['التواصل', 'communication'],
+  ['العمل الجماعي', 'teamwork'],
+  ['Demand planning', 'تخطيط الطلب'],
+  ['Inventory', 'المخزون', 'إدارة المخزون'],
+  ['Procurement', 'المشتريات'],
+  ['Logistics', 'الخدمات اللوجستية'],
+  ['المحاسبة', 'accounting'],
+  ['ضريبة القيمة المضافة', 'VAT'],
+  ['القوائم المالية', 'financial statements'],
+  ['التسويات البنكية', 'bank reconciliation'],
+  ['الإنجليزية', 'english', 'اللغة الإنجليزية'],
+];
+const norm = (text: string) =>
+  ` ${latin(text)
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .split(/[^\p{L}\p{N}+#]+/u)
+    .map((w) => w.replace(/^(?:وال|بال|ال)(?=.{2})/, ''))
+    .filter(Boolean)
+    .join(' ')} `;
+
+function matchAd(cv: Cv, ad: string) {
+  const open = (k: ListKey) => (cv.hidden.includes(k) ? [] : cv[k]);
+  const mine = norm([cv.headline, cv.summary, ...open('skills').map((e) => e.title), ...open('languages').map((e) => e.title), ...open('experience').map((e) => `${e.title} ${e.note}`)].join(' · '));
+  const adText = norm(ad);
+  const listed = cv.skills.filter((e) => e.title.trim() && !KEYWORDS.some((g) => g.some((a) => norm(a) === norm(e.title)))).map((e) => [e.title]);
+  const wanted = [...KEYWORDS, ...listed].filter((g) => g.some((a) => adText.includes(norm(a))));
+  const found = wanted.filter((g) => g.some((a) => mine.includes(norm(a)))).map((g) => g[0]);
+  return { found, missing: wanted.map((g) => g[0]).filter((w) => !found.includes(w)) };
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const isEntry = (v: unknown) => isObj(v) && ['id', 'title', 'place', 'from', 'to', 'note'].every((k) => typeof v[k] === 'string') && [1, 2, 3, 4, 5].includes(v.level as number);
+const LIST_KEYS: ListKey[] = ['experience', 'education', 'skills', 'languages'];
+const isCv = (v: unknown): v is Cv =>
+  isObj(v) &&
+  ['id', 'label', 'updated', 'accent', 'name', 'headline', 'email', 'phone', 'city', 'summary'].every((k) => typeof v[k] === 'string') &&
+  !Number.isNaN(Date.parse(v.updated as string)) &&
+  (v.lang === 'ar' || v.lang === 'en') &&
+  TEMPLATES.some((t) => t.id === v.template) &&
+  [v.order, v.hidden].every((a) => Array.isArray(a) && a.every((k) => LIST_KEYS.includes(k as ListKey))) &&
+  LIST_KEYS.every((k) => Array.isArray(v[k]) && (v[k] as unknown[]).every(isEntry));
+
+function cvText(cv: Cv) {
+  const blocks = [[cv.name, cv.headline].filter(Boolean), [cv.email, normPhone(cv.phone), cv.city].filter(Boolean), cv.summary ? [cv.summary] : []];
+  cv.order
+    .filter((k) => !cv.hidden.includes(k) && cv[k].length)
+    .forEach((k) => {
+      const levels = cv.lang === 'en' ? LEVELS_EN : LEVELS;
+      const lines = cv[k].flatMap((e) =>
+        k === 'skills' || k === 'languages' ? [`${e.title}: ${levels[e.level - 1]}`] : [e.title, [e.place, range(e, cv.lang)].filter(Boolean).join('، '), ...e.note.split('\n').map((l) => l.trim() && `- ${l.trim()}`)].filter(Boolean),
+      );
+      blocks.push([SECTION[k][cv.lang], ...lines]);
+    });
+  return blocks
+    .filter((b) => b.length)
+    .map((b) => b.join('\n'))
+    .join('\n\n');
+}
 
 const entry = (title: string, place = '', from = '', to = '', note = '', level = 3): Entry => ({ id: uid(), title, place, from, to, note, level });
 const blank = (label: string): Cv => ({
@@ -99,41 +188,52 @@ const blank = (label: string): Cv => ({
 
 const seed = (): Cv[] => [
   {
-    ...blank('مصممة منتجات'),
+    ...blank('مصممة منتجات - طلب بنك (نسخة 3)'),
     id: 'cv-lama',
-    updated: addDays(todayIso(), -1),
+    updated: addDays(todayIso(), -3),
     template: 'modern',
     name: 'لمى عبدالعزيز الحربي',
     headline: 'مصممة منتجات رقمية',
-    email: 'lama@example.com',
-    phone: '0551234870',
+    email: 'l.alharbi92@example.com',
+    phone: '0553817264',
     city: 'الرياض',
-    summary: 'أصمم خدمات رقمية عربية واضحة من البحث مع المستخدمين حتى التسليم للمطورين. أهتم بالنماذج الطويلة وتبسيطها وبأنظمة التصميم التي تعيش بعد إطلاقها.',
+    summary: 'مصممة منتجات بخبرة في نماذج التسجيل وأنظمة التصميم. أبحث عن دور في خدمات مالية أو حكومية.',
     experience: [
-      entry('مصممة منتجات أولى', 'استوديو المدار', '2023', '', 'أعدت تصميم رحلة التسجيل فاختُصرت من 9 خطوات إلى 4.\nأسست مكتبة مكونات يستخدمها 3 فرق.'),
+      entry('مصممة منتجات أولى', 'استوديو المدار', '2023', '', 'قلّصت التسجيل من 9 خطوات إلى 4، وارتفع الإكمال من 41% إلى 67%\nمكتبة من 38 مكوّناً تستخدمها 3 فرق'),
       entry('مصممة واجهات', 'شركة رواسي التقنية', '2020', '2023', 'صممت لوحة متابعة الطلبات لفرق العمليات.'),
+      entry('تدريب تعاوني، تصميم واجهات', 'شركة رواسي التقنية', '2019', '2020'),
     ],
     education: [entry('بكالوريوس نظم المعلومات', 'جامعة الواحة الأهلية', '2016', '2020')],
     skills: [entry('بحث المستخدم', '', '', '', '', 4), entry('النماذج التفاعلية', '', '', '', '', 5), entry('أنظمة التصميم', '', '', '', '', 4), entry('HTML وCSS', '', '', '', '', 3)],
     languages: [entry('العربية', '', '', '', '', 5), entry('الإنجليزية', '', '', '', '', 4)],
   },
   {
-    ...blank('Operations analyst'),
+    ...blank('Supply chain - Jeddah port operator'),
     id: 'cv-faisal',
-    updated: addDays(todayIso(), -6),
+    updated: addDays(todayIso(), -19),
     lang: 'en',
     template: 'band',
-    accent: '#0f766e',
+    accent: '#0f5f58',
     name: 'Faisal Alotaibi',
     headline: 'Supply Chain Analyst',
     email: 'faisal@example.com',
-    phone: '0509876214',
+    phone: '0504718306',
     city: 'Jeddah',
     summary: 'Analyst focused on stock accuracy and delivery planning across regional warehouses.',
-    experience: [entry('Operations Analyst', 'Sahel Logistics House', '2022', '', 'Built a weekly demand sheet used by 4 branches.\nCut urgent transfers by reviewing reorder points.')],
+    experience: [entry('Operations Analyst', 'Sahel Logistics House', '2022', '', 'Weekly demand sheet covering 1,284 SKUs across 4 branches\nCut urgent inter-branch transfers from 23 to 9 a month')],
     education: [entry('BSc Industrial Engineering', 'North Coast University', '2017', '2022')],
     skills: [entry('Demand planning', '', '', '', '', 4), entry('Spreadsheets', '', '', '', '', 5)],
     languages: [entry('Arabic', '', '', '', '', 5), entry('English', '', '', '', '', 4)],
+  },
+  {
+    ...blank('محاسب'),
+    id: 'cv-qahtani',
+    updated: addDays(todayIso(), -74),
+    name: 'عبدالرحمن بن محمد آل الشيخ القحطاني',
+    headline: 'محاسب',
+    city: 'الدمام',
+    experience: [entry('محاسب', 'مؤسسة سواحل الشرق للتجارة', '2022', '', 'إقفال شهري وتسويات بنكية.')],
+    skills: [entry('Excel', '', '', '', '', 4), entry('ضريبة القيمة المضافة', '', '', '', '', 3)],
   },
 ];
 
@@ -148,22 +248,25 @@ interface Check {
 function checks(cv: Cv): Check[] {
   const emailOk = /^\S+@\S+\.\S+$/.test(cv.email);
   const words = cv.summary.trim().split(/\s+/).filter(Boolean).length;
-  const noted = cv.experience.filter((e) => e.note.trim()).length;
+  // hidden sections are not on the paper, so they earn nothing
+  const open = (k: ListKey) => (cv.hidden.includes(k) ? [] : cv[k]);
+  const experience = open('experience');
+  const noted = experience.filter((e) => e.note.trim()).length;
   return [
     { ok: !!cv.name.trim() && !!cv.headline.trim(), points: 10, title: 'الاسم والمسمى الوظيفي', tip: 'اكتب اسمك والمسمى الذي تتقدم إليه.', section: 'profile' },
-    { ok: emailOk && /^05\d{8}$/.test(cv.phone), points: 15, title: 'وسيلتا تواصل صحيحتان', tip: 'أضف بريداً صحيحاً ورقم جوال يبدأ بـ 05.', section: 'profile' },
-    { ok: !!cv.city.trim(), points: 5, title: 'المدينة', tip: 'أضف مدينتك ليعرف صاحب العمل مكانك.', section: 'profile' },
-    { ok: words >= 15 && words <= 60, points: 15, title: 'ملخص من 15 إلى 60 كلمة', tip: `الملخص الآن ${words} كلمة. قل ما تتقنه وما تبحث عنه.`, section: 'profile' },
-    { ok: cv.experience.length >= 2, points: 15, title: 'خبرتان على الأقل', tip: 'التدريب التعاوني والعمل التطوعي يُحتسبان خبرة.', section: 'experience' },
-    { ok: cv.experience.length > 0 && noted === cv.experience.length, points: 10, title: 'وصف لكل خبرة', tip: 'اكتب سطراً أو سطرين عن أثر عملك في كل وظيفة.', section: 'experience' },
-    { ok: /\d/.test(cv.experience.map((e) => e.note).join(' ')), points: 10, title: 'إنجاز بالأرقام', tip: 'مثال: خفّضت وقت التسليم من 5 أيام إلى 3.', section: 'experience' },
-    { ok: cv.education.length >= 1, points: 8, title: 'مؤهل تعليمي', tip: 'أضف آخر مؤهل حصلت عليه.', section: 'education' },
-    { ok: cv.skills.length >= 4, points: 7, title: 'أربع مهارات', tip: 'اختر المهارات المطلوبة في الإعلان الوظيفي.', section: 'skills' },
-    { ok: cv.languages.length >= 2, points: 5, title: 'لغتان', tip: 'أضف اللغات ومستوى كل منها.', section: 'languages' },
+    { ok: emailOk && phoneOk(cv.phone), points: 15, title: 'بريد وجوال', tip: 'أضف بريداً مثل name@example.com وجوالاً من 10 أرقام يبدأ بـ 05.', section: 'profile' },
+    { ok: !!cv.city.trim(), points: 5, title: 'المدينة', tip: 'أضف مدينتك.', section: 'profile' },
+    { ok: words >= 15 && words <= 60, points: 15, title: 'ملخص من 15 إلى 60 كلمة', tip: `${arCount(words, 'كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة')}، المطلوب 15-60.`, section: 'profile' },
+    { ok: experience.length >= 2, points: 15, title: 'خبرتان على الأقل', tip: 'أضف التدريب التعاوني أو العمل التطوعي.', section: 'experience' },
+    { ok: experience.length > 0 && noted === experience.length, points: 10, title: 'وصف لكل خبرة', tip: `الخبرات الموصوفة: ${noted} من ${experience.length}.`, section: 'experience' },
+    { ok: /[\d٠-٩]/.test(experience.map((e) => e.note).join(' ')), points: 10, title: 'إنجاز بالأرقام', tip: 'مثال: خفّضت وقت التسليم من 5 أيام إلى 3.', section: 'experience' },
+    { ok: open('education').length >= 1, points: 8, title: 'المؤهل', tip: 'أضف آخر مؤهل.', section: 'education' },
+    { ok: open('skills').length >= 4, points: 7, title: 'أربع مهارات', tip: `المهارات المضافة: ${open('skills').length}، المطلوب 4.`, section: 'skills' },
+    { ok: open('languages').length >= 2, points: 5, title: 'لغتان', tip: 'أضف اللغات ومستوى كل منها.', section: 'languages' },
   ];
 }
 const scoreOf = (cv: Cv) => checks(cv).reduce((a, c) => a + (c.ok ? c.points : 0), 0);
-const verdict = (n: number) => (n >= 90 ? 'جاهزة للإرسال' : n >= 60 ? 'جيدة وتحتاج لمسات' : 'ناقصة');
+const verdict = (n: number) => (n >= 90 ? 'مكتملة' : n >= 60 ? 'جيدة وتحتاج لمسات' : 'ناقصة');
 
 /* ───────── ورقة A4: كل المقاسات نسبة إلى عرض الورقة ───────── */
 function Sheet({ cv, highlight, onOverflow }: { cv: Cv; highlight?: string; onOverflow?: (over: boolean) => void }) {
@@ -187,7 +290,7 @@ function Sheet({ cv, highlight, onOverflow }: { cv: Cv; highlight?: string; onOv
   const visible = cv.order.filter((k) => !cv.hidden.includes(k) && cv[k].length > 0);
   const side = cv.template === 'modern' ? visible.filter((k): boolean => k === 'skills' || k === 'languages') : [];
   const main = visible.filter((k) => !side.includes(k));
-  const contact = [cv.email, cv.phone, cv.city].filter(Boolean);
+  const contact = [cv.email, normPhone(cv.phone), cv.city].filter(Boolean);
 
   const block = (k: ListKey) => (
     <section key={k} className={x.sec}>
@@ -198,7 +301,7 @@ function Sheet({ cv, highlight, onOverflow }: { cv: Cv; highlight?: string; onOv
             <li key={e.id} className={e.id === highlight ? x.live : undefined}>
               <div className={x.entryHead}>
                 <strong>{e.title || (en ? 'Title' : 'المسمى')}</strong>
-                <span>{e.from && `${e.from} - ${e.to || (en ? 'Present' : 'الآن')}`}</span>
+                <span>{range(e, cv.lang)}</span>
               </div>
               <em>{e.place}</em>
               {e.note && (
@@ -216,13 +319,7 @@ function Sheet({ cv, highlight, onOverflow }: { cv: Cv; highlight?: string; onOv
           {cv[k].map((e) => (
             <li key={e.id} className={e.id === highlight ? x.live : undefined}>
               <span>{e.title || '...'}</span>
-              {k === 'languages' ? (
-                <small>{(en ? LEVELS_EN : LEVELS)[e.level - 1]}</small>
-              ) : (
-                <span className={x.meter} role="img" aria-label={`${(en ? LEVELS_EN : LEVELS)[e.level - 1]}`}>
-                  <i style={{ width: `${e.level * 20}%` }} />
-                </span>
-              )}
+              <small>{(en ? LEVELS_EN : LEVELS)[e.level - 1]}</small>
             </li>
           ))}
         </ul>
@@ -256,9 +353,38 @@ function Sheet({ cv, highlight, onOverflow }: { cv: Cv; highlight?: string; onOv
   );
 }
 
+/** Centimetre rulers along the paper edges (A4 is 21 x 29.7 cm), zero on the reading side */
+function Ruled({ lang, over, children }: { lang: Lang; over: boolean; children: ReactNode }) {
+  // one tick per centimetre, a longer numbered one every five
+  const ticks = (max: number, side: 'insetInlineStart' | 'insetBlockStart') =>
+    Array.from({ length: Math.floor(max) + 1 }, (_, n) => (
+      <span key={n} className={n % 5 === 0 ? x.major : undefined} style={{ [side]: `${(n / max) * 100}%` }}>
+        {n % 5 === 0 && <b>{n}</b>}
+      </span>
+    ));
+  return (
+    <div className={x.ruled} dir={lang === 'en' ? 'ltr' : 'rtl'}>
+      <div className={x.rulerTop} aria-hidden="true">
+        {ticks(21, 'insetInlineStart')}
+      </div>
+      <div className={x.rulerSide} aria-hidden="true">
+        {ticks(29.7, 'insetBlockStart')}
+      </div>
+      <div className={x.ruledPaper}>
+        {children}
+        {over && (
+          <p className={x.pageEnd} dir="rtl">
+            نهاية الصفحة 1
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function LangSwitch({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
   return (
-    <div className={s.segmented} role="group" aria-label="اتجاه المعاينة">
+    <div className={x.seg} role="group" aria-label="اتجاه المعاينة">
       <button type="button" aria-pressed={value === 'ar'} onClick={() => onChange('ar')}>
         عربي
       </button>
@@ -269,19 +395,20 @@ function LangSwitch({ value, onChange }: { value: Lang; onChange: (l: Lang) => v
   );
 }
 
-function Field({ label, value, onChange, error, ltr, area, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; error?: string; ltr?: boolean; area?: boolean; type?: string }) {
+function Field({ label, value, onChange, onBlur, error, ltr, area, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; onBlur?: () => void; error?: string; ltr?: boolean; area?: boolean; type?: string }) {
   const id = useId();
   const shared = {
     id,
-    className: s.input,
+    className: x.input,
     value,
     dir: ltr ? 'ltr' : 'auto',
     'aria-invalid': !!error,
     'aria-describedby': error ? `${id}-err` : undefined,
     onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+    onBlur,
   };
   return (
-    <label className={`${s.field} ${area ? x.wide : ''}`} htmlFor={id}>
+    <label className={`${x.field} ${area ? x.wide : ''}`} htmlFor={id}>
       <span>{label}</span>
       {area ? <textarea rows={4} {...shared} /> : <input type={type} {...shared} />}
       {error && (
@@ -300,10 +427,10 @@ function EntryForm({ kind, draft, onDraft, onSave, onCancel }: { kind: ListKey; 
   const dated = kind === 'experience' || kind === 'education';
   const year = (v: string) => /^(19|20)\d\d$/.test(v);
   const errors = {
-    title: draft.title.trim() ? '' : 'هذا الحقل مطلوب',
+    title: draft.title.trim() ? '' : 'املأ هذا الحقل',
     place: dated && !draft.place.trim() ? 'اكتب اسم الجهة' : '',
-    from: dated && !year(draft.from) ? 'سنة من 4 أرقام' : '',
-    to: dated && draft.to && (!year(draft.to) || draft.to < draft.from) ? 'سنة لا تسبق البداية' : '',
+    from: dated && !year(draft.from) ? 'سنة من 4 أرقام، مثل 2023' : '',
+    to: dated && draft.to && (!year(draft.to) || draft.to < draft.from) ? 'سنة من 4 أرقام لا تسبق البداية' : '',
   };
   const set = (patch: Partial<Entry>) => onDraft({ ...draft, ...patch });
   const submit = (e: FormEvent) => {
@@ -315,19 +442,19 @@ function EntryForm({ kind, draft, onDraft, onSave, onCancel }: { kind: ListKey; 
   const titles: Record<ListKey, string> = { experience: 'المسمى الوظيفي', education: 'المؤهل', skills: 'المهارة', languages: 'اللغة' };
   return (
     <form className={x.entryForm} onSubmit={submit} noValidate>
-      <div className={s.formGrid}>
+      <div className={x.formGrid}>
         <Field label={titles[kind]} value={draft.title} onChange={(title) => set({ title })} error={tried ? errors.title : ''} />
         {dated ? (
           <>
             <Field label={kind === 'experience' ? 'جهة العمل' : 'الجهة التعليمية'} value={draft.place} onChange={(place) => set({ place })} error={tried ? errors.place : ''} />
-            <Field label="من سنة" ltr value={draft.from} onChange={(from) => set({ from })} error={tried ? errors.from : ''} />
-            <Field label="إلى سنة (فارغ = حتى الآن)" ltr value={draft.to} onChange={(to) => set({ to })} error={tried ? errors.to : ''} />
+            <Field label="من سنة" ltr value={draft.from} onChange={(from) => set({ from: latin(from).trim() })} error={tried ? errors.from : ''} />
+            <Field label="إلى سنة (فارغ = حتى الآن)" ltr value={draft.to} onChange={(to) => set({ to: latin(to).trim() })} error={tried ? errors.to : ''} />
             <Field label="الإنجازات، سطر لكل إنجاز" area value={draft.note} onChange={(note) => set({ note })} />
           </>
         ) : (
-          <label className={s.field}>
+          <label className={x.field}>
             <span>المستوى</span>
-            <select className={s.input} value={draft.level} onChange={(e) => set({ level: Number(e.target.value) })}>
+            <select className={x.input} value={draft.level} onChange={(e) => set({ level: Number(e.target.value) })}>
               {LEVELS.map((l, i) => (
                 <option key={l} value={i + 1}>
                   {l}
@@ -337,11 +464,11 @@ function EntryForm({ kind, draft, onDraft, onSave, onCancel }: { kind: ListKey; 
           </label>
         )}
       </div>
-      <div className={s.row}>
-        <button className={s.btnPrimary} disabled={pending}>
+      <div className={x.row}>
+        <button className={x.btnPrimary} disabled={pending}>
           {pending ? 'جارٍ الحفظ' : 'احفظ'}
         </button>
-        <button type="button" className={s.btn} onClick={onCancel} disabled={pending}>
+        <button type="button" className={x.btn} onClick={onCancel} disabled={pending}>
           إلغاء
         </button>
       </div>
@@ -349,26 +476,22 @@ function EntryForm({ kind, draft, onDraft, onSave, onCancel }: { kind: ListKey; 
   );
 }
 
-function Ring({ value, size = 56 }: { value: number; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={`اكتمال السيرة ${value} من 100`} className={x.ring}>
-      <circle cx="20" cy="20" r="17" className={x.ringBg} />
-      <circle cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${value} 100`} className={x.ringFg} transform="rotate(-90 20 20)" />
-      <text x="20" y="24" textAnchor="middle">
-        {value}
-      </text>
-    </svg>
-  );
-}
-
 export default function Sira() {
   const { page, param, go, href } = useRoute<Page>('sira', PAGES, 'cvs');
-  const [cvs, setCvs] = usePersisted<Cv[]>('sira:cvs', seed);
+  const [cvs, setCvs] = usePersisted<Cv[]>('sira:cvs-v2', seed);
   const [toast, say] = useToast();
   const [section, setSection] = useState<SectionKey>('profile');
   const [draft, setDraft] = useState<{ cv: string; kind: ListKey; entry: Entry } | null>(null);
   const [removed, setRemoved] = useState<{ cv: string; kind: ListKey; entry: Entry; index: number } | null>(null);
-  const [doomed, setDoomed] = useState<Cv | null>(null);
+  const [gone, setGone] = useState<{ text: string; items: { cv: Cv; index: number }[] } | null>(null);
+  const [ad, setAd] = useState('');
+  const [nameTouched, setNameTouched] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => setGone(null), 10000);
+    return () => clearTimeout(t);
+  }, [gone]);
   const [mobileView, setMobileView] = useState<'form' | 'paper'>('form');
   const [over, setOver] = useState(false);
   const [query, setQuery] = useState('');
@@ -378,7 +501,8 @@ export default function Sira() {
 
   const current = param ? cvs.find((c) => c.id === param) : cvs[0];
   const titles: Record<Page, string> = { cvs: 'سيرتي', editor: 'المحرر', design: 'القوالب', score: 'الاكتمال', preview: 'المعاينة' };
-  useTitle(`${titles[page]} — سيرة`);
+  // on the preview page the tab title becomes the PDF file name
+  useTitle(page === 'preview' && current?.name ? [current.name, current.headline].filter(Boolean).join(' - ') : `${titles[page]} | سيرة`);
 
   const patch = (id: string, change: Partial<Cv>) => setCvs((list) => list.map((c) => (c.id === id ? { ...c, ...change, updated: todayIso() } : c)));
 
@@ -394,7 +518,7 @@ export default function Sira() {
       setNewName('');
       setSection('profile');
       go('editor', cv.id);
-      say('أنشئت السيرة، ابدأ ببياناتك');
+      say('أُنشئت');
     });
   };
 
@@ -403,101 +527,152 @@ export default function Sira() {
     say('نُسخت السيرة');
   };
 
-  const list = cvs.filter((c) => `${c.label} ${c.name}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const list = cvs.filter((c) => `${c.label} ${c.name} ${c.headline}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const removeCvs = (ids: string[], text: string) => {
+    const items = cvs.map((cv, index) => ({ cv, index })).filter((i) => ids.includes(i.cv.id));
+    if (!items.length) return;
+    setCvs((l) => l.filter((c) => !ids.includes(c.id)));
+    setGone({ text, items });
+  };
+  const restore = () => {
+    if (!gone) return;
+    setCvs((l) => {
+      const next = [...l];
+      gone.items.forEach((i) => {
+        if (!next.some((c) => c.id === i.cv.id)) next.splice(i.index, 0, i.cv);
+      });
+      return next;
+    });
+    setGone(null);
+  };
+  useStartBlank(() => {
+    setCvs((l) => l.filter((c) => !SEED_IDS.includes(c.id)));
+    setDraft(null);
+    setRemoved(null);
+    setGone(null);
+    go('cvs');
+  });
+  const backup = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(cvs, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sira-backup-${todayIso()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const restoreFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    picked
+      .text()
+      .then((text) => {
+        const data: unknown = JSON.parse(text);
+        if (!Array.isArray(data) || !data.length || !data.every(isCv)) throw new Error('shape');
+        setCvs((l) => [...data, ...l.filter((c) => !data.some((d) => d.id === c.id))]);
+        say(`استُوردت ${arCount(data.length, 'سيرة', 'سيرتان', 'سير', 'سيرة')}`);
+      })
+      .catch(() => say('اختر ملف JSON نزّلته من زر النسخة الاحتياطية', 'err'));
+  };
 
   const home = (
-    <div className={x.home}>
-      <header className={x.hero}>
-        <div>
-          <h1>ورقتك تكتمل وأنت تكتب</h1>
-          <p>أنشئ سيرة بالعربية أو الإنجليزية، ورتّب أقسامها، وشاهد صفحة A4 كما ستُسلّم.</p>
-          <form className={x.newForm} onSubmit={submitNew} noValidate>
-            <label className={s.grow}>
-              <span className={x.sr}>اسم السيرة الجديدة</span>
-              <input
-                className={s.input}
-                placeholder="مثال: محاسب أول"
-                value={newName}
-                aria-invalid={!!newError}
-                onChange={(e) => {
-                  setNewName(e.target.value);
-                  setNewError('');
-                }}
-              />
-            </label>
-            <button className={s.btnPrimary} disabled={creating}>
-              <Icon name="plus" size={18} />
-              {creating ? 'جارٍ الإنشاء' : 'سيرة جديدة'}
-            </button>
-          </form>
-          {newError && (
-            <p className={x.err} role="alert">
-              {newError}
-            </p>
-          )}
-        </div>
-        {cvs[0] && (
-          <div className={x.heroPaper} aria-hidden="true">
-            <Sheet cv={cvs[0]} />
-          </div>
-        )}
-      </header>
-      <section aria-labelledby="sira-mine">
-        <div className={s.spread}>
-          <h2 id="sira-mine">سيرك المحفوظة</h2>
-          <label>
-            <span className={x.sr}>ابحث في سيرك</span>
-            <input className={s.input} type="search" placeholder="ابحث بالاسم" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-        </div>
-        {cvs.length === 0 ? (
-          <Empty icon="doc" title="لا توجد سيرة بعد" hint="اكتب اسماً في الأعلى لإنشاء أول سيرة." />
-        ) : list.length === 0 ? (
-          <Empty
-            icon="search"
-            title="لا نتائج لهذا البحث"
-            action={
-              <button className={s.btn} onClick={() => setQuery('')}>
-                امسح البحث
-              </button>
-            }
+    <div className={x.page}>
+      <h1>سيرك المحفوظة</h1>
+      <div className={x.listBar}>
+        <input className={`${x.input} ${x.search}`} type="search" aria-label="ابحث في سيرك" placeholder="ابحث بالاسم أو المسمى" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <form className={x.newForm} onSubmit={submitNew} noValidate>
+          <input
+            className={x.input}
+            aria-label="اسم السيرة الجديدة"
+            aria-describedby={newError ? 'sira-new-err' : undefined}
+            placeholder="مثال: محاسب أول"
+            value={newName}
+            aria-invalid={!!newError}
+            onChange={(e) => {
+              setNewName(e.target.value);
+              setNewError('');
+            }}
           />
-        ) : (
-          <ul className={x.shelf}>
-            {list.map((cv) => (
-              <li key={cv.id} className={x.card}>
-                <Link to={href('editor', cv.id)} go={() => go('editor', cv.id)} className={x.thumb}>
-                  <span className={x.sr}>حرّر {cv.label}</span>
-                  <div aria-hidden="true">
-                    <Sheet cv={cv} />
-                  </div>
-                </Link>
-                <div className={x.cardInfo}>
-                  <div>
-                    <strong>{cv.label}</strong>
-                    <small>عُدّلت {gDate(cv.updated)}</small>
-                  </div>
-                  <Link to={href('score', cv.id)} go={() => go('score', cv.id)}>
-                    <Ring value={scoreOf(cv)} size={46} />
-                  </Link>
-                </div>
-                <div className={s.row}>
-                  <Link to={href('preview', cv.id)} go={() => go('preview', cv.id)} className={s.btn}>
-                    <Icon name="eye" size={16} />
-                    معاينة
-                  </Link>
-                  <button className={s.btn} onClick={() => duplicate(cv)} aria-label={`انسخ ${cv.label}`}>
-                    <Icon name="copy" size={16} />
-                  </button>
-                  <button className={s.btn} onClick={() => setDoomed(cv)} aria-label={`احذف ${cv.label}`}>
-                    <Icon name="trash" size={16} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <button className={x.btnPrimary} disabled={creating}>
+            {creating ? 'جارٍ الإنشاء' : 'سيرة جديدة'}
+          </button>
+        </form>
+      </div>
+      {newError && (
+        <p className={x.err} id="sira-new-err" role="alert">
+          {newError}
+        </p>
+      )}
+      {cvs.length === 0 ? (
+        <p className={x.empty}>لا توجد سيرة محفوظة. اكتب اسماً في الأعلى، أو استورد نسخة احتياطية.</p>
+      ) : list.length === 0 ? (
+        <div className={x.empty}>
+          <p>لا نتائج لهذا البحث</p>
+          <button type="button" className={x.btn} onClick={() => setQuery('')}>
+            امسح البحث
+          </button>
+        </div>
+      ) : (
+        <div className={x.tableWrap}>
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th scope="col">الاسم</th>
+                <th scope="col">اللغة</th>
+                <th scope="col">القالب</th>
+                <th scope="col">آخر تعديل</th>
+                <th scope="col">الاكتمال</th>
+                <th scope="col">
+                  <span className={x.sr}>إجراءات</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((cv) => (
+                <tr key={cv.id}>
+                  <td className={x.cellName}>
+                    <Link to={href('editor', cv.id)} go={() => go('editor', cv.id)}>
+                      <bdi>{cv.label}</bdi>
+                    </Link>
+                  </td>
+                  <td>{cv.lang === 'en' ? 'الإنجليزية' : 'العربية'}</td>
+                  <td>{TEMPLATES.find((t) => t.id === cv.template)?.name}</td>
+                  <td>{gDate(cv.updated)}</td>
+                  <td>
+                    <Link to={href('score', cv.id)} go={() => go('score', cv.id)}>
+                      <span className={x.num}>{scoreOf(cv)}</span> من <span className={x.num}>100</span>
+                    </Link>
+                  </td>
+                  <td className={x.cellActions}>
+                    <Link to={href('preview', cv.id)} go={() => go('preview', cv.id)} className={x.textBtn}>
+                      معاينة
+                    </Link>
+                    <button type="button" className={x.textBtn} onClick={() => duplicate(cv)} aria-label={`انسخ ${cv.label}`}>
+                      نسخ
+                    </button>
+                    <button type="button" className={x.textBtn} onClick={() => removeCvs([cv.id], `حُذفت «${cv.label}»`)} aria-label={`احذف ${cv.label}`}>
+                      حذف
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className={x.foot}>
+        <p>{arCount(cvs.length, 'سيرة', 'سيرتان', 'سير', 'سيرة')}</p>
+        <div className={x.backupBar}>
+          <button type="button" className={x.textBtn} onClick={backup} disabled={!cvs.length}>
+            تنزيل نسخة احتياطية
+          </button>
+          <button type="button" className={x.textBtn} onClick={() => file.current?.click()}>
+            استيراد
+          </button>
+          <input ref={file} type="file" accept=".json,application/json" hidden onChange={restoreFile} />
+        </div>
+      </div>
     </div>
   );
 
@@ -506,16 +681,10 @@ export default function Sira() {
   if (page !== 'cvs' && !current) {
     content = (
       <div className={x.narrow}>
-        <h1>السيرة غير موجودة</h1>
-        <Empty
-          icon="doc"
-          title="ربما حُذفت هذه السيرة"
-          action={
-            <Link to={href('cvs')} go={() => go('cvs')} className={s.btnPrimary}>
-              العودة إلى سيرك
-            </Link>
-          }
-        />
+        <h1>{cvs.length ? 'السيرة غير موجودة' : 'لا توجد سيرة محفوظة'}</h1>
+        <Link to={href('cvs')} go={() => go('cvs')} className={x.btnPrimary}>
+          {cvs.length ? 'افتح سيرك المحفوظة' : 'أنشئ سيرة'}
+        </Link>
       </div>
     );
   } else if (current && page === 'editor') {
@@ -535,7 +704,8 @@ export default function Sira() {
     };
     const save = () => {
       if (!editing) return;
-      patch(cv.id, { [editing.kind]: shown[editing.kind] });
+      const next = shown[editing.kind];
+      patch(cv.id, { [editing.kind]: editing.kind === 'experience' || editing.kind === 'education' ? byDate(next) : next });
       setDraft(null);
       say('حُفظ');
     };
@@ -552,13 +722,13 @@ export default function Sira() {
       setRemoved(null);
     };
     const emailError = cv.email && !/^\S+@\S+\.\S+$/.test(cv.email) ? 'صيغة البريد غير صحيحة' : '';
-    const phoneError = cv.phone && !/^05\d{8}$/.test(cv.phone) ? 'رقم من 10 خانات يبدأ بـ 05' : '';
+    const phoneError = cv.phone && !phoneOk(cv.phone) ? 'الجوال 10 أرقام ويبدأ بـ 05' : '';
     const sections: SectionKey[] = ['profile', ...cv.order];
 
     content = (
       <div className={x.studio}>
         <div className={x.mobileSwitch}>
-          <div className={s.segmented} role="group" aria-label="طريقة العرض">
+          <div className={x.seg} role="group" aria-label="طريقة العرض">
             <button aria-pressed={mobileView === 'form'} onClick={() => setMobileView('form')}>
               التحرير
             </button>
@@ -568,11 +738,12 @@ export default function Sira() {
           </div>
         </div>
         <div className={`${x.panel} ${mobileView === 'paper' ? x.off : ''}`}>
-          <div className={s.spread}>
+          <div className={x.spread}>
             <h1>{cv.label}</h1>
             <Link to={href('score', cv.id)} go={() => go('score', cv.id)} className={x.scoreLink}>
-              <Ring value={scoreOf(cv)} size={48} />
-              <span>{verdict(scoreOf(cv))}</span>
+              <span>
+                <span className={x.num}>{scoreOf(cv)}</span> من <span className={x.num}>100</span>، {verdict(scoreOf(cv))}
+              </span>
             </Link>
           </div>
           <ol className={x.order} aria-label="أقسام السيرة وترتيبها">
@@ -590,7 +761,7 @@ export default function Sira() {
                     }}
                   >
                     {SECTION[k].ar}
-                    {k !== 'profile' && <small>{off ? 'مخفي' : <span className={s.num}>{cv[k].length}</span>}</small>}
+                    {k !== 'profile' && <small>{off ? 'مخفي' : <span className={x.num}>{cv[k].length}</span>}</small>}
                   </button>
                   {k !== 'profile' && (
                     <>
@@ -611,25 +782,28 @@ export default function Sira() {
           </ol>
 
           {section === 'profile' ? (
-            <div className={s.formGrid}>
-              <Field label="الاسم الكامل" value={cv.name} onChange={(name) => patch(cv.id, { name })} error={cv.name.trim() ? '' : 'الاسم مطلوب'} />
+            <div className={x.formGrid}>
+              <Field label="الاسم الكامل" value={cv.name} onChange={(name) => {
+                setNameTouched(cv.id);
+                patch(cv.id, { name });
+              }} error={!cv.name.trim() && nameTouched === cv.id ? 'اكتب اسمك الكامل' : ''} />
               <Field label="المسمى الوظيفي" value={cv.headline} onChange={(headline) => patch(cv.id, { headline })} />
               <Field label="البريد الإلكتروني" type="email" ltr value={cv.email} onChange={(email) => patch(cv.id, { email })} error={emailError} />
-              <Field label="رقم الجوال" type="tel" ltr value={cv.phone} onChange={(phone) => patch(cv.id, { phone })} error={phoneError} />
+              <Field label="رقم الجوال" type="tel" ltr value={cv.phone} onChange={(phone) => patch(cv.id, { phone })} onBlur={() => phoneOk(cv.phone) && cv.phone !== normPhone(cv.phone) && patch(cv.id, { phone: normPhone(cv.phone) })} error={phoneError} />
               <Field label="المدينة" value={cv.city} onChange={(city) => patch(cv.id, { city })} />
               <Field label="الملخص المهني" area value={cv.summary} onChange={(summary) => patch(cv.id, { summary })} />
             </div>
           ) : (
-            <div className={s.stack}>
+            <div className={x.stack}>
               {removed && removed.cv === cv.id && removed.kind === section && (
                 <div className={x.undo} role="status">
                   <span>حُذف «{removed.entry.title}»</span>
-                  <button className={s.btn} onClick={undo}>
+                  <button className={x.btn} onClick={undo}>
                     تراجع
                   </button>
                 </div>
               )}
-              {cv[section].length === 0 && !editing && <Empty icon="plus" title={`قسم ${SECTION[section].ar} فارغ`} hint="لن يظهر على الورقة حتى تضيف عنصراً." />}
+              {cv[section].length === 0 && !editing && <p className={x.empty}>قسم {SECTION[section].ar} فارغ، ولن يظهر على الورقة حتى تضيف عنصراً.</p>}
               <ul className={x.items}>
                 {cv[section].map((e, i) =>
                   editing?.entry.id === e.id ? null : (
@@ -669,7 +843,9 @@ export default function Sira() {
             </span>
           </div>
           <div className={x.stage}>
-            <Sheet cv={shown} highlight={editing?.entry.id} onOverflow={setOver} />
+            <Ruled lang={cv.lang} over={over}>
+              <Sheet cv={shown} highlight={editing?.entry.id} onOverflow={setOver} />
+            </Ruled>
           </div>
         </div>
       </div>
@@ -677,43 +853,44 @@ export default function Sira() {
   } else if (current && page === 'design') {
     const cv = current;
     content = (
-      <div className={x.wrap}>
+      <div className={x.page}>
         <h1>القالب واللون</h1>
-        <p className={x.lead}>يتغير شكل «{cv.label}» فوراً ويبقى المحتوى كما هو.</p>
-        <div className={x.toolbar}>
-          <fieldset className={x.swatches}>
-            <legend>لون التمييز</legend>
-            {ACCENTS.map((a) => (
-              <button key={a.c} aria-pressed={cv.accent === a.c} onClick={() => patch(cv.id, { accent: a.c })}>
-                <i style={{ background: a.c }} />
-                {a.n}
-                {cv.accent === a.c && <Icon name="check" size={14} />}
-              </button>
-            ))}
-          </fieldset>
-          <LangSwitch value={cv.lang} onChange={(lang) => patch(cv.id, { lang })} />
+        <div className={x.design}>
+          <div className={x.designSide}>
+            <ul className={x.templates}>
+              {TEMPLATES.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    aria-pressed={cv.template === t.id}
+                    onClick={() => {
+                      patch(cv.id, { template: t.id });
+                      say(`طُبّق قالب ${t.name}`);
+                    }}
+                  >
+                    <span>
+                      <strong>{t.name}</strong>
+                      <small>{t.hint}</small>
+                    </span>
+                    {cv.template === t.id && <em>مستخدم</em>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <fieldset className={x.swatches}>
+              <legend>لون العناوين</legend>
+              {ACCENTS.map((a) => (
+                <button type="button" key={a.c} aria-label={a.n} title={a.n} aria-pressed={cv.accent === a.c} style={{ background: a.c }} onClick={() => patch(cv.id, { accent: a.c })}>
+                  {cv.accent === a.c && <Icon name="check" size={18} />}
+                </button>
+              ))}
+            </fieldset>
+            <LangSwitch value={cv.lang} onChange={(lang) => patch(cv.id, { lang })} />
+          </div>
+          <div className={x.proofPaper}>
+            <Sheet cv={cv} />
+          </div>
         </div>
-        <ul className={x.templates}>
-          {TEMPLATES.map((t) => (
-            <li key={t.id} className={cv.template === t.id ? x.picked : undefined}>
-              <div className={x.tplPaper} aria-hidden="true">
-                <Sheet cv={{ ...cv, template: t.id }} />
-              </div>
-              <h2>{t.name}</h2>
-              <p>{t.hint}</p>
-              <button
-                className={cv.template === t.id ? s.btnPrimary : s.btn}
-                aria-pressed={cv.template === t.id}
-                onClick={() => {
-                  patch(cv.id, { template: t.id });
-                  say(`طُبّق قالب ${t.name}`);
-                }}
-              >
-                {cv.template === t.id ? 'القالب الحالي' : 'استخدم القالب'}
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
     );
   } else if (current && page === 'score') {
@@ -724,22 +901,18 @@ export default function Sira() {
     content = (
       <div className={x.narrow}>
         <h1>اكتمال السيرة</h1>
-        <div className={x.scoreTop}>
-          <Ring value={value} size={140} />
-          <div>
-            <strong>{verdict(value)}</strong>
-            <p>
-              <span className={s.num}>{all.length - missing.length}</span> من <span className={s.num}>{all.length}</span> معايير متحققة في «{cv.label}». الدرجة مؤشر على الاكتمال فقط ولا تضمن قبولاً.
-            </p>
-          </div>
-        </div>
+        <p className={x.scoreTop}>
+          <strong className={x.num}>{value}</strong>
+          <span>
+            من <span className={x.num}>100</span>، {verdict(value)}. تحقق <span className={x.num}>{all.length - missing.length}</span> من <span className={x.num}>{all.length}</span> بنود.
+          </span>
+        </p>
         {missing.length > 0 ? (
           <>
-            <h2>ما ينقص، الأعلى أثراً أولاً</h2>
+            <h2>البنود الناقصة</h2>
             <ul className={x.tips}>
               {missing.map((c) => (
                 <li key={c.title}>
-                  <b className={s.num}>+{c.points}</b>
                   <div>
                     <strong>{c.title}</strong>
                     <p>{c.tip}</p>
@@ -751,17 +924,67 @@ export default function Sira() {
                       setMobileView('form');
                       go('editor', cv.id);
                     }}
-                    className={s.btn}
+                    className={x.btn}
                   >
                     أكمل
                   </Link>
+                  <b className={x.num}>+{c.points}</b>
                 </li>
               ))}
             </ul>
           </>
         ) : (
-          <Empty icon="award" title="اكتملت كل المعايير" hint="راجع الورقة مرة أخيرة قبل إرسالها." />
+          <p className={x.empty}>كل البنود متحققة. راجع الورقة قبل إرسالها.</p>
         )}
+        <section className={x.match} aria-labelledby="sira-ad">
+          <h2 id="sira-ad">مطابقة الإعلان الوظيفي</h2>
+          <label className={x.field}>
+            <span>الصق نص الإعلان</span>
+            <textarea className={x.input} rows={5} dir="auto" value={ad} onChange={(e) => setAd(e.target.value)} />
+          </label>
+          {ad.trim() &&
+            (() => {
+              const m = matchAd(cv, ad);
+              return m.found.length + m.missing.length === 0 ? (
+                <p role="status">لا توجد كلمات من القائمة في هذا النص. الصق قسم المتطلبات والمهارات.</p>
+              ) : (
+                <div className={x.matchCols}>
+                  <div>
+                    <h3>مذكور في سيرتك ({m.found.length})</h3>
+                    <ul className={x.words}>
+                      {m.found.map((w) => (
+                        <li key={w}>
+                          <Icon name="check" size={14} />
+                          <bdi>{w}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3>مطلوب وغير مذكور ({m.missing.length})</h3>
+                    <ul className={x.words}>
+                      {m.missing.map((w) => (
+                        <li key={w}>
+                          <bdi>{w}</bdi>
+                          <button
+                            type="button"
+                            className={x.textBtn}
+                            aria-label={`أضف ${w} للمهارات`}
+                            onClick={() => {
+                              patch(cv.id, { skills: [...cv.skills, entry(w)], hidden: cv.hidden.filter((h) => h !== 'skills') });
+                              say(`أُضيفت للمهارات: ${w}`);
+                            }}
+                          >
+                            أضفه للمهارات
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              );
+            })()}
+        </section>
         {missing.length < all.length && (
           <>
             <h2>المتحقق</h2>
@@ -782,19 +1005,13 @@ export default function Sira() {
   } else if (current && page === 'preview') {
     const cv = current;
     const copy = () => {
-      const lines = [cv.name, cv.headline, [cv.email, cv.phone, cv.city].join(' | '), cv.summary];
-      cv.order
-        .filter((k) => !cv.hidden.includes(k) && cv[k].length)
-        .forEach((k) => {
-          lines.push('', SECTION[k][cv.lang], ...cv[k].map((e) => [e.title, e.place, e.from && `${e.from} - ${e.to || (cv.lang === 'en' ? 'Present' : 'الآن')}`, e.note].filter(Boolean).join(' | ')));
-        });
       if (!navigator.clipboard) {
-        say('تعذر النسخ في هذا المتصفح', 'err');
+        say('انسخ من الورقة يدوياً، المتصفح لا يتيح النسخ', 'err');
         return;
       }
-      navigator.clipboard.writeText(lines.join('\n')).then(
+      navigator.clipboard.writeText(cvText(cv)).then(
         () => say('نُسخ نص السيرة'),
-        () => say('تعذر النسخ، حاول مرة أخرى', 'err'),
+        () => say('اسمح بالوصول للحافظة ثم أعد المحاولة', 'err'),
       );
     };
     content = (
@@ -802,21 +1019,38 @@ export default function Sira() {
         <div className={x.toolbar}>
           <h1>{cv.label}</h1>
           <LangSwitch value={cv.lang} onChange={(lang) => patch(cv.id, { lang })} />
-          <button className={s.btnPrimary} onClick={copy}>
+          <button className={x.btnPrimary} onClick={() => window.print()}>
+            <Icon name="doc" size={16} />
+            حفظ PDF / طباعة
+          </button>
+          <button className={x.btn} onClick={copy}>
             <Icon name="copy" size={16} />
             انسخ النص
           </button>
         </div>
-        <p className={x.lead}>تبديل الاتجاه يترجم عناوين الأقسام، أما النص الذي كتبته فيبقى كما هو.</p>
         <div className={x.proofPaper}>
-          <Sheet cv={cv} />
+          <Sheet cv={cv} onOverflow={setOver} />
         </div>
+        {over && (
+          <p className={x.warnNote} role="status">
+            <Icon name="alert" size={16} />
+            المحتوى يتجاوز صفحة واحدة، وسيُطبع الباقي في صفحة ثانية
+          </p>
+        )}
+        <p className={x.note}>تغيير اللغة يقلب اتجاه الورقة والعناوين، ولا يترجم ما كتبته.</p>
+        {createPortal(
+          <div className={`${x.theme} ${x.printRoot}`} data-sira-print dir="rtl">
+            <style>{'@page { size: A4; margin: 10mm 0 0; } @page :first { margin: 0; }'}</style>
+            <Sheet cv={cv} />
+          </div>,
+          document.body,
+        )}
       </div>
     );
   }
 
   const nav: { id: Page; label: string }[] = [
-    { id: 'cvs', label: 'سيرتي' },
+    { id: 'cvs', label: 'سيرك' },
     { id: 'editor', label: 'المحرر' },
     { id: 'design', label: 'القوالب' },
     { id: 'score', label: 'الاكتمال' },
@@ -827,7 +1061,6 @@ export default function Sira() {
     <div className={x.theme}>
       <header className={x.top}>
         <span className={x.brand}>
-          <i aria-hidden="true" />
           سيرة
         </span>
         <nav aria-label="أقسام سيرة">
@@ -841,30 +1074,22 @@ export default function Sira() {
           })}
         </nav>
       </header>
-      <main key={page} className={s.enter}>
+      <main key={page}>
         {content}
       </main>
-      {doomed && (
-        <Dialog title="حذف السيرة" onClose={() => setDoomed(null)}>
-          <p>ستُحذف «{doomed.label}» بكل أقسامها ولا يمكن استرجاعها.</p>
-          <div className={s.row}>
-            <button
-              className={s.btnDanger}
-              onClick={() => {
-                setCvs((l) => l.filter((c) => c.id !== doomed.id));
-                setDoomed(null);
-                say('حُذفت السيرة');
-              }}
-            >
-              احذف
-            </button>
-            <button className={s.btn} onClick={() => setDoomed(null)}>
-              إلغاء
-            </button>
-          </div>
-        </Dialog>
+      {gone && (
+        <div className={x.snack} role="status">
+          <span>{gone.text}</span>
+          <button type="button" onClick={restore}>
+            تراجع
+          </button>
+        </div>
       )}
-      <Toast toast={toast} />
+      {toast && (
+        <div key={toast.n} className={`${x.toast} ${toast.tone === 'err' ? x.toastErr : ''}`} role="status">
+          {toast.text}
+        </div>
+      )}
     </div>
   );
 }

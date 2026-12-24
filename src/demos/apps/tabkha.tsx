@@ -1,12 +1,12 @@
-import '@fontsource/baloo-bhaijaan-2/400.css';
-import '@fontsource/baloo-bhaijaan-2/600.css';
-import '@fontsource/baloo-bhaijaan-2/700.css';
-import '@fontsource/lalezar/400.css';
-import { useEffect, useState, type FormEvent } from 'react';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/noto-naskh-arabic/700.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import x from './tabkha.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { PhoneStage, Sheet, arCount, gDate, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
 import { Dialog, Link, Toast, s } from '../ui';
 
 const PAGES = ['home', 'recipe', 'cook', 'plan', 'shop', 'pantry'] as const;
@@ -14,7 +14,7 @@ type Page = (typeof PAGES)[number];
 const APP = 'طبخة';
 
 /* ───────── ingredients ───────── */
-type Aisle = 'veg' | 'protein' | 'dairy' | 'grain' | 'spice';
+type Aisle = 'veg' | 'protein' | 'dairy' | 'grain' | 'spice' | 'other';
 interface Ingredient {
   name: string;
   unit: string;
@@ -27,6 +27,7 @@ const AISLES: { id: Aisle; label: string }[] = [
   { id: 'dairy', label: 'ألبان' },
   { id: 'grain', label: 'حبوب ومخبوزات' },
   { id: 'spice', label: 'بهارات ومؤونة' },
+  { id: 'other', label: 'أغراض أخرى' },
 ];
 
 const G = 'جم';
@@ -72,7 +73,6 @@ const ING: Record<string, Ingredient> = {
 
 /* ───────── recipes ───────── */
 type Cat = 'breakfast' | 'lunch' | 'dinner' | 'sweet';
-type Look = 'rice' | 'soup' | 'pan' | 'salad' | 'tray';
 interface Step {
   text: string;
   minutes?: number;
@@ -84,11 +84,11 @@ interface Recipe {
   level: string;
   minutes: number;
   serves: number;
-  look: Look;
-  tones: [string, string, string];
-  intro: string;
+  intro?: string;
   items: [string, number][];
   steps: Step[];
+  /** ingredients that only exist in a visitor's own recipe */
+  custom?: Record<string, Ingredient>;
 }
 
 const CATS: { id: Cat | 'all' | 'quick'; label: string }[] = [
@@ -102,110 +102,119 @@ const CATS: { id: Cat | 'all' | 'quick'; label: string }[] = [
 
 const RECIPES: Recipe[] = [
   {
-    id: 'kabsa', name: 'كبسة دجاج البيت', cat: 'lunch', level: 'متوسطة', minutes: 70, serves: 4, look: 'rice', tones: ['#f2b441', '#a4501c', '#3f7d3a'],
-    intro: 'أرز مفلفل على مرق الدجاج، مع بهارات دافئة وطماطم مطبوخة على مهل.',
+    id: 'kabsa', name: 'كبسة دجاج', cat: 'lunch', level: 'متوسطة', minutes: 95, serves: 4,
+    intro: 'القدر 5 لتر. الأرز على قد المرق: كوب ونص مرق لكل كوب أرز.',
     items: [['chicken', 900], ['rice', 2], ['onion', 2], ['tomato', 3], ['garlic', 4], ['paste', 2], ['kabsa', 1], ['oil', 3], ['salt', 2]],
     steps: [
-      { text: 'اغسل الأرز وانقعه في ماء دافئ.', minutes: 20 },
-      { text: 'قلّب البصل في الزيت حتى يصير ذهبياً، ثم أضف الثوم والبهارات.', minutes: 8 },
-      { text: 'أضف الدجاج وحمّره من الجهتين.', minutes: 10 },
-      { text: 'أضف الطماطم والمعجون واغمر بالماء، ثم غطِّ القدر.', minutes: 25 },
-      { text: 'أخرج الدجاج للتحمير، وأضف الأرز المصفّى إلى المرق على نار هادئة.', minutes: 18 },
-      { text: 'اقلب الأرز في صحن التقديم ورتّب الدجاج فوقه.' },
+      { text: 'شخّل الأرز وانقعه في ماء دافي.', minutes: 20 },
+      { text: 'حمّر البصل في الزيت على نار متوسطة، وزد الثوم والبهارات.', minutes: 8 },
+      { text: 'زد الدجاج وقلّبه على الجهتين.', minutes: 10 },
+      { text: 'زد الطماطم والمعجون و4 أكواب ماء، وغطِّ القدر على التسبيك.', minutes: 25 },
+      { text: 'طلّع الدجاج. خل في القدر 3 أكواب مرق، وزد الأرز المشخّل على نار هادئة.', minutes: 18 },
+      { text: 'حمّر الدجاج في فرن 220°.', minutes: 10 },
+      { text: 'اقلب الأرز في الصحن ورتّب الدجاج فوقه.' },
     ],
   },
   {
-    id: 'shakshuka', name: 'شكشوكة الصباح', cat: 'breakfast', level: 'سهلة', minutes: 20, serves: 2, look: 'pan', tones: ['#d9442a', '#fff7e0', '#f6b21b'],
-    intro: 'بيض يستوي داخل صلصة طماطم وفلفل، وخبز للتغميس.',
+    id: 'shakshuka', name: 'شكشوكة', cat: 'breakfast', level: 'سهلة', minutes: 22, serves: 2,
+    intro: 'مقلاة 26 سم بغطا. لا تقلّب بعد ما تنزل البيض.',
     items: [['egg', 4], ['tomato', 3], ['onion', 1], ['pepper', 1], ['garlic', 2], ['cumin', 0.5], ['oil', 2], ['salt', 0.5], ['bread', 2]],
     steps: [
-      { text: 'قطّع البصل والفلفل والطماطم مكعبات صغيرة.' },
-      { text: 'شوّح البصل والفلفل في الزيت حتى يلينا.', minutes: 5 },
-      { text: 'أضف الثوم والطماطم والكمون واتركها تتسبّك.', minutes: 8 },
-      { text: 'اصنع حفراً صغيرة واكسر البيض فيها، ثم غطِّ المقلاة.', minutes: 4 },
-      { text: 'قدّمها في المقلاة نفسها مع الخبز.' },
+      { text: 'قطّع البصل والفلفل والطماطم مكعبات 1 سم.' },
+      { text: 'شوّح البصل والفلفل في الزيت على نار متوسطة.', minutes: 5 },
+      { text: 'زد الثوم والطماطم والكمون وخلها على التسبيك.', minutes: 8 },
+      { text: 'سو حفر واكسر البيض فيها، وغطِّ المقلاة على نار هادئة.', minutes: 4 },
+      { text: 'قدّمها بالمقلاة مع الخبز.' },
     ],
   },
   {
-    id: 'lentil', name: 'شوربة العدس', cat: 'dinner', level: 'سهلة', minutes: 35, serves: 4, look: 'soup', tones: ['#e8912d', '#f7c466', '#4b7f35'],
-    intro: 'شوربة ناعمة بالكمون وعصرة ليمون، تدفئ ليالي الشتاء.',
+    id: 'lentil', name: 'شوربة العدس', cat: 'dinner', level: 'سهلة', minutes: 38, serves: 4,
+    intro: 'العدس الأحمر ما يحتاج نقع. تنحفظ في الثلاجة 3 أيام.',
     items: [['lentil', 1.5], ['onion', 1], ['carrot', 2], ['garlic', 2], ['cumin', 1], ['butter', 30], ['lemon', 1], ['salt', 1.5]],
     steps: [
-      { text: 'اغسل العدس جيداً وقطّع البصل والجزر.' },
-      { text: 'ذوّب الزبدة وقلّب البصل والثوم والجزر.', minutes: 6 },
-      { text: 'أضف العدس والماء واتركه حتى ينضج.', minutes: 22 },
-      { text: 'اخلطها بالخلاط اليدوي ثم تبّلها بالكمون والملح.' },
-      { text: 'أعدها إلى نار هادئة، وقدّمها مع الليمون.', minutes: 3 },
+      { text: 'اغسل العدس وقطّع البصل والجزر.' },
+      { text: 'ذوّب الزبدة على نار متوسطة وقلّب البصل والثوم والجزر.', minutes: 6 },
+      { text: 'زد العدس و5 أكواب ماء، وخله على نار هادئة.', minutes: 22 },
+      { text: 'اضربها بالخلاط اليدوي، وزد الكمون والملح.' },
+      { text: 'رجّعها على نار هادئة وقدّمها مع الليمون.', minutes: 3 },
     ],
   },
   {
-    id: 'kofta', name: 'صينية لحم بالطماطم', cat: 'dinner', level: 'متوسطة', minutes: 55, serves: 4, look: 'tray', tones: ['#8c3f1d', '#d9442a', '#3f7d3a'],
-    intro: 'أصابع لحم مفروم مع شرائح الطماطم تُخبز حتى تتحمّر.',
+    id: 'kofta', name: 'صينية كفتة بالطماطم', cat: 'dinner', level: 'متوسطة', minutes: 55, serves: 4,
+    intro: 'صينية 30 سم. خل اللحم فيه دهن 20% عشان ما ينشف.',
     items: [['meat', 600], ['onion', 1], ['parsley', 1], ['tomato', 2], ['paste', 2], ['cumin', 1], ['salt', 1.5], ['oil', 1]],
     steps: [
-      { text: 'افرم البصل والبقدونس واعجنهما مع اللحم والبهارات.' },
-      { text: 'اترك الخليط في الثلاجة ليتماسك.', minutes: 15 },
-      { text: 'شكّل أصابع ورتّبها في صينية مدهونة مع شرائح الطماطم.' },
-      { text: 'اسكب المعجون المخفف بالماء وأدخلها الفرن على حرارة 200.', minutes: 30 },
+      { text: 'افرم البصل والبقدونس واعجنهم مع اللحم المفروم والكمون والملح.' },
+      { text: 'خل الخليط في الثلاجة يتماسك.', minutes: 15 },
+      { text: 'شكّل أصابع ورتّبها في صينية مدهونة مع شرايح الطماطم.' },
+      { text: 'خفف المعجون بنص كوب ماء وصبه فوقها. فرن 200°.', minutes: 30 },
     ],
   },
   {
-    id: 'fattoush', name: 'سلطة فتوش', cat: 'lunch', level: 'سهلة', minutes: 15, serves: 4, look: 'salad', tones: ['#4f8f3a', '#d9442a', '#e6b466'],
-    intro: 'خضار طازجة مقرمشة مع خبز محمّص وتتبيلة ليمون.',
+    id: 'fattoush', name: 'سلطة فتوش', cat: 'lunch', level: 'سهلة', minutes: 15, serves: 4,
     items: [['cucumber', 3], ['tomato', 2], ['parsley', 2], ['lemon', 2], ['bread', 1], ['oil', 3], ['salt', 0.5]],
     steps: [
-      { text: 'قطّع الخبز مربعات وحمّصه حتى يقرمش.', minutes: 7 },
+      { text: 'قطّع الخبز مربعات وحمّصه في فرن 200°.', minutes: 7 },
       { text: 'قطّع الخيار والطماطم والبقدونس.' },
       { text: 'اخلط عصير الليمون مع الزيت والملح.' },
-      { text: 'اجمع كل شيء قبل التقديم مباشرة حتى يبقى الخبز مقرمشاً.' },
+      { text: 'اخلط الكل وقت التقديم.' },
     ],
   },
   {
-    id: 'pancake', name: 'فطائر الشوفان', cat: 'breakfast', level: 'سهلة', minutes: 25, serves: 2, look: 'tray', tones: ['#d99a4e', '#f2a922', '#8c3f1d'],
-    intro: 'أقراص طرية بالشوفان والحليب، مع خيط عسل.',
+    id: 'pancake', name: 'فطائر الشوفان', cat: 'breakfast', level: 'سهلة', minutes: 25, serves: 2,
+    intro: 'تطلع 8 حبات صغيرة. استخدم مقلاة ما تلصق.',
     items: [['oats', 1], ['milk', 200], ['egg', 2], ['flour', 0.5], ['sugar', 1], ['butter', 20], ['honey', 2]],
     steps: [
       { text: 'اخفق الحليب مع البيض والسكر.' },
-      { text: 'أضف الشوفان والدقيق واتركه حتى يتشرّب.', minutes: 10 },
-      { text: 'اسكب أقراصاً صغيرة على مقلاة مدهونة بالزبدة واقلبها.', minutes: 8 },
-      { text: 'رصّها واسكب العسل فوقها.' },
+      { text: 'زد الشوفان والدقيق وخله يتشرّب.', minutes: 10 },
+      { text: 'صب أقراص صغيرة على مقلاة مدهونة بالزبدة على نار متوسطة، واقلبها.', minutes: 8 },
+      { text: 'رصّها وصب العسل فوقها.' },
     ],
   },
   {
-    id: 'hunayni', name: 'حنيني التمر', cat: 'sweet', level: 'سهلة', minutes: 40, serves: 6, look: 'soup', tones: ['#8a4513', '#c47b2b', '#f4d78a'],
-    intro: 'خبز بر مفتّت مع التمر والزبدة والهيل، دافئ وغني.',
+    id: 'hunayni', name: 'حنيني التمر', cat: 'sweet', level: 'سهلة', minutes: 40, serves: 6,
+    intro: 'التمر الخلاص أسهل في الهرس. ينحفظ مغطى يومين.',
     items: [['wheat', 2], ['dates', 300], ['butter', 80], ['cardamom', 1], ['salt', 0.25]],
     steps: [
-      { text: 'اعجن دقيق البر مع الملح والماء ودعه يرتاح.', minutes: 10 },
-      { text: 'افرده رقيقاً واخبزه حتى ينضج.', minutes: 12 },
+      { text: 'اعجن دقيق البر مع الملح ونص كوب ماء وخله يرتاح.', minutes: 10 },
+      { text: 'افرده رقيق واخبزه في فرن 200°.', minutes: 12 },
       { text: 'ذوّب الزبدة واهرس فيها التمر على نار هادئة.', minutes: 6 },
-      { text: 'فتّت الخبز فوق التمر وأضف الهيل واعجنه حتى يتجانس.' },
+      { text: 'فتّت الخبز فوق التمر وزد الهيل واعجنه.' },
     ],
   },
   {
-    id: 'rizbilaban', name: 'أرز بالحليب', cat: 'sweet', level: 'سهلة', minutes: 45, serves: 4, look: 'soup', tones: ['#f3e3bd', '#fffaf0', '#b9772f'],
-    intro: 'قوام كريمي ورشة هيل، يؤكل بارداً أو دافئاً.',
+    id: 'rizbilaban', name: 'أرز بالحليب', cat: 'sweet', level: 'سهلة', minutes: 45, serves: 4,
     items: [['rice', 0.5], ['milk', 900], ['sugar', 4], ['cardamom', 0.5]],
     steps: [
-      { text: 'اسلق الأرز في قليل من الماء حتى يتشرّبه.', minutes: 15 },
-      { text: 'أضف الحليب وحرّك على نار هادئة.', minutes: 20 },
-      { text: 'أضف السكر والهيل واسكبه في أكواب.', minutes: 5 },
+      { text: 'اسلق الأرز في كوب ماء لين يتشرّبه.', minutes: 15 },
+      { text: 'زد الحليب وحرّك على نار هادئة.', minutes: 20 },
+      { text: 'زد السكر والهيل وصبه في أكواب.', minutes: 5 },
     ],
   },
   {
-    id: 'labanchicken', name: 'دجاج بالزبادي', cat: 'dinner', level: 'متوسطة', minutes: 50, serves: 4, look: 'pan', tones: ['#e9a23b', '#fff4d6', '#3f7d3a'],
-    intro: 'قطع دجاج متبّلة بالزبادي والليمون، تُحمّر في مقلاة واحدة.',
+    id: 'labanchicken', name: 'دجاج بالزبادي والليمون في مقلاة وحدة', cat: 'dinner', level: 'متوسطة', minutes: 50, serves: 4,
+    intro: 'أفخاذ بدون عظم أحسن. التتبيلة تنفع من الليل.',
     items: [['chicken', 800], ['yogurt', 250], ['lemon', 1], ['garlic', 3], ['cumin', 1], ['oil', 2], ['salt', 1]],
     steps: [
       { text: 'اخلط الزبادي مع الليمون والثوم والكمون والملح.' },
-      { text: 'تبّل الدجاج واتركه في الثلاجة.', minutes: 20 },
+      { text: 'تبّل الدجاج وخله في الثلاجة.', minutes: 20 },
       { text: 'حمّر القطع في الزيت على نار متوسطة.', minutes: 12 },
-      { text: 'أضف باقي التتبيلة وغطِّ المقلاة حتى ينضج تماماً.', minutes: 15 },
+      { text: 'زد باقي التتبيلة وغطِّ المقلاة على نار هادئة.', minutes: 15 },
     ],
   },
 ];
 
+// built-in recipes plus the visitor's own; refreshed by the app on each render
+let allRecipes: Recipe[] = RECIPES;
 const recipeById = new Map(RECIPES.map((r) => [r.id, r]));
+function syncRecipes(mine: Recipe[]) {
+  allRecipes = [...RECIPES, ...mine];
+  recipeById.clear();
+  for (const r of allRecipes) {
+    Object.assign(ING, r.custom);
+    recipeById.set(r.id, r);
+  }
+}
 
 /* ───────── plan ───────── */
 type Meal = 'lunch' | 'dinner';
@@ -227,24 +236,45 @@ interface Extra {
 const seedPlan = (): Plan => {
   const d = (n: number) => addDays(todayIso(), n);
   return {
-    [d(0)]: { dinner: { recipe: 'lentil', serves: 4 } },
-    [d(1)]: { lunch: { recipe: 'kabsa', serves: 6 }, dinner: { recipe: 'fattoush', serves: 4 } },
-    [d(3)]: { dinner: { recipe: 'labanchicken', serves: 4 } },
-    [d(5)]: { lunch: { recipe: 'kofta', serves: 4 } },
+    [d(-2)]: { dinner: { recipe: 'shakshuka', serves: 3 } },
+    [d(0)]: { dinner: { recipe: 'lentil', serves: 3 } },
+    [d(1)]: { lunch: { recipe: 'kabsa', serves: 7 }, dinner: { recipe: 'fattoush', serves: 5 } },
+    [d(3)]: { dinner: { recipe: 'labanchicken', serves: 5 } },
+    [d(5)]: { lunch: { recipe: 'kofta', serves: 3 } },
   };
 };
+/** a saved plan that has fully passed repeats in the coming week, so the week never opens blank */
+function rollPlan(plan: Plan): Plan {
+  const keys = Object.keys(plan).filter((k) => MEALS.some((m) => plan[k][m.id])).sort();
+  const today = todayIso();
+  if (!keys.length || keys[keys.length - 1] >= today) return plan;
+  const last = keys[keys.length - 1];
+  const weeks = Math.ceil(daysBetween(last, today) / 7);
+  const next = { ...plan };
+  for (const k of keys) if (daysBetween(k, last) < 7) next[addDays(k, weeks * 7)] = plan[k];
+  return next;
+}
 const weekDays = () => Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i));
 const dayName = (iso: string, i: number) => (i === 0 ? 'اليوم' : i === 1 ? 'غداً' : gDate(iso, { weekday: 'long' }));
 
 /* ───────── quantities ───────── */
 const FRACTIONS: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' };
+const FORMS: Record<string, [string, string]> = {
+  [PC]: ['حبتين', 'حبات'],
+  [CUP]: ['كوبين', 'أكواب'],
+  'فص': ['فصين', 'فصوص'],
+  [TBSP]: ['ملعقتين كبيرتين', 'ملاعق كبيرة'],
+  [TSP]: ['ملعقتين صغيرتين', 'ملاعق صغيرة'],
+};
 function qtyLabel(q: number, unit: string) {
   if (unit === G || unit === ML) return `${Math.max(5, Math.round(q / 5) * 5)} ${unit}`;
   const r = Math.max(0.25, Math.round(q * 4) / 4);
   const whole = Math.floor(r);
   const frac = FRACTIONS[String(r - whole)] ?? '';
+  const [two, few] = FORMS[unit] ?? [`2 ${unit}`, unit];
+  if (!frac) return arCount(whole, `1 ${unit}`, two, few, unit);
   // isolate the number so a mixed value like 1½ keeps its order inside RTL text
-  return `\u2066${whole || ''}${frac}\u2069 ${unit}`;
+  return `\u2066${whole || ''}${frac}\u2069 ${whole >= 3 && whole <= 10 ? few : unit}`;
 }
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 const minutesLabel = (m: number) => arCount(m, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
@@ -273,7 +303,7 @@ interface Timers {
 }
 
 function useTimers(onDone: (label: string) => void): Timers {
-  const [list, setList] = useState<Timer[]>([]);
+  const [list, setList] = usePersisted<Timer[]>('tabkha:timers', []);
   const [now, setNow] = useState(() => Date.now());
   const running = list.some((t) => t.endsAt !== null);
 
@@ -288,7 +318,7 @@ function useTimers(onDone: (label: string) => void): Timers {
     if (!done.length) return;
     setList((all) => all.map((t) => (done.some((d) => d.key === t.key) ? { ...t, left: 0, endsAt: null } : t)));
     onDone(done[0].label);
-  }, [list, now, onDone]);
+  }, [list, now, onDone, setList]);
 
   const start = (t: Timer, secs: number): Timer => ({ ...t, left: secs, endsAt: Date.now() + secs * 1000 });
   const flipTimer = (t: Timer): Timer => {
@@ -331,7 +361,7 @@ function TimerChip({ recipe, index, timers, big }: { recipe: Recipe; index: numb
   return (
     <button type="button" className={`${x.chip} ${x[state]} ${big ? x.chipBig : ''}`} onClick={() => timers.toggle(recipe, index)} aria-label={`${verb} الخطوة ${index + 1}، ${minutesLabel(minutes)}`}>
       <Icon name={state === 'run' ? 'pause' : state === 'done' ? 'check' : state === 'hold' ? 'play' : 'clock'} size={big ? 22 : 16} />
-      <span className={s.num}>{state === 'idle' ? minutesLabel(minutes) : state === 'done' ? 'انتهى' : clock(left)}</span>
+      <span className={x.num}>{state === 'idle' ? minutesLabel(minutes) : state === 'done' ? 'انتهى' : clock(left)}</span>
       {state === 'hold' && <span>متوقف</span>}
     </button>
   );
@@ -345,7 +375,7 @@ function TimerTray({ timers, open }: { timers: Timers; open: (recipe: string) =>
         const left = leftOf(t, timers.now);
         return (
           <div key={t.key} className={`${x.trayItem} ${left === 0 ? x.trayDone : ''}`}>
-            <button type="button" className={x.trayName} onClick={() => open(t.recipe)}><strong className={s.num}>{left === 0 ? 'انتهى' : clock(left)}</strong><span>{t.label}</span></button>
+            <button type="button" className={x.trayName} onClick={() => open(t.recipe)}><strong className={x.num}>{left === 0 ? 'انتهى' : clock(left)}</strong><span>{t.label}</span></button>
             {left > 0 && (
               <>
                 <button type="button" className={x.trayBtn} onClick={() => timers.extend(t.key)} aria-label={`أضف دقيقة إلى ${t.label}`}><span className={s.num}>+1</span></button>
@@ -360,41 +390,6 @@ function TimerTray({ timers, open }: { timers: Timers; open: (recipe: string) =>
   );
 }
 
-/* ───────── dish art (top view) ───────── */
-const RING = [0, 45, 90, 135, 180, 225, 270, 315];
-const spot = (angle: number, radius: number) => ({ cx: 60 + radius * Math.cos((angle * Math.PI) / 180), cy: 60 + radius * Math.sin((angle * Math.PI) / 180) });
-
-function Dish({ r, className }: { r: Recipe; className?: string }) {
-  const [main, soft, hot] = r.tones;
-  return (
-    <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-      {r.look === 'pan' && <rect x="54" y="0" width="12" height="22" rx="6" fill="#3a2418" />}
-      {r.look === 'tray' ? <rect x="10" y="14" width="100" height="92" rx="20" fill="#3a2418" /> : <circle cx="60" cy="62" r="50" fill="#3a2418" />}
-      {r.look === 'tray' ? <rect x="18" y="22" width="84" height="76" rx="14" fill={soft} /> : <circle cx="60" cy="62" r="42" fill={main} />}
-      {r.look === 'rice' &&
-        RING.map((a, i) => (
-          <g key={a}><ellipse {...spot(a + 12, 28)} rx="5" ry="2" fill="#fff3cf" transform={`rotate(${a} ${spot(a + 12, 28).cx} ${spot(a + 12, 28).cy})`} /><circle {...spot(a, i % 2 ? 16 : 32)} r={i % 2 ? 9 : 3} fill={i % 2 ? soft : hot} /></g>
-        ))}
-      {r.look === 'soup' && (
-        <><path d="M38 62c0-18 36-22 42-6s-20 30-28 16 12-18 18-8" fill="none" stroke={soft} strokeWidth="6" strokeLinecap="round" />{[20, 150, 260].map((a) => ( <ellipse key={a} {...spot(a, 28)} rx="5" ry="3" fill={hot} /> ))}</>
-      )}
-      {r.look === 'pan' &&
-        [-60, 60, 180].map((a) => (
-          <g key={a}><circle {...spot(a, 20)} r="14" fill={soft} /><circle {...spot(a, 20)} r="6" fill="#f6a40b" /></g>
-        ))}
-      {r.look === 'pan' && RING.map((a) => <circle key={a} {...spot(a, 36)} r="2.5" fill={hot} />)}
-      {r.look === 'salad' &&
-        RING.map((a, i) => (
-          <g key={a}><ellipse {...spot(a, 27)} rx="12" ry="7" fill={i % 2 ? '#7fb850' : '#2f6b2a'} transform={`rotate(${a} ${spot(a, 27).cx} ${spot(a, 27).cy})`} /><circle {...spot(a + 22, 16)} r="6" fill={i % 2 ? soft : hot} /></g>
-        ))}
-      {r.look === 'tray' &&
-        [0, 1, 2].map((i) => (
-          <g key={i}><rect x="26" y={30 + i * 22} width="68" height="14" rx="7" fill={main} /><circle cx={40 + i * 14} cy={37 + i * 22} r="6" fill={hot} /></g>
-        ))}
-    </svg>
-  );
-}
-
 /* ───────── shared pieces ───────── */
 type Go = (page: Page, param?: string) => void;
 type Href = (page: Page, param?: string) => string;
@@ -403,6 +398,36 @@ type Say = (text: string, tone?: 'ok' | 'err') => void;
 function Head({ title, sub, back, backGo }: { title: string; sub?: string; back?: string; backGo?: () => void }) {
   return (
     <header className={x.head}>{back && backGo && ( <Link to={back} go={backGo} className={x.back}><Icon name="arrowR" /><span className={x.sr}>رجوع</span></Link> )}<div><h1>{title}</h1>{sub && <p>{sub}</p>}</div></header>
+  );
+}
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+function Tabs({ current, href, go, toBuy }: { current: Page; href: Href; go: Go; toBuy: number }) {
+  const items: { id: Page; label: string; icon: IconName; count?: number }[] = [
+    { id: 'home', label: 'الوصفات', icon: 'book' },
+    { id: 'plan', label: 'الخطة', icon: 'calendar' },
+    { id: 'shop', label: 'المشتريات', icon: 'cart', count: toBuy },
+    { id: 'pantry', label: 'مطبخي', icon: 'check' },
+  ];
+  return (
+    <nav className={x.tabs} aria-label="أقسام التطبيق">
+      {items.map((v) => (
+        <Link key={v.id} to={href(v.id)} go={() => go(v.id)} current={current === v.id} className={x.tab}>
+          <Icon name={v.icon} size={20} />
+          <span>{v.label}</span>
+          {!!v.count && <b>{v.count}</b>}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -418,7 +443,7 @@ function Stepper({ value, set, label }: { value: number; set: (n: number) => voi
 
 function Missing({ back, go }: { back: string; go: () => void }) {
   return (
-    <div className={x.page}><Empty icon="search" title="لم نجد هذه الطبخة" hint="ربما تغيّر الرابط. ارجع إلى قائمة الوصفات واختر غيرها." action={ <Link to={back} go={go} className={s.btnPrimary}>كل الوصفات</Link> } /></div>
+    <div className={x.page}><Blank title="الوصفة مو موجودة" hint="ارجع للوصفات واختر غيرها." action={ <Link to={back} go={go} className={x.primary}>كل الوصفات</Link> } /></div>
   );
 }
 
@@ -426,8 +451,8 @@ function RecipeCard({ r, href, go, fav, note }: { r: Recipe; href: Href; go: Go;
   return (
     <li>
       <Link to={href('recipe', r.id)} go={() => go('recipe', r.id)} className={x.card}>
-        <Dish r={r} className={x.thumb} />
-        <span className={x.cardText}><strong>{r.name}</strong><small><span className={s.num}>{minutesLabel(r.minutes)}</span>، {r.level}</small>{note && <em>{note}</em>}</span>
+        <span className={x.margin}><b>{r.minutes}</b><small>{r.minutes % 100 >= 3 && r.minutes % 100 <= 10 ? 'دقائق' : 'دقيقة'}</small></span>
+        <span className={x.cardText}><strong>{r.name}</strong><span className={x.meta}>{r.level}<span className={`${x.cat} ${x[r.cat]}`}>{CATS.find((c) => c.id === r.cat)?.label}</span></span>{note && <em>{note}</em>}</span>
         {fav && (
           <span className={x.heart}><Icon name="heart" size={18} /><span className={x.sr}>في المفضلة</span></span>
         )}
@@ -437,15 +462,15 @@ function RecipeCard({ r, href, go, fav, note }: { r: Recipe; href: Href; go: Go;
 }
 
 /* ───────── home ───────── */
-function Home({ href, go, favs, plan }: { href: Href; go: Go; favs: string[]; plan: Plan }) {
+function Home({ href, go, favs, plan, onNew }: { href: Href; go: Go; favs: string[]; plan: Plan; onNew: () => void }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<Cat | 'all' | 'quick'>('all');
   const [onlyFav, setOnlyFav] = useState(false);
   const today = plan[todayIso()];
   const planned = today?.dinner ?? today?.lunch;
-  const pick = (planned && recipeById.get(planned.recipe)) || RECIPES[1];
+  const pick = planned && recipeById.get(planned.recipe);
   const term = q.trim();
-  const found = RECIPES.filter(
+  const found = allRecipes.filter(
     (r) =>
       (cat === 'all' || (cat === 'quick' ? r.minutes <= 30 : r.cat === cat)) &&
       (!onlyFav || favs.includes(r.id)) &&
@@ -458,25 +483,36 @@ function Home({ href, go, favs, plan }: { href: Href; go: Go; favs: string[]; pl
   };
   return (
     <div className={x.page}>
-      <section className={x.hero}>
-        <div><p>{planned ? 'على خطة اليوم' : 'اقتراح اليوم'}</p><h1>{pick.name}</h1><Link to={href('recipe', pick.id)} go={() => go('recipe', pick.id)} className={x.heroBtn}>افتح الوصفة</Link></div>
-        <Dish r={pick} className={x.heroDish} />
-      </section>
-      <label className={x.search}><Icon name="search" /><span className={x.sr}>ابحث في الوصفات</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="اسم الطبخة أو مكوّن" /></label>
+      <h1 className={x.title}>الوصفات</h1>
+      {pick ? (
+        <Link to={href('recipe', pick.id)} go={() => go('recipe', pick.id)} className={x.tonight}><span>{today?.dinner ? 'عشاء اليوم' : 'غداء اليوم'}: <strong>{pick.name}</strong></span></Link>
+      ) : (
+        <Link to={href('plan')} go={() => go('plan')} className={x.tonight}><span>لا وجبة في خطة اليوم</span></Link>
+      )}
+      <div className={x.searchRow}>
+        <label className={x.search}><Icon name="search" /><span className={x.sr}>ابحث في الوصفات</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="اسم الطبخة أو مكوّن" /></label>
+        <button type="button" className={`${x.btn} ${x.addRecipe}`} onClick={onNew}><Icon name="plus" size={16} /> أضف وصفتك</button>
+      </div>
       <div className={x.chips} role="group" aria-label="تصنيف الوصفات">
         {CATS.map((c) => (
           <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>
         ))}
-        <button type="button" aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}><Icon name="heart" size={15} /> المفضلة</button>
+        <button type="button" aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}>المفضلة</button>
       </div>
       {found.length ? (
         <ul className={x.list}>{found.map((r) => ( <RecipeCard key={r.id} r={r} href={href} go={go} fav={favs.includes(r.id)} /> ))}</ul>
       ) : (
-        <Empty icon="search" title={onlyFav && !favs.length ? 'لا توجد وصفات في المفضلة بعد' : 'لا توجد وصفة مطابقة'} hint="جرّب كلمة أخرى أو امسح التصفية." action={ <button type="button" className={s.btnPrimary} onClick={reset}>امسح البحث</button> } />
+        <Blank title={onlyFav && !favs.length ? 'لا توجد وصفات في المفضلة بعد' : 'لا توجد وصفة مطابقة'} hint={onlyFav && !favs.length ? 'افتح وصفة واضغط «أضف للمفضلة».' : 'جرّب اسم ثاني أو امسح التصفية.'} action={ <button type="button" className={x.primary} onClick={reset}>امسح التصفية</button> } />
       )}
     </div>
   );
 }
+
+interface Cooked {
+  count: number;
+  last: string;
+}
+const timesLabel = (n: number) => arCount(n, 'مرة', 'مرتين', 'مرات', 'مرة');
 
 /* ───────── recipe ───────── */
 function RecipeView({
@@ -497,7 +533,7 @@ function RecipeView({
   fav: boolean;
   onFav: () => void;
   pantry: string[];
-  cooked: number;
+  cooked?: Cooked;
   onPlan: (serves: number) => void;
 }) {
   const [serves, setServes] = useState(r.serves);
@@ -506,18 +542,14 @@ function RecipeView({
     <div className={x.page}>
       <Head title={r.name} back={href('home')} backGo={() => go('home')} />
       <div className={x.intro}>
-        <Dish r={r} className={x.bigDish} />
-        <p>{r.intro}</p>
+        {r.intro && <p>{r.intro}</p>}
         <p className={x.facts}>
-          <span><Icon name="clock" size={16} /> {minutesLabel(r.minutes)}</span>
-          <span><Icon name="flag" size={16} /> {r.level}</span>
-          {cooked > 0 && (
-            <span><Icon name="check" size={16} /> طبختها {arCount(cooked, 'مرة', 'مرتين', 'مرات', 'مرة')}</span>
-          )}
+          {minutesLabel(r.minutes)}، {r.level}
+          {cooked && `، طبختها ${timesLabel(cooked.count)}، آخر مرة ${gDate(cooked.last)}`}
         </p>
         <div className={x.actions}>
-          <button type="button" className={`${s.btn} ${x.tap}`} onClick={onFav} aria-pressed={fav}><Icon name="heart" size={18} /> {fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
-          <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => onPlan(serves)}><Icon name="calendar" size={18} /> أضف للخطة</button>
+          <button type="button" className={x.btn} onClick={onFav} aria-pressed={fav}><Icon name="heart" size={18} /> {fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
+          <button type="button" className={x.btn} onClick={() => onPlan(serves)}><Icon name="calendar" size={18} /> أضف للخطة</button>
         </div>
       </div>
       <section className={x.panel}>
@@ -526,7 +558,7 @@ function RecipeView({
       </section>
       <h2 className={x.sectionTitle}>الخطوات</h2>
       <ol className={x.steps}>{r.steps.map((step, i) => ( <li key={step.text} className={x.step}><span className={x.stepNo}>{i + 1}</span><p>{step.text}</p><TimerChip recipe={r} index={i} timers={timers} /></li> ))}</ol>
-      <div className={x.sticky}><Link to={href('cook', r.id)} go={() => go('cook', r.id)} className={`${s.btnPrimary} ${x.cta}`}><Icon name="play" size={18} /> ابدأ وضع الطبخ</Link></div>
+      <div className={x.sticky}><Link to={href('cook', r.id)} go={() => go('cook', r.id)} className={x.primary}><Icon name="play" size={18} /> ابدأ وضع الطبخ</Link></div>
     </div>
   );
 }
@@ -541,21 +573,22 @@ function Cook({ r, href, go, timers, at, setAt, onFinish }: { r: Recipe; href: H
       <Head title="وضع الطبخ" sub={r.name} back={href('recipe', r.id)} backGo={() => go('recipe', r.id)} />
       <ol className={x.progress} aria-label="تقدّم الخطوات">
         {r.steps.map((v, n) => (
-          <li key={v.text}><button type="button" className={n <= i ? x.seen : ''} aria-current={n === i ? 'step' : undefined} aria-label={`الخطوة ${n + 1}`} onClick={() => setAt(n)} /></li>
+          <li key={v.text}><button type="button" className={n <= i ? x.seen : ''} aria-current={n === i ? 'step' : undefined} aria-label={`الخطوة ${n + 1}`} onClick={() => setAt(n)}>{n + 1}</button></li>
         ))}
       </ol>
-      <article key={i} className={x.bigCard} aria-live="polite">
-        <h2>الخطوة <span className={s.num}>{i + 1}</span> من <span className={s.num}>{r.steps.length}</span></h2>
+      <article className={x.bigCard} aria-live="polite">
+        <span className={x.stepNo} aria-hidden="true">{i + 1}</span>
+        <h2>الخطوة {i + 1} من {r.steps.length}</h2>
         <p>{step.text}</p>
-        {step.minutes ? <TimerChip recipe={r} index={i} timers={timers} big /> : <span className={x.noTimer}>لا تحتاج إلى مؤقت</span>}
+        {step.minutes ? <TimerChip recipe={r} index={i} timers={timers} big /> : <span className={x.noTimer}>بدون مؤقت</span>}
       </article>
       {!last && <p className={x.next}>بعدها: {r.steps[i + 1].text}</p>}
       <div className={x.cookNav}>
-        <button type="button" className={`${s.btn} ${x.cta}`} onClick={() => setAt(i - 1)} disabled={i === 0}><Icon name="arrowR" size={18} /> السابقة</button>
+        <button type="button" className={x.btn} onClick={() => setAt(i - 1)} disabled={i === 0}><Icon name="arrowR" size={18} /> السابقة</button>
         {last ? (
-          <button type="button" className={`${s.btnPrimary} ${x.cta}`} onClick={onFinish}><Icon name="check" size={18} /> خلصت الطبخة</button>
+          <button type="button" className={x.primary} onClick={onFinish}><Icon name="check" size={18} /> خلصت الطبخة</button>
         ) : (
-          <button type="button" className={`${s.btnPrimary} ${x.cta}`} onClick={() => setAt(i + 1)}>التالية <Icon name="arrowL" size={18} /></button>
+          <button type="button" className={x.primary} onClick={() => setAt(i + 1)}>التالية <Icon name="arrowL" size={18} /></button>
         )}
       </div>
     </div>
@@ -563,19 +596,29 @@ function Cook({ r, href, go, timers, at, setAt, onFinish }: { r: Recipe; href: H
 }
 
 /* ───────── weekly plan ───────── */
-function PlanView({ plan, href, go, onAdd, onServes, onRemove, onUndo }: { plan: Plan; href: Href; go: Go; onAdd: (day: string, meal: Meal) => void; onServes: (day: string, meal: Meal, n: number) => void; onRemove: (day: string, meal: Meal) => void; onUndo?: () => void }) {
+function PlanView({ plan, href, go, onAdd, onServes, onRemove }: { plan: Plan; href: Href; go: Go; onAdd: (day: string, meal: Meal) => void; onServes: (day: string, meal: Meal, n: number) => void; onRemove: (day: string, meal: Meal) => void }) {
   const days = weekDays();
   const count = days.reduce((a, d) => a + MEALS.filter((m) => plan[d]?.[m.id]).length, 0);
+  const past = Array.from({ length: 7 }, (_, i) => addDays(todayIso(), -(i + 1))).flatMap((d) =>
+    MEALS.flatMap((m) => {
+      const r = recipeById.get(plan[d]?.[m.id]?.recipe ?? '');
+      return r ? [{ d, m, r }] : [];
+    }),
+  );
   return (
     <div className={x.page}>
-      <Head title="خطة الأسبوع" sub={count ? `${arCount(count, 'وجبة واحدة', 'وجبتان', 'وجبات', 'وجبة')} في الأيام السبعة القادمة` : 'لم تخطط لأي وجبة بعد'} />
-      {onUndo && (
-        <div className={x.undo} role="status"><span>أزيلت الوجبة من الخطة.</span><button type="button" className={`${s.btn} ${x.tap}`} onClick={onUndo}><Icon name="refresh" size={16} /> تراجع</button></div>
+      <Head title="خطة الأسبوع" sub={count ? `${arCount(count, 'وجبة وحدة', 'وجبتين', 'وجبات', 'وجبة')} في 7 أيام` : 'ما في وجبات. اضغط «أضف» تحت أي يوم.'} />
+      {past.length > 0 && (
+        <details className={x.past}>
+          <summary>الأيام اللي فاتت</summary>
+          <ul>{past.map((v) => ( <li key={v.d + v.m.id}><Link to={href('recipe', v.r.id)} go={() => go('recipe', v.r.id)}>{gDate(v.d, { weekday: 'long' })}، {v.m.label}: {v.r.name}</Link></li> ))}</ul>
+        </details>
       )}
       <ol className={x.week}>
         {days.map((d, i) => (
           <li key={d} className={i === 0 ? x.today : ''}>
-            <h2>{dayName(d, i)} <small>{gDate(d)}</small></h2>
+            <h2>{dayName(d, i)}<small>{gDate(d)}</small></h2>
+            <div>
             {MEALS.map((m) => {
               const slot = plan[d]?.[m.id];
               const r = slot && recipeById.get(slot.recipe);
@@ -584,17 +627,18 @@ function PlanView({ plan, href, go, onAdd, onServes, onRemove, onUndo }: { plan:
                   <button key={m.id} type="button" className={x.addSlot} onClick={() => onAdd(d, m.id)}><Icon name="plus" size={16} /> أضف {m.label}</button>
                 );
               return (
-                <div key={m.id} className={x.slot}>
-                  <Link to={href('recipe', r.id)} go={() => go('recipe', r.id)} className={x.slotLink}><Dish r={r} className={x.mini} /><span><small>{m.label}</small><strong>{r.name}</strong></span></Link>
+                <div key={m.id} className={`${x.slot} ${x[r.cat]}`}>
+                  <Link to={href('recipe', r.id)} go={() => go('recipe', r.id)} className={x.slotLink}><span><small>{m.label}</small><strong>{r.name}</strong></span></Link>
                   <button type="button" className={x.iconBtn} onClick={() => onRemove(d, m.id)} aria-label={`أزل ${r.name} من ${m.label}`}><Icon name="trash" size={18} /></button>
                   <Stepper value={slot.serves} set={(n) => onServes(d, m.id, n)} label={`عدد أشخاص ${m.label}`} />
                 </div>
               );
             })}
+            </div>
           </li>
         ))}
       </ol>
-      <Link to={href('shop')} go={() => go('shop')} className={`${s.btnPrimary} ${x.cta}`}><Icon name="cart" size={18} /> قائمة المشتريات من الخطة</Link>
+      <Link to={href('shop')} go={() => go('shop')} className={x.primary}><Icon name="cart" size={18} /> قائمة المشتريات من الخطة</Link>
     </div>
   );
 }
@@ -610,23 +654,23 @@ function AddSheet({ day, meal, recipe, serves, plan, onSave }: { day?: string; m
   const current = taken && recipeById.get(taken.recipe);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!rid) return setError('اختر طبخة أولاً.');
+    if (!rid) return setError('اختر الطبخة.');
     run(() => onSave(d, m, { recipe: rid, serves: n }), 500);
   };
   return (
     <form className={x.form} onSubmit={submit} noValidate>
-      <label className={s.field}><span>اليوم</span><select className={s.input} value={d} onChange={(e) => setD(e.target.value)}>{weekDays().map((v, i) => ( <option key={v} value={v}>{dayName(v, i)}، {gDate(v)}</option> ))}</select></label>
+      <label className={x.field}><span>اليوم</span><select className={x.input} value={d} onChange={(e) => setD(e.target.value)}>{weekDays().map((v, i) => ( <option key={v} value={v}>{dayName(v, i)}، {gDate(v)}</option> ))}</select></label>
       <div className={x.mealPick} role="group" aria-label="الوجبة">{MEALS.map((v) => ( <button key={v.id} type="button" aria-pressed={m === v.id} onClick={() => setM(v.id)}>{v.label}</button> ))}</div>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>الطبخة</span>
-        <select className={s.input} value={rid} aria-invalid={!!error} onChange={(e) => { setRid(e.target.value); setError(''); }} ><option value="">اختر من الوصفات</option>{RECIPES.map((r) => ( <option key={r.id} value={r.id}>{r.name}</option> ))}</select>
+        <select className={x.input} value={rid} aria-invalid={!!error} onChange={(e) => { setRid(e.target.value); setError(''); }} ><option value="">اختر من الوصفات</option>{allRecipes.map((r) => ( <option key={r.id} value={r.id}>{r.name}</option> ))}</select>
       </label>
       {error && (
         <p className={x.error} role="alert">{error}</p>
       )}
       <Stepper value={n} set={setN} label="عدد الأشخاص" />
-      {current && <p className={x.warnNote}>ستحلّ محل {current.name} في هذه الوجبة.</p>}
-      <button type="submit" className={`${s.btnPrimary} ${x.cta}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : 'احفظ في الخطة'}</button>
+      {current && <p className={x.warnNote}>بتنشال {current.name} من هالوجبة.</p>}
+      <button type="submit" className={x.primary} disabled={pending}>{pending ? 'لحظة' : 'احفظ في الخطة'}</button>
     </form>
   );
 }
@@ -636,8 +680,9 @@ interface Need {
   key: string;
   name: string;
   amount?: string;
+  qty: number;
   from: string;
-  aisle: Aisle | 'other';
+  aisle: Aisle;
   extra?: boolean;
 }
 
@@ -656,45 +701,59 @@ function needsOf(plan: Plan, extra: Extra[]): Need[] {
       }
     }
   }
-  const planned: Need[] = [...sums].map(([k, v]) => ({ key: k, name: ING[k].name, amount: qtyLabel(v.qty, ING[k].unit), from: [...v.from].join('، '), aisle: ING[k].aisle }));
+  const planned: Need[] = [...sums].map(([k, v]) => ({ key: k, name: ING[k].name, amount: qtyLabel(v.qty, ING[k].unit), qty: v.qty, from: [...v.from].join('، '), aisle: ING[k].aisle }));
   const manual: Need[] = extra
     .filter((e) => !e.ing || !sums.has(e.ing))
-    .map((e) => ({ key: e.ing ?? e.id, name: e.name, from: 'أضفتها بنفسك', aisle: e.ing ? ING[e.ing].aisle : 'other', extra: true }));
+    .map((e) => ({ key: e.ing ?? e.id, name: e.name, qty: 0, from: 'إضافة يدوية', aisle: e.ing ? ING[e.ing].aisle : 'other', extra: true }));
   return [...planned, ...manual];
 }
 
-function Shop({ needs, pantry, checked, href, go, onCheck, onAdd, onDrop, onStock }: { needs: Need[]; pantry: string[]; checked: string[]; href: Href; go: Go; onCheck: (key: string) => void; onAdd: (name: string) => void; onDrop: (key: string) => void; onStock: () => void }) {
+const isGot = (n: Need, got: Got) => n.key in got && n.qty <= got[n.key] + 0.001;
+const itemsLabel = (n: number) => arCount(n, 'غرض واحد', 'غرضين', 'أغراض', 'غرض');
+
+function Shop({ needs, pantry, got, href, go, onCheck, onAdd, onDrop, onStock, onNeed, say }: { needs: Need[]; pantry: string[]; got: Got; href: Href; go: Go; onCheck: (n: Need) => void; onAdd: (name: string) => void; onDrop: (key: string) => void; onStock: () => void; onNeed: (key: string) => void; say: Say }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [pending, run] = usePending();
   const buy = needs.filter((n) => !pantry.includes(n.key));
   const have = needs.filter((n) => pantry.includes(n.key));
-  const done = buy.filter((n) => checked.includes(n.key)).length;
+  const left = buy.filter((n) => !isGot(n, got));
+  const done = buy.length - left.length;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const value = name.trim();
-    if (value.length < 2) return setError('اكتب اسم الغرض بحرفين على الأقل.');
-    if (buy.some((n) => n.name === value)) return setError('هذا الغرض موجود في القائمة.');
+    if (value.length < 2) return setError('اكتب اسم الغرض بحرفين أو أكثر.');
+    if (buy.some((n) => n.name === value)) return setError('الغرض موجود في القائمة.');
     run(() => {
       onAdd(value);
       setName('');
     }, 400);
   };
-  const groups = [...AISLES, { id: 'other' as const, label: 'أغراض أخرى' }];
+  const copy = () => {
+    const blocks = AISLES.flatMap((a) => {
+      const rows = left.filter((n) => n.aisle === a.id);
+      return rows.length ? [[`${a.label}:`, ...rows.map((n) => (n.amount ? `- ${n.name}: ${n.amount}` : `- ${n.name}`))].join('\n')] : [];
+    });
+    const text = [`مشتريات ${gDate(todayIso(), { weekday: 'long', day: 'numeric', month: 'long' })}`, ...blocks].join('\n\n');
+    const failed = () => say('ما انتسخت القائمة. اسمح بالنسخ من المتصفح.', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => say(`انتسخت ${itemsLabel(left.length)}`), failed);
+  };
   return (
     <div className={x.page}>
-      <Head title="المشتريات" sub={buy.length ? `أخذت ${done} من ${buy.length}` : 'القائمة فارغة'} />
+      <Head title="المشتريات" sub={buy.length ? `أخذت ${done} من ${buy.length}` : 'القائمة فاضية'} />
       <form className={x.addRow} onSubmit={submit} noValidate>
-        <label className={s.field}><span className={x.sr}>غرض إضافي</span><input className={s.input} value={name} placeholder="أضف غرضاً، مثل مناديل" aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
-        <button type="submit" className={`${s.btnPrimary} ${x.tap}`} disabled={pending}>{pending ? 'لحظة' : 'أضف'}</button>
+        <label className={x.field}><span className={x.sr}>غرض إضافي</span><input className={x.input} value={name} placeholder="أضف غرض، مثل مناديل" aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
+        <button type="submit" className={x.primary} disabled={pending}>{pending ? 'لحظة' : 'أضف'}</button>
       </form>
       {error && (
         <p className={x.error} role="alert">{error}</p>
       )}
+      <button type="button" className={`${x.btn} ${x.copy}`} onClick={copy} disabled={!left.length}>انسخ للواتساب</button>
       {!buy.length && (
-        <Empty icon="cart" title="لا ينقصك شيء" hint="أضف وجبات إلى خطة الأسبوع لتُحسب مقاديرها هنا." action={ <Link to={href('plan')} go={() => go('plan')} className={s.btnPrimary}>افتح الخطة</Link> } />
+        <Blank title="ما في شي للشراء" hint="أضف وجبات من «الخطة»، أو علّم الناقص من «مطبخي»." action={ <Link to={href('plan')} go={() => go('plan')} className={x.primary}>افتح الخطة</Link> } />
       )}
-      {groups.map((g) => {
+      {AISLES.map((g) => {
         const rows = buy.filter((n) => n.aisle === g.id);
         if (!rows.length) return null;
         return (
@@ -703,7 +762,7 @@ function Shop({ needs, pantry, checked, href, go, onCheck, onAdd, onDrop, onStoc
             <ul className={x.checks}>
               {rows.map((n) => (
                 <li key={n.key}>
-                  <label><input type="checkbox" checked={checked.includes(n.key)} onChange={() => onCheck(n.key)} /><span><strong>{n.name}</strong><small>{n.from}</small></span>{n.amount && <b>{n.amount}</b>}</label>
+                  <label><input type="checkbox" checked={isGot(n, got)} onChange={() => onCheck(n)} /><span><strong>{n.name}</strong><small>{n.from}</small></span>{n.amount && <b>{n.amount}</b>}</label>
                   {n.extra && (
                     <button type="button" className={x.iconBtn} onClick={() => onDrop(n.key)} aria-label={`احذف ${n.name}`}><Icon name="x" size={18} /></button>
                   )}
@@ -714,9 +773,14 @@ function Shop({ needs, pantry, checked, href, go, onCheck, onAdd, onDrop, onStoc
         );
       })}
       {done > 0 && (
-        <button type="button" className={`${s.btnPrimary} ${x.cta}`} onClick={onStock}><Icon name="check" size={18} /> انقل المشترى إلى مطبخي</button>
+        <button type="button" className={x.primary} onClick={onStock}><Icon name="check" size={18} /> انقل المشترى إلى مطبخي</button>
       )}
-      {have.length > 0 && <p className={x.haveNote}>متوفر في مطبخك ولا يلزم شراؤه: {have.map((n) => n.name).join('، ')}.</p>}
+      {have.length > 0 && (
+        <section className={x.haveNote}>
+          <h2>موجود في مطبخك</h2>
+          <ul>{have.map((n) => ( <li key={n.key}><span>{n.name}{n.amount && `: ${n.amount}`}</span><button type="button" className={x.btn} onClick={() => onNeed(n.key)} aria-label={`أحتاج ${n.name}`}>أحتاجه</button></li> ))}</ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -726,16 +790,16 @@ function Pantry({ pantry, href, go, favs, onToggle, onClear, onMissing }: { pant
   const [q, setQ] = useState('');
   const term = q.trim();
   const keys = Object.keys(ING).filter((k) => !term || ING[k].name.includes(term));
-  const ranked = RECIPES.map((r) => ({ r, miss: missingOf(r, pantry) }))
+  const ranked = allRecipes.map((r) => ({ r, miss: missingOf(r, pantry) }))
     .filter((v) => v.miss.length <= 3)
     .sort((a, b) => a.miss.length - b.miss.length);
   return (
     <div className={x.page}>
-      <Head title="ماذا أطبخ؟" sub="علّم ما في مطبخك لتظهر الطبخات الممكنة" />
+      <Head title="ماذا أطبخ؟" />
       <section className={x.panel}>
         <label className={x.search}><Icon name="search" /><span className={x.sr}>ابحث عن مكوّن</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن مكوّن" /></label>
         {!keys.length && (
-          <Empty icon="search" title="لا يوجد مكوّن بهذا الاسم" action={ <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setQ('')}>امسح البحث</button> } />
+          <Blank title="ما في مكوّن بهالاسم" action={ <button type="button" className={x.btn} onClick={() => setQ('')}>امسح البحث</button> } />
         )}
         {AISLES.map((a) => {
           const list = keys.filter((k) => ING[k].aisle === a.id);
@@ -743,22 +807,22 @@ function Pantry({ pantry, href, go, favs, onToggle, onClear, onMissing }: { pant
           return (
             <div key={a.id} className={x.shelf}>
               <h2>{a.label}</h2>
-              <div>{list.map((k) => { const on = pantry.includes(k); return ( <button key={k} type="button" aria-pressed={on} onClick={() => onToggle(k)}><Icon name={on ? 'check' : 'plus'} size={14} /> {ING[k].name}</button> ); })}</div>
+              <div>{list.map((k) => { const on = pantry.includes(k); return ( <button key={k} type="button" aria-pressed={on} onClick={() => onToggle(k)}><i aria-hidden="true">{on && <Icon name="check" size={14} />}</i><span>{ING[k].name}</span></button> ); })}</div>
             </div>
           );
         })}
-        <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={onClear} disabled={!pantry.length}>أفرغ المطبخ</button>
+        <button type="button" className={x.danger} onClick={onClear} disabled={!pantry.length}>أفرغ المطبخ</button>
       </section>
-      <h2 className={x.sectionTitle}>طبخات قريبة منك</h2>
+      <h2 className={x.sectionTitle}>تقدر تطبخ</h2>
       {!ranked.length ? (
-        <Empty icon="bulb" title="لا توجد طبخة قريبة بعد" hint="علّم مكوّنات أكثر، وتظهر الطبخات التي ينقصها ثلاثة أغراض أو أقل." />
+        <Blank title="ما في طبخة قريبة" hint="علّم اللي عندك. تطلع الطبخات اللي ناقصها 3 أغراض أو أقل." />
       ) : (
         <ul className={x.list}>
           {ranked.map(({ r, miss }) => (
             <li key={r.id} className={x.match}>
-              <ul><RecipeCard r={r} href={href} go={go} fav={favs.includes(r.id)} note={miss.length ? `ينقصك: ${miss.map((k) => ING[k].name).join('، ')}` : 'كل المقادير جاهزة'} /></ul>
+              <ul><RecipeCard r={r} href={href} go={go} fav={favs.includes(r.id)} note={miss.length ? `ينقصك: ${miss.map((k) => ING[k].name).join('، ')}` : 'المقادير كلها عندك'} /></ul>
               {miss.length > 0 && (
-                <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => onMissing(miss)}><Icon name="cart" size={16} /> أضف الناقص للمشتريات</button>
+                <button type="button" className={x.btn} onClick={() => onMissing(miss)}><Icon name="cart" size={16} /> أضف الناقص للمشتريات</button>
               )}
             </li>
           ))}
@@ -768,48 +832,166 @@ function Pantry({ pantry, href, go, favs, onToggle, onClear, onMissing }: { pant
   );
 }
 
+/* ───────── own recipe ───────── */
+const UNIT_WORDS: [string, string[]][] = [
+  [TBSP, ['ملعقة كبيرة', 'ملاعق كبيرة', 'ملعقتين كبيرتين']],
+  [TSP, ['ملعقة صغيرة', 'ملاعق صغيرة', 'ملعقتين صغيرتين']],
+  [CUP, ['كوب', 'أكواب', 'كوبين']],
+  [PC, ['حبة', 'حبات', 'حبتين']],
+  ['فص', ['فص', 'فصوص', 'فصين']],
+  [G, ['جم', 'جرام', 'غرام']],
+  [ML, ['مل']],
+];
+const lines = (v: string) => v.split('\n').map((l) => l.trim()).filter(Boolean);
+const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+function parseItem(line: string) {
+  const m = latin(line).match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+  if (!m || !Number(m[1])) return null;
+  let unit = PC;
+  let name = m[2].trim();
+  for (const [u, words] of UNIT_WORDS) {
+    const w = words.find((v) => name.startsWith(`${v} `));
+    if (w) {
+      unit = u;
+      name = name.slice(w.length).trim();
+      break;
+    }
+  }
+  return { qty: Number(m[1]), unit, name };
+}
+
+function RecipeForm({ onSave }: { onSave: (r: Recipe) => void }) {
+  const [f, setF] = useState({ name: '', serves: '4', minutes: '30', items: '', steps: '' });
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => {
+    setF({ ...f, [k]: e.target.value });
+    setError('');
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const name = f.name.trim();
+    const serves = Number(latin(f.serves));
+    const minutes = Number(latin(f.minutes));
+    const items = lines(f.items).map(parseItem);
+    const steps = lines(f.steps);
+    if (name.length < 2) return setError('اكتب اسم الطبخة.');
+    if (!Number.isInteger(serves) || serves < 1 || serves > 12) return setError('عدد الأشخاص من 1 إلى 12.');
+    if (!Number.isInteger(minutes) || minutes < 1) return setError('اكتب الوقت بالدقايق.');
+    if (!items.length || items.some((v) => !v)) return setError('كل سطر مقادير يبدأ برقم، مثل: 2 كوب أرز');
+    if (!steps.length) return setError('اكتب خطوة وحدة على الأقل.');
+    const custom: Record<string, Ingredient> = {};
+    const list = items.flatMap((v): [string, number][] => {
+      if (!v) return [];
+      const known = Object.keys(ING).find((k) => ING[k].unit === v.unit && (ING[k].name === v.name || ING[k].name.startsWith(`${v.name} `)));
+      const key = known ?? `c:${v.name}:${v.unit}`;
+      if (key.startsWith('c:')) custom[key] = ING[key] ?? ing(v.name, v.unit, 'other');
+      return [[key, v.qty]];
+    });
+    onSave({
+      id: `my-${uid()}`, name, cat: 'lunch', level: 'وصفتك', minutes, serves,
+      intro: 'وصفة من مطبخك.', custom,
+      items: [...list.reduce((sum, [k, q]) => sum.set(k, (sum.get(k) ?? 0) + q), new Map<string, number>())],
+      steps: [...new Set(steps)].map((text) => {
+        const m = latin(text).match(/(\d+)\s*(دقيقة|دقايق|دقائق)/);
+        return m ? { text, minutes: Number(m[1]) } : { text };
+      }),
+    });
+  };
+  return (
+    <form className={x.form} onSubmit={submit} noValidate>
+      <label className={x.field}><span>اسم الطبخة</span><input className={x.input} value={f.name} onChange={set('name')} /></label>
+      <label className={x.field}><span>تكفي كم شخص</span><input className={x.input} inputMode="numeric" value={f.serves} onChange={set('serves')} /></label>
+      <label className={x.field}><span>الوقت بالدقايق</span><input className={x.input} inputMode="numeric" value={f.minutes} onChange={set('minutes')} /></label>
+      <label className={x.field}><span>المقادير، كل غرض بسطر</span><textarea className={x.input} rows={4} value={f.items} onChange={set('items')} placeholder={'2 كوب أرز\n1 حبة بصل'} /></label>
+      <label className={x.field}><span>الخطوات، كل خطوة بسطر</span><textarea className={x.input} rows={4} value={f.steps} onChange={set('steps')} placeholder="اسلق الأرز 10 دقائق" /></label>
+      {error && <p className={x.error} role="alert">{error}</p>}
+      <button type="submit" className={x.primary}>احفظ الوصفة</button>
+    </form>
+  );
+}
+
 /* ───────── app ───────── */
+type Got = Record<string, number>;
+const seedExtra: Extra[] = [
+  { id: 'x-towels', name: 'مناديل مطبخ' },
+  { id: 'x-coal', name: 'فحم' },
+  { id: 'x-laban', name: 'لبن 2 لتر (للسحور إذا بقي)' },
+];
+const seedCooked = (): Record<string, Cooked> => ({
+  kabsa: { count: 7, last: addDays(todayIso(), -6) },
+  shakshuka: { count: 3, last: addDays(todayIso(), -12) },
+  lentil: { count: 1, last: addDays(todayIso(), -40) },
+});
 type SheetState = { day?: string; meal?: Meal; recipe?: string; serves?: number } | null;
 
 export default function Tabkha() {
   const { page, param, go, href } = useRoute<Page>('tabkha', PAGES, PAGES[0]);
-  const [plan, setPlan] = usePersisted<Plan>('tabkha:plan', seedPlan);
+  const [mine, setMine] = usePersisted<Recipe[]>('tabkha:mine', []);
+  syncRecipes(mine);
+  const [plan, setPlan] = usePersisted<Plan>('tabkha:plan2', seedPlan);
+  useEffect(() => setPlan(rollPlan), [setPlan]);
   const [favs, setFavs] = usePersisted<string[]>('tabkha:favs', ['kabsa', 'hunayni']);
   const [pantry, setPantry] = usePersisted<string[]>('tabkha:pantry', ['salt', 'oil', 'onion', 'tomato', 'egg', 'garlic', 'cumin', 'bread', 'pepper']);
-  const [checked, setChecked] = usePersisted<string[]>('tabkha:checked', []);
-  const [extra, setExtra] = usePersisted<Extra[]>('tabkha:extra', []);
-  const [cooked, setCooked] = usePersisted<Record<string, number>>('tabkha:cooked', { shakshuka: 3 });
+  const [got, setGot] = usePersisted<Got>('tabkha:got', { carrot: 1.5 });
+  const [extra, setExtra] = usePersisted<Extra[]>('tabkha:items', seedExtra);
+  const [cooked, setCooked] = usePersisted<Record<string, Cooked>>('tabkha:history', seedCooked);
+  const [force, setForce] = usePersisted<string[]>('tabkha:force', []);
   const [steps, setSteps] = usePersisted<Record<string, number>>('tabkha:step', {});
   const [sheet, setSheet] = useState<SheetState>(null);
   const [confirm, setConfirm] = useState(false);
-  const [removed, setRemoved] = useState<{ day: string; meal: Meal; slot: Slot } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
   const [toast, say] = useToast();
   const [alarm] = useState(() => (label: string) => say(`انتهى المؤقت: ${label}`));
   const timers = useTimers(alarm);
 
   const recipe = page === 'recipe' || page === 'cook' ? recipeById.get(param) : undefined;
   const titles: Record<Page, string> = { home: 'الوصفات', recipe: recipe?.name ?? 'وصفة', cook: 'وضع الطبخ', plan: 'خطة الأسبوع', shop: 'المشتريات', pantry: 'ماذا أطبخ' };
-  useTitle(`${titles[page]} — ${APP}`);
+  useTitle(`${titles[page]} | ${APP}`);
 
   const needs = needsOf(plan, extra);
-  const toBuy = needs.filter((n) => !pantry.includes(n.key) && !checked.includes(n.key)).length;
+  const stocked = pantry.filter((k) => !force.includes(k));
+  const toBuy = needs.filter((n) => !stocked.includes(n.key) && !isGot(n, got)).length;
   const flipIn = (list: string[], key: string) => (list.includes(key) ? list.filter((v) => v !== key) : [...list, key]);
   const setSlot = (day: string, meal: Meal, slot: Slot | undefined) => setPlan((p) => ({ ...p, [day]: { ...p[day], [meal]: slot } }));
 
   const addMissing = (keys: string[], tell: Say) => {
     const fresh = keys.filter((k) => !needs.some((n) => n.key === k));
-    if (!fresh.length) return tell('هذه الأغراض في قائمتك من قبل.');
+    if (!fresh.length) return tell('الأغراض في قائمتك من قبل.');
     setExtra((list) => [...list, ...fresh.map((k) => ({ id: uid(), name: ING[k].name, ing: k }))]);
-    tell(`أضيفت إلى المشتريات: ${fresh.map((k) => ING[k].name).join('، ')}`);
+    tell(`انضافت للمشتريات: ${fresh.map((k) => ING[k].name).join('، ')}`);
   };
 
   const stock = () => {
-    const bought = checked.filter((k) => needs.some((n) => n.key === k));
+    const bought = needs.filter((n) => !stocked.includes(n.key) && isGot(n, got)).map((n) => n.key);
     setPantry((list) => [...new Set([...list, ...bought.filter((k) => k in ING)])]);
+    setForce((list) => list.filter((k) => !bought.includes(k)));
     setExtra((list) => list.filter((e) => !bought.includes(e.ing ?? e.id)));
-    setChecked([]);
-    say('نُقلت المشتريات إلى مطبخك.');
+    setGot({});
+    say('انتقلت المشتريات إلى مطبخك.');
   };
+
+  useStartBlank(() => {
+    // the visitor's recipes, their slots and favourites, and the items they added stay
+    const own = new Set(mine.map((r) => r.id));
+    setPlan((p) => Object.fromEntries(Object.entries(p).map(([day, slots]) => [day, Object.fromEntries(Object.entries(slots).filter(([, s]) => own.has(s.recipe)))])));
+    setFavs((list) => list.filter((id) => own.has(id)));
+    setPantry([]);
+    setExtra((list) => list.filter((e) => !seedExtra.some((s) => s.id === e.id)));
+    setCooked((history) => Object.fromEntries(Object.entries(history).filter(([id]) => own.has(id))));
+    setGot({});
+    setForce([]);
+    setSheet(null);
+    setConfirm(false);
+    setUndo(null);
+    go('home');
+  });
 
   let body;
   if ((page === 'recipe' || page === 'cook') && !recipe) body = <Missing back={href('home')} go={() => go('home')} />;
@@ -823,8 +1005,8 @@ export default function Tabkha() {
         timers={timers}
         fav={favs.includes(recipe.id)}
         onFav={() => setFavs((list) => flipIn(list, recipe.id))}
-        pantry={pantry}
-        cooked={cooked[recipe.id] ?? 0}
+        pantry={stocked}
+        cooked={cooked[recipe.id]}
         onPlan={(serves) => setSheet({ recipe: recipe.id, serves })}
       />
     );
@@ -838,9 +1020,10 @@ export default function Tabkha() {
         at={steps[recipe.id] ?? 0}
         setAt={(n) => setSteps((m) => ({ ...m, [recipe.id]: n }))}
         onFinish={() => {
-          setCooked((m) => ({ ...m, [recipe.id]: (m[recipe.id] ?? 0) + 1 }));
+          const count = (cooked[recipe.id]?.count ?? 0) + 1;
+          setCooked((m) => ({ ...m, [recipe.id]: { count, last: todayIso() } }));
           setSteps((m) => ({ ...m, [recipe.id]: 0 }));
-          say('بالعافية. سجّلنا الطبخة في وصفتك.');
+          say(`انحسبت. طبختها ${timesLabel(count)}`);
           go('recipe', recipe.id);
         }}
       />
@@ -859,42 +1042,57 @@ export default function Tabkha() {
         onRemove={(day, meal) => {
           const slot = plan[day]?.[meal];
           if (!slot) return;
-          setRemoved({ day, meal, slot });
           setSlot(day, meal, undefined);
+          setUndo({ text: 'انشالت الوجبة من الخطة.', run: () => setSlot(day, meal, slot) });
         }}
-        onUndo={
-          removed
-            ? () => {
-                setSlot(removed.day, removed.meal, removed.slot);
-                setRemoved(null);
-              }
-            : undefined
-        }
       />
     );
   else if (page === 'shop')
     body = (
       <Shop
         needs={needs}
-        pantry={pantry}
-        checked={checked}
+        pantry={stocked}
+        got={got}
         href={href}
         go={go}
-        onCheck={(k) => setChecked((list) => flipIn(list, k))}
+        say={say}
+        onCheck={(n) =>
+          setGot((m) => {
+            const next = { ...m };
+            if (isGot(n, m)) delete next[n.key];
+            else next[n.key] = n.qty;
+            return next;
+          })
+        }
+        onNeed={(k) => setForce((list) => [...list, k])}
         onAdd={(name) => {
           setExtra((list) => [...list, { id: `x-${uid()}`, name }]);
-          say(`أضيف ${name} إلى القائمة.`);
+          say(`انضاف ${name} للقائمة.`);
         }}
         onDrop={(k) => {
+          const before = extra;
           setExtra((list) => list.filter((e) => (e.ing ?? e.id) !== k));
-          setChecked((list) => list.filter((v) => v !== k));
-          say('حُذف الغرض من القائمة.');
+          setUndo({ text: 'انحذف الغرض.', run: () => setExtra(before) });
         }}
         onStock={stock}
       />
     );
-  else if (page === 'pantry') body = <Pantry pantry={pantry} href={href} go={go} favs={favs} onToggle={(k) => setPantry((list) => flipIn(list, k))} onClear={() => setConfirm(true)} onMissing={(keys) => addMissing(keys, say)} />;
-  else body = <Home href={href} go={go} favs={favs} plan={plan} />;
+  else if (page === 'pantry')
+    body = (
+      <Pantry
+        pantry={pantry}
+        href={href}
+        go={go}
+        favs={favs}
+        onToggle={(k) => {
+          setPantry((list) => flipIn(list, k));
+          setForce((list) => list.filter((v) => v !== k));
+        }}
+        onClear={() => setConfirm(true)}
+        onMissing={(keys) => addMissing(keys, say)}
+      />
+    );
+  else body = <Home href={href} go={go} favs={favs} plan={plan} onNew={() => setAdding(true)} />;
 
   const tab: Page = page === 'recipe' || page === 'cook' ? 'home' : page;
 
@@ -903,41 +1101,48 @@ export default function Tabkha() {
       className={x.theme}
       scrollKey={`${page}:${param}`}
       aside={
-        <div className={x.brand}><p>{APP}</p><span>وصفات البيت خطوة بخطوة، مع مؤقت لكل خطوة وخطة أسبوع تكتب قائمة مشترياتك.</span></div>
+        <div className={x.brand}><p>{APP}</p><span>دفتر وصفات البيت وخطة الأسبوع</span></div>
       }
       tabs={
         <>
           <TimerTray timers={timers} open={(id) => go('cook', id)} />
-          {page !== 'cook' && (
-            <TabBar
-              items={[
-                { id: 'home', label: 'الوصفات', icon: 'book' },
-                { id: 'plan', label: 'الخطة', icon: 'calendar' },
-                { id: 'shop', label: 'المشتريات', icon: 'cart', count: toBuy },
-                { id: 'pantry', label: 'مطبخي', icon: 'bulb' },
-              ]}
-              current={tab}
-              href={href}
-              go={go}
-            />
-          )}
+          {page !== 'cook' && <Tabs current={tab} href={href} go={go} toBuy={toBuy} />}
         </>
       }
       overlay={
         <>
           {sheet && (
             <Sheet title="إضافة إلى خطة الأسبوع" onClose={() => setSheet(null)}>
-              <AddSheet {...sheet} plan={plan} onSave={(day, meal, slot) => { setSlot(day, meal, slot); setSheet(null); setRemoved(null); say('حُفظت الوجبة، وتحدّثت قائمة المشتريات.'); }} />
+              <AddSheet {...sheet} plan={plan} onSave={(day, meal, slot) => { setSlot(day, meal, slot); setSheet(null); say('انحفظت الوجبة.'); }} />
+            </Sheet>
+          )}
+          {adding && (
+            <Sheet title="أضف وصفتك" onClose={() => setAdding(false)}>
+              <RecipeForm onSave={(r) => { setMine((list) => [...list, r]); setAdding(false); say('انحفظت الوصفة.'); go('recipe', r.id); }} />
             </Sheet>
           )}
           {confirm && (
-            <Dialog title="إفراغ المطبخ؟" onClose={() => setConfirm(false)}>
-              <p className={x.dialogText}>ستُزال علامة التوفر عن كل المكوّنات.</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={() => { setPantry([]); setConfirm(false); say('أصبح المطبخ فارغاً.'); }} >أفرغه</button>
-                <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setConfirm(false)}>إلغاء</button>
+            <Dialog title="تفرّغ المطبخ؟" onClose={() => setConfirm(false)}>
+              <p className={x.dialogText}>تنشال علامة التوفر عن كل المكوّنات.</p>
+              <div className={x.row}>
+                <button
+                  type="button"
+                  className={x.danger}
+                  onClick={() => {
+                    const before = pantry;
+                    setPantry([]);
+                    setConfirm(false);
+                    setUndo({ text: 'فرغ المطبخ.', run: () => setPantry(before) });
+                  }}
+                >
+                  فرّغه
+                </button>
+                <button type="button" className={x.btn} onClick={() => setConfirm(false)}>إلغاء</button>
               </div>
             </Dialog>
+          )}
+          {undo && (
+            <div className={x.undo} role="status"><span>{undo.text}</span><button type="button" className={x.btn} onClick={() => { undo.run(); setUndo(null); }}><Icon name="refresh" size={16} /> تراجع</button></div>
           )}
           <Toast toast={toast} />
         </>

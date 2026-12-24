@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /**
  * أدوات مشتركة للنماذج التفاعلية.
@@ -76,14 +76,21 @@ export const monthName = (m: number) => arMonths[((m % 12) + 12) % 12];
 /** تاريخ قصير بالأرقام اللاتينية واسم الشهر بالعربية */
 export function shortDate(iso: string) {
   const d = new Date(iso);
-  return `${d.getDate()} ${monthName(d.getMonth())}`;
+  // a bare ISO day parses as UTC midnight; reading it in local time would show the previous day west of UTC
+  const dayOnly = iso.length <= 10;
+  return `${dayOnly ? d.getUTCDate() : d.getDate()} ${monthName(dayOnly ? d.getUTCMonth() : d.getMonth())}`;
 }
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+// Local calendar day, not UTC: after midnight in Riyadh the UTC date is still yesterday.
+export const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export function addDays(iso: string, days: number) {
+  // an ISO day parses as UTC midnight, so the arithmetic stays in UTC
   const d = new Date(iso);
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
@@ -160,4 +167,42 @@ export function useCountUp(target: number, ms = 900) {
     return () => cancelAnimationFrame(raf);
   }, [target, ms]);
   return value;
+}
+
+/*
+ * Start with the visitor's own data. A demo registers the function that removes its sample records,
+ * and the preview banner offers it. The control stays in the banner, outside the product's interface,
+ * because a real product has no such button.
+ */
+let blankStart: (() => void) | null = null;
+const blankListeners = new Set<() => void>();
+const emitBlank = () => blankListeners.forEach((listener) => listener());
+
+/** Demo side: pass the function that clears the sample records and leaves the product in its empty state. */
+export function useStartBlank(start: () => void) {
+  const latest = useRef(start);
+  useEffect(() => {
+    latest.current = start;
+  });
+  useEffect(() => {
+    const run = () => latest.current();
+    blankStart = run;
+    emitBlank();
+    return () => {
+      if (blankStart !== run) return;
+      blankStart = null;
+      emitBlank();
+    };
+  }, []);
+}
+
+/** Banner side: the action of the mounted demo, or null when it did not register one. */
+export function useBlankStart() {
+  return useSyncExternalStore(
+    (listener) => {
+      blankListeners.add(listener);
+      return () => void blankListeners.delete(listener);
+    },
+    () => blankStart,
+  );
 }

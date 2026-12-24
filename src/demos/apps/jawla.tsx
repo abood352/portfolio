@@ -1,13 +1,13 @@
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/el-messiri/700.css';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/600.css';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import x from './jawla.module.css';
-import { Empty, PhoneStage, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, todayIso, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, todayIso, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
 const PAGES = ['discover', 'experience', 'book', 'saved', 'trips', 'ticket'] as const;
 type Page = (typeof PAGES)[number];
@@ -64,49 +64,49 @@ const stop = (at: number, title: string, text: string): Stop => ({ at, title, te
 
 const EXPERIENCES: Experience[] = [
   {
-    id: 'stone-valley', title: 'غروب الوادي الحجري', city: 'alula', cat: 'nature', scene: 'canyon', price: 220, child: 120, hours: 3, rating: 4.9, votes: 212, slots: [930, 990], capacity: 12, off: 0,
+    id: 'stone-valley', title: 'غروب الوادي الحجري', city: 'alula', cat: 'nature', scene: 'canyon', price: 220, child: 120, hours: 3, rating: 4.8, votes: 143, slots: [930, 990], capacity: 12, off: 0,
     meet: 'ساحة الاستقبال عند مدخل الوادي', host: 'المرشدة ريم العنزي', about: 'مشي هادئ بين الصخور الرملية حتى نقطة مرتفعة تطل على الوادي وقت الغروب.',
     includes: ['مرشد محلي', 'ماء وقهوة سعودية وتمر', 'نقل من ساحة الاستقبال'], excludes: ['السفر إلى العلا', 'حذاء المشي'],
     stops: [stop(0, 'اللقاء والتعريف', 'نراجع المسار ونوزع الماء.'), stop(30, 'بين جدران الصخر', 'قراءة أشكال التعرية وأنواع الشجر.'), stop(110, 'جلسة قهوة', 'استراحة على بساط في ظل الجبل.'), stop(150, 'نقطة الغروب', 'وقت حر للتصوير ثم العودة.')],
   },
   {
-    id: 'balad-stories', title: 'حكايات الرواشين في البلد', city: 'jeddah', cat: 'heritage', scene: 'oldtown', price: 95, child: 50, hours: 2, rating: 4.8, votes: 341, slots: [540, 1020, 1140], capacity: 15, off: 6,
+    id: 'balad-stories', title: 'حكايات الرواشين في البلد', city: 'jeddah', cat: 'heritage', scene: 'oldtown', price: 95, child: 50, hours: 2, rating: 4.9, votes: 231, slots: [540, 1020, 1140], capacity: 15, off: 6,
     meet: 'عند البوابة القديمة من جهة السوق', host: 'الراوي سالم باعشن', about: 'جولة مشي بين البيوت ذات الشرفات الخشبية وأزقة السوق مع قصص سكانها.',
     includes: ['راوٍ محلي', 'عصير تمر هندي', 'دخول بيت تراثي'], excludes: ['المشتريات من السوق', 'المواصلات'],
     stops: [stop(0, 'البوابة', 'لمحة عن نشأة الحي.'), stop(25, 'سوق العطارين', 'روائح الهيل والبخور.'), stop(65, 'بيت الرواشين', 'صعود إلى السطح وشرح البناء بالحجر البحري.'), stop(105, 'المقهى الأخير', 'مشروب بارد وأسئلة مفتوحة.')],
   },
   {
-    id: 'reef-boat', title: 'يوم قارب وسباحة فوق الشعاب', city: 'jeddah', cat: 'sea', scene: 'sea', price: 340, child: 210, hours: 6, rating: 4.7, votes: 128, slots: [450], capacity: 10, off: 2,
+    id: 'reef-boat', title: 'يوم قارب وسباحة فوق الشعاب', city: 'jeddah', cat: 'sea', scene: 'sea', price: 345, child: 215, hours: 6, rating: 4.6, votes: 57, slots: [450], capacity: 10, off: 2,
     meet: 'رصيف القوارب، البوابة 3', host: 'القبطان ماجد الحربي', about: 'إبحار إلى بقعة ضحلة صافية مع أدوات السباحة السطحية وغداء على ظهر القارب.',
     includes: ['قارب وقبطان', 'قناع وزعانف وسترة', 'غداء سمك وأرز'], excludes: ['المنشفة وواقي الشمس', 'التصوير تحت الماء'],
     stops: [stop(0, 'الإبحار', 'تعليمات السلامة وتوزيع السترات.'), stop(75, 'السباحة الأولى', 'فوق الشعاب القريبة من السطح.'), stop(210, 'غداء على القارب', 'سمك مشوي وسلطة.'), stop(330, 'طريق العودة', 'استرخاء على السطح.')],
   },
   {
-    id: 'edge-hike', title: 'مشي حافة الجبل', city: 'riyadh', cat: 'adventure', scene: 'peak', price: 180, child: null, hours: 5, rating: 4.8, votes: 176, slots: [360, 870], capacity: 14, off: 1,
+    id: 'edge-hike', title: 'مشي حافة الجبل', city: 'riyadh', cat: 'adventure', scene: 'peak', price: 185, child: null, hours: 5, rating: 4.7, votes: 118, slots: [360, 870], capacity: 14, off: 1,
     meet: 'موقف محطة الوقود على الطريق الغربي', host: 'قائد المسار تركي الدوسري', about: 'مسار متوسط الصعوبة ينتهي بإطلالة واسعة من حافة الهضبة. للبالغين فقط.',
     includes: ['قائد مسار مسعف', 'سيارة دفع رباعي', 'وجبة خفيفة وماء'], excludes: ['حذاء وعصا المشي', 'الوصول إلى نقطة التجمع'],
     stops: [stop(0, 'التجمع', 'فحص الأحذية وكمية الماء.'), stop(60, 'بداية الصعود', 'إيقاع هادئ مع وقفتين.'), stop(170, 'الحافة', 'إفطار أو عصرية مع الإطلالة.'), stop(270, 'النزول', 'العودة إلى السيارات.')],
   },
   {
-    id: 'mist-roses', title: 'ممشى الضباب ومزارع الورد', city: 'abha', cat: 'nature', scene: 'fog', price: 160, child: 90, hours: 4, rating: 4.9, votes: 97, slots: [480, 960], capacity: 12, off: 3,
+    id: 'mist-roses', title: 'ممشى الضباب ومزارع الورد', city: 'abha', cat: 'nature', scene: 'fog', price: 160, child: 90, hours: 4, rating: 4.5, votes: 34, slots: [480, 960], capacity: 12, off: 3,
     meet: 'مدخل المنتزه الشمالي', host: 'المزارع يحيى عسيري', about: 'صباح بين المدرجات الزراعية: قطف الورد ثم فطور جنوبي بإطلالة على الضباب.',
     includes: ['زيارة المزرعة', 'فطور جنوبي', 'باقة ورد صغيرة'], excludes: ['المعطف', 'المواصلات'],
     stops: [stop(0, 'الممشى', 'بين أشجار العرعر.'), stop(60, 'المدرجات', 'كيف تسقى المزارع الجبلية.'), stop(130, 'قطف الورد', 'مع أصحاب المزرعة.'), stop(180, 'المائدة', 'عريكة وسمن وعسل.')],
   },
   {
-    id: 'palm-springs', title: 'بين النخيل والعيون', city: 'ahsa', cat: 'heritage', scene: 'oasis', price: 130, child: 70, hours: 3, rating: 4.6, votes: 83, slots: [510, 930], capacity: 16, off: 5,
+    id: 'palm-springs', title: 'بين النخيل والعيون', city: 'ahsa', cat: 'heritage', scene: 'oasis', price: 130, child: 70, hours: 3, rating: 0, votes: 0, slots: [510, 930], capacity: 16, off: 5,
     meet: 'بوابة مزرعة الواحة', host: 'المرشد حسين البوعلي', about: 'عربة هادئة بين قنوات الماء، وتعرف على أصناف التمر ومشاهدة صناعة الخوص.',
     includes: ['عربة المزرعة', 'تذوق التمور', 'ورشة خوص قصيرة'], excludes: ['شراء المنتجات', 'الغداء'],
     stops: [stop(0, 'الاستقبال', 'قهوة تحت العريش.'), stop(30, 'قنوات الماء', 'جولة بالعربة بين الأحواض.'), stop(90, 'أصناف التمر', 'تذوق ومقارنة.'), stop(135, 'ورشة الخوص', 'تصنع سلة صغيرة تأخذها معك.')],
   },
   {
-    id: 'najdi-table', title: 'مائدة نجدية مع أهل البيت', city: 'riyadh', cat: 'food', scene: 'table', price: 150, child: 80, hours: 3, rating: 4.9, votes: 264, slots: [780, 1170], capacity: 8, off: 0,
+    id: 'najdi-table', title: 'مائدة نجدية مع أهل البيت', city: 'riyadh', cat: 'food', scene: 'table', price: 150, child: 80, hours: 3, rating: 4.3, votes: 76, slots: [780, 1170], capacity: 8, off: 0,
     meet: 'بيت الضيافة، يصلك الموقع بعد الحجز', host: 'المضيفة أم فهد', about: 'تطبخ مع العائلة المضيفة ثم تجلسون معاً على المائدة.',
     includes: ['المكونات كلها', 'وصفات مطبوعة', 'ضيافة القهوة'], excludes: ['المواصلات', 'طلبات النظام الغذائي الخاص دون إشعار مسبق'],
     stops: [stop(0, 'الترحيب', 'قهوة وتعريف بأطباق اليوم.'), stop(30, 'في المطبخ', 'عجن المرقوق وتجهيز المرق.'), stop(105, 'المائدة', 'وجبة كاملة على السفرة.'), stop(160, 'الحلا والشاي', 'كليجا وشاي بالنعناع.')],
   },
   {
-    id: 'dune-night', title: 'ليلة بين الكثبان', city: 'riyadh', cat: 'adventure', scene: 'dunes', price: 390, child: 230, hours: 7, rating: 4.7, votes: 152, slots: [960], capacity: 20, off: 1,
+    id: 'dune-night', title: 'ليلة بين الكثبان', city: 'riyadh', cat: 'adventure', scene: 'dunes', price: 395, child: 235, hours: 7, rating: 4.4, votes: 89, slots: [960], capacity: 20, off: 1,
     meet: 'نقطة التجمع عند مدخل الطريق البري', host: 'مخيم رمال نجد الأخضر', about: 'قيادة على الرمل، عشاء حول النار، ورصد للنجوم بعيداً عن أضواء المدينة.',
     includes: ['سائق رمال', 'عشاء مشويات', 'تلسكوب ومرشد فلكي'], excludes: ['المبيت', 'الدبابات الرملية'],
     stops: [stop(0, 'الانطلاق', 'توزيع على السيارات.'), stop(60, 'قمة الكثيب', 'تزلج على الرمل وغروب.'), stop(180, 'العشاء', 'حول النار مع الشاي.'), stop(300, 'سماء الليل', 'رصد الكواكب والمجموعات النجمية.')],
@@ -140,22 +140,55 @@ interface Review {
   date: string;
 }
 
+const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay();
+
+/** a date `offset` days from today, moved further out if it lands on the experience's day off */
+function seedDate(offset: number, exp: string) {
+  let d = addDays(todayIso(), offset);
+  while (weekday(d) === byId.get(exp)!.off) d = addDays(d, offset < 0 ? -1 : 1);
+  return d;
+}
+
+const GUEST = { name: 'نورة القحطاني', phone: '0554827193' };
+
 const seedBookings = (): Booking[] => [
-  { no: 'JW-5120', exp: 'najdi-table', date: addDays(todayIso(), 4), slot: 1170, adults: 2, kids: 0, total: 300, name: 'نورة القحطاني', phone: '0551234567', cancelled: false },
-  { no: 'JW-4872', exp: 'balad-stories', date: addDays(todayIso(), -6), slot: 1020, adults: 2, kids: 1, total: 240, name: 'نورة القحطاني', phone: '0551234567', cancelled: false },
+  { no: 'JW-48317', exp: 'najdi-table', date: seedDate(4, 'najdi-table'), slot: 1170, adults: 2, kids: 0, total: 300, ...GUEST, cancelled: false },
+  { no: 'JW-46092', exp: 'balad-stories', date: seedDate(-6, 'balad-stories'), slot: 1020, adults: 2, kids: 1, total: 240, ...GUEST, cancelled: false },
+  { no: 'JW-47155', exp: 'reef-boat', date: seedDate(-19, 'reef-boat'), slot: 450, adults: 1, kids: 0, total: 345, ...GUEST, cancelled: true },
 ];
 
 const seedReviews = (): Review[] => [
-  { booking: 'seed-1', exp: 'balad-stories', name: 'عبدالله الشهري', stars: 5, text: 'الراوي ممتع والوقت مر بسرعة. أنصح بموعد المغرب.', date: addDays(todayIso(), -9) },
-  { booking: 'seed-2', exp: 'stone-valley', name: 'هيا المطيري', stars: 5, text: 'الغروب من النقطة الأخيرة لا يوصف، والمسار مريح للعائلة.', date: addDays(todayIso(), -12) },
-  { booking: 'seed-3', exp: 'najdi-table', name: 'فيصل العتيبي', stars: 4, text: 'الأكل طيب والضيافة دافئة، والمكان صغير فاحجز مبكراً.', date: addDays(todayIso(), -3) },
+  { booking: 'seed-1', exp: 'balad-stories', name: 'عبدالله الشهري', stars: 4, text: 'تأخر الانطلاق ربع ساعة، لكن سالم عوّضنا ببيت زيادة.', date: seedDate(-9, 'balad-stories') },
+  { booking: 'seed-2', exp: 'stone-valley', name: 'هيا م.', stars: 5, text: 'خذوا جاكيت، برد بعد المغرب', date: seedDate(-12, 'stone-valley') },
+  { booking: 'seed-3', exp: 'najdi-table', name: 'أبو راكان', stars: 3, text: 'الموقف بعيد عن البيت، والأكل ممتاز', date: seedDate(-3, 'najdi-table') },
 ];
+
+/** catalog score merged with the reviews written on this device */
+function scoreOf(e: Experience, reviews: Review[]) {
+  const own = reviews.filter((r) => r.exp === e.id && !r.booking.startsWith('seed'));
+  const votes = e.votes + own.length;
+  const rating = votes ? (e.rating * e.votes + own.reduce((a, r) => a + r.stars, 0)) / votes : 0;
+  return { votes, rating };
+}
+
+/** Arabic-Indic and Persian digits to Latin */
+const latinDigits = (v: string) => v.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf));
+
+/** folds the letter variants people type interchangeably */
+const fold = (v: string) => v.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+
+function newBookingNo(bookings: Booking[]) {
+  let no = '';
+  do no = `JW-${48400 + Math.floor(Math.random() * 1500)}`;
+  while (bookings.some((b) => b.no === no));
+  return no;
+}
 
 const hash = (text: string) => [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
 
 /** remaining seats: a stable pseudo-random occupancy minus this visitor's own bookings */
 function seatsLeft(e: Experience, date: string, slot: number, bookings: Booking[]) {
-  if (new Date(`${date}T00:00:00`).getDay() === e.off) return 0;
+  if (weekday(date) === e.off) return 0;
   const taken = hash(`${e.id}${date}${slot}`) % (e.capacity + 3);
   const mine = bookings.filter((b) => !b.cancelled && b.exp === e.id && b.date === date && b.slot === slot).reduce((a, b) => a + b.adults + b.kids, 0);
   return Math.max(0, e.capacity - taken - mine);
@@ -164,15 +197,15 @@ function seatsLeft(e: Experience, date: string, slot: number, bookings: Booking[
 const seatsWord = (n: number) => (n === 0 ? 'مكتمل' : arCount(n, 'مقعد واحد', 'مقعدان', 'مقاعد', 'مقعداً'));
 
 /* ───────── art ───────── */
-const SKY: Record<Scene, [string, string]> = {
-  canyon: ['#f6b58f', '#fde3c4'],
-  oldtown: ['#a9d4d6', '#e7f3ee'],
-  sea: ['#9fd3e6', '#e2f4f6'],
-  peak: ['#f4a88a', '#f9dcc2'],
-  fog: ['#b9d3d8', '#eef4f2'],
-  oasis: ['#bfe0d2', '#f2f6dc'],
-  table: ['#f3c9a8', '#fbe8d6'],
-  dunes: ['#264653', '#6b6f86'],
+const SKY: Record<Scene, string> = {
+  canyon: '#f6b58f',
+  oldtown: '#a9d4d6',
+  sea: '#9fd3e6',
+  peak: '#f4a88a',
+  fog: '#b9d3d8',
+  oasis: '#bfe0d2',
+  table: '#f3c9a8',
+  dunes: '#264653',
 };
 
 function SceneShapes({ scene }: { scene: Scene }) {
@@ -274,28 +307,11 @@ function SceneShapes({ scene }: { scene: Scene }) {
 }
 
 function Art({ exp }: { exp: Experience }) {
-  const [top, bottom] = SKY[exp.scene];
-  const grad = `jawla-sky-${exp.scene}`;
   return (
     <svg className={x.art} viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`رسم لمشهد: ${exp.title}`}>
-      <defs>
-        <linearGradient id={grad} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={top} />
-          <stop offset="1" stopColor={bottom} />
-        </linearGradient>
-      </defs>
-      <rect width="320" height="150" fill={`url(#${grad})`} />
+      <rect width="320" height="150" fill={SKY[exp.scene]} />
       <SceneShapes scene={exp.scene} />
     </svg>
-  );
-}
-
-function Postmark({ text, sub }: { text: string; sub: string }) {
-  return (
-    <span className={x.postmark} aria-hidden="true">
-      <strong>{text}</strong>
-      <small>{sub}</small>
-    </span>
   );
 }
 
@@ -313,33 +329,45 @@ function Heart({ on, title, toggle }: { on: boolean; title: string; toggle: () =
   );
 }
 
-function Postcard({ exp, index, saved, toggle, nav }: { exp: Experience; index: number; saved: boolean; toggle: () => void; nav: Nav }) {
+function ResultRow({ exp, reviews, saved, toggle, nav }: { exp: Experience; reviews: Review[]; saved: boolean; toggle: () => void; nav: Nav }) {
+  const { votes, rating } = scoreOf(exp, reviews);
   return (
-    <li className={x.card} style={{ '--tilt': `${index % 2 ? 0.7 : -0.7}deg` } as CSSProperties}>
-      <Link to={nav.href('experience', exp.id)} go={() => nav.go('experience', exp.id)} className={x.cardLink}>
-        <div className={x.frame}>
+    <li className={x.row}>
+      <Link to={nav.href('experience', exp.id)} go={() => nav.go('experience', exp.id)} className={x.rowLink}>
+        <span className={x.thumb}>
           <Art exp={exp} />
-        </div>
-        <div className={x.cardBody}>
-          <div className={x.cardText}>
-            <h2>{exp.title}</h2>
-            <p>
-              {cityName(exp.city)}، {hoursLabel(exp.hours)}
-            </p>
-            <p className={x.rating}>
-              <Icon name="star" size={14} />
-              <span className={s.num}>{exp.rating}</span>
-              <span>({arCount(exp.votes, 'تقييم', 'تقييمان', 'تقييمات', 'تقييماً')})</span>
-            </p>
-          </div>
-          <span className={x.stamp}>
-            <small>من</small>
-            <b>{sar(exp.price)}</b>
+        </span>
+        <span className={x.rowText}>
+          <b>{exp.title}</b>
+          <span>
+            {cityName(exp.city)}، {hoursLabel(exp.hours)}
           </span>
-        </div>
+          <span>{exp.slots.map(timeLabel).join('، ')}</span>
+          {votes ? (
+            <span className={x.num}>
+              {rating.toFixed(1)} ({votes})
+            </span>
+          ) : (
+            <span className={x.fresh}>جديدة</span>
+          )}
+        </span>
       </Link>
-      <Heart on={saved} title={exp.title} toggle={toggle} />
+      <div className={x.price}>
+        <small>للبالغ</small>
+        <b>{sar(exp.price)}</b>
+        <Heart on={saved} title={exp.title} toggle={toggle} />
+      </div>
     </li>
+  );
+}
+
+function Nothing({ title, hint, action }: { title: string; hint: string; action?: ReactNode }) {
+  return (
+    <div className={x.nothing}>
+      <strong>{title}</strong>
+      <p>{hint}</p>
+      {action}
+    </div>
   );
 }
 
@@ -352,16 +380,15 @@ function BackLink({ to, go, label }: { to: string; go: () => void; label: string
   );
 }
 
-function Missing({ nav, what }: { nav: Nav; what: string }) {
+function Missing({ nav, message }: { nav: Nav; message: string }) {
   return (
     <div className={x.page}>
-      <h1 className={x.title}>{what} غير موجود</h1>
-      <Empty
-        icon="compass"
-        title="هذه البطاقة لم تصل"
+      <h1 className={x.title}>تعذر العثور على الصفحة</h1>
+      <Nothing
+        title={message}
         hint="ربما تغير الرابط أو أعيدت البيانات."
         action={
-          <Link to={nav.href('discover')} go={() => nav.go('discover')} className={s.btnPrimary}>العودة إلى الاكتشاف</Link>
+          <Link to={nav.href('discover')} go={() => nav.go('discover')} className={x.btnPrimary}>العودة إلى الاكتشاف</Link>
         }
       />
     </div>
@@ -369,58 +396,74 @@ function Missing({ nav, what }: { nav: Nav; what: string }) {
 }
 
 /* ───────── discover ───────── */
-function Discover({ nav, saved, toggle }: { nav: Nav; saved: string[]; toggle: (id: string) => void }) {
+function Discover({ nav, reviews, saved, toggle, bookings, date, setDate }: { nav: Nav; reviews: Review[]; saved: string[]; toggle: (id: string) => void; bookings: Booking[]; date: string; setDate: (d: string) => void }) {
   const [city, setCity] = useState<City | 'all'>('all');
   const [cat, setCat] = useState<Cat | 'all'>('all');
   const [query, setQuery] = useState('');
-  const q = query.trim();
-  const list = EXPERIENCES.filter((e) => (city === 'all' || e.city === city) && (cat === 'all' || e.cat === cat) && (!q || `${e.title} ${e.about} ${cityName(e.city)}`.includes(q)));
+  const [sort, setSort] = useState<'price' | 'hours'>('price');
+  const q = fold(query.trim());
+  const list = EXPERIENCES.filter(
+    (e) =>
+      (city === 'all' || e.city === city) &&
+      (cat === 'all' || e.cat === cat) &&
+      (!date || e.slots.some((t) => seatsLeft(e, date, t, bookings) > 0)) &&
+      (!q || fold(`${e.title} ${e.about} ${cityName(e.city)}`).includes(q)),
+  ).sort((a, b) => a[sort] - b[sort]);
   const clear = () => {
     setCity('all');
     setCat('all');
     setQuery('');
+    setDate('');
   };
 
   return (
     <div className={x.page}>
-      <header className={x.hero}>
-        <div>
-          <span className={x.brand}>جولة</span>
-          <h1>إلى أين تأخذك عطلتك؟</h1>
-        </div>
-        <Postmark text="جولة" sub={gDate(todayIso(), { day: 'numeric', month: 'short' })} />
-      </header>
+      <h1 className={x.brand}>جولة</h1>
 
-      <label className={x.search}>
-        <Icon name="search" size={18} />
-        <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن تجربة أو مكان" aria-label="ابحث عن تجربة" />
-      </label>
-
-      <div className={x.chips} role="group" aria-label="المدينة">
-        {[{ id: 'all' as const, label: 'كل المدن' }, ...CITIES].map((c) => (
-          <button key={c.id} type="button" className={x.chip} aria-pressed={city === c.id} onClick={() => setCity(c.id)}>{c.label}</button>
-        ))}
+      <div className={x.searchBox} role="search">
+        <select value={city} onChange={(e) => setCity(e.target.value as City | 'all')} aria-label="الوجهة">
+          <option value="all">كل المدن</option>
+          {CITIES.map((c) => (
+            <option key={c.id} value={c.id}>{c.label}</option>
+          ))}
+        </select>
+        <select value={date} onChange={(e) => setDate(e.target.value)} aria-label="اليوم">
+          <option value="">أي يوم</option>
+          {Array.from({ length: 14 }, (_, i) => addDays(todayIso(), i + 1)).map((d) => (
+            <option key={d} value={d}>{gDate(d, { weekday: 'long', day: 'numeric', month: 'short' })}</option>
+          ))}
+        </select>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اسم التجربة أو المكان" aria-label="ابحث عن تجربة" />
       </div>
-      <div className={x.cats} role="group" aria-label="نوع التجربة">
+
+      <div className={x.tabs} role="group" aria-label="نوع التجربة">
         {[{ id: 'all' as const, label: 'الكل' }, ...CATS].map((c) => (
-          <button key={c.id} type="button" className={x.cat} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>
+          <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>
         ))}
       </div>
 
-      <p className={x.count} role="status">{list.length ? arCount(list.length, 'تجربة واحدة', 'تجربتان', 'تجارب', 'تجربة') : 'لا نتائج'}</p>
+      <div className={x.countLine}>
+        <p role="status">{list.length ? arCount(list.length, 'تجربة واحدة', 'تجربتان', 'تجارب', 'تجربة') : 'لا نتائج'}</p>
+        <label>
+          <span>الترتيب</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as 'price' | 'hours')}>
+            <option value="price">السعر</option>
+            <option value="hours">المدة</option>
+          </select>
+        </label>
+      </div>
       {list.length ? (
-        <ul className={x.cards}>
-          {list.map((e, i) => (
-            <Postcard key={e.id} exp={e} index={i} saved={saved.includes(e.id)} toggle={() => toggle(e.id)} nav={nav} />
+        <ul className={x.rows}>
+          {list.map((e) => (
+            <ResultRow key={e.id} exp={e} reviews={reviews} saved={saved.includes(e.id)} toggle={() => toggle(e.id)} nav={nav} />
           ))}
         </ul>
       ) : (
-        <Empty
-          icon="search"
+        <Nothing
           title="لا توجد تجربة بهذه الاختيارات"
-          hint="جرب مدينة أخرى أو امسح البحث."
+          hint="غيّر المدينة أو اليوم، أو امسح البحث."
           action={
-            <button type="button" className={s.btn} onClick={clear}>مسح الاختيارات</button>
+            <button type="button" className={x.btn} onClick={clear}>مسح الاختيارات</button>
           }
         />
       )}
@@ -429,35 +472,22 @@ function Discover({ nav, saved, toggle }: { nav: Nav; saved: string[]; toggle: (
 }
 
 /* ───────── experience ───────── */
-function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: Nav; saved: boolean; toggle: () => void; reviews: Review[] }) {
+function Details({ exp, nav, saved, toggle, reviews, picked, onPick }: { picked: number | null; onPick: (slot: number) => void; exp: Experience; nav: Nav; saved: boolean; toggle: () => void; reviews: Review[] }) {
   const mine = reviews.filter((r) => r.exp === exp.id);
-  const own = mine.filter((r) => !r.booking.startsWith('seed'));
-  const votes = exp.votes + own.length;
-  const rating = (exp.rating * exp.votes + own.reduce((a, r) => a + r.stars, 0)) / votes;
-  const [slot, setSlot] = useState(exp.slots[0]);
+  const { votes, rating } = scoreOf(exp, reviews);
+  const [slot, setSlot] = useState(picked ?? exp.slots[0]);
 
   return (
     <div className={x.page}>
       <BackLink to={nav.href('discover')} go={() => nav.go('discover')} label="كل التجارب" />
       <div className={x.cover}>
         <Art exp={exp} />
-        <Postmark text={cityName(exp.city)} sub={catName(exp.cat)} />
         <Heart on={saved} title={exp.title} toggle={toggle} />
       </div>
       <h1 className={x.title}>{exp.title}</h1>
       <p className={x.facts}>
-        <span>
-          <Icon name="star" size={15} />
-          <span className={s.num}>{rating.toFixed(1)}</span> من {votes}
-        </span>
-        <span>
-          <Icon name="clock" size={15} />
-          {hoursLabel(exp.hours)}
-        </span>
-        <span>
-          <Icon name="users" size={15} />
-          حتى {exp.capacity} ضيفاً
-        </span>
+        {catName(exp.cat)} في {cityName(exp.city)}، {hoursLabel(exp.hours)}، حتى {arCount(exp.capacity, 'ضيف واحد', 'ضيفين', 'ضيوف', 'ضيفاً')}،{' '}
+        {votes ? `التقييم ${rating.toFixed(1)} من ${arCount(votes, 'تقييم واحد', 'تقييمين', 'تقييمات', 'تقييماً')}` : 'جديدة'}
       </p>
       <p>{exp.about}</p>
       <p className={x.meet}>
@@ -468,12 +498,26 @@ function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: N
         </span>
       </p>
 
+      <table className={x.fares}>
+        <caption>الأسعار شاملة الضريبة</caption>
+        <tbody>
+          <tr>
+            <th scope="row">بالغ</th>
+            <td>{sar(exp.price)}</td>
+          </tr>
+          <tr>
+            <th scope="row">طفل (5 إلى 11)</th>
+            <td>{exp.child === null ? 'للبالغين فقط' : sar(exp.child)}</td>
+          </tr>
+        </tbody>
+      </table>
+
       <section className={x.block} aria-labelledby="jw-plan">
         <h2 id="jw-plan">برنامج الجولة</h2>
         {exp.slots.length > 1 && (
-          <div className={x.chips} role="group" aria-label="أوقات البرنامج حسب الانطلاق">
+          <div className={x.tabs} role="group" aria-label="أوقات البرنامج حسب الانطلاق">
             {exp.slots.map((t) => (
-              <button key={t} type="button" className={x.chip} aria-pressed={slot === t} onClick={() => setSlot(t)}>انطلاق {timeLabel(t)}</button>
+              <button key={t} type="button" aria-pressed={slot === t} onClick={() => { setSlot(t); onPick(t); }}>انطلاق {timeLabel(t)}</button>
             ))}
           </div>
         )}
@@ -481,8 +525,10 @@ function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: N
           {exp.stops.map((st) => (
             <li key={st.title}>
               <time>{timeLabel(slot + st.at)}</time>
-              <h3>{st.title}</h3>
-              <p>{st.text}</p>
+              <div>
+                <h3>{st.title}</h3>
+                <p>{st.text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -497,17 +543,20 @@ function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: N
               <span>{t}</span>
             </li>
           ))}
+        </ul>
+        <h3 className={x.notTitle}>لا يشمل</h3>
+        <ul className={x.includes}>
           {exp.excludes.map((t) => (
             <li key={t} className={x.not}>
               <Icon name="x" size={16} />
-              <span>غير مشمول: {t}</span>
+              <span>{t}</span>
             </li>
           ))}
         </ul>
       </section>
 
       <section className={x.block} aria-labelledby="jw-rev">
-        <h2 id="jw-rev">رسائل الزوار</h2>
+        <h2 id="jw-rev">تقييمات من حضروا</h2>
         {mine.length ? (
           <ul className={x.reviews}>
             {mine.map((r) => (
@@ -523,7 +572,7 @@ function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: N
             ))}
           </ul>
         ) : (
-          <Empty icon="message" title="لا رسائل بعد" hint="كن أول من يكتب بعد الزيارة." />
+          <Nothing title="لا تقييمات بعد" hint="يكتب الضيوف تقييمهم بعد الرحلة." />
         )}
       </section>
 
@@ -532,7 +581,7 @@ function Details({ exp, nav, saved, toggle, reviews }: { exp: Experience; nav: N
           <b>{sar(exp.price)}</b>
           <small>للبالغ، شامل الضريبة</small>
         </p>
-        <Link to={nav.href('book', exp.id)} go={() => nav.go('book', exp.id)} className={s.btnPrimary}>اختر الموعد</Link>
+        <Link to={nav.href('book', exp.id)} go={() => nav.go('book', exp.id)} className={x.btnPrimary}>اختر الموعد</Link>
       </div>
     </div>
   );
@@ -549,7 +598,7 @@ function Counter({ label, note, value, min, canAdd, set }: { label: string; note
       <button type="button" aria-label={`إنقاص ${label}`} disabled={value <= min} onClick={() => set(value - 1)}>
         <Icon name="minus" />
       </button>
-      <output className={s.num}>{value}</output>
+      <output className={x.num}>{value}</output>
       <button type="button" aria-label={`زيادة ${label}`} disabled={!canAdd} onClick={() => set(value + 1)}>
         <Icon name="plus" />
       </button>
@@ -557,12 +606,17 @@ function Counter({ label, note, value, min, canAdd, set }: { label: string; note
   );
 }
 
-function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; bookings: Booking[]; book: (b: Omit<Booking, 'no' | 'cancelled'>) => void }) {
-  const [date, setDate] = useState('');
-  const [slot, setSlot] = useState<number | null>(null);
+function BookForm({ exp, nav, bookings, book, picked, initialDate }: { initialDate: string; picked: number | null; exp: Experience; nav: Nav; bookings: Booking[]; book: (b: Omit<Booking, 'no' | 'cancelled'>) => void }) {
+  const openSlots = (d: string) => exp.slots.filter((t) => seatsLeft(exp, d, t, bookings) > 0);
+  const [date, setDate] = useState(() => (initialDate && openSlots(initialDate).length ? initialDate : ''));
+  const [slot, setSlot] = useState<number | null>(() => {
+    if (!date) return picked;
+    const open = openSlots(date);
+    return picked !== null && open.includes(picked) ? picked : open.length === 1 ? open[0] : null;
+  });
   const [adults, setAdults] = useState(2);
   const [kids, setKids] = useState(0);
-  const last = bookings[0];
+  const last = bookings.find((b) => !b.cancelled) ?? bookings[0];
   const [name, setName] = useState(last?.name ?? '');
   const [phone, setPhone] = useState(last?.phone ?? '');
   const [tried, setTried] = useState(false);
@@ -587,14 +641,21 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     setTried(true);
-    if (!valid || slot === null) return;
+    if (!valid || slot === null) {
+      const form = ev.currentTarget;
+      requestAnimationFrame(() => {
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        form.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      });
+      return;
+    }
     run(() => book({ exp: exp.id, date, slot, adults, kids, total, name: name.trim(), phone }), 800);
   };
 
   const pickDate = (d: string) => {
     setDate(d);
-    const open = exp.slots.filter((t) => seatsLeft(exp, d, t, bookings) > 0);
-    setSlot(open.length === 1 ? open[0] : null);
+    const open = openSlots(d);
+    setSlot((cur) => (cur !== null && open.includes(cur) ? cur : open.length === 1 ? open[0] : null));
   };
 
   return (
@@ -602,7 +663,7 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
       <BackLink to={nav.href('experience', exp.id)} go={() => nav.go('experience', exp.id)} label="تفاصيل التجربة" />
       <h1 className={x.title}>احجز: {exp.title}</h1>
 
-      <fieldset className={x.fieldset}>
+      <fieldset className={x.section}>
         <legend>اليوم</legend>
         <div className={x.days}>
           {days.map((d) => {
@@ -610,9 +671,9 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
             return (
               <button key={d} type="button" className={x.day} aria-pressed={date === d} disabled={n === 0} onClick={() => pickDate(d)}>
                 <span>{gDate(d, { weekday: 'long' })}</span>
-                <b className={s.num}>{Number(d.slice(8))}</b>
+                <b className={x.num}>{Number(d.slice(8))}</b>
                 <span>{gDate(d, { month: 'short' })}</span>
-                <small>{n === 0 ? 'مكتمل' : n <= 3 ? 'مقاعد قليلة' : 'متاح'}</small>
+                <small>{weekday(d) === exp.off ? 'لا رحلات' : n === 0 ? 'مكتمل' : n <= 4 ? `باقي ${seatsWord(n)}` : 'متاح'}</small>
               </button>
             );
           })}
@@ -620,7 +681,7 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
         {tried && errors.date && <p className={x.error} role="alert">{errors.date}</p>}
       </fieldset>
 
-      <fieldset className={x.fieldset}>
+      <fieldset className={x.section}>
         <legend>وقت الانطلاق</legend>
         {date ? (
           <div className={x.slots}>
@@ -629,7 +690,8 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
               return (
                 <button key={t} type="button" className={x.slot} aria-pressed={slot === t} disabled={n === 0} onClick={() => setSlot(t)}>
                   <b>{timeLabel(t)}</b>
-                  <small>{seatsWord(n)}</small>
+                  <span>{seatsWord(n)}</span>
+                  <span>{sar(exp.price)}</span>
                 </button>
               );
             })}
@@ -640,7 +702,7 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
         {tried && date && errors.slot && <p className={x.error} role="alert">{errors.slot}</p>}
       </fieldset>
 
-      <fieldset className={x.fieldset}>
+      <fieldset className={x.section}>
         <legend>الضيوف</legend>
         <Counter label="البالغون" note={sar(exp.price)} value={adults} min={1} canAdd={party < (left ?? exp.capacity)} set={setAdults} />
         {exp.child !== null ? (
@@ -651,65 +713,69 @@ function BookForm({ exp, nav, bookings, book }: { exp: Experience; nav: Nav; boo
         {errors.party && <p className={x.error} role="alert">{errors.party}</p>}
       </fieldset>
 
-      <fieldset className={x.fieldset}>
+      <fieldset className={x.section}>
         <legend>صاحب الحجز</legend>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>الاسم</span>
-          <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={tried && !!errors.name} />
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={tried && !!errors.name} />
         </label>
         {tried && errors.name && <p className={x.error} role="alert">{errors.name}</p>}
-        <label className={s.field}>
+        <label className={x.field}>
           <span>الجوال</span>
-          <input className={s.input} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" dir="ltr" placeholder="05XXXXXXXX" aria-invalid={tried && !!errors.phone} />
+          <input value={phone} onChange={(e) => setPhone(latinDigits(e.target.value).replace(/\D/g, '').slice(0, 10))} inputMode="tel" dir="ltr" placeholder="05XXXXXXXX" aria-invalid={tried && !!errors.phone} />
         </label>
         {tried && errors.phone && <p className={x.error} role="alert">{errors.phone}</p>}
       </fieldset>
 
-      <dl className={x.bill}>
-        <div>
-          <dt>البالغون × {adults}</dt>
-          <dd>{sar(adults * exp.price)}</dd>
-        </div>
-        {kids > 0 && (
-          <div>
-            <dt>الأطفال × {kids}</dt>
-            <dd>{sar(kids * (exp.child ?? 0))}</dd>
-          </div>
-        )}
-        <div>
-          <dt>منها ضريبة القيمة المضافة 15%</dt>
-          <dd>{sar(vat, 2)}</dd>
-        </div>
-        <div className={x.sum}>
-          <dt>الإجمالي</dt>
-          <dd>{sar(total)}</dd>
-        </div>
-      </dl>
-      <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>{pending ? 'جارٍ تأكيد الحجز' : 'تأكيد الحجز'}</button>
-      <p className={x.hint}>نموذج عرض: لا يوجد دفع فعلي. الإلغاء مجاني حتى يومين قبل الموعد.</p>
+      <table className={x.fares}>
+        <caption>تفاصيل المبلغ</caption>
+        <tbody>
+          <tr>
+            <th scope="row">البالغون × {adults}</th>
+            <td>{sar(adults * exp.price)}</td>
+          </tr>
+          {kids > 0 && (
+            <tr>
+              <th scope="row">الأطفال × {kids}</th>
+              <td>{sar(kids * (exp.child ?? 0))}</td>
+            </tr>
+          )}
+          <tr>
+            <th scope="row">منها ضريبة القيمة المضافة 15%</th>
+            <td>{sar(vat, 2)}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">الإجمالي</th>
+            <td>{sar(total)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <button type="submit" className={`${x.btnPrimary} ${x.wide}`} disabled={pending}>{pending ? 'جارٍ الحجز' : 'احجز'}</button>
+      <p className={x.hint}>الدفع عند نقطة اللقاء: مدى أو نقداً. الإلغاء مجاني حتى يومين قبل الموعد.</p>
     </form>
   );
 }
 
 /* ───────── saved ───────── */
-function Saved({ nav, saved, toggle }: { nav: Nav; saved: string[]; toggle: (id: string) => void }) {
+function Saved({ nav, reviews, saved, toggle }: { nav: Nav; reviews: Review[]; saved: string[]; toggle: (id: string) => void }) {
   const list = EXPERIENCES.filter((e) => saved.includes(e.id));
   return (
     <div className={x.page}>
-      <h1 className={x.title}>بطاقات احتفظت بها</h1>
+      <h1 className={x.title}>المفضلة</h1>
       {list.length ? (
-        <ul className={x.cards}>
-          {list.map((e, i) => (
-            <Postcard key={e.id} exp={e} index={i} saved toggle={() => toggle(e.id)} nav={nav} />
+        <ul className={x.rows}>
+          {list.map((e) => (
+            <ResultRow key={e.id} exp={e} reviews={reviews} saved toggle={() => toggle(e.id)} nav={nav} />
           ))}
         </ul>
       ) : (
-        <Empty
-          icon="heart"
+        <Nothing
           title="لا توجد تجارب محفوظة"
-          hint="اضغط على القلب في أي بطاقة لتعود إليها لاحقاً."
+          hint="اضغط على القلب بجانب أي تجربة لتعود إليها لاحقاً."
           action={
-            <Link to={nav.href('discover')} go={() => nav.go('discover')} className={s.btnPrimary}>تصفح التجارب</Link>
+            <Link to={nav.href('discover')} go={() => nav.go('discover')} className={x.btnPrimary}>تصفح التجارب</Link>
           }
         />
       )}
@@ -732,7 +798,7 @@ function Trips({ nav, bookings, reviews }: { nav: Nav; bookings: Booking[]; revi
   return (
     <div className={x.page}>
       <h1 className={x.title}>رحلاتي</h1>
-      <div className={s.segmented} role="group" aria-label="تصفية الحجوزات">
+      <div className={x.tabs} role="group" aria-label="تصفية الحجوزات">
         <button type="button" aria-pressed={tab === 'next'} onClick={() => setTab('next')}>القادمة</button>
         <button type="button" aria-pressed={tab === 'past'} onClick={() => setTab('past')}>السابقة والملغاة</button>
       </div>
@@ -744,13 +810,14 @@ function Trips({ nav, bookings, reviews }: { nav: Nav; bookings: Booking[]; revi
             return (
               <li key={b.no}>
                 <Link to={nav.href('ticket', b.no)} go={() => nav.go('ticket', b.no)} className={x.trip}>
-                  <span className={x.thumb}>
-                    <Art exp={e} />
+                  <span className={x.dateBlock}>
+                    <b>{Number(b.date.slice(8))}</b>
+                    <small>{gDate(b.date, { month: 'short' })}</small>
                   </span>
                   <span className={x.tripText}>
                     <b>{e.title}</b>
                     <small>
-                      {gDate(b.date, { weekday: 'long', day: 'numeric', month: 'long' })}، {timeLabel(b.slot)}
+                      {gDate(b.date, { weekday: 'long' })}، {timeLabel(b.slot)}
                     </small>
                     <span className={x.status} data-off={b.cancelled || undefined}>{statusOf(b, reviews.some((r) => r.booking === b.no))}</span>
                   </span>
@@ -761,12 +828,11 @@ function Trips({ nav, bookings, reviews }: { nav: Nav; bookings: Booking[]; revi
           })}
         </ul>
       ) : (
-        <Empty
-          icon="calendar"
+        <Nothing
           title={tab === 'next' ? 'لا رحلات قادمة' : 'لا رحلات سابقة'}
           hint={tab === 'next' ? 'اختر تجربة واحجز موعدك.' : 'ستظهر هنا بعد موعدها.'}
           action={
-            <Link to={nav.href('discover')} go={() => nav.go('discover')} className={s.btnPrimary}>اكتشف تجربة</Link>
+            <Link to={nav.href('discover')} go={() => nav.go('discover')} className={x.btnPrimary}>اكتشف تجربة</Link>
           }
         />
       )}
@@ -774,16 +840,47 @@ function Trips({ nav, bookings, reviews }: { nav: Nav; bookings: Booking[]; revi
   );
 }
 
-/** decorative code pattern, derived from the booking number */
-function Code({ value }: { value: string }) {
-  const seed = hash(value);
-  const cells: string[] = [];
-  for (let r = 0; r < 13; r++) for (let c = 0; c < 13; c++) if ((seed * (r + 3) * (c + 7) + r * c * 11 + c) % 7 < 3) cells.push(`M${c} ${r}h1v1h-1z`);
-  return (
-    <svg viewBox="0 0 13 13" className={x.code} role="img" aria-label="رمز توضيحي للتذكرة">
-      <path d={cells.join('')} fill="#264653" />
-    </svg>
-  );
+const guestsLabel = (b: Booking) =>
+  `${arCount(b.adults, 'بالغ', 'بالغان', 'بالغين', 'بالغاً')}${b.kids > 0 ? ` و${arCount(b.kids, 'طفل', 'طفلان', 'أطفال', 'طفلاً')}` : ''}`;
+
+const ticketText = (b: Booking, e: Experience) =>
+  [
+    `رقم الحجز: ${b.no}`,
+    e.title,
+    `اليوم: ${gDate(b.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
+    `الانطلاق: ${timeLabel(b.slot)}`,
+    `نقطة اللقاء: ${e.meet}`,
+    `الضيوف: ${guestsLabel(b)}`,
+    `المبلغ: ${sar(b.total)}`,
+    `الاسم: ${b.name}`,
+  ].join('\n');
+
+/** downloads a calendar entry; slot times are Riyadh local (UTC+3) */
+function saveToCalendar(b: Booking, e: Experience) {
+  const start = new Date(`${b.date}T00:00:00+03:00`).getTime() + b.slot * 60_000;
+  const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const esc = (v: string) => v.replace(/[\\;,]/g, '\\$&');
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//jawla//ar',
+    'BEGIN:VEVENT',
+    `UID:${b.no}@jawla`,
+    `DTSTAMP:${stamp(Date.now())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(start + e.hours * 3_600_000)}`,
+    `SUMMARY:${esc(e.title)}`,
+    `LOCATION:${esc(e.meet)}`,
+    `DESCRIPTION:${esc(`رقم الحجز ${b.no}`)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${b.no}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function ReviewForm({ onSend }: { onSend: (stars: number, text: string) => void }) {
@@ -799,7 +896,7 @@ function ReviewForm({ onSend }: { onSend: (stars: number, text: string) => void 
   };
   return (
     <form className={x.review} onSubmit={submit} noValidate>
-      <h2>كيف كانت الزيارة؟</h2>
+      <h2>قيّم الرحلة</h2>
       <div className={x.stars} role="group" aria-label="التقييم من 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" aria-label={`${n} من 5`} aria-pressed={stars >= n} onClick={() => setStars(n)}>
@@ -809,28 +906,33 @@ function ReviewForm({ onSend }: { onSend: (stars: number, text: string) => void 
         <span className={x.hint}>{stars ? `${stars} من 5` : 'لم تختر بعد'}</span>
       </div>
       {tried && !stars && <p className={x.error} role="alert">اختر عدد النجوم.</p>}
-      <label className={s.field}>
-        <span>رسالتك للزوار القادمين</span>
-        <textarea className={s.input} rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+      <label className={x.field}>
+        <span>ماذا يحتاج أن يعرف من سيحجز بعدك؟</span>
+        <textarea rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       {tried && short && <p className={x.error} role="alert">اكتب 10 أحرف على الأقل.</p>}
-      <button type="submit" className={s.btnPrimary} disabled={pending}>{pending ? 'جارٍ الإرسال' : 'أرسل التقييم'}</button>
+      <button type="submit" className={x.btnPrimary} disabled={pending}>{pending ? 'جارٍ الإرسال' : 'أرسل التقييم'}</button>
     </form>
   );
 }
 
-function Ticket({ booking, exp, nav, review, onReview, onCancel }: { booking: Booking; exp: Experience; nav: Nav; review?: Review; onReview: (stars: number, text: string) => void; onCancel: () => void }) {
+function Ticket({ booking, exp, nav, review, onReview, onCancel, onUndo, onCopy }: { onUndo: () => void; onCopy: (text: string) => void; booking: Booking; exp: Experience; nav: Nav; review?: Review; onReview: (stars: number, text: string) => void; onCancel: () => void }) {
   const past = isPast(booking);
   const free = booking.date >= addDays(todayIso(), 2);
+  // true only if the booking was active when this page opened, so undo lasts until leaving
+  const [wasActive] = useState(!booking.cancelled);
+  const live = !past && !booking.cancelled;
   return (
     <div className={x.page}>
       <BackLink to={nav.href('trips')} go={() => nav.go('trips')} label="رحلاتي" />
       <h1 className={x.title}>تذكرة {booking.no}</h1>
-      <article className={x.ticket} data-off={booking.cancelled || undefined}>
-        <div className={x.frame}>
-          <Art exp={exp} />
+      {booking.cancelled && wasActive && (
+        <div className={x.undo} role="status">
+          <span>أُلغي الحجز.</span>
+          <button type="button" className={x.btn} onClick={onUndo}>تراجع</button>
         </div>
-        <Postmark text={statusOf(booking, !!review)} sub={cityName(exp.city)} />
+      )}
+      <article className={x.ticket} data-off={booking.cancelled || undefined}>
         <h2>{exp.title}</h2>
         <dl className={x.ticketGrid}>
           <div>
@@ -843,10 +945,7 @@ function Ticket({ booking, exp, nav, review, onReview, onCancel }: { booking: Bo
           </div>
           <div>
             <dt>الضيوف</dt>
-            <dd>
-              {arCount(booking.adults, 'بالغ', 'بالغان', 'بالغين', 'بالغاً')}
-              {booking.kids > 0 && ` و${arCount(booking.kids, 'طفل', 'طفلان', 'أطفال', 'طفلاً')}`}
-            </dd>
+            <dd>{guestsLabel(booking)}</dd>
           </div>
           <div>
             <dt>المبلغ</dt>
@@ -862,22 +961,37 @@ function Ticket({ booking, exp, nav, review, onReview, onCancel }: { booking: Bo
           </div>
         </dl>
         <div className={x.stub}>
-          <Code value={booking.no} />
-          <p>{booking.cancelled ? 'ألغي هذا الحجز ولا يصلح للدخول.' : 'أظهر التذكرة للمرشد عند نقطة اللقاء.'}</p>
+          {booking.cancelled ? (
+            <strong className={x.void}>ملغى</strong>
+          ) : (
+            <strong className={x.bookingNo} dir="ltr">{booking.no}</strong>
+          )}
+          <p>
+            {gDate(booking.date, { weekday: 'long', day: 'numeric', month: 'long' })}، {timeLabel(booking.slot)}، {guestsLabel(booking)}
+          </p>
+          <p>{booking.cancelled ? 'هذا الحجز ملغى.' : 'أعط المرشد رقم الحجز'}</p>
         </div>
       </article>
+
+      {live && (
+        <div className={x.send}>
+          <a className={x.btnPrimary} href={`https://wa.me/?text=${encodeURIComponent(ticketText(booking, exp))}`} target="_blank" rel="noreferrer">أرسل التذكرة</a>
+          <button type="button" className={x.textLink} onClick={() => onCopy(ticketText(booking, exp))}>نسخ</button>
+          <button type="button" className={x.textLink} onClick={() => saveToCalendar(booking, exp)}>أضف إلى التقويم</button>
+        </div>
+      )}
 
       {past && !booking.cancelled && !review && <ReviewForm onSend={onReview} />}
       {review && (
         <div className={x.review}>
           <h2>تقييمك: {review.stars} من 5</h2>
           <p>{review.text}</p>
-          <Link to={nav.href('experience', exp.id)} go={() => nav.go('experience', exp.id)} className={s.btn}>شاهده في صفحة التجربة</Link>
+          <Link to={nav.href('experience', exp.id)} go={() => nav.go('experience', exp.id)} className={x.btn}>شاهده في صفحة التجربة</Link>
         </div>
       )}
       {!past && !booking.cancelled && (
         <div className={x.cancel}>
-          <button type="button" className={s.btnDanger} disabled={!free} onClick={onCancel}>إلغاء الحجز</button>
+          <button type="button" className={x.btnDanger} disabled={!free} onClick={onCancel}>ألغِ الحجز</button>
           <p className={x.hint}>{free ? 'الإلغاء مجاني حتى يومين قبل الموعد.' : 'انتهت مهلة الإلغاء المجاني لهذا الموعد.'}</p>
         </div>
       )}
@@ -886,19 +1000,35 @@ function Ticket({ booking, exp, nav, review, onReview, onCancel }: { booking: Bo
 }
 
 /* ───────── app ───────── */
+const MENU: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'discover', label: 'اكتشف', icon: 'compass' },
+  { id: 'saved', label: 'المفضلة', icon: 'heart' },
+  { id: 'trips', label: 'رحلاتي', icon: 'calendar' },
+];
+
 const TITLES: Record<Page, string> = { discover: 'اكتشف', experience: 'التجربة', book: 'الحجز', saved: 'المفضلة', trips: 'رحلاتي', ticket: 'التذكرة' };
 
 export default function Jawla() {
   const { page, param, go, href } = useRoute('jawla', PAGES, PAGES[0]);
   const nav: Nav = { href, go };
-  const [bookings, setBookings] = usePersisted<Booking[]>('jawla:bookings', seedBookings);
+  const [bookings, setBookings] = usePersisted<Booking[]>('jawla:bookings-v2', seedBookings);
   const [saved, setSaved] = usePersisted<string[]>('jawla:saved', ['stone-valley']);
-  const [reviews, setReviews] = usePersisted<Review[]>('jawla:reviews', seedReviews);
+  const [reviews, setReviews] = usePersisted<Review[]>('jawla:reviews-v2', seedReviews);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ exp: string; slot: number } | null>(null);
+  const [date, setDate] = useState('');
   const [toast, show] = useToast();
   const exp = byId.get(param);
   const booking = bookings.find((b) => b.no === param);
-  useTitle(`${exp && (page === 'experience' || page === 'book') ? exp.title : TITLES[page]} — جولة`);
+  useTitle(`${exp && (page === 'experience' || page === 'book') ? exp.title : TITLES[page]} | جولة`);
+
+  // reviews by other guests belong to the catalogue, so only this account's sample records go
+  useStartBlank(() => {
+    const seeded = new Set(seedBookings().map((b) => b.no));
+    setBookings((list) => list.filter((b) => !seeded.has(b.no)));
+    setSaved((list) => list.filter((id) => id !== 'stone-valley'));
+    setCancelling(null);
+  });
 
   const toggle = (id: string) => {
     const on = saved.includes(id);
@@ -907,42 +1037,55 @@ export default function Jawla() {
   };
 
   const book = (data: Omit<Booking, 'no' | 'cancelled'>) => {
-    const no = `JW-${5121 + bookings.length * 7}`;
+    const no = newBookingNo(bookings);
+    setPicked(null);
     setBookings([{ ...data, no, cancelled: false }, ...bookings]);
-    show('تم تأكيد حجزك');
+    show('تأكد الحجز');
     go('ticket', no);
   };
 
   const addReview = (b: Booking, stars: number, text: string) => {
     setReviews([{ booking: b.no, exp: b.exp, name: b.name, stars, text, date: todayIso() }, ...reviews]);
-    show('وصلت رسالتك، شكراً لك');
+    show('نُشر تقييمك');
   };
 
   const confirmCancel = () => {
     setBookings(bookings.map((b) => (b.no === cancelling ? { ...b, cancelled: true } : b)));
     setCancelling(null);
-    show('ألغي الحجز');
   };
+
+  const undoCancel = (no: string) => {
+    setBookings(bookings.map((b) => (b.no === no ? { ...b, cancelled: false } : b)));
+    show('عاد الحجز');
+  };
+
+  const copy = (text: string) => {
+    const failed = () => show('تعذر النسخ', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => show('نُسخت التذكرة'), failed);
+  };
+
+  const slotFor = exp && picked?.exp === exp.id ? picked.slot : null;
 
   let view;
   if (page === 'experience') {
-    view = exp ? <Details key={exp.id} exp={exp} nav={nav} saved={saved.includes(exp.id)} toggle={() => toggle(exp.id)} reviews={reviews} /> : <Missing nav={nav} what="التجربة" />;
+    view = exp ? <Details key={exp.id} exp={exp} nav={nav} saved={saved.includes(exp.id)} toggle={() => toggle(exp.id)} reviews={reviews} picked={slotFor} onPick={(slot) => setPicked({ exp: exp.id, slot })} /> : <Missing nav={nav} message="التجربة غير موجودة" />;
   } else if (page === 'book') {
-    view = exp ? <BookForm key={exp.id} exp={exp} nav={nav} bookings={bookings} book={book} /> : <Missing nav={nav} what="التجربة" />;
+    view = exp ? <BookForm key={exp.id} exp={exp} nav={nav} bookings={bookings} book={book} picked={slotFor} initialDate={date} /> : <Missing nav={nav} message="التجربة غير موجودة" />;
   } else if (page === 'saved') {
-    view = <Saved nav={nav} saved={saved} toggle={toggle} />;
+    view = <Saved nav={nav} reviews={reviews} saved={saved} toggle={toggle} />;
   } else if (page === 'trips') {
     view = <Trips nav={nav} bookings={bookings} reviews={reviews} />;
   } else if (page === 'ticket') {
     const e = booking && byId.get(booking.exp);
     view =
       booking && e ? (
-        <Ticket key={booking.no} booking={booking} exp={e} nav={nav} review={reviews.find((r) => r.booking === booking.no)} onReview={(st, text) => addReview(booking, st, text)} onCancel={() => setCancelling(booking.no)} />
+        <Ticket key={booking.no} booking={booking} exp={e} nav={nav} review={reviews.find((r) => r.booking === booking.no)} onReview={(st, text) => addReview(booking, st, text)} onCancel={() => setCancelling(booking.no)} onUndo={() => undoCancel(booking.no)} onCopy={copy} />
       ) : (
-        <Missing nav={nav} what="الحجز" />
+        <Missing nav={nav} message="الحجز غير موجود" />
       );
   } else {
-    view = <Discover nav={nav} saved={saved} toggle={toggle} />;
+    view = <Discover nav={nav} reviews={reviews} saved={saved} toggle={toggle} bookings={bookings} date={date} setDate={setDate} />;
   }
 
   const current: Page = page === 'ticket' ? 'trips' : page === 'experience' || page === 'book' ? 'discover' : page;
@@ -955,33 +1098,41 @@ export default function Jawla() {
       aside={
         <div className={x.aside}>
           <p className={x.asideName}>جولة</p>
-          <p>تجارب محلية يقودها أهل المكان. اختر مدينة، احجز يوماً، واحتفظ بتذكرتك كبطاقة بريدية.</p>
+          <p>الحجز والاستفسار: 9 ص إلى 10 م</p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          current={current}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'discover', label: 'اكتشف', icon: 'compass' },
-            { id: 'saved', label: 'المفضلة', icon: 'heart', count: saved.length },
-            { id: 'trips', label: 'رحلاتي', icon: 'calendar', count: waiting },
-          ]}
-        />
+        <nav className={x.nav} aria-label="أقسام التطبيق">
+          {MENU.map((m) => {
+            const count = m.id === 'saved' ? saved.length : m.id === 'trips' ? waiting : 0;
+            return (
+              <Link key={m.id} to={href(m.id)} go={() => go(m.id)} current={current === m.id}>
+                <Icon name={m.icon} size={20} />
+                <span>
+                  {m.label}
+                  {count > 0 && ` (${count})`}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
       }
       overlay={
         <>
           {cancelling && (
-            <Dialog title="إلغاء الحجز؟" onClose={() => setCancelling(null)}>
-              <p>سيعود مقعدك متاحاً للزوار الآخرين ولا يمكن استعادة هذه التذكرة.</p>
-              <div className={x.dialogActions}>
-                <button type="button" className={s.btn} onClick={() => setCancelling(null)}>أبقِ الحجز</button>
-                <button type="button" className={s.btnDanger} onClick={confirmCancel}>نعم، ألغِه</button>
-              </div>
-            </Dialog>
+            <div className={x.dialogWrap}>
+              <Dialog title="إلغاء الحجز؟" onClose={() => setCancelling(null)}>
+                <p>سيتاح مكانك لضيوف آخرين.</p>
+                <div className={x.dialogActions}>
+                  <button type="button" className={x.btn} onClick={() => setCancelling(null)}>أبقِ الحجز</button>
+                  <button type="button" className={x.btnDanger} onClick={confirmCancel}>ألغِ الحجز</button>
+                </div>
+              </Dialog>
+            </div>
           )}
-          <Toast toast={toast} />
+          <div className={x.toastWrap}>
+            <Toast toast={toast} />
+          </div>
         </>
       }
     >

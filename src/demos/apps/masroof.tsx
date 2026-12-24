@@ -1,13 +1,14 @@
 import '@fontsource/readex-pro/400.css';
 import '@fontsource/readex-pro/500.css';
 import '@fontsource/readex-pro/600.css';
-import '@fontsource/readex-pro/700.css';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import '@fontsource/noto-kufi-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import x from './masroof.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, usePending } from '../gulf';
+import { Sheet, arCount, gDate, sar, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, daysBetween, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['envelopes', 'add', 'reports', 'bills', 'goals'] as const;
 type Page = (typeof PAGES)[number];
@@ -16,14 +17,16 @@ type Href = (p: Page, param?: string) => string;
 type Notify = (text: string, tone?: 'ok' | 'err') => void;
 
 /* ───────── model ───────── */
-interface Envelope { id: string; name: string; icon: IconName; budget: number; hue: string; }
+interface Envelope { id: string; name: string; icon: IconName; budget: number; since?: string; }
 interface Tx { id: string; env: string; amount: number; note: string; date: string; bill?: string; }
 interface Bill { id: string; name: string; amount: number; day: number; env: string; }
-interface Goal { id: string; name: string; target: number; saved: number; months: number; }
+/** `due` is the target month, YYYY-MM */
+interface Goal { id: string; name: string; target: number; saved: number; due: string; }
+/** transfers between envelopes, keyed by month then envelope id */
+type Moves = Record<string, Record<string, number>>;
 /** what was done with last month's leftovers; `month` is the month that received them */
 interface Rolled { month: string; carry: Record<string, number>; toGoals: Record<string, number>; }
 
-const HUES = ['#283593', '#1f8a80', '#8e4a9e', '#b0561d', '#2a6fb0', '#a33a5b', '#5d7a22', '#6b5b4b'];
 const ICONS: { id: IconName; label: string }[] = [
   { id: 'cart', label: 'مقاضي' },
   { id: 'heart', label: 'صحة' },
@@ -36,30 +39,44 @@ const ICONS: { id: IconName; label: string }[] = [
 ];
 
 const SEED_ENVELOPES: Envelope[] = [
-  { id: 'grocery', name: 'مقاضي البيت', icon: 'cart', budget: 1800, hue: HUES[0] },
-  { id: 'dining', name: 'مطاعم وقهوة', icon: 'bag', budget: 700, hue: HUES[3] },
-  { id: 'fuel', name: 'وقود ومواصلات', icon: 'car', budget: 500, hue: HUES[4] },
-  { id: 'utilities', name: 'فواتير البيت', icon: 'zap', budget: 900, hue: HUES[1] },
-  { id: 'health', name: 'صحة وعناية', icon: 'heart', budget: 400, hue: HUES[5] },
-  { id: 'family', name: 'الأبناء والمدرسة', icon: 'book', budget: 600, hue: HUES[6] },
-  { id: 'fun', name: 'ترفيه وهدايا', icon: 'gift', budget: 450, hue: HUES[2] },
+  { id: 'grocery', name: 'مقاضي البيت', icon: 'cart', budget: 1850 },
+  { id: 'dining', name: 'مطاعم وقهوة', icon: 'bag', budget: 675 },
+  { id: 'fuel', name: 'وقود ومواصلات', icon: 'car', budget: 500 },
+  { id: 'utilities', name: 'فواتير البيت', icon: 'zap', budget: 900 },
+  { id: 'health', name: 'صحة وعناية', icon: 'heart', budget: 400 },
+  { id: 'family', name: 'الأبناء والمدرسة', icon: 'book', budget: 600 },
+  { id: 'fun', name: 'ترفيه وهدايا', icon: 'gift', budget: 450 },
 ];
 
 const SEED_BILLS: Bill[] = [
-  { id: 'power', name: 'الكهرباء', amount: 320, day: 5, env: 'utilities' },
-  { id: 'net', name: 'إنترنت المنزل', amount: 289, day: 12, env: 'utilities' },
-  { id: 'water-bill', name: 'المياه', amount: 95, day: 18, env: 'utilities' },
-  { id: 'mobile', name: 'باقة الجوال', amount: 172, day: 25, env: 'utilities' },
+  { id: 'power', name: 'الكهرباء', amount: 347.85, day: 5, env: 'utilities' },
+  { id: 'net', name: 'إنترنت المنزل', amount: 287.5, day: 12, env: 'utilities' },
+  { id: 'water-bill', name: 'المياه', amount: 74.75, day: 18, env: 'utilities' },
+  { id: 'mobile', name: 'باقة الجوال', amount: 172.5, day: 25, env: 'utilities' },
   { id: 'gym', name: 'النادي الرياضي', amount: 180, day: 27, env: 'health' },
 ];
 
-const SEED_GOALS: Goal[] = [
-  { id: 'umrah', name: 'رحلة العائلة إلى أبها', target: 6000, saved: 2400, months: 6 },
-  { id: 'rainy', name: 'مبلغ للطوارئ', target: 15000, saved: 7250, months: 12 },
-  { id: 'laptop', name: 'حاسب لسارة', target: 3500, saved: 900, months: 4 },
-];
-
+// local calendar date: toISOString would give yesterday just after midnight
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const monthOf = (iso: string) => iso.slice(0, 7);
+const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
+const addMonths = (ym: string, n: number) => {
+  const i = monthIndex(ym) + n;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+};
+const monthsLeft = (due: string) => monthIndex(due) - monthIndex(monthOf(todayIso()));
+const monthsText = (n: number) => arCount(n, 'شهر واحد', 'شهران', 'أشهر', 'شهراً');
+const seedGoals = (): Goal[] => {
+  const cur = monthOf(todayIso());
+  return [
+    { id: 'abha', name: 'رحلة العائلة إلى أبها', target: 6000, saved: 2400, due: addMonths(cur, 6) },
+    { id: 'rainy', name: 'طوارئ', target: 15000, saved: 7236.5, due: addMonths(cur, 12) },
+    { id: 'laptop', name: 'لابتوب سارة للجامعة', target: 3500, saved: 900, due: addMonths(cur, 4) },
+  ];
+};
 const prevMonthEnd = (iso: string) => addDays(`${monthOf(iso)}-01`, -1);
 const daysIn = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
 const dayIso = (ym: string, day: number) => `${ym}-${String(day).padStart(2, '0')}`;
@@ -76,65 +93,96 @@ function seedTx(): Tx[] {
   const last = monthOf(prevMonthEnd(today));
   // [envelope, amount, days ago, note]
   const now: [string, number, number, string][] = [
-    ['grocery', 412, 1, 'تموين الأسبوع'],
-    ['grocery', 96.5, 3, 'خضار وفواكه'],
-    ['grocery', 538, 9, 'تموين الشهر'],
-    ['dining', 42, 0, 'قهوة الصباح'],
-    ['dining', 215, 2, 'عشاء العائلة'],
-    ['dining', 188, 6, 'غداء الجمعة'],
-    ['dining', 134, 11, 'فطور خارج البيت'],
-    ['fuel', 112, 2, 'تعبئة وقود'],
-    ['fuel', 108, 10, 'تعبئة وقود'],
-    ['health', 165, 4, 'صيدلية'],
-    ['family', 230, 5, 'قرطاسية المدرسة'],
-    ['fun', 260, 1, 'هدية زواج'],
-    ['fun', 175, 7, 'تذاكر الملاهي'],
+    ['grocery', 317.42, 1, 'بنده، حي الياسمين'],
+    ['grocery', 64, 3, 'خضار من السوق (كاش)'],
+    ['grocery', 612.4, 9, 'التميمي، مقاضي أول الشهر'],
+    ['dining', 19, 0, 'بارنز'],
+    ['dining', 23, 0, ''],
+    ['dining', 87, 2, 'البيك'],
+    ['dining', 188, 6, 'غداء مع العيال'],
+    ['dining', 134, 11, 'فطور برا'],
+    ['fuel', 96.18, 2, 'الدريس، بنزين 91'],
+    ['fuel', 104.5, 10, 'الدريس، بنزين 91'],
+    ['health', 143.75, 4, 'النهدي، فيتامين د وشراب كحة'],
+    ['family', 230, 5, 'قرطاسية ودفاتر العيال'],
+    ['fun', 300, 1, 'عانية زواج ولد خالتي أبو عبدالعزيز'],
+    ['fun', 75, 7, 'تذاكر الملاهي'],
   ];
-  const recent = now.map(([env, amount, ago, note], i): Tx => ({ id: `t${i}`, env, amount, note, date: dayIso(ym, Math.max(1, day - ago)) }));
-  const paid = SEED_BILLS.filter((b) => b.day < day).map((b): Tx => ({ id: `b-${b.id}`, env: b.env, amount: b.amount, note: b.name, date: dayIso(ym, b.day), bill: b.id }));
-  const before: [string, number, number][] = [
-    ['grocery', 1655, 8],
-    ['dining', 812, 14],
-    ['fuel', 390, 6],
-    ['utilities', 868, 12],
-    ['health', 190, 20],
-    ['family', 455, 3],
-    ['fun', 310, 22],
+  const recent = now.map(([env, amount, ago, note], i): Tx => ({ id: `t${i}`, env, amount, note, date: addDays(today, -ago) }));
+  // every past bill is settled except the latest one, which stays overdue
+  const past = SEED_BILLS.filter((b) => b.day < day).sort((a, b) => a.day - b.day);
+  const paid = past.slice(0, -1).map((b): Tx => ({ id: `b-${b.id}`, env: b.env, amount: b.amount, note: b.name, date: dayIso(ym, b.day), bill: b.id }));
+  // [envelope, amount, day of last month, note]
+  const before: [string, number, number, string][] = [
+    ['grocery', 702.3, 2, 'التميمي، مقاضي الشهر'],
+    ['grocery', 438.9, 11, 'بنده'],
+    ['grocery', 85, 17, 'خضار من السوق'],
+    ['grocery', 389.75, 24, 'أسواق العثيم'],
+    ['dining', 246, 6, 'عشاء يوم الخميس'],
+    ['dining', 164.5, 13, 'شاورما ومعصوب'],
+    ['dining', 318, 21, 'عزيمة الأهل'],
+    ['fuel', 98.4, 4, 'بنزين 91'],
+    ['fuel', 110.2, 15, 'بنزين 91'],
+    ['fuel', 172, 26, 'غيار زيت'],
+    ['utilities', 312.8, 5, 'الكهرباء'],
+    ['utilities', 287.5, 12, 'إنترنت المنزل'],
+    ['utilities', 69, 18, 'المياه'],
+    ['utilities', 172.5, 25, 'باقة الجوال'],
+    ['health', 58.6, 9, 'صيدلية'],
+    ['health', 180, 27, 'النادي الرياضي'],
+    ['health', 45, 20, 'حلاق'],
+    ['family', 260, 3, 'رسوم رحلة المدرسة'],
+    ['family', 119.5, 14, 'ملابس رياضة'],
+    ['family', 75, 22, 'مصروف العيال'],
+    ['fun', 120, 8, 'سينما'],
+    ['fun', 135, 16, 'هدية نجاح نورة'],
+    ['fun', 55, 23, 'اشتراك ألعاب'],
   ];
-  const old = before.map(([env, amount, d]): Tx => ({ id: `p-${env}`, env, amount, note: 'مصاريف الشهر الماضي', date: dayIso(last, d) }));
+  const old = before.map(([env, amount, d, note], i): Tx => ({ id: `p${i}`, env, amount, note, date: dayIso(last, d) }));
   return [...recent, ...paid, ...old];
 }
 
-/* ───────── signature: the envelope that drains ───────── */
-function EnvelopeArt({ ratio, over, className }: { ratio: number; over: boolean; className?: string }) {
-  const level = over ? 1 : Math.max(0, Math.min(1, ratio));
+/* ───────── signature: the cash envelope as a gauge ───────── */
+function Gauge({ ratio, over }: { ratio: number; over: boolean }) {
+  const level = over ? 0 : Math.max(0, Math.min(1, ratio));
   const state = over ? x.isOver : level <= 0.2 ? x.isLow : '';
   return (
-    <svg viewBox="0 0 120 84" className={`${x.art} ${state} ${className ?? ''}`} aria-hidden="true">
-      <rect x="2" y="2" width="116" height="80" rx="9" className={x.paper} />
-      <g className={x.cash} style={{ transform: `scaleY(${level})` }}><rect x="2" y="2" width="116" height="80" rx="9" className={x.cashFill} /><path d="M6 7H114" className={x.cashEdge} /></g>
-      {over && <path d="M12 76L46 10M38 76L72 10M64 76L98 10M90 76L114 30" className={x.hatch} />}
-      <path d="M3 79L46 43M117 79L74 43" className={x.fold} />
-      <path d="M4 5L52 44Q60 50 68 44L116 5" className={x.flap} />
-      <rect x="2" y="2" width="116" height="80" rx="9" className={x.rim} />
+    <svg viewBox="0 0 40 26" width="40" height="26" className={`${x.gauge} ${state}`} aria-hidden="true">
+      {level > 0 && <rect x="1" y={1 + 24 * (1 - level)} width="38" height={24 * level} className={x.cash} />}
+      {over && <path d="M3 25L19 1M13 25L29 1M23 25L39 1" className={x.hatch} />}
+      <path d="M1 1L20 14L39 1" className={x.flap} />
+      <rect x=".5" y=".5" width="39" height="25" className={x.rim} />
     </svg>
   );
 }
 
-function statusOf(budget: number, spent: number) {
-  const left = round(budget - spent);
+/** plain empty state: a sentence and, if useful, one action */
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <p><strong>{title}</strong></p>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+function statusOf(budget: number, spent: number, base = budget) {
+  // no base budget and nothing transferred in means it has not been set yet
+  const unset = base === 0 && budget === 0;
+  const left = unset ? 0 : round(budget - spent);
   const ratio = budget > 0 ? left / budget : 0;
   const over = left < 0;
-  const word = over ? 'تجاوزت الظرف' : left === 0 ? 'فارغ' : ratio <= 0.2 ? 'قارب على النفاد' : 'متاح';
-  return { left, ratio, over, word };
+  const word = unset ? 'بلا ميزانية' : over ? 'متجاوز' : left === 0 ? 'خلص' : ratio <= 0.2 ? 'قارب يخلص' : 'باقي';
+  return { left, ratio, over, word, unset };
 }
 
 interface View { envelopes: Envelope[]; budgetOf: (e: Envelope) => number; spentOf: (id: string) => number; month: Tx[]; }
 
 /* ───────── sheets ───────── */
-function EnvelopeForm({ initial, onSave }: { initial?: Envelope; onSave: (name: string, budget: number, icon: IconName) => void }) {
+function EnvelopeForm({ initial, onSave, onDelete }: { initial?: Envelope; onSave: (name: string, budget: number, icon: IconName) => void; onDelete?: () => void }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [budget, setBudget] = useState(initial ? String(initial.budget) : '');
+  const [budget, setBudget] = useState(initial?.budget ? String(initial.budget) : '');
   const [icon, setIcon] = useState<IconName>(initial?.icon ?? 'cart');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
@@ -143,23 +191,24 @@ function EnvelopeForm({ initial, onSave }: { initial?: Envelope; onSave: (name: 
   const budgetError = !(value >= 50 && value <= 100000) ? 'حدد ميزانية بين 50 و 100,000 ر.س' : '';
   const submit = (e: FormEvent) => {e.preventDefault(); setTried(true); if (!nameError && !budgetError) run(() => onSave(name.trim(), round(value), icon), 450); };
   return (
-    <form className={s.stack} onSubmit={submit} noValidate>
-      <label className={s.field}>
+    <form className={x.stack} onSubmit={submit} noValidate>
+      <label className={x.field}>
         <span>اسم الظرف</span>
-        <input className={s.input} value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameError} />
+        <input className={x.input} value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameError} />
         {tried && nameError && <em className={x.error}>{nameError}</em>}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>الميزانية الشهرية بالريال</span>
-        <input className={s.input} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} aria-invalid={tried && !!budgetError} />
+        <input className={x.input} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} aria-invalid={tried && !!budgetError} />
         {tried && budgetError && <em className={x.error}>{budgetError}</em>}
       </label>
-      <div className={x.chips} role="group" aria-label="رمز الظرف">
+      <div className={x.picker} role="group" aria-label="رمز الظرف">
         {ICONS.map((i) => (
-          <button type="button" key={i.id} className={x.chip} aria-pressed={icon === i.id} onClick={() => setIcon(i.id)}><Icon name={i.id} size={18} />{i.label}</button>
+          <button type="button" key={i.id} className={x.pick} aria-pressed={icon === i.id} onClick={() => setIcon(i.id)}><Icon name={i.id} size={18} />{i.label}</button>
         ))}
       </div>
-      <button className={s.btnPrimary} disabled={pending}>{pending ? 'جار الحفظ' : initial ? 'احفظ التعديل' : 'أنشئ الظرف'}</button>
+      <button className={x.primary} disabled={pending}>{pending ? 'جار الحفظ' : initial ? 'احفظ' : 'أضف الظرف'}</button>
+      {onDelete && <button type="button" className={x.danger} onClick={onDelete}>احذف الظرف</button>}
     </form>
   );
 }
@@ -169,72 +218,112 @@ function TransferForm({ from, view, onSave }: { from: Envelope; view: View; onSa
   const [to, setTo] = useState(others[0]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [tried, setTried] = useState(false);
-  const available = Math.max(0, statusOf(view.budgetOf(from), view.spentOf(from.id)).left);
-  const max = Math.min(available, from.budget);
+  const max = Math.max(0, statusOf(view.budgetOf(from), view.spentOf(from.id), from.budget).left);
   const value = Number(amount);
   const error = !(value > 0) ? 'اكتب مبلغاً أكبر من صفر' : value > max ? `أقصى ما يمكن نقله ${money(max)}` : '';
-  if (!others.length) return <Empty icon="wallet" title="لا يوجد ظرف آخر" hint="أنشئ ظرفاً ثانياً لتنقل إليه." />;
+  if (!others.length) return <Blank title="لا يوجد ظرف آخر" hint="أنشئ ظرفاً ثانياً لتنقل إليه." />;
   return (
-    <form className={s.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!error) onSave(to, round(value)); }}>
-      <p className={x.hint}>المتاح للنقل من {from.name}: {money(max)}</p>
-      <label className={s.field}>
+    <form className={x.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!error) onSave(to, round(value)); }}>
+      <p className={x.hint}>باقي {from.name}: {money(max)}. النقل لهذا الشهر فقط</p>
+      <label className={x.field}>
         <span>إلى ظرف</span>
-        <select className={s.input} value={to} onChange={(e) => setTo(e.target.value)}>
+        <select className={x.input} value={to} onChange={(e) => setTo(e.target.value)}>
           {others.map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
           ))}
         </select>
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>المبلغ</span>
-        <input className={s.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={tried && !!error} />
+        <input className={x.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={tried && !!error} />
         {tried && error && <em className={x.error}>{error}</em>}
       </label>
-      <button className={s.btnPrimary} disabled={max <= 0}>انقل المبلغ</button>
+      <button className={x.primary} disabled={max <= 0}>انقل</button>
     </form>
   );
 }
 
-function BillForm({ envelopes, onSave }: { envelopes: Envelope[]; onSave: (bill: Omit<Bill, 'id'>) => void }) {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [day, setDay] = useState('1');
-  const [env, setEnv] = useState(envelopes[0]?.id ?? '');
+function BillForm({ envelopes, initial, onSave, onDelete }: { envelopes: Envelope[]; initial?: Bill; onSave: (bill: Omit<Bill, 'id'>) => void; onDelete?: () => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
+  const [day, setDay] = useState(String(initial?.day ?? 1));
+  const [env, setEnv] = useState(initial?.env ?? envelopes[0]?.id ?? '');
   const [tried, setTried] = useState(false);
   const value = Number(amount);
   const nameError = name.trim().length < 2 ? 'اكتب اسم الفاتورة' : '';
   const amountError = !(value > 0) ? 'اكتب مبلغاً أكبر من صفر' : '';
   return (
-    <form className={s.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!nameError && !amountError) onSave({ name: name.trim(), amount: round(value), day: Number(day), env }); }}>
-      <label className={s.field}>
+    <form className={x.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!nameError && !amountError && env) onSave({ name: name.trim(), amount: round(value), day: Number(day), env }); }}>
+      <label className={x.field}>
         <span>اسم الفاتورة</span>
-        <input className={s.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+        <input className={x.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
         {tried && nameError && <em className={x.error}>{nameError}</em>}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>المبلغ الشهري</span>
-        <input className={s.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input className={x.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         {tried && amountError && <em className={x.error}>{amountError}</em>}
       </label>
       <div className={x.two}>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>يوم الاستحقاق</span>
-          <select className={s.input} value={day} onChange={(e) => setDay(e.target.value)}>
+          <select className={x.input} value={day} onChange={(e) => setDay(e.target.value)}>
             {Array.from({ length: 28 }, (_, i) => (
               <option key={i} value={i + 1}>{i + 1}</option>
             ))}
           </select>
         </label>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>تخصم من</span>
-          <select className={s.input} value={env} onChange={(e) => setEnv(e.target.value)}>
+          <select className={x.input} value={env} onChange={(e) => setEnv(e.target.value)}>
             {envelopes.map((o) => (
               <option key={o.id} value={o.id}>{o.name}</option>
             ))}
           </select>
         </label>
       </div>
-      <button className={s.btnPrimary}>أضف الفاتورة</button>
+      {tried && !env && <p className={x.error}>أضف ظرفاً أولاً.</p>}
+      <button className={x.primary}>{initial ? 'احفظ' : 'أضف الفاتورة'}</button>
+      {onDelete && <button type="button" className={x.danger} onClick={onDelete}>احذف الفاتورة</button>}
+    </form>
+  );
+}
+
+function TxForm({ tx, envelopes, onSave, onDelete }: { tx: Tx; envelopes: Envelope[]; onSave: (t: Tx) => void; onDelete: () => void }) {
+  const [amount, setAmount] = useState(String(tx.amount));
+  const [env, setEnv] = useState(tx.env);
+  const [note, setNote] = useState(tx.note);
+  const [date, setDate] = useState(tx.date);
+  const [tried, setTried] = useState(false);
+  const value = Number(amount);
+  const amountError = !(value > 0 && value <= 999999) ? 'اكتب مبلغاً أكبر من صفر' : '';
+  const dateError = !date || date > todayIso() ? 'اختر تاريخاً لا يتجاوز اليوم' : '';
+  return (
+    <form className={x.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!amountError && !dateError) onSave({ ...tx, amount: round(value), env, note: note.trim(), date }); }}>
+      <label className={x.field}>
+        <span>المبلغ</span>
+        <input className={x.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={tried && !!amountError} />
+        {tried && amountError && <em className={x.error}>{amountError}</em>}
+      </label>
+      <label className={x.field}>
+        <span>الظرف</span>
+        <select className={x.input} value={env} onChange={(e) => setEnv(e.target.value)}>
+          {envelopes.map((o) => (
+            <option key={o.id} value={o.id}>{o.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className={x.field}>
+        <span>ملاحظة</span>
+        <input className={x.input} value={note} maxLength={40} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <label className={x.field}>
+        <span>التاريخ</span>
+        <input type="date" className={x.input} value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && !!dateError} />
+        {tried && dateError && <em className={x.error}>{dateError}</em>}
+      </label>
+      <button className={x.primary}>احفظ</button>
+      <button type="button" className={x.danger} onClick={onDelete}>احذف المصروف</button>
     </form>
   );
 }
@@ -244,246 +333,221 @@ function Home({ view, href, go, rollPending, onNew }: { view: View; href: Href; 
   const today = todayIso();
   const budget = round(view.envelopes.reduce((a, e) => a + view.budgetOf(e), 0));
   const spent = total(view.month);
-  const left = round(budget - spent);
+  // the balance covers budgeted envelopes only, so it matches the column above it
+  const left = round(view.envelopes.reduce((a, e) => a + statusOf(view.budgetOf(e), view.spentOf(e.id), e.budget).left, 0));
   const daysLeft = daysIn(monthOf(today)) - Number(today.slice(8, 10)) + 1;
   return (
     <>
-      <header className={x.hero}>
-        <h1>أظرف {gDate(today, { month: 'long' })}</h1>
-        <p className={x.heroLabel}>{left < 0 ? 'تجاوزت ميزانية الشهر بمقدار' : 'المتبقي لك هذا الشهر'}</p>
-        <p className={x.heroAmount}>{money(Math.abs(left))}</p>
-        <div className={x.meter} role="img" aria-label={`صرفت ${money(spent)} من ${money(budget)}`}><i style={{ transform: `scaleX(${budget ? Math.max(0, Math.min(1, left / budget)) : 0})` }} /></div>
-        <p className={x.heroFoot}>
-          <span>صرفت {money(spent)} من {money(budget)}</span>
-          <span>{money(Math.max(0, Math.floor(left / daysLeft)))} لكل يوم، لمدة {arCount(daysLeft, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}</span>
-        </p>
-      </header>
       {rollPending && (
-        <Link to={href('reports', 'rollover')} go={() => go('reports', 'rollover')} className={x.notice}>
-          <Icon name="refresh" />
-          <span>في أظرف الشهر الماضي مبالغ تنتظر قرارك. راجع الترحيل.</span>
-          <Icon name="chevL" />
-        </Link>
+        <p className={x.notice}>
+          باقي {gDate(prevMonthEnd(today), { month: 'long' })} ما ترحّل.{' '}
+          <Link to={href('reports', 'rollover')} go={() => go('reports', 'rollover')}>رحّله الآن</Link>
+        </p>
       )}
-      {view.envelopes.length === 0 ? (
-        <Empty icon="wallet" title="لا توجد أظرف" hint="أنشئ أول ظرف ووزّع عليه ميزانيتك." />
-      ) : (
-        <ul className={x.grid}>
-          {view.envelopes.map((e) => {
-            const st = statusOf(view.budgetOf(e), view.spentOf(e.id));
-            return (
-              <li key={e.id}>
-                <Link to={href('envelopes', e.id)} go={() => go('envelopes', e.id)} className={x.envelope}>
-                  <EnvelopeArt ratio={st.ratio} over={st.over} />
-                  <span className={x.envName}><Icon name={e.icon} size={16} />{e.name}</span>
-                  <strong className={st.over ? x.overText : undefined}>{money(Math.abs(st.left))}</strong>
-                  <small>{st.over ? st.word : `${st.word} من ${money(view.budgetOf(e))}`}</small>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className={x.pad}><button type="button" className={`${s.btn} ${x.wide}`} onClick={onNew}><Icon name="plus" />ظرف جديد</button></div>
+      <section className={x.panel}>
+        <header className={x.panelHead}>
+          <h1>أظرف {gDate(today, { month: 'long' })}</h1>
+          <button type="button" className={x.btn} onClick={onNew}><Icon name="plus" size={16} />ظرف جديد</button>
+        </header>
+        {view.envelopes.length === 0 ? (
+          <Blank title="لا توجد أظرف" />
+        ) : (
+          <div className={x.wrap}>
+            <table className={x.table}>
+              <thead>
+                <tr><th scope="col">الظرف</th><th scope="col" className={`${x.num} ${x.wideOnly}`}>الميزانية</th><th scope="col" className={x.num}>المصروف</th><th scope="col" className={x.num}>المتبقي</th></tr>
+              </thead>
+              <tbody>
+                {view.envelopes.map((e) => {
+                  const st = statusOf(view.budgetOf(e), view.spentOf(e.id), e.budget);
+                  return (
+                    <tr key={e.id}>
+                      <th scope="row">
+                        <Link to={href('envelopes', e.id)} go={() => go('envelopes', e.id)} className={x.envLink}>
+                          <Gauge ratio={st.ratio} over={st.over} />
+                          <span>
+                            <span><Icon name={e.icon} size={14} /> {e.name}</span>
+                            <small className={x.narrowOnly}>{st.unset ? 'بلا ميزانية' : <>من {money(view.budgetOf(e))}</>}</small>
+                          </span>
+                        </Link>
+                      </th>
+                      <td className={`${x.num} ${x.wideOnly}`}>{st.unset ? <span className={x.muted}>بلا ميزانية</span> : <bdi>{money(view.budgetOf(e))}</bdi>}</td>
+                      <td className={x.num}><bdi>{money(view.spentOf(e.id))}</bdi></td>
+                      <td className={`${x.num} ${st.over ? x.overText : ''}`}>
+                        {st.unset ? <span className={x.muted}>غير محدد</span> : <><bdi>{money(Math.abs(st.left))}</bdi>{st.over && <small>تجاوز</small>}</>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">المجموع</th>
+                  <td className={`${x.num} ${x.wideOnly}`}><bdi>{money(budget)}</bdi></td>
+                  <td className={x.num}><bdi>{money(spent)}</bdi></td>
+                  <td className={`${x.num} ${budget && left < 0 ? x.overText : ''}`}>{budget ? <><bdi>{money(Math.abs(left))}</bdi>{left < 0 && <small>تجاوز</small>}</> : null}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+        <p className={x.foot}>
+          {budget
+            ? <>المتاح لليوم {money(Math.max(0, Math.floor(left / daysLeft)))}، والمدة المتبقية {arCount(daysLeft, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}.</>
+            : 'حدد ميزانية كل ظرف ليظهر المتبقي.'}
+        </p>
+      </section>
     </>
   );
 }
 
 /* ───────── envelope detail ───────── */
-function Detail({ envelope, view, href, go, onEdit, onTransfer, onDeleteTx }: {
-  envelope: Envelope; view: View; href: Href; go: Go; onEdit: () => void; onTransfer: () => void; onDeleteTx: (t: Tx) => void;
+function Detail({ envelope, view, href, go, onEdit, onTransfer, onOpenTx }: {
+  envelope: Envelope; view: View; href: Href; go: Go; onEdit: () => void; onTransfer: () => void; onOpenTx: (t: Tx) => void;
 }) {
-  const st = statusOf(view.budgetOf(envelope), view.spentOf(envelope.id));
-  const list = view.month.filter((t) => t.env === envelope.id).sort((a, b) => b.date.localeCompare(a.date));
+  const budget = view.budgetOf(envelope);
+  const st = statusOf(budget, view.spentOf(envelope.id), envelope.budget);
+  const list = view.month.filter((t) => t.env === envelope.id).sort((a, b) => a.date.localeCompare(b.date));
+  // running balance from the budget in date order, shown newest first
+  const rows = list.reduce<{ t: Tx; balance: number }[]>((acc, t) => [...acc, { t, balance: round((acc[acc.length - 1]?.balance ?? budget) - t.amount) }], []).reverse();
   return (
     <>
-      <header className={x.bar}>
-        <Link to={href('envelopes')} go={() => go('envelopes')} className={x.back}><Icon name="arrowR" /><span className={x.srOnly}>رجوع إلى الأظرف</span></Link>
-        <h1>{envelope.name}</h1>
-      </header>
-      <div className={x.big}>
-        <EnvelopeArt ratio={st.ratio} over={st.over} className={x.artBig} />
-        <strong className={st.over ? x.overText : undefined}>{money(Math.abs(st.left))}</strong>
-        <p>{st.over ? 'فوق ميزانية الظرف' : `${st.word} من ${money(view.budgetOf(envelope))}`}</p>
-      </div>
-      <div className={x.actions}>
-        <button type="button" className={s.btnPrimary} onClick={() => go('add', envelope.id)}><Icon name="plus" />مصروف</button>
-        <button type="button" className={s.btn} onClick={onTransfer}><Icon name="swap" />نقل</button>
-        <button type="button" className={s.btn} onClick={onEdit}><Icon name="edit" />تعديل</button>
-      </div>
-      <section className={x.section}>
-        <h2>حركات هذا الشهر</h2>
-        {list.length === 0 ? (
-          <Empty icon="receipt" title="لم تصرف من هذا الظرف بعد" hint="أي مصروف تسجله سيظهر هنا." />
+      <nav className={x.crumbs} aria-label="مسار الصفحة">
+        <Link to={href('envelopes')} go={() => go('envelopes')}>الأظرف</Link>
+        <span aria-hidden="true">/</span>
+        <span>{envelope.name}</span>
+      </nav>
+      <section className={x.panel}>
+        <header className={x.panelHead}>
+          <h1>{envelope.name}</h1>
+        </header>
+        <div className={x.balance}>
+          <Gauge ratio={st.ratio} over={st.over} />
+          <p>
+            {st.unset ? 'مصروف هذا الشهر، بلا ميزانية' : st.over ? 'فوق ميزانية الظرف' : `${st.word} من ${money(budget)}`}
+            {' '}<b className={st.over ? x.overText : undefined}><bdi>{money(st.unset ? view.spentOf(envelope.id) : Math.abs(st.left))}</bdi></b>
+          </p>
+        </div>
+        <div className={x.toolbar}>
+          {st.unset && <button type="button" className={x.primary} onClick={onEdit}>حدد الميزانية</button>}
+          <button type="button" className={st.unset ? x.btn : x.primary} onClick={() => go('add', envelope.id)}><Icon name="plus" size={16} />مصروف</button>
+          <button type="button" className={x.btn} onClick={onTransfer}><Icon name="swap" size={16} />نقل</button>
+          <button type="button" className={x.btn} onClick={onEdit}><Icon name="edit" size={16} />تعديل</button>
+        </div>
+        {rows.length === 0 ? (
+          <Blank title="لا مصاريف من هذا الظرف هذا الشهر" />
         ) : (
-          <ul className={x.list}>
-            {list.map((t) => (
-              <li key={t.id}>
-                <div className={x.grow}><strong>{t.note || envelope.name}</strong><small>{gDate(t.date)}</small></div>
-                <b>{money(t.amount)}</b>
-                <button type="button" className={x.iconBtn} aria-label={`حذف ${t.note || 'المصروف'} بمبلغ ${money(t.amount)}`} onClick={() => onDeleteTx(t)}><Icon name="trash" /></button>
-              </li>
-            ))}
-          </ul>
+          <div className={x.wrap}>
+            <table className={x.table}>
+              <thead>
+                <tr><th scope="col">التاريخ</th><th scope="col">البيان</th><th scope="col" className={x.num}>المبلغ</th>{!st.unset && <th scope="col" className={x.num}>الرصيد</th>}</tr>
+              </thead>
+              <tbody>
+                {rows.map(({ t, balance }) => (
+                  <tr key={t.id}>
+                    <td className={x.nowrap}>{gDate(t.date, { day: 'numeric', month: 'short' })}</td>
+                    <td><button type="button" className={x.rowBtn} onClick={() => onOpenTx(t)}>{t.note || envelope.name}</button></td>
+                    <td className={x.num}><bdi>{money(t.amount)}</bdi></td>
+                    {!st.unset && <td className={`${x.num} ${balance < 0 ? x.overText : ''}`}><bdi>{signed(balance)}</bdi></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>
   );
 }
 
-/* ───────── fast add ───────── */
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
-const WHEN = [
-  { ago: 0, label: 'اليوم' },
-  { ago: 1, label: 'أمس' },
-  { ago: 2, label: 'قبل يومين' },
-];
-
-function press(current: string, key: string) {
-  if (key === 'del') return current.slice(0, -1);
-  if (key === '.') return current.includes('.') ? current : `${current || '0'}.`;
-  const next = current === '0' ? key : current + key;
-  return /^\d{0,6}(\.\d{0,2})?$/.test(next) ? next : current;
-}
+/* ───────── add ───────── */
+const AMOUNT = /^\d{0,6}(\.\d{0,2})?$/;
 
 function Add({ view, preset, onSave }: { view: View; preset: string; onSave: (t: Omit<Tx, 'id'>) => void }) {
   const [amount, setAmount] = useState('');
   const [env, setEnv] = useState(view.envelopes.some((e) => e.id === preset) ? preset : '');
-  const [ago, setAgo] = useState(0);
+  const [date, setDate] = useState(todayIso);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const value = Number(amount) || 0;
   const chosen = view.envelopes.find((e) => e.id === env);
-  const after = chosen ? statusOf(view.budgetOf(chosen), view.spentOf(chosen.id) + value) : null;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      const key = e.key === 'Backspace' ? 'del' : e.key;
-      if (KEYS.includes(key)) setAmount((a) => press(a, key));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  const after = chosen ? statusOf(view.budgetOf(chosen), view.spentOf(chosen.id) + value, chosen.budget) : null;
+  const error = value <= 0 ? 'أدخل مبلغاً أكبر من صفر.' : !chosen ? 'اختر الظرف الذي ستخصم منه.' : !date || date > todayIso() ? 'اختر تاريخاً لا يتجاوز اليوم.' : '';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!chosen || value <= 0) return;
-    // a date in the previous month would leave this month's envelope untouched
-    const today = todayIso();
-    const picked = addDays(today, -ago);
-    const date = monthOf(picked) === monthOf(today) ? picked : `${monthOf(today)}-01`;
+    if (!chosen || error) return;
     run(() => onSave({ env: chosen.id, amount: round(value), note: note.trim(), date }), 550);
   };
 
   return (
-    <form className={x.add} onSubmit={submit} noValidate>
-      <h1 className={x.srOnly}>مصروف جديد</h1>
-      <div className={x.display}>
-        <output aria-live="polite" aria-label="المبلغ"><span className={amount ? undefined : x.ghost}>{amount || '0'}</span><small>ر.س</small></output>
-        <div className={x.preview}>
-          {chosen && after ? (
+    <section className={`${x.panel} ${x.narrowPanel}`}>
+      <header className={x.panelHead}><h1>مصروف جديد</h1></header>
+      <form className={`${x.stack} ${x.body}`} onSubmit={submit} noValidate>
+        <label className={x.field}>
+          <span>المبلغ بالريال</span>
+          <input className={`${x.input} ${x.amount}`} inputMode="decimal" dir="ltr" value={amount} onChange={(e) => AMOUNT.test(e.target.value) && setAmount(e.target.value)} aria-invalid={tried && value <= 0} />
+        </label>
+        <label className={x.field}>
+          <span>الظرف</span>
+          <select className={x.input} value={env} onChange={(e) => setEnv(e.target.value)} aria-invalid={tried && !chosen}>
+            <option value="">اختر الظرف</option>
+            {view.envelopes.map((o) => {
+              const st = statusOf(view.budgetOf(o), view.spentOf(o.id), o.budget);
+              return <option key={o.id} value={o.id}>{o.name} ({st.unset ? 'بلا ميزانية' : signed(st.left)})</option>;
+            })}
+          </select>
+        </label>
+        <label className={x.field}>
+          <span>التاريخ</span>
+          <input type="date" className={x.input} value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className={x.field}>
+          <span>ملاحظة (اختياري)</span>
+          <input className={x.input} maxLength={40} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <div className={x.preview} aria-live="polite">
+          {chosen && after && !after.unset ? (
             <>
-              <EnvelopeArt ratio={after.ratio} over={after.over} className={x.artSmall} />
-              <p>{after.over ? 'سيتجاوز الظرف بمقدار ' : 'سيبقى في الظرف '}<b>{money(Math.abs(after.left))}</b></p>
+              <Gauge ratio={after.ratio} over={after.over} />
+              <p>{after.over ? 'سيتجاوز الظرف بمقدار ' : 'سيبقى '}<b className={after.over ? x.overText : undefined}><bdi>{money(Math.abs(after.left))}</bdi></b></p>
             </>
           ) : (
-            <p>اختر ظرفاً لترى ما سيبقى فيه.</p>
+            <p>{chosen ? 'الظرف بلا ميزانية' : 'اختر ظرفاً لترى المتبقي فيه'}</p>
           )}
         </div>
-      </div>
-      <div className={x.strip} role="group" aria-label="الظرف">
-        {view.envelopes.map((e) => (
-          <button type="button" key={e.id} className={x.chip} aria-pressed={env === e.id} onClick={() => setEnv(e.id)}><Icon name={e.icon} size={16} />{e.name}</button>
-        ))}
-      </div>
-      <div className={x.meta}>
-        <div className={x.when} role="group" aria-label="التاريخ">
-          {WHEN.map((w) => (
-            <button type="button" key={w.ago} aria-pressed={ago === w.ago} onClick={() => setAgo(w.ago)}>{w.label}</button>
-          ))}
-        </div>
-        <input className={s.input} placeholder="ملاحظة (اختياري)" aria-label="ملاحظة" maxLength={40} value={note} onChange={(e) => setNote(e.target.value)} />
-      </div>
-      <div className={x.keypad}>
-        {KEYS.map((k) => (
-          <button type="button" key={k} onClick={() => setAmount((a) => press(a, k))} aria-label={k === 'del' ? 'مسح آخر رقم' : k === '.' ? 'فاصلة عشرية' : k}>
-            {k === 'del' ? <Icon name="x" size={22} /> : k}
-          </button>
-        ))}
-      </div>
-      {tried && (value <= 0 || !chosen) && (
-        <p className={x.error} role="alert">{value <= 0 ? 'أدخل مبلغاً أكبر من صفر.' : 'اختر الظرف الذي ستخصم منه.'}</p>
-      )}
-      <button className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>{pending ? 'جار التسجيل' : 'سجّل المصروف'}</button>
-    </form>
+        {tried && error && <p className={x.error} role="alert">{error}</p>}
+        <button className={x.primary} disabled={pending}>{pending ? 'جار التسجيل' : 'سجّل المصروف'}</button>
+      </form>
+    </section>
   );
 }
 
 /* ───────── reports ───────── */
-function Donut({ parts, sum }: { parts: { id: string; value: number; hue: string }[]; sum: number }) {
-  let offset = 0;
-  return (
-    <svg viewBox="0 0 120 120" className={x.donut} role="img" aria-label={`توزيع مصروف الشهر على الأظرف، المجموع ${money(sum)}`}>
-      <circle cx="60" cy="60" r="46" className={x.donutBase} />
-      {parts.map((p) => {
-        const share = (p.value / sum) * 100;
-        const start = offset;
-        offset += share;
-        return (
-          <circle
-            key={p.id}
-            cx="60"
-            cy="60"
-            r="46"
-            pathLength={100}
-            fill="none"
-            stroke={p.hue}
-            strokeWidth="18"
-            strokeDasharray={`${Math.max(0.1, share - 0.6)} 100`}
-            strokeDashoffset={-start}
-            transform="rotate(-90 60 60)"
-          />
-        );
-      })}
-    </svg>
-  );
-}
-
 function Daily({ view }: { view: View }) {
-  const today = todayIso();
-  const count = Number(today.slice(8, 10));
-  const ym = monthOf(today);
-  const [day, setDay] = useState(count);
-  const sums = Array.from({ length: count }, (_, i) => total(view.month.filter((t) => t.date === dayIso(ym, i + 1))));
-  const peak = Math.max(1, ...sums);
-  const items = view.month.filter((t) => t.date === dayIso(ym, day));
-  const slot = 300 / daysIn(ym);
+  const days = [...new Set(view.month.map((t) => t.date))].sort((a, b) => b.localeCompare(a));
   return (
-    <section className={x.section}>
-      <h2>المصروف اليومي</h2>
-      <div className={x.chart}>
-        <svg viewBox="0 0 300 100" role="img" aria-label={`أعلى يوم في الشهر ${money(peak)}، ومتوسط اليوم ${money(Math.round(total(view.month) / count))}`}>
-          {sums.map((v, i) => {
-            const h = v ? Math.max(3, (v / peak) * 94) : 1;
-            return <rect key={i} x={i * slot + 1} y={98 - h} width={slot - 2} height={h} rx="2" className={i + 1 === day ? x.barOn : x.barOff} />;
-          })}
-        </svg>
-        <input type="range" min={1} max={count} value={day} disabled={count < 2} onChange={(e) => setDay(Number(e.target.value))} aria-label="اختر اليوم" aria-valuetext={gDate(dayIso(ym, day))} style={{ width: `${(count / daysIn(ym)) * 100}%` }} />
+    <section className={x.panel}>
+      <header className={x.panelHead}><h2>يوماً بيوم</h2></header>
+      <div className={x.wrap}>
+        <table className={x.table}>
+          <thead><tr><th scope="col">اليوم</th><th scope="col">الحركات</th><th scope="col" className={x.num}>المبلغ</th></tr></thead>
+          <tbody>
+            {days.map((d) => {
+              const items = view.month.filter((t) => t.date === d);
+              return (
+                <tr key={d}>
+                  <th scope="row">{gDate(d, { weekday: 'short', day: 'numeric' })}</th>
+                  <td>{items.map((t) => t.note || view.envelopes.find((e) => e.id === t.env)?.name || 'مصروف').join('، ')}</td>
+                  <td className={x.num}><bdi>{money(total(items))}</bdi></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-      <p className={x.dayTitle}><span>{gDate(dayIso(ym, day), { weekday: 'long', day: 'numeric', month: 'long' })}</span><b>{money(sums[day - 1] ?? 0)}</b></p>
-      {items.length === 0 ? (
-        <p className={x.hint}>لا توجد حركات في هذا اليوم.</p>
-      ) : (
-        <ul className={x.list}>
-          {items.map((t) => (
-            <li key={t.id}><div className={x.grow}><strong>{t.note || 'مصروف'}</strong><small>{view.envelopes.find((e) => e.id === t.env)?.name}</small></div><b>{money(t.amount)}</b></li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -491,51 +555,65 @@ function Daily({ view }: { view: View }) {
 function Spending({ view, href, go }: { view: View; href: Href; go: Go }) {
   const sum = total(view.month);
   const parts = view.envelopes
-    .map((e) => ({ id: e.id, name: e.name, hue: e.hue, value: view.spentOf(e.id) }))
+    .map((e) => ({ id: e.id, name: e.name, value: view.spentOf(e.id) }))
     .filter((p) => p.value > 0)
     .sort((a, b) => b.value - a.value);
-  if (!parts.length) return <Empty icon="pie" title="لا مصاريف هذا الشهر" hint="سجّل أول مصروف ليظهر التوزيع." />;
+  if (!parts.length) return <Blank title="لا مصاريف هذا الشهر" action={<button type="button" className={x.primary} onClick={() => go('add')}>سجّل مصروف</button>} />;
   return (
     <>
-      <section className={x.section}>
-        <h2>أين ذهب المصروف</h2>
-        <div className={x.donutWrap}><Donut parts={parts} sum={sum} /><p><b>{money(sum)}</b><small>مجموع الشهر</small></p></div>
-        <ul className={x.legend}>
-          {parts.map((p) => (
-            <li key={p.id}>
-              <Link to={href('envelopes', p.id)} go={() => go('envelopes', p.id)}>
-                <i style={{ background: p.hue } as CSSProperties} />
-                <span>{p.name}</span>
-                <small>{Math.round((p.value / sum) * 100)}%</small>
-                <b>{money(p.value)}</b>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <section className={x.panel}>
+        <header className={x.panelHead}><h2>أين ذهب المصروف</h2></header>
+        <div className={x.wrap}>
+          <table className={x.table}>
+            <thead><tr><th scope="col">الظرف</th><th scope="col">الحصة</th><th scope="col" className={x.num}>المبلغ</th></tr></thead>
+            <tbody>
+              {parts.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row"><Link to={href('envelopes', p.id)} go={() => go('envelopes', p.id)} className={x.textLink}>{p.name}</Link></th>
+                  <td className={x.share}>
+                    <span className={x.bar} aria-hidden="true"><i style={{ inlineSize: `${(p.value / sum) * 100}%` }} /></span>
+                    <bdi>{Math.round((p.value / sum) * 100)}%</bdi>
+                  </td>
+                  <td className={x.num}><bdi>{money(p.value)}</bdi></td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th scope="row">مجموع الشهر</th><td /><td className={x.num}><bdi>{money(sum)}</bdi></td></tr></tfoot>
+          </table>
+        </div>
       </section>
       <Daily view={view} />
     </>
   );
 }
 
-function Rollover({ envelopes, lastTx, goals, rolled, onApply, onUndo }: {
-  envelopes: Envelope[]; lastTx: Tx[]; goals: Goal[]; rolled: Rolled | null; onApply: (r: Omit<Rolled, 'month'>, text: string) => void; onUndo: () => void;
+/** last month's balance per envelope, including envelopes that were not touched */
+function lastMonthRows(envelopes: Envelope[], lastTx: Tx[], extraOf: (id: string) => number) {
+  if (!lastTx.length) return [];
+  const cur = monthOf(todayIso());
+  return envelopes
+    .filter((e) => e.budget > 0 && e.since !== cur)
+    .map((e) => {
+      const budget = round(e.budget + extraOf(e.id));
+      const spent = total(lastTx.filter((t) => t.env === e.id));
+      return { e, budget, spent, left: round(budget - spent) };
+    });
+}
+
+function Rollover({ rows, goals, rolled, onApply, onUndo }: {
+  rows: ReturnType<typeof lastMonthRows>; goals: Goal[]; rolled: Rolled | null; onApply: (r: Omit<Rolled, 'month'>, text: string) => void; onUndo: () => void;
 }) {
   const [dest, setDest] = useState<Record<string, string>>({});
-  const rows = envelopes
-    .map((e) => {
-      const spent = total(lastTx.filter((t) => t.env === e.id));
-      return { e, spent, left: spent ? round(e.budget - spent) : 0 };
-    })
-    .filter((r) => r.spent > 0);
   const last = monthOf(prevMonthEnd(todayIso()));
   const carry: Record<string, number> = {};
   const toGoals: Record<string, number> = {};
   rows.forEach(({ e, left }) => {
     if (!left) return;
-    const goal = left > 0 ? dest[e.id] : '';
-    if (goal && goals.some((g) => g.id === goal)) toGoals[goal] = round((toGoals[goal] ?? 0) + left);
-    else carry[e.id] = left;
+    const goal = left > 0 ? goals.find((g) => g.id === dest[e.id]) : undefined;
+    // a goal only takes what it still needs; the rest stays in the envelope
+    const moved = goal ? Math.max(0, Math.min(left, round(goal.target - goal.saved - (toGoals[goal.id] ?? 0)))) : 0;
+    if (goal && moved) toGoals[goal.id] = round((toGoals[goal.id] ?? 0) + moved);
+    if (round(left - moved)) carry[e.id] = round(left - moved);
   });
   const carried = round(Object.values(carry).reduce((a, n) => a + n, 0));
   const saved = round(Object.values(toGoals).reduce((a, n) => a + n, 0));
@@ -544,56 +622,116 @@ function Rollover({ envelopes, lastTx, goals, rolled, onApply, onUndo }: {
     const c = round(Object.values(rolled.carry).reduce((a, n) => a + n, 0));
     const g = round(Object.values(rolled.toGoals).reduce((a, n) => a + n, 0));
     return (
-      <section className={x.done}>
-        <Icon name="check" size={34} />
-        <h2>تم ترحيل {monthLabel(last)}</h2>
-        <p>صافي ما دخل أظرف هذا الشهر: {signed(c)}</p>
-        <p>ما أضيف إلى أهداف الادخار: {money(g)}</p>
-        <button type="button" className={s.btn} onClick={onUndo}><Icon name="refresh" />تراجع عن الترحيل</button>
+      <section className={x.panel}>
+        <header className={x.panelHead}><h2>رُحّل {monthLabel(last)}</h2></header>
+        <div className={`${x.stack} ${x.body}`}>
+          <p>صافي ما دخل أظرف هذا الشهر: {signed(c)}</p>
+          <p>ما أضيف إلى أهداف الادخار: {money(g)}</p>
+          <button type="button" className={x.btn} onClick={onUndo}><Icon name="refresh" size={16} />تراجع عن الترحيل</button>
+        </div>
       </section>
     );
   }
-  if (!rows.length) return <Empty icon="calendar" title="لا يوجد ما يرحّل" hint="لم تُسجّل مصاريف في الشهر الماضي." />;
+  if (!rows.length) return <Blank title="لا يوجد ما يرحّل" hint="لا مصاريف في الشهر الماضي." />;
   return (
-    <section className={x.section}>
-      <h2>ملخص {monthLabel(last)}</h2>
-      <p className={x.hint}>ما بقي يعود إلى ظرفه أو ينتقل إلى هدف، وما تجاوز يُخصم من ظرف هذا الشهر.</p>
-      <ul className={x.rolls}>
-        {rows.map(({ e, spent, left }) => (
-          <li key={e.id}>
-            <div className={x.rollHead}><strong>{e.name}</strong><b className={left < 0 ? x.overText : undefined}>{left < 0 ? `تجاوز ${money(-left)}` : `بقي ${money(left)}`}</b></div>
-            <small>صرفت {money(spent)} من {money(e.budget)}</small>
-            {left > 0 && (
-              <select className={s.input} aria-label={`وجهة المتبقي من ${e.name}`} value={dest[e.id] ?? ''} onChange={(ev) => setDest((d) => ({ ...d, [e.id]: ev.target.value }))}>
-                <option value="">يبقى في الظرف</option>
-                {goals.map((g) => (
-                  <option key={g.id} value={g.id}>ادخره في: {g.name}</option>
-                ))}
-              </select>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div className={x.rollSum}><span>إلى الأظرف {signed(carried)}</span><span>إلى الأهداف {money(saved)}</span></div>
-      <button type="button" className={`${s.btnPrimary} ${x.wide}`} onClick={() => onApply({ carry, toGoals }, `سيدخل ${signed(carried)} في أظرف هذا الشهر و${money(saved)} في أهداف الادخار. يمكنك التراجع لاحقاً.`)}>رحّل إلى هذا الشهر</button>
+    <section className={x.panel}>
+      <header className={x.panelHead}><h2>ملخص {monthLabel(last)}</h2></header>
+      <p className={x.note}>ما بقي يعود إلى ظرفه أو ينتقل إلى هدف، وما تجاوز يُخصم من ظرف هذا الشهر.</p>
+      <div className={x.wrap}>
+        <table className={x.table}>
+          <thead>
+            <tr><th scope="col">الظرف</th><th scope="col" className={`${x.num} ${x.wideOnly}`}>المصروف</th><th scope="col" className={x.num}>الفرق</th><th scope="col">الوجهة</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ e, budget, spent, left }) => (
+              <tr key={e.id}>
+                <th scope="row">{e.name}<small className={x.narrowOnly}>صرف {money(spent)} من {money(budget)}</small></th>
+                <td className={`${x.num} ${x.wideOnly}`}><bdi>{money(spent)}</bdi><small>من {money(budget)}</small></td>
+                <td className={`${x.num} ${left < 0 ? x.overText : ''}`}><bdi>{money(Math.abs(left))}</bdi><small>{left < 0 ? 'تجاوز' : 'بقي'}</small></td>
+                <td>
+                  {left > 0 ? (
+                    <select className={`${x.input} ${x.dest}`} aria-label={`وجهة المتبقي من ${e.name}`} value={dest[e.id] ?? ''} onChange={(ev) => setDest((d) => ({ ...d, [e.id]: ev.target.value }))}>
+                      <option value="">يبقى في الظرف</option>
+                      {goals.map((g) => (
+                        <option key={g.id} value={g.id}>إلى هدف: {g.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className={x.muted}>{left < 0 ? 'يُخصم من الظرف' : 'لا شيء'}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">المجموع</th>
+              <td className={x.wideOnly} />
+              <td colSpan={2}>إلى الأظرف {signed(carried)}، إلى الأهداف {money(saved)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div className={x.toolbar}>
+        <button type="button" className={x.primary} onClick={() => onApply({ carry, toGoals }, `يدخل ${signed(carried)} في أظرف هذا الشهر و${money(saved)} في أهداف الادخار.`)}>رحّل إلى هذا الشهر</button>
+      </div>
     </section>
+  );
+}
+
+/* ───────── export ───────── */
+function csvCell(v: string) {
+  // keep spreadsheet apps from reading a note as a formula
+  const safe = /^[=+\-@]/.test(v) ? `'${v}` : v;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function Export({ txs, view, bills, notify }: { txs: Tx[]; view: View; bills: Bill[]; notify: Notify }) {
+  const nameOf = (id: string) => view.envelopes.find((e) => e.id === id)?.name ?? '';
+  const download = () => {
+    const rows = [...txs].sort((a, b) => a.date.localeCompare(b.date)).map((t) => [t.date, csvCell(nameOf(t.env)), csvCell(t.note), t.amount.toFixed(2)].join(','));
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + ['التاريخ,الظرف,الملاحظة,المبلغ', ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `masroof-${todayIso()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const copy = () => {
+    const lines = view.envelopes.map((e) => {
+      const budget = view.budgetOf(e);
+      const spent = view.spentOf(e.id);
+      return budget ? `${e.name}: صرف ${money(spent)} من ${money(budget)}، باقي ${signed(round(budget - spent))}` : `${e.name}: صرف ${money(spent)}`;
+    });
+    const unpaid = bills.filter((b) => !view.month.some((t) => t.bill === b.id)).map((b) => `${b.name} ${money(b.amount)} (يوم ${b.day})`);
+    const text = [`مصروف ${monthLabel(monthOf(todayIso()))}`, ...lines, `المجموع: ${money(total(view.month))}`, unpaid.length ? `فواتير غير مسددة: ${unpaid.join('، ')}` : 'كل الفواتير مسددة'].join('\n');
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(() => notify('نُسخ الملخص'), () => notify('تعذر النسخ من هذا المتصفح', 'err'));
+  };
+  return (
+    <div className={x.exportRow}>
+      <button type="button" className={x.btn} onClick={download} disabled={!txs.length}>تنزيل CSV</button>
+      <button type="button" className={x.btn} onClick={copy}>نسخ ملخص الشهر</button>
+    </div>
   );
 }
 
 /* ───────── bills ───────── */
 const WEEK = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
-function Bills({ bills, view, onPay, onUnpay, onNew, onRemove }: { bills: Bill[]; view: View; onPay: (b: Bill) => void; onUnpay: (b: Bill) => void; onNew: () => void; onRemove: (b: Bill) => void }) {
+function Bills({ bills, view, onPay, onUnpay, onNew, onEdit }: { bills: Bill[]; view: View; onPay: (b: Bill) => void; onUnpay: (b: Bill) => void; onNew: () => void; onEdit: (b: Bill) => void }) {
   const today = todayIso();
   const ym = monthOf(today);
   const [day, setDay] = useState<number | null>(null);
   const lead = new Date(`${ym}-01T00:00:00`).getDay();
   const paid = (b: Bill) => view.month.some((t) => t.bill === b.id);
   const shown = bills.filter((b) => day === null || b.day === day).sort((a, b) => a.day - b.day);
+  const tail = (7 - ((lead + daysIn(ym)) % 7)) % 7;
   const due = round(bills.filter((b) => !paid(b)).reduce((a, b) => a + b.amount, 0));
   return (
     <>
-      <header className={x.title}><h1>الفواتير المتكررة</h1><p>{due ? `بقي على هذا الشهر ${money(due)}` : 'كل فواتير هذا الشهر مسددة'}</p></header>
+      <header className={x.title}><h1>الفواتير المتكررة</h1><p>{due ? `باقي عليك هذا الشهر ${money(due)}` : bills.length ? 'كل فواتير هذا الشهر مسددة' : 'لا فواتير مسجلة'}</p></header>
       <div className={x.calendar}>
         {WEEK.map((w) => (
           <span key={w} className={x.weekday}>{w}</span>
@@ -619,159 +757,240 @@ function Bills({ bills, view, onPay, onUnpay, onNew, onRemove }: { bills: Bill[]
             </button>
           );
         })}
+        {Array.from({ length: tail }, (_, i) => (
+          <span key={`t${i}`} />
+        ))}
       </div>
-      <section className={x.section}>
-        <div className={s.spread}>
+      <section className={x.panel}>
+        <header className={x.panelHead}>
           <h2>{day === null ? 'فواتير الشهر' : `فواتير ${gDate(dayIso(ym, day))}`}</h2>
-          {day !== null && (
-            <button type="button" className={`${s.btn} ${s.sm} ${x.tall}`} onClick={() => setDay(null)}>عرض الكل</button>
-          )}
-        </div>
+          <span className={x.row}>
+            {day !== null && <button type="button" className={x.btn} onClick={() => setDay(null)}>عرض الكل</button>}
+            <button type="button" className={x.btn} onClick={onNew}><Icon name="plus" size={16} />فاتورة جديدة</button>
+          </span>
+        </header>
         {shown.length === 0 ? (
-          <Empty icon="receipt" title={day === null ? 'لا توجد فواتير' : 'لا فواتير في هذا اليوم'} hint="أضف فاتورة لتذكيرك بموعدها." />
+          <Blank title={day === null ? 'لا توجد فواتير' : 'لا فواتير في هذا اليوم'} />
         ) : (
-          <ul className={x.list}>
-            {shown.map((b) => {
-              const done = paid(b);
-              const gap = daysBetween(today, dayIso(ym, b.day));
-              const state = done ? 'مسددة' : gap < 0 ? 'متأخرة' : gap === 0 ? 'تستحق اليوم' : `بعد ${arCount(gap, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}`;
-              return (
-                <li key={b.id}>
-                  <div className={x.grow}><strong>{b.name}</strong><small className={!done && gap < 0 ? x.overText : undefined}>يوم {b.day}، {state}</small></div>
-                  <b>{money(b.amount)}</b>
-                  <button type="button" className={`${done ? s.btn : s.btnPrimary} ${s.sm} ${x.tall}`} onClick={() => (done ? onUnpay(b) : onPay(b))}>{done ? 'تراجع' : 'سدّد'}</button>
-                  <button type="button" className={x.iconBtn} aria-label={`حذف فاتورة ${b.name}`} onClick={() => onRemove(b)}><Icon name="trash" /></button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className={x.wrap}>
+            <table className={x.table}>
+              <thead><tr><th scope="col">الفاتورة</th><th scope="col" className={x.num}>المبلغ</th><th scope="col"><span className={x.srOnly}>السداد</span></th></tr></thead>
+              <tbody>
+                {shown.map((b) => {
+                  const done = paid(b);
+                  const gap = daysBetween(today, dayIso(ym, b.day));
+                  const state = done ? 'مسددة' : gap < 0 ? `متأخرة ${arCount(-gap, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}` : gap === 0 ? 'تستحق اليوم' : `بعد ${arCount(gap, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}`;
+                  return (
+                    <tr key={b.id}>
+                      <td>
+                        <button type="button" className={x.rowBtn} aria-label={`تعديل فاتورة ${b.name}، يوم ${b.day}، ${state}`} onClick={() => onEdit(b)}>{b.name}</button>
+                        <small className={done ? x.okText : gap < 0 ? x.overText : undefined}>يوم {b.day}، {state}</small>
+                      </td>
+                      <td className={x.num}><bdi>{money(b.amount)}</bdi></td>
+                      <td className={x.end}><button type="button" className={done ? x.btn : x.primary} onClick={() => (done ? onUnpay(b) : onPay(b))}>{done ? 'تراجع' : 'سدّد'}</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot><tr><th scope="row">المجموع</th><td className={x.num}><bdi>{money(round(shown.reduce((a, b) => a + b.amount, 0)))}</bdi></td><td /></tr></tfoot>
+            </table>
+          </div>
         )}
-        <button type="button" className={`${s.btn} ${x.wide}`} onClick={onNew}><Icon name="plus" />فاتورة جديدة</button>
       </section>
     </>
   );
 }
 
 /* ───────── goals ───────── */
-function GoalForm({ goal, onSave }: { goal?: Goal; onSave: (name: string, amount: number, months: number) => void }) {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [months, setMonths] = useState('6');
+function GoalForm({ mode, goal, onSave }: { mode: 'new' | 'deposit' | 'edit'; goal?: Goal; onSave: (name: string, amount: number, months: number) => void }) {
+  const deposit = mode === 'deposit';
+  const [name, setName] = useState(goal?.name ?? '');
+  const [amount, setAmount] = useState(mode === 'edit' && goal ? String(goal.target) : '');
+  const [months, setMonths] = useState(String(mode === 'edit' && goal ? Math.max(1, monthsLeft(goal.due)) : 6));
   const [tried, setTried] = useState(false);
   const value = Number(amount);
-  const room = goal ? round(goal.target - goal.saved) : 1_000_000;
-  const nameError = !goal && name.trim().length < 2 ? 'اكتب اسم الهدف' : '';
-  const amountError = !(value > 0) ? 'اكتب مبلغاً أكبر من صفر' : value > room ? `أقصى مبلغ ${money(room)}` : '';
+  const room = deposit && goal ? round(goal.target - goal.saved) : 1_000_000;
+  const least = mode === 'edit' && goal ? goal.saved : 0;
+  const nameError = !deposit && name.trim().length < 2 ? 'اكتب اسم الهدف' : '';
+  const amountError = !(value > 0) ? 'اكتب مبلغاً أكبر من صفر' : value > room ? `أقصى مبلغ ${money(room)}` : value < least ? `المبلغ لا يقل عن المجموع ${money(least)}` : '';
+  const options = [...new Set([1, 2, 3, 4, 6, 9, 12, 18, 24, Number(months)])].sort((a, b) => a - b);
   return (
-    <form className={s.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!nameError && !amountError) onSave(name.trim(), round(value), Number(months)); }}>
-      {!goal && (
-        <label className={s.field}>
+    <form className={x.stack} noValidate onSubmit={(e) => {e.preventDefault(); setTried(true); if (!nameError && !amountError) onSave(name.trim(), round(value), Number(months)); }}>
+      {!deposit && (
+        <label className={x.field}>
           <span>اسم الهدف</span>
-          <input className={s.input} value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
+          <input className={x.input} value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
           {tried && nameError && <em className={x.error}>{nameError}</em>}
         </label>
       )}
-      <label className={s.field}>
-        <span>{goal ? 'المبلغ المضاف' : 'المبلغ المطلوب'}</span>
-        <input className={s.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <label className={x.field}>
+        <span>{deposit ? 'المبلغ المضاف' : 'المبلغ المطلوب'}</span>
+        <input className={x.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         {tried && amountError && <em className={x.error}>{amountError}</em>}
       </label>
-      {!goal && (
-        <label className={s.field}>
+      {!deposit && (
+        <label className={x.field}>
           <span>خلال كم شهر</span>
-          <select className={s.input} value={months} onChange={(e) => setMonths(e.target.value)}>
-            {[3, 4, 6, 9, 12, 18, 24].map((m) => (
+          <select className={x.input} value={months} onChange={(e) => setMonths(e.target.value)}>
+            {options.map((m) => (
               <option key={m} value={m}>{arCount(m, 'شهر', 'شهران', 'أشهر', 'شهراً')}</option>
             ))}
           </select>
         </label>
       )}
-      <button className={s.btnPrimary}>{goal ? 'أضف إلى الهدف' : 'أنشئ الهدف'}</button>
+      <button className={x.primary}>{deposit ? 'أضف' : mode === 'edit' ? 'احفظ' : 'أضف الهدف'}</button>
     </form>
   );
 }
 
-function Goals({ goals, onNew, onDeposit, onRemove }: { goals: Goal[]; onNew: () => void; onDeposit: (g: Goal) => void; onRemove: (g: Goal) => void }) {
+function Goals({ goals, onNew, onDeposit, onEdit, onRemove }: { goals: Goal[]; onNew: () => void; onDeposit: (g: Goal) => void; onEdit: (g: Goal) => void; onRemove: (g: Goal) => void }) {
   const saved = round(goals.reduce((a, g) => a + g.saved, 0));
+  const remaining = round(goals.reduce((a, g) => a + Math.max(0, g.target - g.saved), 0));
   return (
-    <>
-      <header className={x.title}><h1>أهداف الادخار</h1><p>جمعت حتى الآن {money(saved)}</p></header>
+    <section className={x.panel}>
+      <header className={x.panelHead}>
+        <h1>أهداف الادخار</h1>
+        <button type="button" className={x.btn} onClick={onNew}><Icon name="plus" size={16} />هدف جديد</button>
+      </header>
       {goals.length === 0 ? (
-        <Empty icon="flag" title="لا توجد أهداف" hint="حدد هدفاً ومدة، وسنحسب لك قسطه الشهري." />
+        <Blank title="لا توجد أهداف" hint="اكتب المبلغ وعدد الأشهر" />
       ) : (
-        <ul className={x.goals}>
-          {goals.map((g) => {
-            const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
-            const rest = Math.max(0, round(g.target - g.saved));
-            return (
-              <li key={g.id}>
-                <div className={x.jar} role="img" aria-label={`اكتمل ${pct}%`}><i style={{ transform: `scaleY(${pct / 100})` }} /><span>{pct}%</span></div>
-                <div className={x.grow}>
-                  <h2>{g.name}</h2>
-                  <p>{money(g.saved)} من {money(g.target)}</p>
-                  <small>{rest ? `${money(Math.ceil(rest / g.months))} شهرياً لتصل خلال ${arCount(g.months, 'شهر', 'شهرين', 'أشهر', 'شهراً')}` : 'اكتمل الهدف'}</small>
-                  <div className={s.row}>
-                    <button type="button" className={`${s.btnPrimary} ${s.sm} ${x.tall}`} disabled={!rest} onClick={() => onDeposit(g)}>أضف مبلغاً</button>
-                    <button type="button" className={x.iconBtn} aria-label={`حذف هدف ${g.name}`} onClick={() => onRemove(g)}><Icon name="trash" /></button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className={x.wrap}>
+          <table className={`${x.table} ${x.goalTable}`}>
+            <thead>
+              <tr><th scope="col">الهدف</th><th scope="col" className={x.num}>المجموع</th><th scope="col" className={x.num}>الباقي</th><th scope="col" className={x.num}>القسط</th><th scope="col"><span className={x.srOnly}>إجراءات</span></th></tr>
+            </thead>
+            <tbody>
+              {goals.map((g) => {
+                const rest = Math.max(0, round(g.target - g.saved));
+                const months = monthsLeft(g.due);
+                return (
+                  <tr key={g.id}>
+                    <th scope="row">{g.name}<small>{!rest ? 'اكتمل الهدف' : months > 0 ? `حتى ${monthLabel(g.due)}، باقي ${monthsText(months)}` : `حان الموعد ${monthLabel(g.due)}`}</small></th>
+                    <td className={x.num} data-label="المجموع"><bdi>{money(g.saved)}</bdi><small>من {money(g.target)}</small></td>
+                    <td className={x.num} data-label="الباقي"><bdi>{money(rest)}</bdi></td>
+                    <td className={x.num} data-label="القسط">{rest && months > 0 ? <bdi>{money(Math.ceil(rest / months))}</bdi> : <span className={x.muted}>لا قسط</span>}</td>
+                    <td className={x.goalActions}>
+                      <span className={x.row}>
+                        <button type="button" className={x.btn} disabled={!rest} onClick={() => onDeposit(g)}>أضف مبلغاً</button>
+                        <button type="button" className={x.iconBtn} aria-label={`تعديل هدف ${g.name}`} onClick={() => onEdit(g)}><Icon name="edit" size={18} /></button>
+                        <button type="button" className={x.iconBtn} aria-label={`حذف هدف ${g.name}`} onClick={() => onRemove(g)}><Icon name="trash" size={18} /></button>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">المجموع</th><td className={x.num}><bdi>{money(saved)}</bdi></td><td className={x.num}><bdi>{money(remaining)}</bdi></td><td /><td /></tr>
+            </tfoot>
+          </table>
+        </div>
       )}
-      <div className={x.pad}><button type="button" className={`${s.btn} ${x.wide}`} onClick={onNew}><Icon name="plus" />هدف جديد</button></div>
-    </>
+    </section>
   );
 }
 
 /* ───────── app ───────── */
-type Open = { kind: 'newEnv' } | { kind: 'editEnv'; id: string } | { kind: 'move'; id: string } | { kind: 'bill' } | { kind: 'goal' } | { kind: 'deposit'; id: string } | null;
-interface Confirm { text: string; run: () => void; }
+type Open = { kind: 'newEnv' } | { kind: 'editEnv'; id: string } | { kind: 'move'; id: string } | { kind: 'bill' } | { kind: 'editBill'; id: string } | { kind: 'goal' } | { kind: 'editGoal'; id: string } | { kind: 'deposit'; id: string } | { kind: 'tx'; id: string } | null;
+interface Confirm { verb: string; text: string; run: () => void; }
 
 export default function Masroof() {
   const { page, param, go, href } = useRoute<Page>('masroof', PAGES, 'envelopes');
-  const [envelopes, setEnvelopes] = usePersisted('masroof:envelopes', SEED_ENVELOPES);
-  const [txs, setTxs] = usePersisted('masroof:tx', seedTx);
-  const [bills, setBills] = usePersisted('masroof:bills', SEED_BILLS);
-  const [goals, setGoals] = usePersisted('masroof:goals', SEED_GOALS);
-  const [rolledStore, setRolled] = usePersisted<Rolled | null>('masroof:rolled', null);
+  const [envelopes, setEnvelopes] = usePersisted('masroof:v2:envelopes', SEED_ENVELOPES);
+  const [txs, setTxs] = usePersisted('masroof:v2:tx', seedTx);
+  const [bills, setBills] = usePersisted('masroof:v2:bills', SEED_BILLS);
+  const [goals, setGoals] = usePersisted('masroof:v2:goals', seedGoals);
+  const [rolledStore, setRolled] = usePersisted<Rolled | null>('masroof:v2:rolled', null);
+  const [moves, setMoves] = usePersisted<Moves>('masroof:v2:moves', {});
+  const [removed, setRemoved] = useState<Tx | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 5000);
+    return () => clearTimeout(t);
+  }, [removed]);
   const [open, setOpen] = useState<Open>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [toast, notify]: readonly [ReturnType<typeof useToast>[0], Notify] = useToast();
+
+  // seeded records have fixed ids; anything added here got a random one and stays
+  useStartBlank(() => {
+    const seeded = (id: string) => /^([tp]\d+|b-.+)$/.test(id);
+    setTxs((list) => list.filter((t) => !seeded(t.id)));
+    setBills((list) => list.filter((b) => !SEED_BILLS.some((s) => s.id === b.id)));
+    setGoals((list) => list.filter((g) => !seedGoals().some((s) => s.id === g.id)));
+    // budgets the visitor edited differ from the sample ones and are kept
+    setEnvelopes((list) => list.map((e) => (SEED_ENVELOPES.some((s) => s.id === e.id && s.budget === e.budget) ? { ...e, budget: 0 } : e)));
+    setRolled(null);
+    setMoves({});
+    setRemoved(null);
+    setOpen(null);
+    setConfirm(null);
+  });
 
   const today = todayIso();
   const cur = monthOf(today);
   const rolled = rolledStore?.month === cur ? rolledStore : null;
   const month = txs.filter((t) => monthOf(t.date) === cur);
-  const lastTx = txs.filter((t) => monthOf(t.date) === monthOf(prevMonthEnd(today)));
+  const last = monthOf(prevMonthEnd(today));
+  const lastTx = txs.filter((t) => monthOf(t.date) === last);
+  const lastRows = lastMonthRows(envelopes, lastTx, (id) => (moves[last]?.[id] ?? 0) + (rolledStore?.month === last ? (rolledStore.carry[id] ?? 0) : 0));
   const view: View = {
     envelopes,
     month,
-    budgetOf: (e) => round(e.budget + (rolled?.carry[e.id] ?? 0)),
+    budgetOf: (e) => round(e.budget + (rolled?.carry[e.id] ?? 0) + (moves[cur]?.[e.id] ?? 0)),
     spentOf: (id) => total(month.filter((t) => t.env === id)),
   };
   const detail = page === 'envelopes' && param ? envelopes.find((e) => e.id === param) : undefined;
   const titles: Record<Page, string> = { envelopes: detail?.name ?? 'الأظرف', add: 'مصروف جديد', reports: 'التقارير', bills: 'الفواتير', goals: 'الادخار' };
-  useTitle(`${titles[page]} — مصروف`);
+  useTitle(`${titles[page]} | مصروف`);
 
   const close = () => setOpen(null);
   const target = open && 'id' in open ? envelopes.find((e) => e.id === open.id) : undefined;
-  const goalTarget = open?.kind === 'deposit' ? goals.find((g) => g.id === open.id) : undefined;
-
-  const addTx = (t: Omit<Tx, 'id'>) => {setTxs((list) => [...list, { ...t, id: uid() }]); notify(`سُجّل ${money(t.amount)}`); go('envelopes', t.env); };
+  const goalTarget = open?.kind === 'deposit' || open?.kind === 'editGoal' ? goals.find((g) => g.id === open.id) : undefined;
+  const billTarget = open?.kind === 'editBill' ? bills.find((b) => b.id === open.id) : undefined;
+  const txTarget = open?.kind === 'tx' ? txs.find((t) => t.id === open.id) : undefined;
+  const removeTx = (tx: Tx) => {
+    setTxs((list) => list.filter((t) => t.id !== tx.id));
+    setRemoved(tx);
+    close();
+  };
+  const restoreTx = () => {
+    if (removed) setTxs((list) => [...list, removed]);
+    setRemoved(null);
+  };
+  const removeEnvelope = (env: Envelope) => {
+    if (bills.some((b) => b.env === env.id)) {
+      close();
+      return notify('انقل فواتير هذا الظرف أو احذفها أولاً', 'err');
+    }
+    const count = txs.filter((t) => t.env === env.id).length;
+    close();
+    setConfirm({
+      verb: 'احذف',
+      text: count ? `حذف ظرف ${env.name} ومعه ${arCount(count, 'مصروف واحد', 'مصروفان', 'مصاريف', 'مصروفاً')}.` : `حذف ظرف ${env.name}. لا مصاريف فيه.`,
+      run: () => {
+        setEnvelopes((list) => list.filter((e) => e.id !== env.id));
+        setTxs((list) => list.filter((t) => t.env !== env.id));
+        setRemoved(null);
+        go('envelopes');
+        notify('حُذف الظرف');
+      },
+    });
+  };
+  const addTx = (t: Omit<Tx, 'id'>) => {setTxs((list) => [...list, { ...t, id: uid() }]); notify(monthOf(t.date) === cur ? `سُجّل ${money(t.amount)}` : `سُجّل ${money(t.amount)} في ${monthLabel(monthOf(t.date))}`); go('envelopes', t.env); };
   const payBill = (b: Bill) => {
     if (!envelopes.some((e) => e.id === b.env)) return notify('ظرف هذه الفاتورة غير موجود', 'err');
     setTxs((list) => [...list, { id: uid(), env: b.env, amount: b.amount, note: b.name, date: today, bill: b.id }]);
     notify(`سُدّدت ${b.name} من الظرف`);
   };
-  const unpayBill = (b: Bill) => {setTxs((list) => list.filter((t) => !(t.bill === b.id && monthOf(t.date) === cur))); notify(`أعيد مبلغ ${b.name} إلى الظرف`); };
+  const unpayBill = (b: Bill) => {setTxs((list) => list.filter((t) => !(t.bill === b.id && monthOf(t.date) === cur))); notify(`رجع مبلغ ${b.name} إلى الظرف`); };
   const applyRoll = (r: Omit<Rolled, 'month'>) => {
     setRolled({ ...r, month: cur });
     setGoals((list) => list.map((g) => ({ ...g, saved: round(g.saved + (r.toGoals[g.id] ?? 0)) })));
-    notify('تم الترحيل، والأظرف محدّثة');
+    notify('رُحّل الشهر');
   };
-  const undoRoll = () => {if (!rolled) return; setGoals((list) => list.map((g) => ({ ...g, saved: Math.max(0, round(g.saved - (rolled.toGoals[g.id] ?? 0))) }))); setRolled(null); notify('ألغي الترحيل'); };
+  const undoRoll = () => {if (!rolled) return; setGoals((list) => list.map((g) => ({ ...g, saved: Math.max(0, round(g.saved - (rolled.toGoals[g.id] ?? 0))) }))); setRolled(null); notify('أُلغي الترحيل'); };
 
   let screen;
   if (page === 'envelopes' && param) {
@@ -783,14 +1002,12 @@ export default function Masroof() {
         go={go}
         onEdit={() => setOpen({ kind: 'editEnv', id: detail.id })}
         onTransfer={() => setOpen({ kind: 'move', id: detail.id })}
-        onDeleteTx={(t) =>
-          setConfirm({text: `حذف ${t.note || 'المصروف'} بمبلغ ${money(t.amount)}؟ سيعود المبلغ إلى الظرف.`, run: () => { setTxs((list) => list.filter((i) => i.id !== t.id)); notify('حُذف المصروف'); }, })
-        }
+        onOpenTx={(t) => setOpen({ kind: 'tx', id: t.id })}
       />
     ) : (
       <>
         <h1 className={x.srOnly}>ظرف غير موجود</h1>
-        <Empty icon="search" title="هذا الظرف غير موجود" action={<button type="button" className={s.btnPrimary} onClick={() => go('envelopes')}>العودة إلى الأظرف</button>} />
+        <Blank title="هذا الظرف غير موجود" action={<button type="button" className={x.primary} onClick={() => go('envelopes')}>العودة إلى الأظرف</button>} />
       </>
     );
   } else if (page === 'add') {
@@ -799,7 +1016,7 @@ export default function Masroof() {
     screen = (
       <>
         <h1 className={x.srOnly}>تقرير غير موجود</h1>
-        <Empty icon="search" title="هذا التقرير غير موجود" action={<button type="button" className={s.btnPrimary} onClick={() => go('reports')}>العودة إلى التقارير</button>} />
+        <Blank title="هذا التقرير غير موجود" action={<button type="button" className={x.primary} onClick={() => go('reports')}>العودة إلى التقارير</button>} />
       </>
     );
   } else if (page === 'reports') {
@@ -814,10 +1031,11 @@ export default function Masroof() {
           </div>
         </header>
         {roll ? (
-          <Rollover envelopes={envelopes} lastTx={lastTx} goals={goals} rolled={rolled} onApply={(r, text) => setConfirm({ text, run: () => applyRoll(r) })} onUndo={() => setConfirm({ text: 'التراجع عن الترحيل يعيد الأظرف والأهداف كما كانت. متابعة؟', run: undoRoll })} />
+          <Rollover rows={lastRows} goals={goals} rolled={rolled} onApply={(r, text) => setConfirm({ verb: 'رحّل', text, run: () => applyRoll(r) })} onUndo={() => setConfirm({ verb: 'تراجع', text: 'ترجع الأظرف والأهداف كما كانت قبل الترحيل.', run: undoRoll })} />
         ) : (
           <Spending view={view} href={href} go={go} />
         )}
+        {!roll && <Export txs={txs} view={view} bills={bills} notify={notify} />}
       </>
     );
   } else if (page === 'bills') {
@@ -828,9 +1046,7 @@ export default function Masroof() {
         onPay={payBill}
         onUnpay={unpayBill}
         onNew={() => setOpen({ kind: 'bill' })}
-        onRemove={(b) =>
-          setConfirm({text: `حذف فاتورة ${b.name} المتكررة؟ تبقى المبالغ المسددة في سجل الظرف.`, run: () => { setBills((list) => list.filter((i) => i.id !== b.id)); notify('حُذفت الفاتورة'); }, })
-        }
+        onEdit={(b) => setOpen({ kind: 'editBill', id: b.id })}
       />
     );
   } else if (page === 'goals') {
@@ -839,113 +1055,148 @@ export default function Masroof() {
         goals={goals}
         onNew={() => setOpen({ kind: 'goal' })}
         onDeposit={(g) => setOpen({ kind: 'deposit', id: g.id })}
+        onEdit={(g) => setOpen({ kind: 'editGoal', id: g.id })}
         onRemove={(g) =>
-          setConfirm({text: `حذف هدف ${g.name} وما جُمع له وقدره ${money(g.saved)}؟`, run: () => { setGoals((list) => list.filter((i) => i.id !== g.id)); notify('حُذف الهدف'); }, })
+          setConfirm({verb: 'احذف', text: `حذف هدف ${g.name} وما جُمع له وقدره ${money(g.saved)}.`, run: () => { setGoals((list) => list.filter((i) => i.id !== g.id)); notify('حُذف الهدف'); }, })
         }
       />
     );
   } else {
-    screen = <Home view={view} href={href} go={go} rollPending={!rolled && lastTx.length > 0} onNew={() => setOpen({ kind: 'newEnv' })} />;
+    screen = <Home view={view} href={href} go={go} rollPending={!rolled && lastRows.some((r) => r.left !== 0)} onNew={() => setOpen({ kind: 'newEnv' })} />;
   }
 
+  const dueCount = bills.filter((b) => b.day <= Number(today.slice(8, 10)) && !month.some((t) => t.bill === b.id)).length;
+  const sections: { id: Page; label: string }[] = [
+    { id: 'envelopes', label: 'الأظرف' },
+    { id: 'add', label: 'إضافة' },
+    { id: 'reports', label: 'التقارير' },
+    { id: 'bills', label: 'الفواتير' },
+    { id: 'goals', label: 'الادخار' },
+  ];
+
   return (
-    <PhoneStage
-      className={x.theme}
-      scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}><p className={x.brand}>مصروف</p><p>وزّع دخلك على أظرف، وشاهد كل ظرف ينقص مع كل مصروف تسجله.</p><EnvelopeArt ratio={0.55} over={false} className={x.artBig} /></div>
-      }
-      tabs={
-        <TabBar<Page>
-          current={page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'envelopes', label: 'الأظرف', icon: 'wallet' },
-            { id: 'reports', label: 'التقارير', icon: 'pie' },
-            { id: 'add', label: 'إضافة', icon: 'plus' },
-            { id: 'bills', label: 'الفواتير', icon: 'receipt', count: bills.filter((b) => b.day <= Number(today.slice(8, 10)) && !month.some((t) => t.bill === b.id)).length },
-            { id: 'goals', label: 'الادخار', icon: 'flag' },
-          ]}
-        />
-      }
-      overlay={
-        <>
-          {open?.kind === 'newEnv' && (
-            <Sheet title="ظرف جديد" onClose={close}>
-              <EnvelopeForm
-                onSave={(name, budget, icon) => {
-                  setEnvelopes((list) => [...list, { id: uid(), name, budget, icon, hue: HUES[list.length % HUES.length] ?? '#283593' }]);
-                  close();
-                  notify('أنشئ الظرف');
-                }}
-              />
-            </Sheet>
-          )}
-          {open?.kind === 'editEnv' && target && (
-            <Sheet title="تعديل الظرف" onClose={close}>
-              <EnvelopeForm
-                initial={target}
-                onSave={(name, budget, icon) => {
-                  setEnvelopes((list) => list.map((e) => (e.id === target.id ? { ...e, name, budget, icon } : e)));
-                  close();
-                  notify('حُفظ التعديل');
-                }}
-              />
-            </Sheet>
-          )}
-          {open?.kind === 'move' && target && (
-            <Sheet title={`نقل من ${target.name}`} onClose={close}>
-              <TransferForm
-                from={target}
-                view={view}
-                onSave={(to, amount) => {
-                  setEnvelopes((list) => list.map((e) => (e.id === target.id ? { ...e, budget: round(e.budget - amount) } : e.id === to ? { ...e, budget: round(e.budget + amount) } : e)));
-                  close();
-                  notify(`نُقل ${money(amount)}`);
-                }}
-              />
-            </Sheet>
-          )}
-          {open?.kind === 'bill' && (
-            <Sheet title="فاتورة متكررة" onClose={close}>
-              <BillForm
-                envelopes={envelopes}
-                onSave={(b) => {
-                  setBills((list) => [...list, { ...b, id: uid() }]);
-                  close();
-                  notify('أضيفت الفاتورة');
-                }}
-              />
-            </Sheet>
-          )}
-          {(open?.kind === 'goal' || goalTarget) && (
-            <Sheet title={goalTarget ? goalTarget.name : 'هدف جديد'} onClose={close}>
-              <GoalForm
-                goal={goalTarget}
-                onSave={(name, amount, months) => {
-                  if (goalTarget) setGoals((list) => list.map((g) => (g.id === goalTarget.id ? { ...g, saved: round(g.saved + amount) } : g)));
-                  else setGoals((list) => [...list, { id: uid(), name, target: amount, saved: 0, months }]);
-                  close();
-                  notify(goalTarget ? `أضيف ${money(amount)}` : 'أنشئ الهدف');
-                }}
-              />
-            </Sheet>
-          )}
-          {confirm && (
-            <Dialog title="تأكيد" onClose={() => setConfirm(null)}>
-              <p>{confirm.text}</p>
-              <div className={s.row}>
-                <button type="button" className={s.btnDanger} onClick={() => {confirm.run(); setConfirm(null); }}>نعم، متابعة</button>
-                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>إلغاء</button>
-              </div>
-            </Dialog>
-          )}
-          <Toast toast={toast} />
-        </>
-      }
-    >
-      {screen}
-    </PhoneStage>
+    <div className={x.theme}>
+      <header className={x.masthead}>
+        <div className={x.inner}>
+          <span className={x.brand}>مصروف</span>
+          <span>{monthLabel(cur)}</span>
+        </div>
+      </header>
+      <nav className={x.nav} aria-label="أقسام التطبيق">
+        <div className={x.inner}>
+          {sections.map((n) => (
+            <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={page === n.id}>
+              {n.label}{n.id === 'bills' && dueCount > 0 ? ` (${dueCount})` : ''}
+            </Link>
+          ))}
+        </div>
+      </nav>
+      <main key={`${page}/${param}`} className={x.scroll} data-demo-scroll>
+        <div className={x.content}>{screen}</div>
+      </main>
+      {open?.kind === 'newEnv' && (
+        <Sheet title="ظرف جديد" onClose={close}>
+          <EnvelopeForm
+            onSave={(name, budget, icon) => {
+              setEnvelopes((list) => [...list, { id: uid(), name, budget, icon, since: cur }]);
+              close();
+              notify('أضيف الظرف');
+            }}
+          />
+        </Sheet>
+      )}
+      {open?.kind === 'editEnv' && target && (
+        <Sheet title="تعديل الظرف" onClose={close}>
+          <EnvelopeForm
+            initial={target}
+            onDelete={() => removeEnvelope(target)}
+            onSave={(name, budget, icon) => {
+              setEnvelopes((list) => list.map((e) => (e.id === target.id ? { ...e, name, budget, icon } : e)));
+              close();
+              notify('حُفظ التعديل');
+            }}
+          />
+        </Sheet>
+      )}
+      {open?.kind === 'move' && target && (
+        <Sheet title={`نقل من ${target.name}`} onClose={close}>
+          <TransferForm
+            from={target}
+            view={view}
+            onSave={(to, amount) => {
+              setMoves((all) => {
+                const m = all[cur] ?? {};
+                return { ...all, [cur]: { ...m, [target.id]: round((m[target.id] ?? 0) - amount), [to]: round((m[to] ?? 0) + amount) } };
+              });
+              close();
+              notify(`نُقل ${money(amount)}`);
+            }}
+          />
+        </Sheet>
+      )}
+      {(open?.kind === 'bill' || billTarget) && (
+        <Sheet title={billTarget ? 'تعديل الفاتورة' : 'فاتورة متكررة'} onClose={close}>
+          <BillForm
+            envelopes={envelopes}
+            initial={billTarget}
+            onSave={(b) => {
+              setBills((list) => (billTarget ? list.map((i) => (i.id === billTarget.id ? { ...b, id: i.id } : i)) : [...list, { ...b, id: uid() }]));
+              close();
+              notify(billTarget ? 'حُفظ التعديل' : 'أضيفت الفاتورة');
+            }}
+            onDelete={billTarget && (() => {
+              close();
+              setConfirm({ verb: 'احذف', text: `حذف فاتورة ${billTarget.name} المتكررة. تبقى المبالغ المسددة في سجل الظرف.`, run: () => { setBills((list) => list.filter((i) => i.id !== billTarget.id)); notify('حُذفت الفاتورة'); } });
+            })}
+          />
+        </Sheet>
+      )}
+      {(open?.kind === 'goal' || goalTarget) && (
+        <Sheet title={open?.kind === 'goal' ? 'هدف جديد' : (goalTarget?.name ?? '')} onClose={close}>
+          <GoalForm
+            mode={open?.kind === 'deposit' ? 'deposit' : open?.kind === 'editGoal' ? 'edit' : 'new'}
+            goal={goalTarget}
+            onSave={(name, amount, months) => {
+              const due = addMonths(cur, months);
+              if (open?.kind === 'deposit') setGoals((list) => list.map((g) => (g.id === goalTarget?.id ? { ...g, saved: round(g.saved + amount) } : g)));
+              else if (goalTarget) setGoals((list) => list.map((g) => (g.id === goalTarget.id ? { ...g, name, target: amount, due } : g)));
+              else setGoals((list) => [...list, { id: uid(), name, target: amount, saved: 0, due }]);
+              close();
+              notify(open?.kind === 'deposit' ? `أضيف ${money(amount)}` : goalTarget ? 'حُفظ التعديل' : 'أضيف الهدف');
+            }}
+          />
+        </Sheet>
+      )}
+      {txTarget && (
+        <Sheet title="تعديل المصروف" onClose={close}>
+          <TxForm
+            tx={txTarget}
+            envelopes={envelopes}
+            onSave={(tx) => {
+              setTxs((list) => list.map((t) => (t.id === tx.id ? tx : t)));
+              close();
+              notify('حُفظ التعديل');
+            }}
+            onDelete={() => removeTx(txTarget)}
+          />
+        </Sheet>
+      )}
+      {removed && (
+        <div className={x.undo} role="status">
+          <span>حُذف {money(removed.amount)}</span>
+          <button type="button" onClick={restoreTx}>تراجع</button>
+        </div>
+      )}
+      {confirm && (
+        <Sheet title={confirm.verb} onClose={() => setConfirm(null)}>
+          <p className={x.confirmText}>{confirm.text}</p>
+          <div className={x.row}>
+            <button type="button" className={x.danger} onClick={() => {confirm.run(); setConfirm(null); }}>{confirm.verb}</button>
+            <button type="button" className={x.btn} onClick={() => setConfirm(null)}>إلغاء</button>
+          </div>
+        </Sheet>
+      )}
+      <Toast toast={toast} />
+    </div>
   );
 }

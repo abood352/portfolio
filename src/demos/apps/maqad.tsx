@@ -1,11 +1,10 @@
-import '@fontsource/cairo/400.css';
-import '@fontsource/cairo/600.css';
-import '@fontsource/cairo/700.css';
-import '@fontsource/lalezar/400.css';
-import { useState, type CSSProperties, type FormEvent } from 'react';
-import { Empty, PhoneStage, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { PhoneStage, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, useRoute, useTitle, useToast, usePersisted } from '../kit';
+import { useRoute, useTitle, useToast, usePersisted, useStartBlank } from '../kit';
 import { Dialog, Link, Toast, s } from '../ui';
 import x from './maqad.module.css';
 
@@ -24,20 +23,21 @@ interface Film {
   minutes: number;
   age: string;
   art: Art;
-  glow: string;
   halls: Hall[];
   lang: string;
   cast: string;
   story: string;
+  /** show indexes this film does not play */
+  skip: number[];
 }
 
 const FILMS: Film[] = [
-  { id: 'qafila', title: 'قافلة الرمل الأخير', genre: 'adventure', minutes: 128, age: '+12', art: 'dunes', glow: '#f2a541', halls: ['std', 'giant', 'lounge'], lang: 'عربي', cast: 'سلمان الحربي، ريم القحطاني', story: 'دليلة شابة تقود قافلة عبر صحراء لا تظهر على أي خريطة، بحثاً عن بئر تركها جدها في دفتر قديم.' },
-  { id: 'madar', title: 'مدار بلا نهار', genre: 'scifi', minutes: 141, age: '+12', art: 'orbit', glow: '#8f7bff', halls: ['giant', 'lounge', 'std'], lang: 'عربي', cast: 'فارس العتيبي، دانة السبيعي', story: 'طاقم محطة فضائية يكتشف أن الشمس لم تشرق على نافذتهم منذ ثلاثة أيام، والأجهزة تقول إن كل شيء طبيعي.' },
-  { id: 'mawj', title: 'رسائل الموج', genre: 'drama', minutes: 112, age: 'للجميع', art: 'sea', glow: '#39c3c9', halls: ['std', 'lounge'], lang: 'عربي', cast: 'نورة الشهري، ماجد الزهراني', story: 'صيّاد متقاعد في ينبع يعثر على زجاجات فيها رسائل بخط ابنته، ويبدأ رحلة لمعرفة من ألقاها.' },
-  { id: 'tayyara', title: 'طيارة ورق', genre: 'family', minutes: 94, age: 'للجميع', art: 'kite', glow: '#ff6f61', halls: ['std'], lang: 'عربي', cast: 'أصوات: لين المطيري، تركي الدوسري', story: 'طفلان يصنعان أكبر طيارة ورق في الحي، فتحملهما الريح إلى مدينة كل ما فيها معلّق في الهواء.' },
-  { id: 'burj', title: 'الطابق الثالث عشر', genre: 'mystery', minutes: 106, age: '+15', art: 'tower', glow: '#e4574a', halls: ['std', 'giant'], lang: 'عربي', cast: 'هند الغامدي، بدر الشمري', story: 'مصعد في برج سكني يتوقف كل ليلة عند طابق لا وجود له في المخططات، وحارس العمارة وحده يعرف السبب.' },
-  { id: 'saqr', title: 'صقر القمم', genre: 'adventure', minutes: 118, age: '+9', art: 'falcon', glow: '#63c77a', halls: ['giant', 'std'], lang: 'عربي', cast: 'عبدالعزيز عسيري، جود الأحمدي', story: 'فتى من جبال عسير يربي فرخ صقر جريح، ويتعلم منه كيف يعود إلى القمة بعد السقوط.' },
+  { id: 'qafila', title: 'قافلة الرمل الأخير', genre: 'adventure', minutes: 128, age: '+12', art: 'dunes', halls: ['std', 'giant', 'lounge'], lang: 'عربي', cast: 'سلمان الحربي، ريم القحطاني', story: 'دليلة شابة تقود قافلة عبر صحراء لا تظهر على أي خريطة، بحثاً عن بئر تركها جدها في دفتر قديم.', skip: [] },
+  { id: 'madar', title: 'مدار بلا نهار', genre: 'scifi', minutes: 141, age: '+12', art: 'orbit', halls: ['giant', 'lounge', 'std'], lang: 'إنجليزي، ترجمة عربية', cast: 'Daniel Reyes، Mira Holt', story: 'طاقم محطة فضائية يكتشف أن الشمس لم تشرق على نافذتهم منذ ثلاثة أيام، والأجهزة تقول إن كل شيء طبيعي.', skip: [0, 6] },
+  { id: 'mawj', title: 'رسائل الموج', genre: 'drama', minutes: 112, age: 'للجميع', art: 'sea', halls: ['std', 'lounge'], lang: 'عربي', cast: 'نورة الشهري، ماجد الزهراني', story: 'صيّاد متقاعد في ينبع يعثر على زجاجات فيها رسائل بخط ابنته، ويبدأ رحلة لمعرفة من ألقاها.', skip: [3] },
+  { id: 'tayyara', title: 'طيارة ورق', genre: 'family', minutes: 94, age: 'للجميع', art: 'kite', halls: ['std'], lang: 'عربي', cast: 'أصوات: لين المطيري، تركي الدوسري', story: 'طفلان يصنعان أكبر طيارة ورق في الحي، فتحملهما الريح إلى مدينة كل ما فيها معلّق في الهواء.', skip: [2, 3] },
+  { id: 'burj', title: 'الطابق الثالث عشر', genre: 'mystery', minutes: 106, age: '+15', art: 'tower', halls: ['std', 'giant'], lang: 'عربي', cast: 'هند الغامدي، بدر الشمري', story: 'مصعد في برج سكني يتوقف كل ليلة عند طابق لا وجود له في المخططات، وحارس العمارة وحده يعرف السبب.', skip: [0, 4] },
+  { id: 'saqr', title: 'صقر القمم', genre: 'adventure', minutes: 118, age: '+9', art: 'falcon', halls: ['giant', 'std'], lang: 'إنجليزي، ترجمة عربية', cast: 'Noah Keller، Lena Ortiz', story: 'فتى في قرية جبلية يربي فرخ صقر جريح، ويتعلم منه كيف يعود إلى القمة بعد السقوط.', skip: [2] },
 ];
 const filmById = new Map(FILMS.map((f) => [f.id, f]));
 
@@ -52,22 +52,23 @@ const GENRES: { id: Genre | 'all'; label: string }[] = [
 const genreLabel = (g: Genre) => GENRES.find((i) => i.id === g)?.label ?? '';
 
 const HALLS: Record<Hall, { name: string; price: number; note: string }> = {
-  std: { name: 'القاعة العادية', price: 45, note: 'مقاعد مريحة وصوت محيطي' },
-  giant: { name: 'الشاشة العملاقة', price: 65, note: 'شاشة من الأرض إلى السقف' },
-  lounge: { name: 'اللاونج', price: 95, note: 'كراسي مائلة وخدمة إلى المقعد' },
+  std: { name: 'القاعة العادية', price: 47, note: 'Dolby 7.1، صف G وH مميز' },
+  giant: { name: 'الشاشة العملاقة', price: 68, note: 'شاشة 22 متر، ليزر 4K' },
+  lounge: { name: 'اللاونج', price: 104, note: 'كرسي مائل، طلبات إلى المقعد' },
 };
 
-const SHOWS: { hall: Hall; at: number }[] = [
-  { hall: 'std', at: 750 },
-  { hall: 'std', at: 960 },
-  { hall: 'std', at: 1170 },
-  { hall: 'std', at: 1365 },
-  { hall: 'giant', at: 870 },
-  { hall: 'giant', at: 1110 },
-  { hall: 'giant', at: 1320 },
-  { hall: 'lounge', at: 1050 },
-  { hall: 'lounge', at: 1275 },
+const SHOWS: { hall: Hall; at: number; screen: number }[] = [
+  { hall: 'std', at: 745, screen: 2 },
+  { hall: 'std', at: 965, screen: 2 },
+  { hall: 'std', at: 1175, screen: 2 },
+  { hall: 'std', at: 1370, screen: 2 },
+  { hall: 'giant', at: 870, screen: 5 },
+  { hall: 'giant', at: 1115, screen: 5 },
+  { hall: 'giant', at: 1325, screen: 5 },
+  { hall: 'lounge', at: 1045, screen: 7 },
+  { hall: 'lounge', at: 1280, screen: 7 },
 ];
+const plays = (film: Film, idx: number) => !!SHOWS[idx] && film.halls.includes(SHOWS[idx].hall) && !film.skip.includes(idx);
 
 const BRANCHES = [
   { id: 'riyadh', name: 'الرياض، حي الياسمين' },
@@ -76,16 +77,16 @@ const BRANCHES = [
 const branchName = (id: string) => BRANCHES.find((b) => b.id === id)?.name ?? BRANCHES[0].name;
 
 const COMBOS = [
-  { id: 'solo', name: 'وجبة المشاهد', desc: 'فشار وسط ومشروب', price: 28, kind: 'corn' },
-  { id: 'duo', name: 'وجبة الاثنين', desc: 'فشار كبير ومشروبان', price: 46, kind: 'duo' },
-  { id: 'kids', name: 'وجبة الصغار', desc: 'فشار صغير وعصير وحلوى', price: 24, kind: 'kids' },
-  { id: 'nachos', name: 'ناتشوز بالجبن', desc: 'طبق للمشاركة مع صلصة', price: 32, kind: 'nachos' },
+  { id: 'solo', name: 'وجبة فردية', desc: 'فشار وسط + مشروب غازي', price: 28 },
+  { id: 'duo', name: 'وجبة لشخصين', desc: 'فشار كبير + 2 مشروب', price: 46 },
+  { id: 'kids', name: 'وجبة أطفال', desc: 'فشار صغير، عصير', price: 24 },
+  { id: 'nachos', name: 'ناتشوز جبن', desc: 'طبق مع صلصة', price: 32 },
 ] as const;
 
 const COMING = [
-  { id: 'sahil', title: 'ليالي الساحل', days: 12 },
-  { id: 'khareta', title: 'خريطة جدتي', days: 26 },
-  { id: 'sada', title: 'صدى الوادي', days: 40 },
+  { id: 'sahil', title: 'ليالي الساحل', days: 9 },
+  { id: 'khareta', title: 'خريطة جدتي', days: 23 },
+  { id: 'sada', title: 'صدى الوادي', days: 51 },
 ];
 
 const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -111,12 +112,36 @@ interface Booking extends Draft {
   total: number;
   pay: string;
   cancelled: boolean;
+  name: string;
+  phone: string;
+  discount: number;
+  card4?: string;
+  seed?: boolean;
 }
 
-const seedBookings = (): Booking[] => [
-  { id: 'MQ-48213', filmId: 'madar', date: addDays(todayIso(), 2), idx: 5, branch: 'riyadh', seats: ['E4', 'E5'], snacks: { duo: 1 }, total: 176, pay: 'بطاقة محفوظة', cancelled: false },
-  { id: 'MQ-39007', filmId: 'mawj', date: addDays(todayIso(), -9), idx: 2, branch: 'riyadh', seats: ['C3', 'C4', 'C5'], snacks: {}, total: 135, pay: 'محفظة رقمية', cancelled: false },
-];
+const pad = (n: number) => String(n).padStart(2, '0');
+/** local calendar date, so the day does not lag behind after midnight in Riyadh */
+const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayIso = () => localIso(new Date());
+const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return localIso(d);
+};
+
+const seedBookings = (): Booking[] => {
+  const make = (id: string, filmId: string, offset: number, idx: number, seats: string[], snacks: Record<string, number>, name: string, phone: string, pay: string, cancelled = false): Booking => ({
+    id, filmId, date: addDays(todayIso(), offset), idx, branch: 'riyadh', seats, snacks, name, phone, pay, cancelled, discount: 0, seed: true,
+    total: seatsTotal(seats, SHOWS[idx].hall) + snacksTotal(snacks),
+  });
+  return [
+    make('MQ-48213', 'madar', 2, 5, ['E4', 'E5'], { duo: 1 }, 'سارة العنزي', '0551234567', 'بطاقة'),
+    make('MQ-47730', 'tayyara', 5, 1, ['F2', 'F3', 'F4', 'F5', 'F6', 'F7'], { kids: 2 }, 'عبدالرحمن بن محمد آل الشيخ مبارك', '0504418820', 'Apple Pay'),
+    make('MQ-41876', 'qafila', 4, 1, ['D4', 'D5'], {}, 'نواف الدوسري', '0537702145', 'Apple Pay', true),
+    make('MQ-39007', 'mawj', -9, 2, ['C3', 'C4', 'C5'], {}, 'ريم الحربي', '0569013372', 'Apple Pay'),
+    make('MQ-36514', 'tayyara', -23, 0, ['B3', 'B4'], { kids: 2 }, 'فهد القحطاني', '', 'بطاقة'),
+  ];
+};
 
 const hash = (str: string) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
@@ -128,14 +153,18 @@ const started = (date: string, at: number) => date < todayIso() || (date === tod
 
 const sameShow = (a: Pick, b: Pick) => a.filmId === b.filmId && a.date === b.date && a.idx === b.idx && a.branch === b.branch;
 
+/** sold seats come in adjacent pairs, centre first; Thursday and Friday evenings sell more */
 function takenSeats(pick: Pick, bookings: Booking[]) {
   const seed = hash(`${pick.filmId}${pick.date}${pick.idx}${pick.branch}`);
+  const weekday = new Date(`${pick.date}T12:00:00`).getDay();
+  const busyNight = (weekday === 4 || weekday === 5) && SHOWS[pick.idx].at >= 1020;
+  // 9% to 71% of the hall, in pairs
+  const sold = busyNight ? 15 + (seed % 8) : 3 + (seed % 14);
+  const pairs = ROWS.flatMap((row, ri) =>
+    [1, 3, 5, 7].map((c) => ({ row, c, score: Math.abs(ri - 4) + Math.abs(c + 0.5 - 4.5) * 0.8 + (hash(`${seed}-${ri}-${c}`) % 100) / 18 })),
+  ).sort((a, b) => a.score - b.score);
   const taken = new Set<string>();
-  ROWS.forEach((r, ri) =>
-    COLS.forEach((c) => {
-      if (hash(`${seed}-${ri * 11 + c * 7}`) % 100 < 24) taken.add(`${r}${c}`);
-    }),
-  );
+  pairs.slice(0, sold).forEach(({ row, c }) => taken.add(`${row}${c}`).add(`${row}${c + 1}`));
   bookings.filter((b) => !b.cancelled && sameShow(b, pick)).forEach((b) => b.seats.forEach((seat) => taken.add(seat)));
   return taken;
 }
@@ -162,66 +191,52 @@ function bestSeats(n: number, taken: Set<string>) {
   return best?.seats ?? null;
 }
 
+/* ───────── input helpers ───────── */
+/** Arabic-Indic digits to Latin, drop separators, +966 / 00966 to a leading 0 */
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15));
+const normalizePhone = (v: string) => latinDigits(v).replace(/[\s()-]/g, '').replace(/^(\+|00)?966/, '0').replace(/^00/, '0');
+const normalizeText = (v: string) => v.trim().replace(/[\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+
+/* ───────── calendar and sharing ───────── */
+function downloadIcs(name: string, lines: string[]) {
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//maqad//tickets//AR', 'BEGIN:VEVENT', `UID:${name}@maqad`, `DTSTAMP:${stamp}`, ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** floating local time: 20260105T211500 */
+const icsTime = (iso: string, minutes: number) => {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setMinutes(minutes);
+  return `${localIso(d).replace(/-/g, '')}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+};
+const longDate = (iso: string) => gDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
+
+function ticketText(b: Booking) {
+  const show = SHOWS[b.idx];
+  return [
+    filmById.get(b.filmId)?.title ?? '',
+    `${longDate(b.date)}، ${timeLabel(show.at)}`,
+    `${branchName(b.branch)}، قاعة ${show.screen}`,
+    `المقاعد: ${b.seats.join(' ')}`,
+    `رقم الحجز: ${b.id}`,
+    `الإجمالي: ${sar(b.total)}`,
+    `حصة الشخص: ${sar(b.total / b.seats.length, 2)}`,
+  ].join('\n');
+}
+
 /* ───────── illustrations ───────── */
-function Poster({ film, small }: { film: Film; small?: boolean }) {
+function Poster({ film }: { film: Film }) {
   return (
-    <span className={`${x.poster} ${x[film.art]} ${small ? x.posterSm : ''}`} aria-hidden="true">
+    <span className={`${x.poster} ${x[film.art]}`} aria-hidden="true">
       <i />
       <i />
       <i />
-      {!small && <b>{film.title}</b>}
     </span>
-  );
-}
-
-function SnackArt({ kind }: { kind: string }) {
-  return (
-    <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
-      {kind === 'nachos' ? (
-        <>
-          <path d="M8 34l14-24 8 22zM24 34l14-22 10 22z" fill="#f5c518" />
-          <path d="M6 32h44l-5 16H11z" fill="#e4574a" />
-        </>
-      ) : (
-        <>
-          <g fill="#fff3c4">
-            <circle cx="17" cy="20" r="7" />
-            <circle cx="27" cy="16" r="8" />
-            <circle cx="37" cy="21" r="7" />
-          </g>
-          <path d="M11 22h32l-5 28H16z" fill="#f4f0e6" />
-          <path d="M18 22h6l1 28h-4zM30 22h6l-3 28h-4z" fill="#e4574a" />
-          {kind !== 'corn' && <path d="M41 30h11l-2 20h-7zM47 30l3-12h2l-3 12z" fill={kind === 'duo' ? '#f5c518' : '#39c3c9'} />}
-        </>
-      )}
-    </svg>
-  );
-}
-
-function TicketCode({ value }: { value: string }) {
-  const seed = hash(value);
-  const cells: [number, number][] = [];
-  for (let r = 0; r < 15; r++)
-    for (let c = 0; c < 15; c++) {
-      const corner = (r < 5 && c < 5) || (r < 5 && c > 9) || (r > 9 && c < 5);
-      if (!corner && hash(`${seed}:${r}:${c}`) % 100 < 48) cells.push([c, r]);
-    }
-  return (
-    <svg viewBox="-1 -1 17 17" className={x.code} role="img" aria-label="رمز زخرفي للعرض فقط">
-      <rect x="-1" y="-1" width="17" height="17" fill="#fff" />
-      <g fill="#0b0b0f">
-        {cells.map(([cx, cy]) => (
-          <rect key={`${cx}-${cy}`} x={cx} y={cy} width="1" height="1" />
-        ))}
-        {[
-          [0, 0],
-          [11, 0],
-          [0, 11],
-        ].map(([cx, cy]) => (
-          <path key={`${cx}-${cy}`} fillRule="evenodd" d={`M${cx} ${cy}h4v4h-4zM${cx + 0.8} ${cy + 0.8}v2.4h2.4v-2.4zM${cx + 1.5} ${cy + 1.5}h1v1h-1z`} />
-        ))}
-      </g>
-    </svg>
   );
 }
 
@@ -241,16 +256,26 @@ function Back({ to, go, label }: { to: string; go: () => void; label: string }) 
   );
 }
 
+/** empty state: a sentence, what to do, one action */
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
 function NotFound({ nav, what }: { nav: Nav; what: string }) {
   return (
     <div className={x.page}>
       <h1 className={x.h1}>غير موجود</h1>
-      <Empty
-        icon="search"
+      <Blank
         title={what}
-        hint="ربما تغيّر الرابط أو انتهى العرض."
+        hint="العرض غير متاح"
         action={
-          <Link to={nav.href('now')} go={() => nav.go('now')} className={s.btnPrimary}>تصفّح الأفلام</Link>
+          <Link to={nav.href('now')} go={() => nav.go('now')} className={x.primary}>الأفلام</Link>
         }
       />
     </div>
@@ -258,72 +283,143 @@ function NotFound({ nav, what }: { nav: Nav; what: string }) {
 }
 
 /* ───────── now showing ───────── */
-function Now({ nav, branch, setBranch, reminders, toggleRemind }: { nav: Nav; branch: string; setBranch: (b: string) => void; reminders: string[]; toggleRemind: (id: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [genre, setGenre] = useState<Genre | 'all'>('all');
-  const list = FILMS.filter((f) => (genre === 'all' || f.genre === genre) && f.title.includes(query.trim()));
-  const star = FILMS[0];
-  const filtering = genre !== 'all' || query.trim() !== '';
+interface Filtering {
+  genres: Genre[];
+  halls: Hall[];
+}
+const NO_FILTER: Filtering = { genres: [], halls: [] };
+const GENRE_IDS: Genre[] = ['adventure', 'drama', 'scifi', 'family', 'mystery'];
+const HALL_IDS: Hall[] = ['std', 'giant', 'lounge'];
+const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
+const seatsLeft = (pick: Pick, bookings: Booking[]) => ROWS.length * COLS.length - takenSeats(pick, bookings).size;
+
+/** first show of this film that has not started, within the coming week */
+function nextShow(film: Film, halls: Hall[]) {
+  for (let day = 0; day < 7; day++) {
+    const date = addDays(todayIso(), day);
+    const idx = SHOWS.map((_, i) => i)
+      .filter((i) => plays(film, i) && (!halls.length || halls.includes(SHOWS[i].hall)) && !started(date, SHOWS[i].at))
+      .sort((a, b) => SHOWS[a].at - SHOWS[b].at)[0];
+    if (idx !== undefined) return { day, date, idx };
+  }
+  return null;
+}
+
+function HallChecks({ options, chosen, change, count }: { options: Hall[]; chosen: Hall[]; change: (halls: Hall[]) => void; count?: (h: Hall) => number }) {
+  return (
+    <fieldset className={x.checks}>
+      <legend>القاعة</legend>
+      {options.map((h) => (
+        <label key={h}>
+          <input type="checkbox" checked={chosen.includes(h)} onChange={() => change(flip(chosen, h))} />
+          <span>{HALLS[h].name}</span>
+          {count && <small className={s.num}>{count(h)}</small>}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Filters({ value, change }: { value: Filtering; change: (v: Filtering) => void }) {
+  return (
+    <div className={x.filters}>
+      <fieldset className={x.checks}>
+        <legend>التصنيف</legend>
+        {GENRE_IDS.map((g) => (
+          <label key={g}>
+            <input type="checkbox" checked={value.genres.includes(g)} onChange={() => change({ ...value, genres: flip(value.genres, g) })} />
+            <span>{genreLabel(g)}</span>
+            <small className={s.num}>{FILMS.filter((f) => f.genre === g).length}</small>
+          </label>
+        ))}
+      </fieldset>
+      <HallChecks options={HALL_IDS} chosen={value.halls} change={(halls) => change({ ...value, halls })} count={(h) => FILMS.filter((f) => f.halls.includes(h)).length} />
+      {(value.genres.length > 0 || value.halls.length > 0) && (
+        <button type="button" className={x.textBtn} onClick={() => change(NO_FILTER)}>مسح التصفية</button>
+      )}
+    </div>
+  );
+}
+
+function Now({
+  nav,
+  branch,
+  setBranch,
+  bookings,
+  query,
+  setQuery,
+  filter,
+  setFilter,
+}: {
+  nav: Nav;
+  branch: string;
+  setBranch: (b: string) => void;
+  bookings: Booking[];
+  query: string;
+  setQuery: (q: string) => void;
+  filter: Filtering;
+  setFilter: (v: Filtering) => void;
+}) {
+  const list = FILMS.filter(
+    (f) =>
+      (!filter.genres.length || filter.genres.includes(f.genre)) &&
+      (!filter.halls.length || f.halls.some((h) => filter.halls.includes(h))) &&
+      normalizeText(f.title).includes(normalizeText(query)),
+  );
+  const active = filter.genres.length + filter.halls.length;
   return (
     <div className={x.page}>
-      <header className={x.top}>
-        <h1 className={x.marquee}>مقعد</h1>
-        <label className={x.branch}>
-          <Icon name="pin" size={16} />
-          <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="فرع السينما">
-            {BRANCHES.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-        </label>
-      </header>
-
-      {!filtering && (
-        <Link to={nav.href('film', star.id)} go={() => nav.go('film', star.id)} className={x.hero}>
-          <Poster film={star} small />
-          <span className={x.heroText}>
-            <strong>{star.title}</strong>
-            <span>{genreLabel(star.genre)}، <span className={s.num}>{star.minutes}</span> دقيقة</span>
-            <em>احجز مقعدك</em>
-          </span>
-        </Link>
-      )}
-
-      <div className={x.search}>
-        <Icon name="search" size={18} />
+      <h1 className={x.wordmark}>مقعد</h1>
+      <div className={x.bar}>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث باسم الفيلم" aria-label="ابحث باسم الفيلم" />
-      </div>
-      <div className={x.chips} role="group" aria-label="التصنيف">
-        {GENRES.map((g) => (
-          <button key={g.id} type="button" aria-pressed={genre === g.id} onClick={() => setGenre(g.id)}>{g.label}</button>
-        ))}
-      </div>
-
-      <h2 className={x.h2}>يعرض الآن</h2>
-      {list.length ? (
-        <ul className={x.grid}>
-          {list.map((f) => (
-            <li key={f.id}>
-              <Link to={nav.href('film', f.id)} go={() => nav.go('film', f.id)} className={x.filmCard}>
-                <Poster film={f} />
-                <strong>{f.title}</strong>
-                <small>{genreLabel(f.genre)}، {f.age === 'للجميع' ? f.age : <span className={s.num}>{f.age}</span>}</small>
-              </Link>
-            </li>
+        <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="فرع السينما">
+          {BRANCHES.map((b) => (
+            <option key={b.id} value={b.id}>{b.name}</option>
           ))}
+        </select>
+      </div>
+      <details className={x.more}>
+        <summary>تصفية{active > 0 && <span className={s.num}> ({active})</span>}</summary>
+        <Filters value={filter} change={setFilter} />
+      </details>
+
+      <p className={x.count} role="status">{list.length ? arCount(list.length, 'فيلم واحد', 'فيلمان', 'أفلام', 'فيلماً') : 'لا أفلام'}</p>
+      {list.length ? (
+        <ul className={x.films}>
+          {list.map((f) => {
+            const next = nextShow(f, filter.halls);
+            const left = next ? seatsLeft({ filmId: f.id, date: next.date, idx: next.idx, branch }, bookings) : 0;
+            const halls = f.halls.filter((h) => !filter.halls.length || filter.halls.includes(h));
+            const premiere = f.id === 'qafila';
+            return (
+              <li key={f.id}>
+                <Link to={nav.href('film', f.id)} go={() => nav.go('film', f.id)} className={`${x.filmRow} ${premiere ? x.featured : ''}`}>
+                  <Poster film={f} />
+                  <span className={x.rowText}>
+                    <strong>{f.title}</strong>
+                    {premiere && <b>عرض أول</b>}
+                    <small>{genreLabel(f.genre)}، <span className={s.num}>{f.minutes}</span> دقيقة، <bdi>{f.age}</bdi></small>
+                    <small>
+                      {next ? `${dayName(next.day, next.date)} ${timeLabel(SHOWS[next.idx].at)}، باقي ${seatCount(left)}` : 'لا عروض هذا الأسبوع'}
+                    </small>
+                  </span>
+                  <span className={x.price}>من {sar(Math.min(...halls.map((h) => HALLS[h].price)))}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <Empty
-          icon="search"
+        <Blank
           title="لا يوجد فيلم بهذا الوصف"
-          hint="جرّب اسماً آخر أو تصنيفاً مختلفاً."
+          hint="غيّر الاسم أو التصفية"
           action={
             <button
               type="button"
-              className={s.btn}
+              className={x.btn}
               onClick={() => {
                 setQuery('');
-                setGenre('all');
+                setFilter(NO_FILTER);
               }}
             >
               مسح البحث
@@ -335,16 +431,20 @@ function Now({ nav, branch, setBranch, reminders, toggleRemind }: { nav: Nav; br
       <h2 className={x.h2}>قريباً</h2>
       <ul className={x.coming}>
         {COMING.map((c) => {
-          const on = reminders.includes(c.id);
+          const iso = addDays(todayIso(), c.days);
           return (
             <li key={c.id}>
               <span>
                 <strong>{c.title}</strong>
-                <small>من {gDate(addDays(todayIso(), c.days))}</small>
+                <small>من {gDate(iso)}</small>
               </span>
-              <button type="button" className={x.remind} aria-pressed={on} onClick={() => toggleRemind(c.id)}>
-                <Icon name={on ? 'check' : 'bell'} size={16} />
-                {on ? 'سنذكّرك' : 'ذكّرني'}
+              <button
+                type="button"
+                className={x.textBtn}
+                aria-label={`أضف ${c.title} للتقويم`}
+                onClick={() => downloadIcs(`maqad-${c.id}`, [`DTSTART;VALUE=DATE:${iso.replace(/-/g, '')}`, `SUMMARY:بدء عرض ${c.title}`])}
+              >
+                أضف للتقويم
               </button>
             </li>
           );
@@ -355,88 +455,90 @@ function Now({ nav, branch, setBranch, reminders, toggleRemind }: { nav: Nav; br
 }
 
 /* ───────── film and showtimes ───────── */
-function FilmPage({ nav, film, branch }: { nav: Nav; film: Film; branch: string }) {
-  const [day, setDay] = useState(() => (SHOWS.some((sh) => film.halls.includes(sh.hall) && !started(todayIso(), sh.at)) ? 0 : 1));
-  const [hall, setHall] = useState<Hall | 'all'>('all');
+function FilmPage({ nav, film, branch, bookings }: { nav: Nav; film: Film; branch: string; bookings: Booking[] }) {
+  const [day, setDay] = useState(() => (SHOWS.some((sh, i) => plays(film, i) && !started(todayIso(), sh.at)) ? 0 : 1));
+  const [halls, setHalls] = useState<Hall[]>([]);
   const date = addDays(todayIso(), day);
-  const halls = film.halls.filter((h) => hall === 'all' || h === hall);
+  const rows = SHOWS.map((sh, idx) => ({ ...sh, idx }))
+    .filter((sh) => plays(film, sh.idx) && (!halls.length || halls.includes(sh.hall)))
+    .sort((a, b) => a.at - b.at);
   return (
-    <div className={x.page} style={{ '--glow': film.glow } as CSSProperties}>
+    <div className={x.page}>
       <Back to={nav.href('now')} go={() => nav.go('now')} label="الأفلام" />
       <div className={x.filmHead}>
         <Poster film={film} />
         <div>
           <h1 className={x.h1}>{film.title}</h1>
-          <p className={x.meta}>{genreLabel(film.genre)}</p>
-          <p className={x.meta}><span className={s.num}>{film.minutes}</span> دقيقة</p>
-          <p className={x.meta}>{film.lang}، التصنيف العمري {film.age === 'للجميع' ? film.age : <span className={s.num}>{film.age}</span>}</p>
+          <p className={x.meta}>{genreLabel(film.genre)}، <span className={s.num}>{film.minutes}</span> دقيقة</p>
+          <p className={x.meta}>{film.lang}، التصنيف العمري <bdi>{film.age}</bdi></p>
         </div>
       </div>
       <p className={x.story}>{film.story}</p>
       <p className={x.meta}>بطولة {film.cast}</p>
 
-      <h2 className={x.h2}>المواعيد</h2>
-      <div className={x.days} role="group" aria-label="اليوم">
+      <h2 className={x.h2}>المواعيد في {branchName(branch)}</h2>
+      <div className={x.tabStrip} role="group" aria-label="اليوم">
         {Array.from({ length: 7 }, (_, i) => {
           const iso = addDays(todayIso(), i);
           return (
             <button key={i} type="button" aria-pressed={day === i} onClick={() => setDay(i)}>
-              <small>{dayName(i, iso)}</small>
-              <b className={s.num}>{Number(iso.slice(8))}</b>
-              <small>{gDate(iso, { month: 'short' })}</small>
+              <span>{dayName(i, iso)}</span>
+              <small>{gDate(iso)}</small>
             </button>
           );
         })}
       </div>
-      <div className={x.chips} role="group" aria-label="نوع القاعة">
-        <button type="button" aria-pressed={hall === 'all'} onClick={() => setHall('all')}>كل القاعات</button>
-        {film.halls.map((h) => (
-          <button key={h} type="button" aria-pressed={hall === h} onClick={() => setHall(h)}>{HALLS[h].name}</button>
-        ))}
-      </div>
+      <HallChecks options={film.halls} chosen={halls} change={setHalls} />
 
-      {halls.map((h) => (
-        <section key={h} className={x.hall}>
-          <div className={x.hallHead}>
-            <h3>{HALLS[h].name}</h3>
-            <span>من {sar(HALLS[h].price)}</span>
-          </div>
-          <p className={x.meta}>{HALLS[h].note}</p>
-          <ul className={x.times}>
-            {SHOWS.map((sh, idx) => {
-              if (sh.hall !== h) return null;
+      <div className={x.tableWrap}>
+        <table className={x.shows}>
+          <thead>
+            <tr>
+              <th scope="col">الوقت</th>
+              <th scope="col">القاعة</th>
+              <th scope="col">المتاح</th>
+              <th scope="col">السعر</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((sh) => {
               const gone = started(date, sh.at);
-              const key = `${film.id}_${day}_${idx}`;
+              const key = `${film.id}_${day}_${sh.idx}`;
               return (
-                <li key={idx}>
-                  {gone ? (
-                    <span className={x.gone}>
-                      <s className={s.num}>{timeLabel(sh.at).split(' ')[0]}</s>
-                      <small>بدأ العرض</small>
-                    </span>
-                  ) : (
-                    <Link to={nav.href('seats', key)} go={() => nav.go('seats', key)} className={x.time}>{timeLabel(sh.at)}</Link>
-                  )}
-                </li>
+                <tr key={sh.idx} className={gone ? x.gone : ''}>
+                  <td>
+                    {gone ? (
+                      <s>{timeLabel(sh.at)}</s>
+                    ) : (
+                      <Link to={nav.href('seats', key)} go={() => nav.go('seats', key)} className={x.time}>{timeLabel(sh.at)}</Link>
+                    )}
+                  </td>
+                  <td>
+                    {HALLS[sh.hall].name}
+                    <small>قاعة {sh.screen}</small>
+                  </td>
+                  <td>{gone ? 'بدأ العرض' : seatCount(seatsLeft({ filmId: film.id, date, idx: sh.idx, branch }, bookings))}</td>
+                  <td className={x.price}>{sar(HALLS[sh.hall].price)}</td>
+                </tr>
               );
             })}
-          </ul>
-        </section>
-      ))}
-      <p className={x.meta}>الفرع: {branchName(branch)}</p>
+          </tbody>
+        </table>
+      </div>
+      <ul className={x.notes}>
+        {film.halls.map((h) => (
+          <li key={h}>{HALLS[h].name}: {HALLS[h].note}</li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 /* ───────── seat map ───────── */
-function SeatMap({ film, hall, taken, chosen, toggle }: { film: Film; hall: Hall; taken: Set<string>; chosen: string[]; toggle: (seat: string) => void }) {
+function SeatMap({ hall, taken, chosen, toggle }: { hall: Hall; taken: Set<string>; chosen: string[]; toggle: (seat: string) => void }) {
   return (
-    <div className={`${x.theatre} ${hall === 'lounge' ? x.loungeMap : ''}`} style={{ '--glow': film.glow } as CSSProperties}>
-      <div className={x.screen}>
-        <svg viewBox="0 0 320 44" aria-hidden="true"><path d="M8 38Q160 -6 312 38" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg>
-        <span>الشاشة</span>
-        <i aria-hidden="true" />
-      </div>
+    <div className={x.theatre}>
+      <div className={x.screen}>الشاشة</div>
       <div className={x.rows} role="group" aria-label="خريطة المقاعد">
         {ROWS.map((r) => (
           <div key={r} className={`${x.row} ${hall !== 'lounge' && PREMIUM_ROWS.includes(r) ? x.premiumRow : ''}`}>
@@ -489,18 +591,24 @@ function SeatMap({ film, hall, taken, chosen, toggle }: { film: Film; hall: Hall
 
 /* ───────── checkout ───────── */
 type Method = 'saved' | 'wallet' | 'new';
+interface Payer {
+  method: string;
+  name: string;
+  phone: string;
+  card4?: string;
+}
 type Errors = Partial<Record<'name' | 'phone' | 'card' | 'expiry' | 'cvv', string>>;
 const METHODS: { id: Method; label: string; hint: string }[] = [
-  { id: 'saved', label: 'بطاقة محفوظة', hint: 'تنتهي بالأرقام 4821' },
-  { id: 'wallet', label: 'محفظة رقمية', hint: 'دفع بلمسة واحدة' },
-  { id: 'new', label: 'بطاقة جديدة', hint: 'أرقام تجريبية فقط' },
+  { id: 'saved', label: 'بطاقة', hint: '' },
+  { id: 'wallet', label: 'Apple Pay', hint: 'تأكيد من الجوال' },
+  { id: 'new', label: 'بطاقة جديدة', hint: 'لا تُحفظ إلا آخر 4 أرقام' },
 ];
 
 function TextField({ label, value, set, error, ph, mode }: { label: string; value: string; set: (v: string) => void; error?: string; ph: string; mode?: 'numeric' | 'tel' }) {
   return (
-    <label className={s.field}>
+    <label className={x.field}>
       <span>{label}</span>
-      <input className={s.input} value={value} onChange={(e) => set(e.target.value)} placeholder={ph} inputMode={mode} aria-invalid={!!error} dir={mode ? 'ltr' : undefined} />
+      <input value={value} onChange={(e) => set(e.target.value)} placeholder={ph} inputMode={mode} aria-invalid={!!error} dir={mode ? 'ltr' : undefined} />
       {error && (
         <small className={x.error} role="alert">{error}</small>
       )}
@@ -515,16 +623,21 @@ function Checkout({
   setDiscount,
   setSnack,
   submit,
+  last,
+  savedCard,
 }: {
   nav: Nav;
   draft: Draft;
   discount: boolean;
   setDiscount: (v: boolean) => void;
   setSnack: (id: string, n: number) => void;
-  submit: (method: string) => void;
+  submit: (payer: Payer) => void;
+  last?: Booking;
+  savedCard?: string;
 }) {
-  const [method, setMethod] = useState<Method>('saved');
-  const [form, setForm] = useState({ name: '', phone: '', card: '', expiry: '', cvv: '' });
+  const [method, setMethod] = useState<Method>(savedCard ? 'saved' : 'wallet');
+  const [form, setForm] = useState({ name: last?.name ?? '', phone: last?.phone ?? '', card: '', expiry: '', cvv: '' });
+  const methods = METHODS.filter((m) => m.id !== 'saved' || savedCard);
   const [errors, setErrors] = useState<Errors>({});
   const [promo, setPromo] = useState('');
   const [promoError, setPromoError] = useState('');
@@ -541,49 +654,57 @@ function Checkout({
     if (promo.trim().toUpperCase() === PROMO) {
       setDiscount(true);
       setPromoError('');
-    } else setPromoError('الرمز غير صحيح. تأكد من كتابته كما هو.');
+    } else setPromoError('اكتب الرمز كما وصلك');
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const next: Errors = {};
-    if (form.name.trim().length < 2) next.name = 'اكتب اسمك الذي سيظهر على التذكرة.';
-    if (!/^05\d{8}$/.test(form.phone.trim())) next.phone = 'رقم الجوال 10 أرقام ويبدأ بـ 05.';
+    const card = latinDigits(form.card).replace(/\s/g, '');
+    if (form.name.trim().length < 2) next.name = 'اكتب الاسم كما يظهر على التذكرة';
+    const phone = normalizePhone(form.phone);
+    if (!/^05\d{8}$/.test(phone)) next.phone = 'الجوال 10 أرقام يبدأ بـ05';
     if (method === 'new') {
-      if (!/^\d{16}$/.test(form.card.replace(/\s/g, ''))) next.card = 'رقم البطاقة 16 رقماً.';
-      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(form.expiry.trim())) next.expiry = 'بصيغة شهر/سنة مثل 08/29.';
-      if (!/^\d{3}$/.test(form.cvv.trim())) next.cvv = '3 أرقام.';
+      if (!/^\d{16}$/.test(card)) next.card = 'رقم البطاقة 16 رقماً';
+      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(latinDigits(form.expiry).trim())) next.expiry = 'اكتب الشهر/السنة مثل 08/29';
+      if (!/^\d{3}$/.test(latinDigits(form.cvv).trim())) next.cvv = 'اكتب 3 أرقام';
     }
     setErrors(next);
-    if (!Object.keys(next).length) submit(METHODS.find((m) => m.id === method)?.label ?? '');
+    if (!Object.keys(next).length)
+      submit({
+        method: method === 'wallet' ? 'Apple Pay' : 'بطاقة',
+        name: form.name.trim(),
+        phone,
+        card4: method === 'new' ? card.slice(-4) : method === 'saved' ? savedCard : undefined,
+      });
   };
 
   return (
     <div className={x.page}>
       <Back to={nav.href('seats', key)} go={() => nav.go('seats', key)} label="المقاعد" />
-      <h1 className={x.h1}>أكمل حجزك</h1>
+      <h1 className={x.h1}>الدفع</h1>
       <div className={x.summary}>
-        <Poster film={film} small />
+        <Poster film={film} />
         <p>
           <strong>{film.title}</strong>
           <span>{gDate(draft.date, { weekday: 'long', day: 'numeric', month: 'long' })}، {timeLabel(show.at)}</span>
-          <span>{HALLS[show.hall].name}</span>
+          <span>{branchName(draft.branch)}</span>
+          <span>{HALLS[show.hall].name}، قاعة {show.screen}</span>
           <span>{seatCount(draft.seats.length)}: <span className={s.num}>{draft.seats.join(' ')}</span></span>
         </p>
       </div>
 
-      <h2 className={x.h2}>وجبات خفيفة</h2>
+      <h2 className={x.h2}>الوجبات</h2>
       <ul className={x.combos}>
         {COMBOS.map((c) => {
           const qty = draft.snacks[c.id] ?? 0;
           return (
             <li key={c.id}>
-              <SnackArt kind={c.kind} />
               <span className={x.comboText}>
                 <strong>{c.name}</strong>
                 <small>{c.desc}</small>
-                <b>{sar(c.price)}</b>
               </span>
+              <span className={x.price}>{sar(c.price)}</span>
               <span className={x.stepper} role="group" aria-label={`كمية ${c.name}`}>
                 <button type="button" onClick={() => setSnack(c.id, qty + 1)} disabled={qty >= 6} aria-label={`زيادة ${c.name}`}><Icon name="plus" size={16} /></button>
                 <output className={s.num}>{qty}</output>
@@ -594,18 +715,18 @@ function Checkout({
         })}
       </ul>
 
-      <h2 className={x.h2}>الدفع</h2>
+      <h2 className={x.h2}>بيانات الحجز</h2>
       <form id="maqad-pay" className={x.form} onSubmit={onSubmit} noValidate>
         <TextField label="الاسم" value={form.name} set={set('name')} error={errors.name} ph="مثال: سارة العنزي" />
         <TextField label="رقم الجوال" value={form.phone} set={set('phone')} error={errors.phone} ph="05XXXXXXXX" mode="tel" />
         <fieldset className={x.methods}>
           <legend>طريقة الدفع</legend>
-          {METHODS.map((m) => (
+          {methods.map((m) => (
             <label key={m.id} className={method === m.id ? x.methodOn : ''}>
               <input type="radio" name="method" checked={method === m.id} onChange={() => setMethod(m.id)} />
               <span>
                 <strong>{m.label}</strong>
-                <small>{m.hint}</small>
+                {m.id === 'saved' ? <small>تنتهي بالأرقام {savedCard}</small> : m.hint && <small>{m.hint}</small>}
               </span>
             </label>
           ))}
@@ -630,8 +751,8 @@ function Checkout({
           </p>
         ) : (
           <>
-            <input className={s.input} value={promo} onChange={(e) => setPromo(e.target.value)} placeholder={`رمز الخصم، جرّب ${PROMO}`} aria-label="رمز الخصم" />
-            <button type="button" className={s.btn} onClick={applyPromo} disabled={!promo.trim()}>تطبيق</button>
+            <input value={promo} onChange={(e) => setPromo(e.target.value)} placeholder="رمز الخصم" aria-label="رمز الخصم" />
+            <button type="button" className={x.btn} onClick={applyPromo} disabled={!promo.trim()}>طبّق</button>
           </>
         )}
         {promoError && !discount && (
@@ -663,11 +784,14 @@ const STATUS: { id: Status; label: string }[] = [
 
 function Tickets({ nav, bookings }: { nav: Nav; bookings: Booking[] }) {
   const [tab, setTab] = useState<Status>('upcoming');
-  const list = bookings.filter((b) => statusOf(b) === tab);
+  const when = (b: Booking) => `${b.date} ${String(SHOWS[b.idx].at).padStart(4, '0')}`;
+  const list = bookings
+    .filter((b) => statusOf(b) === tab)
+    .sort((a, b) => (tab === 'upcoming' ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))));
   return (
     <div className={x.page}>
       <h1 className={x.h1}>تذاكري</h1>
-      <div className={x.chips} role="group" aria-label="حالة التذاكر">
+      <div className={x.tabStrip} role="group" aria-label="حالة التذاكر">
         {STATUS.map((st) => (
           <button key={st.id} type="button" aria-pressed={tab === st.id} onClick={() => setTab(st.id)}>
             {st.label} <span className={s.num}>{bookings.filter((b) => statusOf(b) === st.id).length}</span>
@@ -681,11 +805,11 @@ function Tickets({ nav, bookings }: { nav: Nav; bookings: Booking[] }) {
             return (
               <li key={b.id}>
                 <Link to={nav.href('tickets', b.id)} go={() => nav.go('tickets', b.id)} className={x.ticketRow}>
-                  <Poster film={film} small />
+                  <Poster film={film} />
                   <span>
                     <strong>{film.title}</strong>
                     <small>{gDate(b.date)}، {timeLabel(SHOWS[b.idx].at)}</small>
-                    <small>{seatCount(b.seats.length)}</small>
+                    <small>{branchName(b.branch)}، {seatCount(b.seats.length)}</small>
                   </span>
                   <Icon name="chevL" />
                 </Link>
@@ -694,11 +818,10 @@ function Tickets({ nav, bookings }: { nav: Nav; bookings: Booking[] }) {
           })}
         </ul>
       ) : (
-        <Empty
-          icon="receipt"
-          title={tab === 'upcoming' ? 'لا توجد تذاكر قادمة' : tab === 'past' ? 'لم تحضر أي عرض بعد' : 'لا توجد حجوزات ملغاة'}
+        <Blank
+          title={tab === 'upcoming' ? 'لا توجد تذاكر قادمة' : tab === 'past' ? 'لا توجد عروض سابقة' : 'لا توجد حجوزات ملغاة'}
           action={
-            <Link to={nav.href('now')} go={() => nav.go('now')} className={s.btnPrimary}>اختر فيلماً</Link>
+            <Link to={nav.href('now')} go={() => nav.go('now')} className={x.primary}>الأفلام</Link>
           }
         />
       )}
@@ -706,35 +829,74 @@ function Tickets({ nav, bookings }: { nav: Nav; bookings: Booking[] }) {
   );
 }
 
-function Ticket({ nav, booking, cancel }: { nav: Nav; booking: Booking; cancel: () => void }) {
+function Ticket({ nav, booking, cancel, copy }: { nav: Nav; booking: Booking; cancel: () => void; copy: (text: string) => void }) {
   const film = filmById.get(booking.filmId) as Film;
   const show = SHOWS[booking.idx];
   const status = statusOf(booking);
   const extras = COMBOS.filter((c) => booking.snacks[c.id]);
+  const rows = [...new Set(booking.seats.map((seat) => seat[0]))].sort();
+  const entryCode = String(hash(booking.id) % 1_000_000).padStart(6, '0');
   return (
     <div className={x.page}>
       <Back to={nav.href('tickets')} go={() => nav.go('tickets')} label="تذاكري" />
       <h1 className={x.h1}>تذكرة {film.title}</h1>
-      <article className={`${x.ticket} ${status !== 'upcoming' ? x.ticketOff : ''}`} style={{ '--glow': film.glow } as CSSProperties}>
-        <Poster film={film} />
-        <dl className={x.facts}>
-          <div><dt>التاريخ</dt><dd>{gDate(booking.date, { weekday: 'long', day: 'numeric', month: 'long' })}</dd></div>
-          <div><dt>الوقت</dt><dd>{timeLabel(show.at)}</dd></div>
-          <div><dt>القاعة</dt><dd>{HALLS[show.hall].name}</dd></div>
-          <div><dt>المقاعد</dt><dd className={s.num}>{booking.seats.join(' ')}</dd></div>
-          <div><dt>الفرع</dt><dd>{branchName(booking.branch)}</dd></div>
-          <div><dt>المدفوع</dt><dd>{sar(booking.total)}</dd></div>
-        </dl>
-        {extras.length > 0 && <p className={x.extras}>الوجبات: {extras.map((c) => `${c.name} (${booking.snacks[c.id]})`).join('، ')}</p>}
+      <article className={x.ticket}>
+        <div className={x.ticketMain}>
+          <strong className={x.ticketFilm}>{film.title}</strong>
+          <p>{longDate(booking.date)}، {timeLabel(show.at)}</p>
+          <p>{branchName(booking.branch)}، قاعة {show.screen}، {HALLS[show.hall].name}</p>
+        </div>
         <div className={x.tear} aria-hidden="true" />
         <div className={x.stub}>
-          {status === 'upcoming' ? <TicketCode value={booking.id} /> : <strong className={x.stamp}>{status === 'past' ? 'انتهى العرض' : 'ملغاة'}</strong>}
-          <span className={s.num}>{booking.id}</span>
-          <small>{booking.pay}</small>
+          {rows.map((r) => (
+            <p key={r} className={x.place}>
+              <span>صف <b className={s.num}>{r}</b></span>
+              <span>مقعد <b>{booking.seats.filter((seat) => seat[0] === r).map((seat) => seat.slice(1)).join('، ')}</b></span>
+            </p>
+          ))}
+          {status === 'upcoming' ? (
+            <p>
+              <small>رمز الدخول، أبرزه عند الشباك</small>
+              <strong className={`${x.code} ${s.num}`}>{entryCode}</strong>
+            </p>
+          ) : (
+            <strong className={x.stamp}>{status === 'past' ? 'انتهى العرض' : 'ملغاة'}</strong>
+          )}
+          <p>
+            <small>رقم الحجز</small>
+            <strong className={`${x.bookingNo} ${s.num}`}>{booking.id}</strong>
+          </p>
         </div>
       </article>
+      <dl className={x.bill}>
+        <div><dt>{booking.cancelled ? 'المسترجع' : 'المدفوع'}، {booking.pay}</dt><dd>{sar(booking.total)}</dd></div>
+        {booking.discount > 0 && <div><dt>الخصم</dt><dd>{sar(booking.discount)}</dd></div>}
+        {extras.length > 0 && <div><dt>الوجبات</dt><dd>{extras.map((c) => `${c.name} (${booking.snacks[c.id]})`).join('، ')}</dd></div>}
+        <div><dt>الاسم</dt><dd>{booking.name}</dd></div>
+        {booking.phone && <div><dt>الجوال</dt><dd className={s.num}>{booking.phone}</dd></div>}
+      </dl>
       {status === 'upcoming' && (
-        <button type="button" className={`${s.btnDanger} ${x.wide}`} onClick={cancel}>إلغاء الحجز</button>
+        <div className={x.ticketActions}>
+          <a className={`${x.primary} ${x.shareBtn}`} href={`https://wa.me/?text=${encodeURIComponent(ticketText(booking))}`} target="_blank" rel="noreferrer">أرسل على واتساب</a>
+          <button type="button" className={x.textBtn} onClick={() => copy(ticketText(booking))}>نسخ</button>
+          <button
+            type="button"
+            className={x.btn}
+            onClick={() =>
+              downloadIcs(booking.id, [
+                `DTSTART:${icsTime(booking.date, show.at)}`,
+                `DTEND:${icsTime(booking.date, show.at + film.minutes)}`,
+                `SUMMARY:${film.title}`,
+                `LOCATION:${branchName(booking.branch)}`,
+                `DESCRIPTION:قاعة ${show.screen}، المقاعد ${booking.seats.join(' ')}`,
+              ])
+            }
+          >
+            أضف للتقويم
+          </button>
+          <button type="button" className={x.btn} onClick={() => window.print()}>طباعة</button>
+          <button type="button" className={x.danger} onClick={cancel}>ألغِ الحجز</button>
+        </div>
       )}
     </div>
   );
@@ -745,11 +907,18 @@ export default function Maqad() {
   const { page, param, go, href } = useRoute('maqad', PAGES, PAGES[0]);
   const nav: Nav = { href, go };
   const [branch, setBranch] = usePersisted('maqad:branch', 'riyadh');
-  const [bookings, setBookings] = usePersisted<Booking[]>('maqad:bookings', seedBookings);
+  const [bookings, setBookings] = usePersisted<Booking[]>('maqad:bookings-v2', seedBookings);
   const [draft, setDraft] = usePersisted<Draft | null>('maqad:draft', null);
-  const [reminders, setReminders] = usePersisted<string[]>('maqad:reminders', []);
-  const [discount, setDiscount] = useState(false);
+  const [discount, setDiscount] = usePersisted('maqad:discount', false);
+  const [undo, setUndo] = useState<{ text: string; restore: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const [cancelId, setCancelId] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filtering>(NO_FILTER);
   const [pending, run] = usePending();
   const [toast, show] = useToast();
 
@@ -757,7 +926,7 @@ export default function Maqad() {
   const [fid = '', day = '', slot = ''] = param.split('_');
   const seatFilm = filmById.get(fid);
   const seatShow = SHOWS[Number(slot)];
-  const validSeatRoute = !!seatFilm && /^[0-6]$/.test(day) && /^\d$/.test(slot) && !!seatShow && seatFilm.halls.includes(seatShow.hall);
+  const validSeatRoute = !!seatFilm && /^[0-6]$/.test(day) && /^\d$/.test(slot) && !!seatShow && plays(seatFilm, Number(slot));
   const pick: Pick | null = validSeatRoute ? { filmId: fid, date: addDays(todayIso(), Number(day)), idx: Number(slot), branch } : null;
   const taken = pick ? takenSeats(pick, bookings) : new Set<string>();
   const chosen = pick && draft && sameShow(draft, pick) ? draft.seats.filter((seat) => !taken.has(seat)) : [];
@@ -777,19 +946,19 @@ export default function Maqad() {
     else show('لا توجد مقاعد متجاورة بهذا العدد', 'err');
   };
 
-  const draftReady = !!draft && draft.seats.length > 0 && !!filmById.get(draft.filmId) && !started(draft.date, SHOWS[draft.idx].at);
+  const draftReady = !!draft && draft.seats.length > 0 && !!filmById.get(draft.filmId) && plays(filmById.get(draft.filmId) as Film, draft.idx) && !started(draft.date, SHOWS[draft.idx].at);
   const draftTotal = draftReady ? seatsTotal(draft.seats, SHOWS[draft.idx].hall) + snacksTotal(draft.snacks) : 0;
   const payable = draftTotal - (discount ? Math.round(draftTotal * 0.1) : 0);
 
-  const confirm = (method: string) => {
+  const confirm = ({ method, ...payer }: Payer) => {
     if (!draft) return;
     run(() => {
       const id = `MQ-${10000 + (Date.now() % 90000)}`;
-      setBookings((list) => [{ ...draft, id, total: payable, pay: method, cancelled: false }, ...list]);
+      setBookings((list) => [{ ...draft, ...payer, id, total: payable, discount: draftTotal - payable, pay: method, cancelled: false }, ...list]);
       setDraft(null);
       setDiscount(false);
       go('tickets', id);
-      show('تم تأكيد حجزك');
+      show('تم الحجز');
     }, 900);
   };
 
@@ -799,21 +968,28 @@ export default function Maqad() {
   const titles: Record<Page, string> = {
     now: 'يعرض الآن',
     film: film?.title ?? 'فيلم',
-    seats: 'اختيار المقاعد',
+    seats: 'المقاعد',
     checkout: 'الدفع',
     tickets: booking ? 'التذكرة' : 'تذاكري',
   };
-  useTitle(`${titles[page]} — مقعد`);
+  useTitle(`${titles[page]} | مقعد`);
 
   const upcoming = bookings.filter((b) => statusOf(b) === 'upcoming').length;
+
+  useStartBlank(() => {
+    setBookings((list) => list.filter((b) => !b.seed));
+    setUndo(null);
+    setCancelId('');
+    if (booking?.seed) go('tickets');
+  });
   const tabs =
     page === 'seats' && pick && !gone ? (
       <div className={x.footer}>
         <p>
-          <small>{chosen.length ? seatCount(chosen.length) : 'اختر مقعداً'}</small>
+          <small>{chosen.length ? seatCount(chosen.length) : 'حدّد مقعداً'}</small>
           <strong>{sar(seatsTotal(chosen, SHOWS[pick.idx].hall))}</strong>
         </p>
-        <button type="button" className={s.btnPrimary} disabled={!chosen.length} onClick={() => go('checkout')}>متابعة</button>
+        <button type="button" className={x.primary} disabled={!chosen.length} onClick={() => go('checkout')}>متابعة</button>
       </div>
     ) : page === 'checkout' && draftReady ? (
       <div className={x.footer}>
@@ -821,44 +997,42 @@ export default function Maqad() {
           <small>الإجمالي شامل الضريبة</small>
           <strong>{sar(payable)}</strong>
         </p>
-        <button type="submit" form="maqad-pay" className={s.btnPrimary} disabled={pending}>{pending ? 'جارٍ التأكيد' : 'ادفع الآن'}</button>
+        <button type="submit" form="maqad-pay" className={x.primary} disabled={pending}>{pending ? 'جارٍ الدفع' : `ادفع ${sar(payable)}`}</button>
       </div>
     ) : (
-      <TabBar
-        items={[
-          { id: 'now', label: 'الأفلام', icon: 'play' },
-          { id: 'tickets', label: 'تذاكري', icon: 'receipt', count: upcoming },
-        ]}
-        current={page === 'tickets' ? 'tickets' : 'now'}
-        href={(p) => href(p)}
-        go={(p) => go(p)}
-      />
+      <nav className={x.nav} aria-label="أقسام التطبيق">
+        {([['now', 'الأفلام'], ['tickets', 'تذاكري']] as const).map(([id, label]) => (
+          <Link key={id} to={href(id)} go={() => go(id)} current={(page === 'tickets' ? 'tickets' : 'now') === id}>
+            {label}
+            {id === 'tickets' && upcoming > 0 && <span className={s.num}> ({upcoming})</span>}
+          </Link>
+        ))}
+      </nav>
     );
 
   const body = () => {
-    if (page === 'film') return film ? <FilmPage key={film.id} nav={nav} film={film} branch={branch} /> : <NotFound nav={nav} what="لم نجد هذا الفيلم" />;
+    if (page === 'film') return film ? <FilmPage key={film.id} nav={nav} film={film} branch={branch} bookings={bookings} /> : <NotFound nav={nav} what="لم نجد هذا الفيلم" />;
     if (page === 'seats') {
       if (!pick || !seatFilm) return <NotFound nav={nav} what="لم نجد هذا العرض" />;
       const sh = SHOWS[pick.idx];
       return (
         <div className={x.page}>
           <Back to={href('film', seatFilm.id)} go={() => go('film', seatFilm.id)} label="المواعيد" />
-          <h1 className={x.h1}>اختر مقعدك</h1>
-          <p className={x.meta}>{seatFilm.title}، {dayName(Number(day), pick.date)} {timeLabel(sh.at)}، {HALLS[sh.hall].name}</p>
+          <h1 className={x.h1}>المقاعد</h1>
+          <p className={x.meta}>{seatFilm.title}، {dayName(Number(day), pick.date)} {timeLabel(sh.at)}، {HALLS[sh.hall].name}، قاعة {sh.screen}</p>
           {gone ? (
-            <Empty
-              icon="clock"
+            <Blank
               title="بدأ هذا العرض"
-              hint="اختر موعداً لاحقاً."
+              hint="اختر عرضاً لاحقاً"
               action={
-                <Link to={href('film', seatFilm.id)} go={() => go('film', seatFilm.id)} className={s.btnPrimary}>المواعيد</Link>
+                <Link to={href('film', seatFilm.id)} go={() => go('film', seatFilm.id)} className={x.primary}>المواعيد</Link>
               }
             />
           ) : (
             <>
-              <SeatMap film={seatFilm} hall={sh.hall} taken={taken} chosen={chosen} toggle={toggle} />
-              <div className={x.auto} role="group" aria-label="اختر لي أفضل المقاعد">
-                <span>اختر لي أفضل المقاعد</span>
+              <SeatMap hall={sh.hall} taken={taken} chosen={chosen} toggle={toggle} />
+              <div className={x.auto} role="group" aria-label="أفضل المقاعد المتجاورة">
+                <span>أفضل المقاعد المتجاورة</span>
                 {[1, 2, 3, 4].map((n) => (
                   <button key={n} type="button" onClick={() => autoPick(n)} aria-label={`اختر لي ${seatCount(n)}`}><span className={s.num}>{n}</span></button>
                 ))}
@@ -882,16 +1056,15 @@ export default function Maqad() {
     }
     if (page === 'checkout') {
       return draftReady ? (
-        <Checkout nav={nav} draft={draft} discount={discount} setDiscount={setDiscount} setSnack={(id, n) => setDraft((d) => d && { ...d, snacks: { ...d.snacks, [id]: n } })} submit={confirm} />
+        <Checkout nav={nav} draft={draft} discount={discount} setDiscount={setDiscount} setSnack={(id, n) => setDraft((d) => d && { ...d, snacks: { ...d.snacks, [id]: n } })} submit={confirm} last={bookings.find((b) => !b.seed)} savedCard={bookings.find((b) => !b.seed && b.card4)?.card4} />
       ) : (
         <div className={x.page}>
           <h1 className={x.h1}>الدفع</h1>
-          <Empty
-            icon="cart"
-            title="لا يوجد حجز قيد الإكمال"
-            hint="اختر فيلماً وموعداً ومقعداً أولاً."
+          <Blank
+            title="لا يوجد حجز مفتوح"
+            hint="اختر فيلماً وعرضاً ومقعداً"
             action={
-              <Link to={href('now')} go={() => go('now')} className={s.btnPrimary}>تصفّح الأفلام</Link>
+              <Link to={href('now')} go={() => go('now')} className={x.primary}>الأفلام</Link>
             }
           />
         </div>
@@ -899,19 +1072,23 @@ export default function Maqad() {
     }
     if (page === 'tickets') {
       if (!param) return <Tickets nav={nav} bookings={bookings} />;
-      return booking ? <Ticket nav={nav} booking={booking} cancel={() => setCancelId(booking.id)} /> : <NotFound nav={nav} what="لم نجد هذه التذكرة" />;
+      return booking ? <Ticket nav={nav} booking={booking} cancel={() => setCancelId(booking.id)} copy={(text) => {
+        navigator.clipboard?.writeText(text).then(
+          () => show('نُسخت التذكرة'),
+          () => show('تعذر النسخ، استخدم واتساب', 'err'),
+        );
+      }} /> : <NotFound nav={nav} what="لم نجد هذه التذكرة" />;
     }
     return (
       <Now
         nav={nav}
         branch={branch}
         setBranch={setBranch}
-        reminders={reminders}
-        toggleRemind={(id) => {
-          const on = reminders.includes(id);
-          setReminders(on ? reminders.filter((r) => r !== id) : [...reminders, id]);
-          show(on ? 'أُلغي التذكير' : 'فعّلنا التذكير');
-        }}
+        bookings={bookings}
+        query={query}
+        setQuery={setQuery}
+        filter={filter}
+        setFilter={setFilter}
       />
     );
   };
@@ -921,34 +1098,44 @@ export default function Maqad() {
       className={x.theme}
       scrollKey={`${page}/${param}`}
       tabs={tabs}
-      aside={
-        <div className={x.brand}>
-          <p>مقعد</p>
-          <span>اختر الفيلم، ثم المكان الذي تحب أن تشاهده منه.</span>
-        </div>
-      }
+      aside={page === 'now' ? <Filters value={filter} change={setFilter} /> : undefined}
       overlay={
         <>
           {cancelId && (
             <Dialog title="إلغاء الحجز" onClose={() => setCancelId('')}>
-              <p className={x.dialogText}>ستُلغى التذكرة وتعود مقاعدها متاحة للآخرين. لا يمكن التراجع عن الإلغاء.</p>
+              <p className={x.dialogText}>استرجاع {sar(bookings.find((b) => b.id === cancelId)?.total ?? 0)} إلى وسيلة الدفع، وتعود المقاعد للبيع.</p>
               <div className={x.dialogActions}>
-                <button type="button" className={s.btn} onClick={() => setCancelId('')}>الإبقاء على الحجز</button>
+                <button type="button" className={x.btn} onClick={() => setCancelId('')}>أبقِ الحجز</button>
                 <button
                   type="button"
-                  className={s.btnDanger}
+                  className={x.danger}
                   onClick={() => {
                     setBookings((list) => list.map((b) => (b.id === cancelId ? { ...b, cancelled: true } : b)));
+                    const id = cancelId;
                     setCancelId('');
-                    show('أُلغي الحجز');
+                    setUndo({ text: 'أُلغي الحجز', restore: () => setBookings((list) => list.map((b) => (b.id === id ? { ...b, cancelled: false } : b))) });
                   }}
                 >
-                  إلغاء الحجز
+                  ألغِ الحجز
                 </button>
               </div>
             </Dialog>
           )}
           <Toast toast={toast} />
+          {undo && (
+            <div className={x.undoBar} role="status">
+              <span>{undo.text}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  undo.restore();
+                  setUndo(null);
+                }}
+              >
+                تراجع
+              </button>
+            </div>
+          )}
         </>
       }
     >

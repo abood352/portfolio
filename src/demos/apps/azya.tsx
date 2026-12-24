@@ -1,11 +1,11 @@
-import '@fontsource/readex-pro/300.css';
-import '@fontsource/readex-pro/400.css';
-import '@fontsource/readex-pro/600.css';
-import '@fontsource/el-messiri/700.css';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/reem-kufi/600.css';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { arCount, gDate, hijri, sar, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
 import { Dialog, Link, s, Toast } from '../ui';
 import x from './azya.module.css';
 
@@ -35,10 +35,16 @@ interface Product {
   cat: Cat;
   price: number;
   backdrop: string;
+  /** cm per size: chest, waist, length (waist, hip, length for bottoms) */
+  measures: Record<Size, [number, number, number]>;
   colors: Color[];
   soldOut: Size[];
   fabric: string;
   note: string;
+}
+
+function grade(a: number, b: number, c: number): Record<Size, [number, number, number]> {
+  return { S: [a - 6, b - 6, c - 1], M: [a, b, c], L: [a + 6, b + 6, c + 1], XL: [a + 12, b + 12, c + 2] };
 }
 
 const C = {
@@ -46,21 +52,21 @@ const C = {
   sand: { id: 'sand', name: 'رملي', hex: '#c9a27e' },
   olive: { id: 'olive', name: 'زيتوني', hex: '#6b6b45' },
   clay: { id: 'clay', name: 'طيني', hex: '#8d4f3c' },
-  sky: { id: 'sky', name: 'سماوي هادئ', hex: '#8fa9bb' },
-  plum: { id: 'plum', name: 'برقوقي', hex: '#56304a' },
+  sky: { id: 'sky', name: 'سماوي', hex: '#8fa9bb' },
+  plum: { id: 'plum', name: 'عنابي', hex: '#6e2b2b' },
   ivory: { id: 'ivory', name: 'عاجي', hex: '#efe7d8' },
   navy: { id: 'navy', name: 'كحلي', hex: '#25324d' },
 };
 
 const PRODUCTS: Product[] = [
-  { id: 'coat-sahra', name: 'معطف صحراء الطويل', shape: 'coat', cat: 'outer', price: 890, backdrop: '#d9d4cc', colors: [C.sand, C.ink, C.olive], soldOut: [], fabric: 'صوف مخلوط بوزن متوسط، مبطن بالكامل', note: 'كتف منسدل وحزام يربط من الأمام، يلبس مفتوحا فوق أي طبقة.' },
-  { id: 'abaya-najd', name: 'عباءة نجد المنسدلة', shape: 'abaya', cat: 'outer', price: 640, backdrop: '#c8b8a6', colors: [C.ink, C.navy, C.plum], soldOut: ['XL'], fabric: 'كريب ناعم مقاوم للتجعد', note: 'قصة واسعة بأكمام تنفتح عند المعصم وخط طولي واحد.' },
-  { id: 'dress-ward', name: 'فستان ورد المسائي', shape: 'dress', cat: 'dresses', price: 720, backdrop: '#e4dedb', colors: [C.plum, C.clay, C.ivory], soldOut: ['S'], fabric: 'ساتان مطفي', note: 'خصر مرتفع وتنورة تتسع تدريجيا حتى الكاحل.' },
-  { id: 'shirt-nada', name: 'قميص ندى القطني', shape: 'shirt', cat: 'tops', price: 260, backdrop: '#cdd3d6', colors: [C.ivory, C.sky, C.ink], soldOut: [], fabric: 'قطن طويل التيلة', note: 'ياقة صغيرة وأزرار مخفية، يدخل في البنطال أو يترك حرا.' },
-  { id: 'trousers-darb', name: 'بنطال درب الواسع', shape: 'trousers', cat: 'bottoms', price: 340, backdrop: '#d6cfc2', colors: [C.olive, C.ink, C.sand], soldOut: [], fabric: 'كتان مغسول', note: 'خصر عال بكسرتين أماميتين وساق مستقيمة واسعة.' },
-  { id: 'knit-dafa', name: 'كنزة دفا المحبوكة', shape: 'knit', cat: 'tops', price: 310, backdrop: '#dcc9b6', colors: [C.clay, C.ivory, C.navy], soldOut: ['M'], fabric: 'قطن وصوف بحياكة عريضة', note: 'ياقة دائرية وأطراف مضلعة تحفظ شكلها.' },
-  { id: 'jacket-hijaz', name: 'سترة حجاز المفصلة', shape: 'jacket', cat: 'outer', price: 560, backdrop: '#bfc4bb', colors: [C.navy, C.sand, C.ink], soldOut: [], fabric: 'قطن تويل متين', note: 'صدر بزرين وجيوب خارجية، بطول يقف عند الورك.' },
-  { id: 'skirt-reem', name: 'تنورة ريم الطويلة', shape: 'skirt', cat: 'bottoms', price: 290, backdrop: '#e1d6d3', colors: [C.sky, C.plum, C.ink], soldOut: ['L'], fabric: 'فسكوز انسيابي', note: 'طيات دقيقة تتحرك مع المشي وخصر مرن من الخلف.' },
+  { id: 'coat-sahra', name: 'معطف صحراء الطويل', shape: 'coat', cat: 'outer', price: 895, backdrop: '#dfe2c3', measures: grade(112, 104, 128), colors: [C.sand, C.ink, C.olive], soldOut: [], fabric: 'صوف 70% وبوليستر 30%، بطانة كاملة', note: 'تنظيف جاف فقط. طول 128 سم. العارضة 168 سم تلبس M. حزام من القماش نفسه وجيبان جانبيان.' },
+  { id: 'abaya-najd', name: 'عباءة نجد المنسدلة', shape: 'abaya', cat: 'outer', price: 649, backdrop: '#dfe2c3', measures: grade(124, 120, 142), colors: [C.ink, C.navy, C.plum, C.olive], soldOut: ['XL'], fabric: 'كريب 100% بوليستر', note: 'غسيل بارد. طول 142 سم. العارضة 168 سم تلبس M.' },
+  { id: 'dress-ward', name: 'فستان ورد المسائي', shape: 'dress', cat: 'dresses', price: 725, backdrop: '#efd5c8', measures: grade(94, 76, 138), colors: [C.plum, C.clay, C.ivory], soldOut: ['S'], fabric: 'ساتان 97% بوليستر و3% إيلاستين', note: 'غسيل يدوي بارد وكي على حرارة منخفضة. طول 138 سم. العارضة 168 سم تلبس M.' },
+  { id: 'shirt-nada', name: 'قميص ندى القطني', shape: 'shirt', cat: 'tops', price: 265, backdrop: '#d3e0e2', measures: grade(104, 98, 72), colors: [C.ivory, C.sky], soldOut: [], fabric: 'قطن 100% طويل التيلة', note: 'غسيل 30 درجة. طول 72 سم. العارضة 168 سم تلبس M. أزرار مخفية.' },
+  { id: 'trousers-darb', name: 'بنطال درب الواسع', shape: 'trousers', cat: 'bottoms', price: 345, backdrop: '#ecdca9', measures: grade(74, 104, 104), colors: [C.olive, C.ink, C.sand], soldOut: [], fabric: 'كتان 100% مغسول', note: 'غسيل 30 درجة. طول 104 سم. العارضة 168 سم تلبس M. خصر عال بكسرتين.' },
+  { id: 'knit-dafa', name: 'كنزة دفا المحبوكة', shape: 'knit', cat: 'tops', price: 315, backdrop: '#d3e0e2', measures: grade(106, 100, 62), colors: [C.clay, C.ivory, C.navy, C.olive], soldOut: ['M'], fabric: 'قطن 60% وصوف 40%', note: 'غسيل يدوي ويجفف مفرودا. طول 62 سم. العارضة 168 سم تلبس M.' },
+  { id: 'jacket-hijaz', name: 'سترة حجاز المفصلة', shape: 'jacket', cat: 'outer', price: 565, backdrop: '#dfe2c3', measures: grade(102, 92, 70), colors: [C.navy, C.sand], soldOut: [], fabric: 'قطن تويل 100%', note: 'غسيل 30 درجة. طول 70 سم. العارضة 168 سم تلبس M. زران وجيبان خارجيان.' },
+  { id: 'skirt-reem', name: 'تنورة ريم الطويلة', shape: 'skirt', cat: 'bottoms', price: 289, backdrop: '#ecdca9', measures: grade(72, 108, 96), colors: [C.sky, C.plum, C.ink], soldOut: ['L'], fabric: 'فسكوز 100%', note: 'غسيل بارد بدون عصر. طول 96 سم. العارضة 168 سم تلبس M. خصر مطاطي من الخلف.' },
 ];
 const byId = (id: string) => PRODUCTS.find((p) => p.id === id);
 const colorOf = (p: Product, id: string) => p.colors.find((c) => c.id === id) ?? p.colors[0];
@@ -89,6 +95,26 @@ function recommend(m: Measure): Size {
   return SIZES[Math.max(0, Math.min(3, Math.round(score)))];
 }
 
+/** Arabic-insensitive matching: hamza forms, ta marbuta, alef maqsura and diacritics */
+const norm = (v: string) => v.replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+const toPhone = (v: string) =>
+  v
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/[^\d+]/g, '')
+    .replace(/^(\+966|00966|966)0?/, '0');
+
+/** Delivery estimate in working days, Friday excluded */
+function etaDate(days: number) {
+  let d = todayIso();
+  for (let left = days; left > 0; ) {
+    d = addDays(d, 1);
+    if (new Date(d).getUTCDay() !== 5) left -= 1;
+  }
+  return d;
+}
+const HOURS = 'السبت إلى الخميس من 10 ص إلى 10 م، والجمعة من 4 م إلى 10 م';
+
 interface Line {
   key: string;
   pid: string;
@@ -97,7 +123,7 @@ interface Line {
   qty: number;
 }
 type Ship = 'standard' | 'express' | 'pickup';
-type Pay = 'delivery' | 'transfer' | 'store';
+type Pay = 'delivery' | 'store';
 const SHIPS: { id: Ship; label: string; hint: string; days: number }[] = [
   { id: 'standard', label: 'توصيل عادي', hint: 'مجاني للطلبات من 600 ر.س', days: 4 },
   { id: 'express', label: 'توصيل سريع', hint: 'خلال يوم عمل', days: 1 },
@@ -105,8 +131,7 @@ const SHIPS: { id: Ship; label: string; hint: string; days: number }[] = [
 ];
 const PAYS: { id: Pay; label: string; hint: string }[] = [
   { id: 'delivery', label: 'الدفع عند الاستلام', hint: 'نقدا أو بالبطاقة لدى المندوب' },
-  { id: 'transfer', label: 'تحويل بنكي', hint: 'تظهر تفاصيل تجريبية بعد التأكيد' },
-  { id: 'store', label: 'الدفع في المعرض', hint: 'متاح مع الاستلام من المعرض فقط' },
+  { id: 'store', label: 'الدفع في المعرض', hint: 'نقدا أو بالبطاقة عند استلام الطلب' },
 ];
 const shipCost = (ship: Ship, sub: number) => (ship === 'express' ? 45 : ship === 'standard' && sub < 600 ? 25 : 0);
 const subtotal = (lines: Line[]) => lines.reduce((a, l) => a + (byId(l.pid)?.price ?? 0) * l.qty, 0);
@@ -115,6 +140,7 @@ interface Details {
   name: string;
   phone: string;
   city: string;
+  cityName?: string;
   address: string;
 }
 interface Order {
@@ -127,19 +153,65 @@ interface Order {
   pay: Pay;
   details: Details;
   cancelled?: boolean;
+  exchange?: { key?: string; pid: string; size: Size; reason: string };
 }
-const SEED_ORDERS = (): Order[] => [
-  {
-    id: 'AZ-4172',
-    date: addDays(todayIso(), -12),
-    eta: addDays(todayIso(), -8),
-    lines: [{ key: 'seed', pid: 'shirt-nada', color: 'sky', size: 'M', qty: 1 }],
-    total: 285,
-    ship: 'standard',
-    pay: 'delivery',
-    details: { name: 'ريم العتيبي', phone: '0551234567', city: 'الرياض', address: 'حي الياسمين، شارع 14' },
-  },
-];
+const SEED_ORDERS = (): Order[] => {
+  const ago = (n: number) => addDays(todayIso(), -n);
+  const home: Details = { name: 'ريم العتيبي', phone: '0500000417', city: 'الرياض', address: 'حي الياسمين، شارع 14، فيلا 9' };
+  return [
+    {
+      id: 'AZ-10561',
+      date: ago(1),
+      eta: etaDate(1),
+      lines: [{ key: 's3', pid: 'abaya-najd', color: 'ink', size: 'M', qty: 1 }],
+      total: 694,
+      ship: 'express',
+      pay: 'delivery',
+      details: { ...home, name: 'نورة بنت عبدالرحمن السبيعي', address: 'حي الملقا، شارع وادي هجر، عمارة 3، شقة 12' },
+    },
+    { id: 'AZ-10517', date: ago(9), eta: ago(5), lines: [{ key: 's2', pid: 'dress-ward', color: 'plum', size: 'M', qty: 1 }], total: 725, ship: 'standard', pay: 'delivery', details: home, cancelled: true },
+    {
+      id: 'AZ-10482',
+      date: ago(11),
+      eta: ago(6),
+      lines: [
+        { key: 's1a', pid: 'trousers-darb', color: 'olive', size: 'L', qty: 1 },
+        { key: 's1b', pid: 'knit-dafa', color: 'ivory', size: 'L', qty: 1 },
+      ],
+      total: 660,
+      ship: 'standard',
+      pay: 'delivery',
+      details: home,
+    },
+  ];
+};
+
+const statusOf = (o: Order) => (o.cancelled ? 'ملغى' : o.exchange ? 'طلب استبدال' : o.eta <= todayIso() ? 'تم التسليم' : 'قيد التجهيز');
+const canExchange = (o: Order) => !o.cancelled && !o.exchange && o.eta <= todayIso() && daysBetween(o.eta, todayIso()) <= 7;
+const cityOf = (d: Details) => (d.city === 'مدينة أخرى' ? d.cityName ?? '' : d.city);
+const addressOf = (o: Order) => (o.ship === 'pickup' ? 'استلام من المعرض، حي الروضة، جدة' : `${cityOf(o.details)}، ${o.details.address}`);
+const lineText = (l: Line) => {
+  const p = byId(l.pid);
+  return p ? `${p.name}، ${colorOf(p, l.color).name}، مقاس ${l.size}، الكمية ${l.qty}` : '';
+};
+const orderText = (o: Order) =>
+  [
+    `طلب ${o.id} (${statusOf(o)})`,
+    ...o.lines.map((l) => `- ${lineText(l)}`),
+    `الإجمالي: ${sar(o.total)}`,
+    `الدفع: ${PAYS.find((p) => p.id === o.pay)?.label}`,
+    `${o.ship === 'pickup' ? 'موعد الاستلام' : 'تاريخ التوصيل'}: ${gDate(o.eta)}`,
+    `العنوان: ${addressOf(o)}`,
+    `الاسم: ${o.details.name}، الجوال: ${o.details.phone}`,
+  ].join('\n');
+const copyText = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /* ───────── رسم القطع ───────── */
 const BODY: Record<Shape, string[]> = {
@@ -163,10 +235,10 @@ const DETAIL: Record<Shape, string> = {
   skirt: 'M76 74 L124 74 M88 74 L68 260 M100 74 L100 264 M112 74 L132 260',
 };
 
-function Garment({ product, color, label, crop }: { product: Product; color: string; label?: string; crop?: boolean }) {
+function Garment({ product, color, label }: { product: Product; color: string; label?: string }) {
   const fill = colorOf(product, color).hex;
   return (
-    <svg className={x.garment} viewBox={crop ? '40 30 120 150' : '0 0 200 290'} preserveAspectRatio="xMidYMid meet" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <svg className={x.garment} viewBox="0 0 200 290" preserveAspectRatio="xMidYMid meet" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <ellipse cx="100" cy="274" rx="66" ry="5" fill="#000" opacity="0.12" />
       <path d="M100 30 q0-10 8-10 q8 2 3 9 l-11 8 M100 37 L68 52 M100 37 L132 52" fill="none" stroke="#1c1c1c" strokeWidth="1.4" />
       {BODY[product.shape].map((d) => (
@@ -191,31 +263,41 @@ function Missing({ text, nav }: { text: string; nav: Nav }) {
     <div className={x.blank}>
       <h1>{text}</h1>
       <Link to={nav.href('home')} go={() => nav.go('home')} className={x.solid}>
-        العودة إلى المجموعة
+        ارجع إلى القطع
       </Link>
     </div>
   );
 }
 
-function Piece({ p, nav, saved, onSave, className }: { p: Product; nav: Nav; saved: boolean; onSave: () => void; className?: string }) {
+function Row({ p, nav, saved, onSave }: { p: Product; nav: Nav; saved: boolean; onSave: () => void }) {
   return (
-    <article className={`${x.piece} ${className ?? ''}`}>
-      <div className={x.plate} style={{ background: p.backdrop }}>
-        <Link to={nav.href('piece', p.id)} go={() => nav.go('piece', p.id)} className={x.plateLink}>
-          <Garment product={p} color={p.colors[0].id} label={`${p.name}، عرض التفاصيل`} />
-        </Link>
-        <Heart on={saved} name={p.name} onToggle={onSave} />
-      </div>
-      <h3>{p.name}</h3>
-      <div className={x.meta}>
-        <span>{sar(p.price)}</span>
-        <span className={x.dots} role="img" aria-label={`الألوان: ${p.colors.map((c) => c.name).join('، ')}`}>
-          {p.colors.map((c) => (
-            <i key={c.id} style={{ background: c.hex }} />
-          ))}
+    <li className={x.row}>
+      <Link to={nav.href('piece', p.id)} go={() => nav.go('piece', p.id)} className={x.rowMain}>
+        <span className={x.thumb} style={{ background: p.backdrop }}>
+          <Garment product={p} color={p.colors[0].id} />
         </span>
-      </div>
-    </article>
+        <span className={x.lineText}>
+          <strong>{p.name}</strong>
+          <span className={x.hint}>{p.fabric}</span>
+        </span>
+      </Link>
+      <span className={x.dots} role="img" aria-label={`الألوان: ${p.colors.map((c) => c.name).join('، ')}`}>
+        {p.colors.map((c) => (
+          <i key={c.id} style={{ background: c.hex }} />
+        ))}
+      </span>
+      <span className={x.rowSizes} role="img" aria-label={`المقاسات المتوفرة: ${SIZES.filter((z) => !p.soldOut.includes(z)).join('، ')}`}>
+        {SIZES.map((z) =>
+          p.soldOut.includes(z) ? (
+            <s key={z}>{z}</s>
+          ) : (
+            <span key={z}>{z}</span>
+          ),
+        )}
+      </span>
+      <span className={x.linePrice}>{sar(p.price)}</span>
+      <Heart on={saved} name={p.name} onToggle={onSave} />
+    </li>
   );
 }
 
@@ -223,66 +305,59 @@ function Piece({ p, nav, saved, onSave, className }: { p: Product; nav: Nav; sav
 function Home({ nav, saved, toggle }: { nav: Nav; saved: string[]; toggle: (id: string) => void }) {
   const [cat, setCat] = useState<Cat | 'all'>('all');
   const [q, setQ] = useState('');
-  const list = PRODUCTS.filter((p) => (cat === 'all' || p.cat === cat) && `${p.name} ${p.fabric}`.includes(q.trim()));
-  const [lead, second] = [PRODUCTS[0], PRODUCTS[2]];
+  const [sort, setSort] = useState<'new' | 'low' | 'high'>('new');
+  const list = PRODUCTS.filter((p) => (cat === 'all' || p.cat === cat) && norm(`${p.name} ${p.fabric} ${p.colors.map((c) => c.name).join(' ')}`).includes(norm(q)));
+  if (sort !== 'new') list.sort((a, b) => (sort === 'low' ? a.price - b.price : b.price - a.price));
   return (
-    <>
-      <section className={x.spread}>
-        <Link to={nav.href('piece', lead.id)} go={() => nav.go('piece', lead.id)} className={x.leadPlate}>
-          <Garment product={lead} color="sand" label={`${lead.name}، عرض التفاصيل`} />
-        </Link>
-        <div className={x.headline}>
-          <h1>طبقات لشتاء لا يستعجل</h1>
-          <p>مجموعة قصيرة من ثماني قطع، تُلبس معا أو وحدها. قصات هادئة وأقمشة تتحمل يوما طويلا بين المكتب والمساء.</p>
-          <a className={x.solid} href="#azya-collection" onClick={(e) => { e.preventDefault(); document.getElementById('azya-collection')?.scrollIntoView(); }}>
-            تصفح المجموعة
-          </a>
-        </div>
-        <figure className={x.sidePlate}>
-          <Link to={nav.href('piece', second.id)} go={() => nav.go('piece', second.id)} className={x.sideLink}>
-            <Garment product={second} color="plum" label={`${second.name}، عرض التفاصيل`} />
-          </Link>
-          <figcaption>
-            <strong>{second.name}</strong>
-            <span>{sar(second.price)}</span>
-          </figcaption>
-        </figure>
-        <span className={x.masthead} aria-hidden="true">
-          أزياء
-        </span>
-      </section>
-
-      <section id="azya-collection" className={x.collection}>
-        <div className={x.collHead}>
-          <h2>المجموعة كاملة</h2>
-          <label className={x.search}>
-            <Icon name="search" />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو القماش" aria-label="ابحث في المجموعة" />
-          </label>
-        </div>
+    <section className={x.page}>
+      <div className={x.toolbar}>
+        <h1>مجموعة الشتاء</h1>
+        <label className={x.search}>
+          <Icon name="search" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="قطعة أو قماش أو لون" aria-label="ابحث في القطع" />
+        </label>
         <div className={x.chips} role="group" aria-label="تصفية حسب النوع">
           {CATS.map((c) => (
-            <button type="button" key={c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+            <button type="button" key={c.id} data-cat={c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
               {c.label}
             </button>
           ))}
         </div>
-        {list.length ? (
-          <div className={x.mosaic}>
-            {list.map((p) => (
-              <Piece key={p.id} p={p} nav={nav} saved={saved.includes(p.id)} onSave={() => toggle(p.id)} />
-            ))}
-          </div>
-        ) : (
-          <div className={x.blank}>
-            <p>لا توجد قطعة تطابق بحثك في هذا القسم.</p>
-            <button type="button" className={x.ghost} onClick={() => { setQ(''); setCat('all'); }}>
-              مسح البحث
-            </button>
-          </div>
-        )}
-      </section>
-    </>
+        <label className={x.sort}>
+          <span>الترتيب</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+            <option value="new">ترتيب المجموعة</option>
+            <option value="low">السعر: الأقل أولا</option>
+            <option value="high">السعر: الأعلى أولا</option>
+          </select>
+        </label>
+        <span className={x.hint}>{list.length ? arCount(list.length, 'قطعة واحدة', 'قطعتان', 'قطع', 'قطعة') : 'لا قطع'}</span>
+      </div>
+      {list.length ? (
+        CATS.map((c) => {
+          const rows = list.filter((p) => p.cat === c.id);
+          if (!rows.length) return null;
+          return (
+            <div key={c.id}>
+              <h2 className={x.strip} data-cat={c.id}>{c.label}</h2>
+              <ul className={x.sheetList}>
+                {rows.map((p) => (
+                  <Row key={p.id} p={p} nav={nav} saved={saved.includes(p.id)} onSave={() => toggle(p.id)} />
+                ))}
+              </ul>
+            </div>
+          );
+        })
+      ) : (
+        <div className={x.blank}>
+          <p>لا قطعة تطابق البحث. جرّب اسم لون أو قماش، مثل: كتان.</p>
+          <button type="button" className={x.ghost} onClick={() => { setQ(''); setCat('all'); }}>
+            امسح البحث
+          </button>
+        </div>
+      )}
+      <p className={x.hint}>التوصيل العادي مجاني للطلبات من 600 ر.س</p>
+    </section>
   );
 }
 
@@ -321,7 +396,7 @@ function SizeFinder({ initial, onDone, onClose }: { initial: Measure | null; onD
             </button>
           ))}
         </div>
-        <p className={x.hint}>النتيجة تقدير إرشادي يحفظ في متصفحك ويطبق على كل القطع.</p>
+        <p className={x.hint}>النتيجة تقدير من الطول والوزن، وتحفظ في متصفحك لكل القطع.</p>
         <div className={x.actions}>
           <button type="submit" className={x.solid}>
             احسب مقاسي
@@ -342,7 +417,6 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
   const [size, setSize] = useState<Size | null>(rec && !p.soldOut.includes(rec) ? rec : null);
   const [error, setError] = useState(false);
   const [finder, setFinder] = useState(false);
-  const [close, setClose] = useState(false);
   const related = PRODUCTS.filter((o) => o.id !== p.id && o.cat !== p.cat).slice(0, 3);
 
   const done = (m: Measure) => {
@@ -357,13 +431,7 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
     <>
       <div className={x.product}>
         <div className={x.stage} style={{ background: p.backdrop }}>
-          <div key={`${color}-${close}`} className={x.swap}>
-            <Garment product={p} color={color} crop={close} label={`${p.name} باللون ${colorOf(p, color).name}`} />
-          </div>
-          <button type="button" className={x.zoom} aria-pressed={close} onClick={() => setClose(!close)}>
-            <Icon name="search" />
-            تقريب التفاصيل
-          </button>
+          <Garment product={p} color={color} label={`${p.name} باللون ${colorOf(p, color).name}`} />
         </div>
         <div className={x.info}>
           <h1>{p.name}</h1>
@@ -386,14 +454,39 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
 
           <fieldset className={x.group}>
             <legend>المقاس</legend>
-            <div className={x.sizes}>
-              {SIZES.map((z) => (
-                <button type="button" key={z} disabled={p.soldOut.includes(z)} aria-pressed={size === z} aria-label={`${z}${p.soldOut.includes(z) ? ' غير متوفر' : ''}${rec === z ? ' المقترح لك' : ''}`} onClick={() => { setSize(z); setError(false); }}>
-                  {z}
-                  {rec === z && <small>يناسبك</small>}
-                </button>
-              ))}
+            <div className={x.tableWrap}>
+              <table className={x.sizeTable}>
+                <caption>القياسات بالسنتيمتر</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">المقاس</th>
+                    <th scope="col">{p.cat === 'bottoms' ? 'الخصر' : 'الصدر'}</th>
+                    <th scope="col">{p.cat === 'bottoms' ? 'الورك' : 'الخصر'}</th>
+                    <th scope="col">الطول</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SIZES.map((z) => {
+                    const out = p.soldOut.includes(z);
+                    return (
+                      <tr key={z} className={`${rec === z ? x.sizeMine : ''} ${size === z ? x.sizeOn : ''} ${out ? x.sizeOut : ''}`}>
+                        <th scope="row">
+                          <label className={x.cut} data-size={z}>
+                            <input type="radio" name="size" disabled={out} checked={size === z} onChange={() => { setSize(z); setError(false); }} />
+                            <span>{z}</span>
+                            {out ? <small>نفد</small> : rec === z && <small>يناسبك</small>}
+                          </label>
+                        </th>
+                        {p.measures[z].map((v, i) => (
+                          <td key={i}>{v}</td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
+            <p className={x.hint}>قس قطعة عندك وهي مفرودة، اضرب العرض في 2، ثم قارن بالجدول.</p>
             {error && (
               <em className={x.err} role="alert">
                 اختر المقاس قبل الإضافة إلى الحقيبة.
@@ -402,7 +495,7 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
             {rec && p.soldOut.includes(rec) && <em className={x.err}>مقاسك المقترح {rec} نفد من هذه القطعة.</em>}
             <button type="button" className={x.textBtn} onClick={() => setFinder(true)}>
               <Icon name="ruler" />
-              {measure ? `مقاسك المقترح ${rec}، تعديل القياسات` : 'لا تعرف مقاسك؟ احسبه'}
+              {measure ? `مقاسك المقترح ${rec}، عدّل القياسات` : 'احسب مقاسك'}
             </button>
           </fieldset>
 
@@ -415,13 +508,13 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
           </div>
         </div>
       </div>
-      <section className={x.collection}>
-        <h2>تُلبس معها</h2>
-        <div className={x.row3}>
+      <section className={x.page}>
+        <h2>ننسقها مع</h2>
+        <ul className={x.sheetList}>
           {related.map((o) => (
-            <Piece key={o.id} p={o} nav={nav} saved={saved.includes(o.id)} onSave={() => toggle(o.id)} />
+            <Row key={o.id} p={o} nav={nav} saved={saved.includes(o.id)} onSave={() => toggle(o.id)} />
           ))}
-        </div>
+        </ul>
       </section>
       {finder && <SizeFinder initial={measure} onDone={done} onClose={() => setFinder(false)} />}
     </>
@@ -432,22 +525,22 @@ function ProductPage({ p, nav, saved, toggle, measure, setMeasure, add }: { p: P
 function Saved({ nav, saved, toggle }: { nav: Nav; saved: string[]; toggle: (id: string) => void }) {
   const list = PRODUCTS.filter((p) => saved.includes(p.id));
   return (
-    <section className={x.collection}>
+    <section className={x.page}>
       <h1>محفوظاتك</h1>
       {list.length ? (
         <>
-          <p className={x.hint}>{arCount(list.length, 'قطعة واحدة', 'قطعتان', 'قطع', 'قطعة')} بانتظار قرارك.</p>
-          <div className={x.row3}>
+          <p className={x.hint}>{arCount(list.length, 'قطعة واحدة', 'قطعتان', 'قطع', 'قطعة')}</p>
+          <ul className={x.sheetList}>
             {list.map((p) => (
-              <Piece key={p.id} p={p} nav={nav} saved onSave={() => toggle(p.id)} />
+              <Row key={p.id} p={p} nav={nav} saved onSave={() => toggle(p.id)} />
             ))}
-          </div>
+          </ul>
         </>
       ) : (
         <div className={x.blank}>
-          <p>لم تحفظ أي قطعة بعد. اضغط علامة القلب على ما يعجبك.</p>
+          <p>لا قطع محفوظة. اضغط القلب على القطعة لحفظها.</p>
           <Link to={nav.href('home')} go={() => nav.go('home')} className={x.solid}>
-            تصفح المجموعة
+            اعرض القطع
           </Link>
         </div>
       )}
@@ -464,7 +557,7 @@ function LineRow({ l, children }: { l: Line; children?: ReactNode }) {
       <div className={x.thumb} style={{ background: p.backdrop }}>
         <Garment product={p} color={l.color} />
       </div>
-      <div className={x.lineText}>
+      <div className={`${x.lineText} ${x.cut}`} data-size={l.size}>
         <strong>{p.name}</strong>
         <span className={x.hint}>
           {colorOf(p, l.color).name}، مقاس {l.size}
@@ -478,23 +571,31 @@ function LineRow({ l, children }: { l: Line; children?: ReactNode }) {
 }
 
 function Bag({ nav, cart, setCart, orders, cancel }: { nav: Nav; cart: Line[]; setCart: (f: (c: Line[]) => Line[]) => void; orders: Order[]; cancel: (id: string) => void }) {
-  const [removed, setRemoved] = useState<Line | null>(null);
+  const [removed, setRemoved] = useState<Line[]>([]);
+  const last = removed[removed.length - 1];
+  const undo = () => {
+    setCart((c) => {
+      const same = c.find((l) => l.pid === last.pid && l.color === last.color && l.size === last.size);
+      return same ? c.map((l) => (l === same ? { ...l, qty: Math.min(5, l.qty + last.qty) } : l)) : [...c, last];
+    });
+    setRemoved((r) => r.slice(0, -1));
+  };
   const [ask, setAsk] = useState<string | null>(null);
   const sub = subtotal(cart);
   const bump = (key: string, d: number) => setCart((c) => c.map((l) => (l.key === key ? { ...l, qty: Math.max(1, Math.min(5, l.qty + d)) } : l)));
   return (
-    <section className={x.collection}>
+    <section className={x.page}>
       <h1>حقيبتك</h1>
-      {removed && (
+      {last && (
         <p className={x.undo} role="status">
-          أزيلت {byId(removed.pid)?.name}.
-          <button type="button" className={x.textBtn} onClick={() => { setCart((c) => [...c, removed]); setRemoved(null); }}>
+          حذفت {byId(last.pid)?.name}.
+          <button type="button" className={x.textBtn} onClick={undo}>
             تراجع
           </button>
         </p>
       )}
       {cart.length ? (
-        <div className={x.split}>
+        <div className={x.slip}>
           <ul className={x.lines}>
             {cart.map((l) => (
               <LineRow key={l.key} l={l}>
@@ -506,62 +607,81 @@ function Bag({ nav, cart, setCart, orders, cancel }: { nav: Nav; cart: Line[]; s
                   <button type="button" aria-label="زيادة الكمية" disabled={l.qty >= 5} onClick={() => bump(l.key, 1)}>
                     <Icon name="plus" />
                   </button>
-                  <button type="button" className={x.textBtn} onClick={() => { setRemoved(l); setCart((c) => c.filter((o) => o.key !== l.key)); }}>
-                    إزالة
+                  <button type="button" className={x.textBtn} onClick={() => { setRemoved((r) => [...r, l]); setCart((c) => c.filter((o) => o.key !== l.key)); }}>
+                    احذف
                   </button>
                 </div>
               </LineRow>
             ))}
           </ul>
-          <aside className={x.summary}>
-            <h2>المجموع</h2>
-            <p className={x.total}>{sar(sub)}</p>
-            <p className={x.hint}>{sub >= 600 ? 'طلبك يستحق التوصيل العادي المجاني.' : `أضف بقيمة ${sar(600 - sub)} للحصول على توصيل مجاني.`}</p>
+          <div className={x.sheetTotal}>
+            <span>المجموع</span>
+            <strong className={x.total}>{sar(sub)}</strong>
+          </div>
+          <div className={x.actions}>
             <Link to={nav.href('checkout')} go={() => nav.go('checkout')} className={x.solid}>
               إتمام الطلب
             </Link>
-          </aside>
+            <p className={x.hint}>{sub >= 600 ? 'التوصيل العادي مجاني لهذه الحقيبة.' : `أضف ${sar(600 - sub)} ليصبح التوصيل العادي مجانيا.`}</p>
+          </div>
         </div>
       ) : (
         <div className={x.blank}>
           <p>الحقيبة فارغة.</p>
           <Link to={nav.href('home')} go={() => nav.go('home')} className={x.solid}>
-            تصفح المجموعة
+            اعرض القطع
           </Link>
         </div>
       )}
 
       <h2 className={x.ordersTitle}>طلباتك السابقة</h2>
       {orders.length ? (
-        <ul className={x.orders}>
-          {orders.map((o) => (
-            <li key={o.id}>
-              <Link to={nav.href('checkout', o.id)} go={() => nav.go('checkout', o.id)} className={x.orderLink}>
-                <strong>طلب {o.id}</strong>
-                <span>{gDate(o.date)}</span>
-                <span>{sar(o.total)}</span>
-                <span className={o.cancelled ? x.err : x.ok}>{o.cancelled ? 'ملغى' : o.eta <= todayIso() ? 'تم التسليم' : 'قيد التجهيز'}</span>
-              </Link>
-              {!o.cancelled && o.eta > todayIso() && (
-                <button type="button" className={x.textBtn} onClick={() => setAsk(o.id)}>
-                  إلغاء الطلب
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className={x.tableWrap}>
+          <table className={x.orders}>
+            <thead>
+              <tr>
+                <th scope="col">الطلب</th>
+                <th scope="col">التاريخ</th>
+                <th scope="col">الإجمالي</th>
+                <th scope="col">الحالة</th>
+                <th scope="col" aria-label="إلغاء" />
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <th scope="row">
+                    <Link to={nav.href('checkout', o.id)} go={() => nav.go('checkout', o.id)} className={x.orderLink}>
+                      {o.id}
+                    </Link>
+                  </th>
+                  <td>{gDate(o.date)}</td>
+                  <td>{sar(o.total)}</td>
+                  <td className={o.cancelled ? x.err : x.ok}>{statusOf(o)}</td>
+                  <td>
+                    {!o.cancelled && o.eta > todayIso() && (
+                      <button type="button" className={x.textBtn} onClick={() => setAsk(o.id)}>
+                        ألغ الطلب
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className={x.hint}>لا توجد طلبات بعد.</p>
       )}
       {ask && (
-        <Dialog title="إلغاء الطلب" onClose={() => setAsk(null)}>
-          <p>سيلغى الطلب {ask} ولا يمكن استعادته.</p>
+        <Dialog title="ألغ الطلب" onClose={() => setAsk(null)}>
+          <p>سيلغى الطلب {ask} ولا يمكن استرجاعه.</p>
           <div className={x.actions}>
             <button type="button" className={x.solid} onClick={() => { cancel(ask); setAsk(null); }}>
-              تأكيد الإلغاء
+              ألغ الطلب
             </button>
             <button type="button" className={x.ghost} onClick={() => setAsk(null)}>
-              الإبقاء على الطلب
+              أبق الطلب
             </button>
           </div>
         </Dialog>
@@ -571,15 +691,17 @@ function Bag({ nav, cart, setCart, orders, cancel }: { nav: Nav; cart: Line[]; s
 }
 
 /* ───────── إتمام الطلب ───────── */
-const STEPS = ['العنوان', 'التوصيل', 'الدفع والمراجعة'];
+const STEPS = ['التوصيل', 'البيانات', 'الدفع والمراجعة'];
 const EMPTY_DETAILS: Details = { name: '', phone: '', city: '', address: '' };
 
-function check(d: Details): Partial<Details> {
+function check(d: Details, pickup: boolean): Partial<Details> {
   const e: Partial<Details> = {};
-  if (d.name.trim().length < 3) e.name = 'اكتب الاسم الكامل';
-  if (!/^05\d{8}$/.test(d.phone.trim())) e.phone = 'رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام';
-  if (!d.city) e.city = 'اختر المدينة';
-  if (d.address.trim().length < 8) e.address = 'اكتب الحي والشارع';
+  if (d.name.trim().length < 3) e.name = 'اكتب الاسم الأول واسم العائلة';
+  if (!/^05\d{8}$/.test(toPhone(d.phone))) e.phone = 'رقم الجوال 10 أرقام ويبدأ بـ 05';
+  if (pickup) return e;
+  if (!d.city) e.city = 'اختر المدينة من القائمة';
+  if (d.city === 'مدينة أخرى' && (d.cityName ?? '').trim().length < 2) e.cityName = 'اكتب اسم المدينة';
+  if (d.address.trim().length < 8) e.address = 'اكتب الحي واسم الشارع ورقم المبنى';
   return e;
 }
 
@@ -587,82 +709,90 @@ function Checkout({ nav, cart, place }: { nav: Nav; cart: Line[]; place: (o: Omi
   const [step, setStep] = useState(0);
   const [details, setDetails] = usePersisted<Details>('azya:details', EMPTY_DETAILS);
   const [ship, setShip] = useState<Ship>('standard');
-  const [pay, setPay] = useState<Pay>('delivery');
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
-  const errors: Partial<Details> = tried ? check(details) : {};
+  const pickup = ship === 'pickup';
+  const pay: Pay = pickup ? 'store' : 'delivery';
+  const errors: Partial<Details> = tried ? check(details, pickup) : {};
   const sub = subtotal(cart);
   const cost = shipCost(ship, sub);
   const total = sub + cost;
-  const eta = addDays(todayIso(), SHIPS.find((o) => o.id === ship)?.days ?? 4);
+  const eta = etaDate(SHIPS.find((o) => o.id === ship)?.days ?? 4);
   const set = (k: keyof Details, v: string) => setDetails((d) => ({ ...d, [k]: v }));
 
   if (!cart.length) return <Missing text="لا توجد قطع لإتمام طلبها" nav={nav} />;
 
   const next = (e: FormEvent) => {
     e.preventDefault();
-    if (step === 0) {
+    if (step === 1) {
       setTried(true);
-      if (Object.keys(check(details)).length) return;
+      if (Object.keys(check(details, pickup)).length) return;
     }
     if (step < 2) return setStep(step + 1);
-    run(() => nav.go('checkout', place({ lines: cart, total, ship, pay, details, eta })), 900);
+    run(() => nav.go('checkout', place({ lines: cart, total, ship, pay, details: { ...details, phone: toPhone(details.phone) }, eta })), 900);
   };
 
-  const field = (k: 'name' | 'phone' | 'address', label: string, mode: 'text' | 'tel') => (
+  const field = (k: 'name' | 'phone' | 'address' | 'cityName', label: string, mode: 'text' | 'tel') => (
     <label className={s.field}>
       <span>{label}</span>
-      <input className={s.input} type={mode} value={details[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errors[k]} />
+      <input className={s.input} type={mode} value={details[k] ?? ''} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errors[k]} />
       {errors[k] && <em className={x.err}>{errors[k]}</em>}
     </label>
   );
 
   return (
-    <section className={x.collection}>
+    <section className={x.page}>
       <h1>إتمام الطلب</h1>
       <ol className={x.steps}>
         {STEPS.map((t, i) => (
           <li key={t} aria-current={i === step ? 'step' : undefined} className={i < step ? x.stepDone : ''}>
-            <span>{i < step ? <Icon name="check" /> : i + 1}</span>
-            {t}
+            {i + 1}. {t}
           </li>
         ))}
       </ol>
       <div className={x.split}>
         <form onSubmit={next} className={x.form} noValidate>
-          {step === 0 && (
-            <>
-              {field('name', 'الاسم الكامل', 'text')}
-              {field('phone', 'رقم الجوال', 'tel')}
-              <label className={s.field}>
-                <span>المدينة</span>
-                <select className={s.input} value={details.city} onChange={(e) => set('city', e.target.value)} aria-invalid={!!errors.city}>
-                  <option value="">اختر</option>
-                  {['الرياض', 'جدة', 'الدمام', 'أبها', 'تبوك'].map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-                {errors.city && <em className={x.err}>{errors.city}</em>}
-              </label>
-              {field('address', 'الحي والشارع', 'text')}
-            </>
-          )}
-          {step === 1 &&
+          {step === 0 &&
             SHIPS.map((o) => (
               <label key={o.id} className={x.option}>
-                <input type="radio" name="ship" checked={ship === o.id} onChange={() => { setShip(o.id); if (o.id !== 'pickup' && pay === 'store') setPay('delivery'); }} />
+                <input type="radio" name="ship" checked={ship === o.id} onChange={() => setShip(o.id)} />
                 <span>
                   <strong>{o.label}</strong>
-                  <small>{o.hint}، متوقع {gDate(addDays(todayIso(), o.days))}</small>
+                  <small>
+                    {o.hint}، متوقع {gDate(etaDate(o.days))}
+                  </small>
                 </span>
                 <b>{shipCost(o.id, sub) ? sar(shipCost(o.id, sub)) : 'مجاني'}</b>
               </label>
             ))}
+          {step === 1 && (
+            <>
+              {pickup && <p className={x.hint}>المعرض في حي الروضة، جدة. {HOURS}.</p>}
+              {field('name', 'الاسم الكامل', 'text')}
+              {field('phone', 'رقم الجوال', 'tel')}
+              {!pickup && (
+                <>
+                  <label className={s.field}>
+                    <span>المدينة</span>
+                    <select className={s.input} value={details.city} onChange={(e) => set('city', e.target.value)} aria-invalid={!!errors.city}>
+                      <option value="">اختر</option>
+                      {['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'أبها', 'تبوك', 'مدينة أخرى'].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                    {errors.city && <em className={x.err}>{errors.city}</em>}
+                  </label>
+                  {details.city === 'مدينة أخرى' && field('cityName', 'اسم المدينة', 'text')}
+                  {field('address', 'الحي والشارع', 'text')}
+                </>
+              )}
+            </>
+          )}
           {step === 2 && (
             <>
-              {PAYS.map((o) => (
+              {PAYS.filter((o) => o.id === pay).map((o) => (
                 <label key={o.id} className={x.option}>
-                  <input type="radio" name="pay" checked={pay === o.id} disabled={o.id === 'store' && ship !== 'pickup'} onChange={() => setPay(o.id)} />
+                  <input type="radio" name="pay" checked readOnly />
                   <span>
                     <strong>{o.label}</strong>
                     <small>{o.hint}</small>
@@ -670,14 +800,13 @@ function Checkout({ nav, cart, place }: { nav: Nav; cart: Line[]; place: (o: Omi
                 </label>
               ))}
               <p className={x.review}>
-                إلى {details.name}، {details.city}، {details.address}. الجوال <span className={s.num}>{details.phone}</span>.
+                {pickup ? `استلام من المعرض في حي الروضة، جدة، باسم ${details.name}.` : `التوصيل إلى ${details.name}، ${cityOf(details)}، ${details.address}.`} الجوال <span className={s.num}>{toPhone(details.phone)}</span>.
               </p>
-              <p className={x.hint}>هذا متجر تجريبي، لا يحصّل أي مبلغ ولا يطلب بيانات بطاقة.</p>
             </>
           )}
           <div className={x.actions}>
             <button type="submit" className={x.solid} disabled={pending}>
-              {step < 2 ? 'متابعة' : pending ? 'جار تأكيد الطلب' : `تأكيد الطلب ${sar(total)}`}
+              {step < 2 ? 'متابعة' : pending ? 'يحفظ الطلب' : `أكد الطلب ${sar(total)}`}
             </button>
             {step > 0 && (
               <button type="button" className={x.ghost} disabled={pending} onClick={() => setStep(step - 1)}>
@@ -686,7 +815,7 @@ function Checkout({ nav, cart, place }: { nav: Nav; cart: Line[]; place: (o: Omi
             )}
           </div>
         </form>
-        <aside className={x.summary}>
+        <aside className={x.slip}>
           <h2>طلبك</h2>
           <ul className={x.lines}>
             {cart.map((l) => (
@@ -705,35 +834,139 @@ function Checkout({ nav, cart, place }: { nav: Nav; cart: Line[]; place: (o: Omi
   );
 }
 
-function Confirmation({ order, nav }: { order: Order; nav: Nav }) {
+const REASONS = ['المقاس ضيق', 'المقاس واسع', 'الطول غير مناسب', 'عيب في القطعة'];
+
+function ExchangeForm({ order, onSend, onClose }: { order: Order; onSend: (v: NonNullable<Order['exchange']>) => void; onClose: () => void }) {
+  const [key, setKey] = useState(order.lines[0].key);
+  const [size, setSize] = useState<Size | null>(null);
+  const [reason, setReason] = useState(REASONS[0]);
+  const [tried, setTried] = useState(false);
+  const line = order.lines.find((l) => l.key === key) ?? order.lines[0];
+  const p = byId(line.pid);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!size) return setTried(true);
+    onSend({ key: line.key, pid: line.pid, size, reason });
+  };
+  return (
+    <Dialog title="طلب استبدال" onClose={onClose}>
+      <form className={x.finder} onSubmit={submit} noValidate>
+        <label className={s.field}>
+          <span>القطعة</span>
+          <select className={s.input} value={key} onChange={(e) => { setKey(e.target.value); setSize(null); }}>
+            {order.lines.map((l) => (
+              <option key={l.key} value={l.key}>
+                {lineText(l)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={x.sizes} role="group" aria-label="المقاس الجديد">
+          {SIZES.map((z) => (
+            <button type="button" key={z} disabled={z === line.size || !!p?.soldOut.includes(z)} aria-pressed={size === z} onClick={() => setSize(z)}>
+              {z}
+            </button>
+          ))}
+        </div>
+        {tried && !size && (
+          <em className={x.err} role="alert">
+            اختر المقاس الجديد.
+          </em>
+        )}
+        <label className={s.field}>
+          <span>السبب</span>
+          <select className={s.input} value={reason} onChange={(e) => setReason(e.target.value)}>
+            {REASONS.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <div className={x.actions}>
+          <button type="submit" className={x.solid}>
+            استبدل وانسخ الطلب
+          </button>
+          <button type="button" className={x.ghost} onClick={onClose}>
+            إغلاق
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Confirmation({ order, nav, exchange, show }: { order: Order; nav: Nav; exchange: (id: string, v: NonNullable<Order['exchange']>) => void; show: (text: string, tone?: 'ok' | 'err') => void }) {
+  const [asking, setAsking] = useState(false);
+  const sub = subtotal(order.lines);
+  const copy = async (text: string, done: string) => {
+    if (await copyText(text)) show(done);
+    else show('تعذر النسخ من هذا المتصفح. استخدم الطباعة.', 'err');
+  };
+  const exchangeText = (o: Order, v: NonNullable<Order['exchange']>) => {
+    const line = o.lines.find((l) => l.key === v.key) ?? o.lines.find((l) => l.pid === v.pid);
+    return [`طلب استبدال للطلب ${o.id}`, line ? lineText(line) : '', `المقاس الجديد: ${v.size}`, `السبب: ${v.reason}`, `الجوال: ${o.details.phone}`].join('\n');
+  };
   return (
     <section className={x.confirm}>
-      <span className={x.stamp}>
-        <Icon name={order.cancelled ? 'x' : 'check'} size={34} />
-      </span>
-      <h1>{order.cancelled ? `الطلب ${order.id} ملغى` : `تم تأكيد طلبك ${order.id}`}</h1>
+      <h1>طلب {order.id}</h1>
+      <p className={x.status}>{statusOf(order)}</p>
       {!order.cancelled && (
         <p>
-          شكرا {order.details.name}. {order.eta <= todayIso() ? 'تم تسليمه' : order.ship === 'pickup' ? 'يجهز للاستلام' : 'يصلك'} يوم {gDate(order.eta)}، الموافق {hijri(order.eta)}.
+          {order.eta <= todayIso() ? 'سُلّم' : order.ship === 'pickup' ? 'جاهز للاستلام' : 'يصل'} يوم {gDate(order.eta)}، الموافق {hijri(order.eta)}.
         </p>
       )}
+      <p className={x.hint}>
+        {order.details.name}، {addressOf(order)}
+      </p>
+      {order.ship === 'pickup' && !order.cancelled && <p className={x.hint}>{HOURS}.</p>}
       <ul className={x.lines}>
         {order.lines.map((l) => (
           <LineRow key={l.key} l={l} />
         ))}
       </ul>
-      <p>
-        {PAYS.find((o) => o.id === order.pay)?.label}: <strong>{sar(order.total)}</strong>
-      </p>
-      {order.pay === 'transfer' && !order.cancelled && <p className={x.hint}>حساب تجريبي للعرض فقط. اذكر رقم الطلب {order.id} في التحويل.</p>}
-      <div className={x.actions}>
-        <Link to={nav.href('bag')} go={() => nav.go('bag')} className={x.solid}>
-          متابعة طلباتك
+      <dl className={`${x.sums} ${x.invoice}`}>
+        <div><dt>القطع</dt><dd>{sar(sub)}</dd></div>
+        <div><dt>التوصيل</dt><dd>{order.total > sub ? sar(order.total - sub) : 'مجاني'}</dd></div>
+        <div><dt>منها ضريبة 15%</dt><dd>{sar((order.total * 15) / 115, 2)}</dd></div>
+        <div className={x.grand}><dt>الإجمالي</dt><dd>{sar(order.total)}</dd></div>
+      </dl>
+      <p>{PAYS.find((o) => o.id === order.pay)?.label}</p>
+      <div className={`${x.actions} ${x.noPrint}`}>
+        <button type="button" className={x.solid} onClick={() => copy(orderText(order), 'تم نسخ الطلب')}>
+          انسخ الطلب
+        </button>
+        <button type="button" className={x.textBtn} onClick={() => window.print()}>
+          طباعة
+        </button>
+        {canExchange(order) && (
+          <button type="button" className={x.ghost} onClick={() => setAsking(true)}>
+            طلب استبدال
+          </button>
+        )}
+        {order.exchange && (
+          <button type="button" className={x.ghost} onClick={() => copy(exchangeText(order, order.exchange!), 'تم نسخ طلب الاستبدال')}>
+            انسخ طلب الاستبدال
+          </button>
+        )}
+      </div>
+      <div className={`${x.actions} ${x.noPrint}`}>
+        <Link to={nav.href('bag')} go={() => nav.go('bag')} className={x.textBtn}>
+          طلباتك
         </Link>
-        <Link to={nav.href('home')} go={() => nav.go('home')} className={x.ghost}>
-          العودة إلى المجموعة
+        <Link to={nav.href('home')} go={() => nav.go('home')} className={x.textBtn}>
+          ارجع إلى القطع
         </Link>
       </div>
+      {asking && (
+        <ExchangeForm
+          order={order}
+          onClose={() => setAsking(false)}
+          onSend={(v) => {
+            exchange(order.id, v);
+            setAsking(false);
+            void copy(exchangeText(order, v), 'سُجل طلب الاستبدال ونُسخ نصه');
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -745,11 +978,17 @@ export default function Azya() {
   const nav: Nav = { go, href };
   const [saved, setSaved] = usePersisted<string[]>('azya:saved', ['abaya-najd']);
   const [cart, setCart] = usePersisted<Line[]>('azya:cart', []);
-  const [orders, setOrders] = usePersisted<Order[]>('azya:orders', SEED_ORDERS);
+  const [orders, setOrders] = usePersisted<Order[]>('azya:orders-v2', SEED_ORDERS);
   const [measure, setMeasure] = usePersisted<Measure | null>('azya:measure', null);
   const [toast, show] = useToast();
   const product = page === 'piece' ? byId(param) : undefined;
-  useTitle(`${product?.name ?? TITLES[page]} — أزياء`);
+  useTitle(`${product?.name ?? TITLES[page]} | أزياء`);
+
+  // drop the seeded saved piece and orders; visitor orders are numbered above AZ-10561
+  useStartBlank(() => {
+    setSaved((v) => v.filter((i) => i !== 'abaya-najd'));
+    setOrders((list) => list.filter((o) => Number(o.id.slice(3)) > 10561));
+  });
 
   const toggle = (id: string) => {
     const on = saved.includes(id);
@@ -763,7 +1002,8 @@ export default function Azya() {
     show('أضيفت إلى الحقيبة');
   };
   const place = (o: Omit<Order, 'id' | 'date'>) => {
-    const id = `AZ-${4173 + orders.length * 7}`;
+    const top = Math.max(10561, ...orders.map((v) => Number(v.id.slice(3))));
+    const id = `AZ-${top + 3 + Math.floor(Math.random() * 17)}`;
     setOrders((v) => [{ ...o, id, date: todayIso() }, ...v]);
     setCart([]);
     return id;
@@ -772,6 +1012,8 @@ export default function Azya() {
     setOrders((v) => v.map((o) => (o.id === id ? { ...o, cancelled: true } : o)));
     show('ألغي الطلب');
   };
+
+  const exchange = (id: string, v: NonNullable<Order['exchange']>) => setOrders((list) => list.map((o) => (o.id === id ? { ...o, exchange: v } : o)));
 
   const count = cart.reduce((a, l) => a + l.qty, 0);
   const links: { id: Page; label: string; n?: number }[] = [
@@ -787,7 +1029,7 @@ export default function Azya() {
     body = product ? <ProductPage key={product.id} p={product} nav={nav} saved={saved} toggle={toggle} measure={measure} setMeasure={setMeasure} add={add} /> : <Missing text="هذه القطعة غير موجودة" nav={nav} />;
   else if (page === 'saved') body = <Saved nav={nav} saved={saved} toggle={toggle} />;
   else if (page === 'bag') body = <Bag nav={nav} cart={cart} setCart={setCart} orders={orders} cancel={cancel} />;
-  else if (param) body = order ? <Confirmation order={order} nav={nav} /> : <Missing text="لم نجد هذا الطلب" nav={nav} />;
+  else if (param) body = order ? <Confirmation key={order.id} order={order} nav={nav} exchange={exchange} show={show} /> : <Missing text="لم نجد هذا الطلب" nav={nav} />;
   else body = <Checkout nav={nav} cart={cart} place={place} />;
 
   return (
@@ -808,7 +1050,7 @@ export default function Azya() {
       <main className={x.main} key={`${page}-${param}`}>
         {body}
       </main>
-      <footer className={x.footer}>متجر أزياء تجريبي بقطع وأسعار متخيلة.</footer>
+      <footer className={x.footer}>لا يتم تحصيل أي مبلغ عند إتمام الطلب</footer>
       <Toast toast={toast} />
     </div>
   );

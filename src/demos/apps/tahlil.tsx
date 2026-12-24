@@ -1,13 +1,12 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/ibm-plex-sans-arabic/700.css';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import '@fontsource/rubik/400.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/noto-kufi-arabic/600.css';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import x from './tahlil.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['tests', 'book', 'visits', 'results', 'family'] as const;
 type Page = (typeof PAGES)[number];
@@ -50,7 +49,7 @@ const MARKERS: Record<string, Marker> = {
 /* ───────── catalog ───────── */
 type Tube = 'lavender' | 'gold' | 'grey' | 'mint';
 const TUBES: Record<Tube, { color: string; label: string }> = {
-  lavender: { color: '#8e5cc9', label: 'أنبوب بنفسجي' },
+  lavender: { color: '#7a5a8c', label: 'أنبوب بنفسجي' },
   gold: { color: '#d99a1e', label: 'أنبوب ذهبي' },
   grey: { color: '#7d8590', label: 'أنبوب رمادي' },
   mint: { color: '#2f9e77', label: 'أنبوب أخضر' },
@@ -63,20 +62,19 @@ interface Test {
   fast: number;
   tube: Tube;
   markers: string[];
-  about: string;
 }
 
 const TESTS: Test[] = [
-  { id: 'cbc', name: 'صورة الدم الكاملة', price: 65, fast: 0, tube: 'lavender', markers: ['hb', 'wbc', 'plt'], about: 'تعداد مكونات الدم الأساسية من عينة واحدة.' },
-  { id: 'glucose', name: 'سكر صائم', price: 35, fast: 8, tube: 'grey', markers: ['fbs'], about: 'مستوى السكر بعد ساعات من الصيام.' },
-  { id: 'a1c', name: 'السكر التراكمي', price: 80, fast: 0, tube: 'lavender', markers: ['a1c'], about: 'متوسط السكر خلال الأشهر الأخيرة.' },
-  { id: 'lipid', name: 'دهون الدم', price: 110, fast: 10, tube: 'gold', markers: ['chol', 'ldl', 'hdl', 'tg'], about: 'الكوليسترول بأنواعه والدهون الثلاثية.' },
-  { id: 'vitd', name: 'فيتامين د', price: 120, fast: 0, tube: 'gold', markers: ['vitd'], about: 'مستوى فيتامين د في الدم.' },
-  { id: 'b12', name: 'فيتامين ب12', price: 95, fast: 0, tube: 'gold', markers: ['b12'], about: 'مستوى فيتامين ب12.' },
-  { id: 'iron', name: 'مخزون الحديد', price: 75, fast: 0, tube: 'gold', markers: ['ferritin'], about: 'قياس مخزون الحديد في الجسم.' },
-  { id: 'thyroid', name: 'الغدة الدرقية', price: 90, fast: 0, tube: 'gold', markers: ['tsh'], about: 'الهرمون المنبه للغدة الدرقية.' },
-  { id: 'kidney', name: 'وظائف الكلى', price: 60, fast: 0, tube: 'mint', markers: ['creat'], about: 'مؤشر الكرياتينين.' },
-  { id: 'liver', name: 'وظائف الكبد', price: 70, fast: 0, tube: 'mint', markers: ['alt'], about: 'إنزيم ALT في الدم.' },
+  { id: 'cbc', name: 'صورة الدم الكاملة', price: 62, fast: 0, tube: 'lavender', markers: ['hb', 'wbc', 'plt'] },
+  { id: 'glucose', name: 'سكر صائم', price: 34, fast: 8, tube: 'grey', markers: ['fbs'] },
+  { id: 'a1c', name: 'السكر التراكمي', price: 84, fast: 0, tube: 'lavender', markers: ['a1c'] },
+  { id: 'lipid', name: 'دهون الدم', price: 112, fast: 10, tube: 'gold', markers: ['chol', 'ldl', 'hdl', 'tg'] },
+  { id: 'vitd', name: 'فيتامين د', price: 118, fast: 0, tube: 'gold', markers: ['vitd'] },
+  { id: 'b12', name: 'فيتامين ب12', price: 96, fast: 0, tube: 'gold', markers: ['b12'] },
+  { id: 'iron', name: 'مخزون الحديد', price: 73, fast: 0, tube: 'gold', markers: ['ferritin'] },
+  { id: 'thyroid', name: 'الغدة الدرقية', price: 87, fast: 0, tube: 'gold', markers: ['tsh'] },
+  { id: 'kidney', name: 'وظائف الكلى', price: 58, fast: 0, tube: 'mint', markers: ['creat'] },
+  { id: 'liver', name: 'وظائف الكبد', price: 66, fast: 0, tube: 'mint', markers: ['alt'] },
 ];
 
 interface Pack {
@@ -84,13 +82,12 @@ interface Pack {
   name: string;
   price: number;
   tests: string[];
-  about: string;
 }
 
 const PACKS: Pack[] = [
-  { id: 'yearly', name: 'الفحص السنوي', price: 320, tests: ['cbc', 'glucose', 'lipid', 'kidney', 'liver'], about: 'نظرة عامة مرة في السنة.' },
-  { id: 'energy', name: 'باقة التعب والخمول', price: 330, tests: ['cbc', 'vitd', 'b12', 'iron', 'thyroid'], about: 'فيتامينات وحديد ودرقية.' },
-  { id: 'sugar', name: 'متابعة السكر', price: 150, tests: ['glucose', 'a1c', 'kidney'], about: 'للمتابعة الدورية.' },
+  { id: 'yearly', name: 'الفحص السنوي', price: 289, tests: ['cbc', 'glucose', 'lipid', 'kidney', 'liver'] },
+  { id: 'energy', name: 'باقة التعب والخمول', price: 345, tests: ['cbc', 'vitd', 'b12', 'iron', 'thyroid'] },
+  { id: 'sugar', name: 'متابعة السكر', price: 149, tests: ['glucose', 'a1c', 'kidney'] },
 ];
 
 const testById = new Map(TESTS.map((t) => [t.id, t]));
@@ -101,6 +98,12 @@ const itemPrice = (id: string) => packById.get(id)?.price ?? testById.get(id)?.p
 const expand = (ids: string[]) => [...new Set(ids.flatMap((id) => packById.get(id)?.tests ?? [id]))].flatMap((id) => testById.get(id) ?? []);
 const fastHours = (ids: string[]) => expand(ids).reduce((a, t) => Math.max(a, t.fast), 0);
 const testCount = (n: number) => arCount(n, 'تحليل واحد', 'تحليلان', 'تحاليل', 'تحليلاً');
+const fastText = (hours: number) => (hours ? `صيام ${hours} ساعات` : 'بدون صيام');
+const TURNAROUND = 'النتيجة خلال 24 ساعة';
+/** tests that two packages would bill twice */
+const overlap = (a: string, b: string) => (packById.get(a)?.tests ?? []).filter((id) => packById.get(b)?.tests.includes(id));
+/** folds hamza forms and taa marbuta so search is forgiving */
+const norm = (v: string) => v.trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
 
 function totals(ids: string[]) {
   const sub = ids.reduce((a, id) => a + itemPrice(id), 0);
@@ -116,6 +119,7 @@ interface Member {
   name: string;
   relation: string;
   age: number;
+  phone?: string;
 }
 interface Visit {
   id: string;
@@ -137,31 +141,50 @@ interface Report {
   date: string;
   title: string;
   values: Record<string, number>;
+  lab?: string;
 }
 
 const SEED_MEMBERS: Member[] = [
-  { id: 'me', name: 'سلمان العتيبي', relation: 'أنا', age: 36 },
-  { id: 'noura', name: 'نورة العتيبي', relation: 'الزوجة', age: 33 },
-  { id: 'faisal', name: 'فيصل العتيبي', relation: 'الابن', age: 9 },
+  { id: 'me', name: 'عبدالمجيد بن سعد الحربي', relation: 'أنا', age: 41, phone: '0554817263' },
+  { id: 'noura', name: 'أم ريان', relation: 'الزوجة', age: 38, phone: '0557804132' },
+  { id: 'faisal', name: 'ريان', relation: 'الابن', age: 7 },
+  { id: 'saad', name: 'سعد الحربي', relation: 'الأب', age: 69 },
 ];
 
+const HOME = { district: 'حي الياسمين', address: 'شارع أنس بن مالك، فيلا 27، الباب الجانبي', phone: '0554817263', pay: 'نقداً عند الزيارة' };
+
 const seedVisits = (): Visit[] => [
-  { id: 'TH-3108', member: 'me', items: ['lipid', 'vitd'], date: addDays(todayIso(), 1), minute: 420, district: 'حي الياسمين', address: 'شارع الندى، منزل 14، الدور الأرضي', phone: '0551234567', pay: 'الدفع عند الزيارة', total: 299, status: 'upcoming', checks: [] },
+  { ...HOME, id: 'TL-26-04055', member: 'noura', phone: '0557804132', items: ['energy'], date: addDays(todayIso(), -61), minute: 540, total: 396.75, status: 'done', checks: [] },
+  { ...HOME, id: 'TL-26-03122', member: 'me', items: ['lipid', 'glucose', 'kidney', 'liver'], date: addDays(todayIso(), -176), minute: 450, total: 310.5, status: 'done', checks: [] },
+  { ...HOME, id: 'TL-26-04817', member: 'me', items: ['lipid', 'vitd'], date: addDays(todayIso(), 1), minute: 420, total: 299, status: 'upcoming', checks: [] },
 ];
 
 const seedReports = (): Report[] => [
-  { id: 'R-2290', member: 'me', date: addDays(todayIso(), -34), title: 'الفحص السنوي', values: { hb: 15.1, wbc: 6.4, plt: 262, fbs: 94, chol: 214, ldl: 141, hdl: 44, tg: 162, vitd: 24, creat: 0.98, alt: 31 } },
-  { id: 'R-1874', member: 'me', date: addDays(todayIso(), -176), title: 'متابعة دورية', values: { hb: 14.8, fbs: 102, chol: 231, ldl: 156, hdl: 39, tg: 188, vitd: 18, creat: 1.02, alt: 44 } },
-  { id: 'R-1402', member: 'me', date: addDays(todayIso(), -372), title: 'الفحص السنوي', values: { hb: 14.6, wbc: 7.1, plt: 248, fbs: 108, chol: 246, ldl: 168, hdl: 36, tg: 214, vitd: 12, creat: 1.05, alt: 62 } },
-  { id: 'R-2105', member: 'noura', date: addDays(todayIso(), -61), title: 'باقة التعب والخمول', values: { hb: 11.4, wbc: 5.8, plt: 301, vitd: 41, b12: 388, ferritin: 11, tsh: 2.35 } },
-  { id: 'R-1990', member: 'faisal', date: addDays(todayIso(), -118), title: 'صورة الدم', values: { hb: 12.9, wbc: 8.2, plt: 334 } },
+  { id: 'LAB-118342', member: 'me', date: addDays(todayIso(), -34), title: 'الفحص السنوي + فيتامين د', values: { hb: 15.1, wbc: 6.4, plt: 262, fbs: 94, chol: 214, ldl: 141, hdl: 44, tg: 162, vitd: 24, creat: 0.98, alt: 31 } },
+  { id: 'LAB-104907', member: 'me', date: addDays(todayIso(), -176), title: 'دهون وسكر وكلى وكبد', values: { fbs: 102, chol: 231, ldl: 156, hdl: 39, tg: 188, creat: 1.02, alt: 44 } },
+  { id: 'LAB-096734', member: 'me', date: addDays(todayIso(), -263), title: 'دهون وفيتامين د (جزئي)', values: { ldl: 149, vitd: 19 } },
+  { id: 'LAB-087215', member: 'me', date: addDays(todayIso(), -372), title: 'الفحص السنوي + فيتامين د', values: { hb: 14.6, wbc: 7.1, plt: 248, fbs: 108, chol: 246, ldl: 168, hdl: 36, tg: 214, vitd: 12, creat: 1.05, alt: 62 } },
+  { id: 'LAB-112506', member: 'noura', date: addDays(todayIso(), -61), title: 'باقة التعب والخمول', values: { hb: 11.4, wbc: 5.8, plt: 301, vitd: 41, b12: 388, ferritin: 11, tsh: 2.35 } },
+  { id: 'LAB-108831', member: 'faisal', date: addDays(todayIso(), -118), title: 'صورة الدم', values: { hb: 12.9, wbc: 8.2, plt: 334 } },
 ];
+
+/** earlier links keep opening the same records */
+const LEGACY_IDS: Record<string, string> = { 'TH-3108': 'TL-26-04817', 'R-2290': 'LAB-118342', 'R-1874': 'LAB-104907', 'R-1402': 'LAB-087215', 'R-2105': 'LAB-112506', 'R-1990': 'LAB-108831' };
+
+const short = (name: string) => name.split(' ').slice(0, /^(أم|أبو) /.test(name) ? 2 : 1).join(' ');
+const nextNo = (ids: string[], floor: number) => Math.max(floor, ...ids.map((id) => Number(id.split('-').pop()) || 0)) + 1;
+const reportId = (reports: Report[]) => `LAB-${String(nextNo(reports.map((r) => r.id), 118342)).padStart(6, '0')}`;
+
+/* children under 13 have their own blood count ranges */
+const CHILD_RANGES: Record<string, { low: number; high: number }> = { hb: { low: 11.5, high: 15.5 }, wbc: { low: 5, high: 14.5 } };
+const markerFor = (key: string, age = 30): Marker => ({ ...MARKERS[key], ...(age && age < 13 ? CHILD_RANGES[key] : undefined) });
+const rangeLabel = (key: string, age = 30) => (age && age < 13 ? (CHILD_RANGES[key] ? 'مدى الأطفال' : 'مدى البالغين') : 'المدى المرجعي');
 
 type Flag = 'low' | 'ok' | 'high';
 const flagOf = (m: Marker, v: number): Flag => (v < m.low ? 'low' : v > m.high ? 'high' : 'ok');
 const FLAG_LABEL: Record<Flag, string> = { low: 'أقل من المدى', ok: 'ضمن المدى', high: 'أعلى من المدى' };
 const rangeText = (m: Marker) => m.low === 0 ? `أقل من ${m.high}` : `من ${m.low} إلى ${m.high}`;
-const outCount = (r: Report) => Object.entries(r.values).filter(([k, v]) => flagOf(MARKERS[k], v) !== 'ok').length;
+const outCount = (r: Report, age?: number) => Object.entries(r.values).filter(([k, v]) => flagOf(markerFor(k, age), v) !== 'ok').length;
 
 /** stable fake result: previous value nudged toward the range, or a seeded point near it */
 function fakeValue(key: string, seed: string, prev?: number) {
@@ -189,36 +212,25 @@ function useNow() {
   return now;
 }
 
-/* ───────── signature: reference range bar ───────── */
+/* ───────── signature: reference bracket ───────── */
 function RangeBar({ marker, value }: { marker: Marker; value: number }) {
   const min = Math.min(marker.min, value);
   const max = Math.max(marker.max, value);
-  const pct = (n: number) => ((n - min) / (max - min)) * 100;
-  const low = pct(Math.max(marker.low, min));
-  const high = pct(marker.high);
+  const at = (n: number) => ({ left: `${((n - min) / (max - min)) * 100}%` }) as CSSProperties;
   const flag = flagOf(marker, value);
   return (
-    <div className={x.range} role="img" aria-label={`${marker.name}: ${value} ${marker.unit}، ${FLAG_LABEL[flag]}، المدى ${rangeText(marker)}`}>
-      <div className={x.rail}>
-        <i className={x.zoneOut} style={{ width: `${low}%` }} />
-        <i className={x.zoneOk} style={{ width: `${high - low}%` }} />
-        <i className={x.zoneOut} style={{ width: `${100 - high}%` }} />
-      </div>
-      <span className={`${x.pin} ${x[flag]}`} style={{ insetInlineStart: `${pct(value)}%` } as CSSProperties} />
-      <div className={x.ticks} aria-hidden="true">
-        {marker.low > 0 && <span style={{ insetInlineStart: `${low}%` }}>{marker.low}</span>}
-        {high < 98 && <span style={{ insetInlineStart: `${high}%` }}>{marker.high}</span>}
-      </div>
-    </div>
+    <span className={x.range} role="img" aria-label={`${marker.name}: ${value} ${marker.unit}، ${FLAG_LABEL[flag]}، المدى ${rangeText(marker)}`}>
+      <i style={at(Math.max(marker.low, min))} />
+      <i style={at(marker.high)} />
+      <b className={x[flag] ?? ''} style={at(value)} />
+    </span>
   );
 }
 
-function FlagChip({ flag }: { flag: Flag }) {
-  return (<span className={`${x.chip} ${x[flag]}`}><b aria-hidden="true">{flag === 'ok' ? '✓' : flag === 'high' ? '↑' : '↓'}</b>{FLAG_LABEL[flag]}</span>);
-}
+const Letter = ({ flag }: { flag: Flag }) => <em className={`${x.letter} ${x[flag] ?? ''}`} aria-hidden="true">{flag === 'high' ? 'H' : flag === 'low' ? 'L' : ''}</em>;
 
-function Trend({ markerKey, reports }: { markerKey: string; reports: Report[] }) {
-  const m = MARKERS[markerKey];
+function Trend({ markerKey, reports, age }: { markerKey: string; reports: Report[]; age?: number }) {
+  const m = markerFor(markerKey, age);
   const points = reports.filter((r) => r.values[markerKey] !== undefined).sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
   if (points.length < 2) return <p className={x.muted}>يظهر خط الاتجاه بعد نتيجتين على الأقل لهذا المؤشر.</p>;
   const vals = points.map((p) => p.values[markerKey]);
@@ -235,7 +247,7 @@ function Trend({ markerKey, reports }: { markerKey: string; reports: Report[] })
   const bandBottom = py(Math.max(m.low, bottom));
   return (
     <svg className={x.trend} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`اتجاه ${m.name}: ${points.map((p) => `${p.values[markerKey]} في ${gDate(p.date, { month: 'long', year: 'numeric' })}`).join('، ')}`}>
-      <rect className={x.band} x="8" y={bandTop} width={W - 16} height={Math.max(0, bandBottom - bandTop)} rx="6" />
+      <rect className={x.band} x="8" y={bandTop} width={W - 16} height={Math.max(0, bandBottom - bandTop)} />
       <polyline className={x.line} points={points.map((p, i) => `${px(i)},${py(p.values[markerKey])}`).join(' ')} />
       {points.map((p, i) => {
         const v = p.values[markerKey];
@@ -257,97 +269,102 @@ function Tubes({ tests }: { tests: Test[] }) {
   const kinds = [...new Set(tests.map((t) => t.tube))];
   return (
     <span className={x.tubes} role="img" aria-label={`أنابيب السحب: ${kinds.map((k) => TUBES[k].label).join('، ')}`}>
-      {kinds.map((k) => (
-        <svg key={k} width="12" height="34" viewBox="0 0 12 34">
-          <rect x="1" y="0" width="10" height="7" rx="2" fill={TUBES[k].color} />
-          <path d="M2 8h8v20a4 4 0 0 1-8 0z" fill="#fff" stroke="#b9a8da" />
-          <path d="M2.6 19h6.8v9a3.4 3.4 0 0 1-6.8 0z" fill="#a3293d" />
-        </svg>
-      ))}
+      {kinds.map((k) => <i key={k} style={{ background: TUBES[k].color }} title={TUBES[k].label} />)}
     </span>
   );
 }
 
-function Head({ title, sub, back }: { title: string; sub?: string; back?: { to: string; go: () => void } }) {
+function Head({ title, facts, back }: { title: string; facts?: string; back?: { to: string; go: () => void } }) {
   return (
-    <header className={x.head}>{back && (<Link to={back.to} go={back.go} className={x.back}><Icon name="arrowR" size={18} />رجوع</Link>)}<h1>{title}</h1>{sub && <p>{sub}</p>}</header>
+    <header className={x.head}>{back && (<Link to={back.to} go={back.go} className={x.back}><Icon name="arrowR" size={16} />رجوع</Link>)}<h1>{title}</h1>{facts && <p>{facts}</p>}</header>
   );
 }
 
+/** an empty grid is a single plain row with the next action */
+function Blank({ text, action }: { text: string; action?: ReactNode }) {
+  return <div className={x.blank}><span>{text}</span>{action}</div>;
+}
+
 function NotFound({ title, to, go }: { title: string; to: string; go: () => void }) {
-  return <Empty icon="search" title={title} hint="ربما أُلغي أو أعيد ضبط البيانات." action={<Link to={to} go={go} className={s.btnPrimary}>العودة إلى القائمة</Link>} />;
+  return <div className={x.page}><Head title={title} /><Blank text="ربما أُلغي أو أعيد ضبط البيانات." action={<Link to={to} go={go} className={x.link}>العودة إلى القائمة</Link>} /></div>;
 }
 
 /* ───────── tests (catalog) ───────── */
 function TestsPage({ cart, toggle, open, visit, href, go }: { cart: string[]; toggle: (id: string) => void; open: (id: string) => void; visit?: Visit; href: Href; go: Go }) {
-  const [tab, setTab] = useState<'packs' | 'singles'>('packs');
   const [query, setQuery] = useState('');
-  const q = query.trim();
-  const singles = TESTS.filter((t) => !q || t.name.includes(q) || t.markers.some((k) => MARKERS[k].name.includes(q)));
-  const packs = PACKS.filter((p) => !q || p.name.includes(q) || expand(p.tests).some((t) => t.name.includes(q)));
+  const q = norm(query);
+  const hit = (test: Test) => norm(test.name).includes(q) || test.markers.some((k) => norm(MARKERS[k].name).includes(q));
+  const singles = TESTS.filter((t) => !q || hit(t));
+  const packs = PACKS.filter((p) => !q || norm(p.name).includes(q) || expand(p.tests).some(hit));
+  const missed = !!visit && visitTime(visit) < Date.now();
+  const hours = visit ? fastHours(visit.items) : 0;
   const covered = new Set(cart.flatMap((id) => packById.get(id)?.tests ?? []));
   const t = totals(cart);
-  const addButton = (id: string) => {
+  const box = (id: string) => {
     const inCart = cart.includes(id);
     const inPack = covered.has(id);
     return (
-      <button type="button" className={`${x.add} ${inCart ? x.added : ''}`} aria-pressed={inCart} disabled={inPack} onClick={() => toggle(id)} aria-label={`${inCart ? 'إزالة' : 'إضافة'} ${itemName(id)}`}>
-        <Icon name={inCart || inPack ? 'check' : 'plus'} size={18} />
-        {inPack ? 'ضمن باقة' : inCart ? 'مضاف' : 'أضف'}
-      </button>
+      <td className={x.tick}>
+        <label><input type="checkbox" checked={inCart || inPack} disabled={inPack} onChange={() => toggle(id)} aria-label={inPack ? `${itemName(id)} ضمن باقة` : `${inCart ? 'إزالة' : 'إضافة'} ${itemName(id)}`} /></label>
+      </td>
     );
   };
-  const rows = tab === 'packs' ? packs.length : singles.length;
+  const cells = (tests: Test[], price: number) => (
+    <>
+      <td><Tubes tests={tests} /></td>
+      <td>{fastHours(tests.map((i) => i.id)) ? `${fastHours(tests.map((i) => i.id))} ساعات` : 'لا'}</td>
+      <td className={x.num}>{price}</td>
+    </>
+  );
+  const name = (test: Test) => <th scope="row"><button type="button" className={x.cellBtn} onClick={() => open(test.id)}>{test.name}</button></th>;
   return (
     <div className={x.page}>
-      <Head title="تحاليلك من البيت" sub="اختر التحاليل، وحدد موعد الزيارة، وتابع نتائجك." />
+      <Head title="التحاليل" />
       {visit && (
         <Link to={href('visits', visit.id)} go={() => go('visits', visit.id)} className={x.nextVisit}>
-          <Icon name="clock" size={22} />
-          <span><strong>زيارتك القادمة {longDate(visit.date)}</strong><small>{timeLabel(visit.minute)}، اضغط لعرض التحضير وعداد الصيام</small></span>
-          <Icon name="chevL" />
+          {missed ? 'فات موعد' : 'زيارتك القادمة'} {longDate(visit.date)}، {timeLabel(visit.minute)}، {missed ? 'غيّر الموعد' : hours ? `صيام من ${timeOfDay(visitTime(visit) - hours * 3_600_000)}` : 'بدون صيام'}
         </Link>
       )}
       <label className={x.search}>
-        <Icon name="search" />
+        <Icon name="search" size={16} />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن تحليل أو مؤشر" aria-label="ابحث عن تحليل أو مؤشر" />
       </label>
-      <div className={x.switch} role="group" aria-label="نوع العرض">
-        <button type="button" aria-pressed={tab === 'packs'} onClick={() => setTab('packs')}>الباقات ({packs.length})</button>
-        <button type="button" aria-pressed={tab === 'singles'} onClick={() => setTab('singles')}>تحاليل مفردة ({singles.length})</button>
-      </div>
-      {rows === 0 ? (
-        <Empty icon="search" title="لا يوجد تحليل بهذا الاسم" hint="جرّب اسماً أقصر أو انتقل إلى القسم الآخر." action={<button type="button" className={s.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
+      {packs.length + singles.length === 0 ? (
+        <Blank text="لا يوجد تحليل بهذا الاسم" action={<button type="button" className={x.btn} onClick={() => setQuery('')}>مسح البحث</button>} />
       ) : (
-        <ul className={x.list}>
-          {tab === 'packs'
-            ? packs.map((p) => {
-                const inside = expand(p.tests);
-                const save = inside.reduce((a, i) => a + i.price, 0) - p.price;
-                return (
-                  <li key={p.id} className={x.pack}>
-                    <div className={x.packTop}><Tubes tests={inside} /><div><h2>{p.name}</h2><p>{p.about}</p></div></div>
-                    <p className={x.inside}>{inside.map((i) => i.name).join('، ')}</p>
-                    <div className={x.foot}><span><strong>{money(p.price)}</strong>{save > 0 && <small>توفير {money(save)}</small>}</span>{addButton(p.id)}</div>
-                  </li>
-                );
-              })
-            : singles.map((i) => (
-                <li key={i.id} className={x.single}>
-                  <Tubes tests={[i]} />
-                  <button type="button" className={x.info} onClick={() => open(i.id)}>
-                    <strong>{i.name}</strong>
-                    <small>{i.fast ? `صيام ${i.fast} ساعات` : 'بدون صيام'}، {money(i.price)}</small>
-                  </button>
-                  {addButton(i.id)}
-                </li>
-              ))}
-        </ul>
+        <div className={x.wrap}>
+          <table className={x.table}>
+            <thead>
+              <tr><th className={x.tick}><span className={x.sr}>اختيار</span></th><th>التحليل</th><th>الأنبوب</th><th>الصيام</th><th>السعر ر.س</th></tr>
+            </thead>
+            {packs.map((p) => {
+              const inside = expand(p.tests);
+              const save = inside.reduce((a, i) => a + i.price, 0) - p.price;
+              return (
+                <tbody key={p.id}>
+                  <tr className={x.packRow}>
+                    {box(p.id)}
+                    <th scope="rowgroup">{p.name}{save > 0 && <span className={x.muted}>، أوفر بـ {money(save)}</span>}</th>
+                    {cells(inside, p.price)}
+                  </tr>
+                  {inside.map((i) => (<tr key={i.id} className={x.sub}><td className={x.tick} />{name(i)}{cells([i], i.price)}</tr>))}
+                </tbody>
+              );
+            })}
+            {singles.length > 0 && (
+              <tbody>
+                <tr className={x.group}><th colSpan={5} scope="rowgroup">تحاليل مفردة ({singles.length})</th></tr>
+                {singles.map((i) => (<tr key={i.id}>{box(i.id)}{name(i)}{cells([i], i.price)}</tr>))}
+              </tbody>
+            )}
+          </table>
+        </div>
       )}
+      <p className={x.muted}>{TURNAROUND}. الأسعار قبل ضريبة القيمة المضافة.</p>
       {cart.length > 0 && (
         <Link to={href('book')} go={() => go('book')} className={x.cartBar}>
-          <span><strong>{testCount(expand(cart).length)}</strong><small>{money(t.total)} شامل الضريبة</small></span>
-          <span className={x.cartGo}>حدد موعد الزيارة<Icon name="arrowL" /></span>
+          <span><strong>{testCount(expand(cart).length)}</strong>، {money(t.total)} شامل الضريبة</span>
+          <span className={x.cartGo}>احجز الموعد<Icon name="arrowL" size={16} /></span>
         </Link>
       )}
     </div>
@@ -357,7 +374,7 @@ function TestsPage({ cart, toggle, open, visit, href, go }: { cart: string[]; to
 /* ───────── booking ───────── */
 const DISTRICTS = ['حي الياسمين', 'حي الملقا', 'حي النرجس', 'حي الروضة', 'حي العقيق'];
 const SLOTS = [390, 420, 450, 480, 510, 540, 600, 660];
-const PAYS = ['الدفع عند الزيارة', 'بطاقة عند الزيارة'];
+const PAYS = ['نقداً عند الزيارة', 'مدى عند الزيارة'];
 const taken = (date: string, minute: number) => (Number(date.slice(8)) * 7 + minute / 30) % 5 === 0;
 
 interface Draft {
@@ -370,8 +387,8 @@ interface Draft {
   pay: string;
 }
 
-function BookPage({ cart, toggle, members, onBook, href, go }: { cart: string[]; toggle: (id: string) => void; members: Member[]; onBook: (d: Draft) => void; href: Href; go: Go }) {
-  const [d, setD] = useState<Draft>(() => ({ member: members[0]?.id ?? '', district: '', address: '', phone: '', date: addDays(todayIso(), 1), minute: 0, pay: PAYS[0] }));
+function BookPage({ cart, toggle, members, last, onBook, href, go }: { last?: Visit; cart: string[]; toggle: (id: string) => void; members: Member[]; onBook: (d: Draft) => void; href: Href; go: Go }) {
+  const [d, setD] = useState<Draft>(() => ({ member: members[0]?.id ?? '', district: last?.district ?? '', address: last?.address ?? '', phone: last?.phone ?? '', date: addDays(todayIso(), 1), minute: 0, pay: last && PAYS.includes(last.pay) ? last.pay : PAYS[0] }));
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const set = (patch: Partial<Draft>) => setD((old) => ({ ...old, ...patch }));
@@ -388,147 +405,167 @@ function BookPage({ cart, toggle, members, onBook, href, go }: { cart: string[];
     return (
       <div className={x.page}>
         <Head title="حجز زيارة" back={back} />
-        <Empty icon="bag" title="لم تختر أي تحليل بعد" hint="أضف باقة أو تحليلاً ثم حدد موعد الزيارة." action={<Link to={href('tests')} go={() => go('tests')} className={s.btnPrimary}>تصفح التحاليل</Link>} />
+        <Blank text="لم تختر أي تحليل بعد" action={<Link to={href('tests')} go={() => go('tests')} className={x.link}>أضف تحليلاً</Link>} />
       </div>
     );
   }
   const t = totals(cart);
   const hours = fastHours(cart);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i + 1));
   return (
     <form className={x.page} onSubmit={submit} noValidate>
-      <Head title="حجز زيارة منزلية" sub={hours ? `طلبك يحتاج صياماً ${hours} ساعات قبل الموعد.` : 'طلبك لا يحتاج صياماً.'} back={back} />
-      <section className={x.block}>
-        <h2>التحاليل</h2>
-        <ul className={x.lines}>
-          {cart.map((id) => (
-            <li key={id}>
-              <span>{itemName(id)}</span>
-              <span>{money(itemPrice(id))}</span>
-              <button type="button" onClick={() => toggle(id)} aria-label={`إزالة ${itemName(id)}`}><Icon name="x" size={16} /></button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className={x.block}>
-        <h2>لمن الزيارة؟</h2>
-        <div className={x.chips} role="group" aria-label="أفراد العائلة">
-          {members.map((m) => (<button key={m.id} type="button" aria-pressed={d.member === m.id} onClick={() => set({ member: m.id })}>{m.name.split(' ')[0]}</button>))}
-        </div>
-      </section>
-      <section className={x.block}>
-        <h2>الموعد</h2>
-        <div className={x.days} role="group" aria-label="اليوم">
-          {Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i + 1)).map((day) => (
-            <button key={day} type="button" aria-pressed={d.date === day} onClick={() => set({ date: day, minute: 0 })}>
-              <small>{gDate(day, { weekday: 'short' })}</small>
-              <strong>{Number(day.slice(8))}</strong>
-            </button>
-          ))}
-        </div>
-        <div className={x.slots} role="group" aria-label="الوقت">
-          {SLOTS.map((m) => (
-            <button key={m} type="button" disabled={taken(d.date, m)} aria-pressed={d.minute === m} onClick={() => set({ minute: m })}>{taken(d.date, m) ? 'محجوز' : timeLabel(m)}</button>
-          ))}
-        </div>
-        {err('minute')}
-      </section>
-      <section className={x.block}>
-        <h2>العنوان</h2>
-        <label className={s.field}>
+      <Head title="حجز زيارة منزلية" facts={hours ? `صيام ${hours} ساعات قبل الموعد` : 'لا يلزم صيام'} back={back} />
+      <div className={x.props}>
+        <label>
+          <span>لمن الزيارة</span>
+          <span><select className={x.input} value={d.member} onChange={(e) => set({ member: e.target.value })}>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></span>
+        </label>
+        <label>
           <span>الحي</span>
-          <select className={s.input} value={d.district} onChange={(e) => set({ district: e.target.value })} aria-invalid={tried && !!errors.district}>
-            <option value="">اختر الحي</option>
-            {DISTRICTS.map((n) => <option key={n}>{n}</option>)}
-          </select>
-          {err('district')}
+          <span>
+            <select className={x.input} value={d.district} onChange={(e) => set({ district: e.target.value })} aria-invalid={tried && !!errors.district}>
+              <option value="">اختر الحي</option>
+              {DISTRICTS.map((n) => <option key={n}>{n}</option>)}
+            </select>
+            {err('district')}
+          </span>
         </label>
-        <label className={s.field}>
-          <span>الشارع ورقم المنزل</span>
-          <input className={s.input} value={d.address} onChange={(e) => set({ address: e.target.value })} aria-invalid={tried && !!errors.address} />
-          {err('address')}
+        <label>
+          <span>الشارع والمنزل</span>
+          <span>
+            <input className={x.input} value={d.address} onChange={(e) => set({ address: e.target.value })} aria-invalid={tried && !!errors.address} />
+            {err('address')}
+          </span>
         </label>
-        <label className={s.field}>
+        <label>
           <span>رقم الجوال</span>
-          <input className={s.input} type="tel" inputMode="numeric" dir="ltr" placeholder="05xxxxxxxx" value={d.phone} onChange={(e) => set({ phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-invalid={tried && !!errors.phone} />
-          {err('phone')}
+          <span>
+            <input className={x.input} type="tel" inputMode="numeric" dir="ltr" placeholder="05xxxxxxxx" value={d.phone} onChange={(e) => set({ phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-invalid={tried && !!errors.phone} />
+            {err('phone')}
+          </span>
         </label>
-        <label className={s.field}>
+        <label>
           <span>طريقة الدفع</span>
-          <select className={s.input} value={d.pay} onChange={(e) => set({ pay: e.target.value })}>{PAYS.map((p) => <option key={p}>{p}</option>)}</select>
+          <span><select className={x.input} value={d.pay} onChange={(e) => set({ pay: e.target.value })}>{PAYS.map((p) => <option key={p}>{p}</option>)}</select></span>
         </label>
-      </section>
-      <dl className={x.sum}>
-        <div><dt>التحاليل</dt><dd>{money(t.sub)}</dd></div>
-        <div><dt>رسوم الزيارة</dt><dd>{t.fee ? money(t.fee) : 'مجانية'}</dd></div>
-        <div><dt>ضريبة القيمة المضافة 15%</dt><dd>{money(t.vat)}</dd></div>
-        <div className={x.sumTotal}><dt>الإجمالي</dt><dd>{money(t.total)}</dd></div>
-      </dl>
+      </div>
+      <p className={x.title}>الموعد{d.minute ? `: ${longDate(d.date)}، ${timeLabel(d.minute)}` : ''}</p>
+      <div className={`${x.wrap} ${x.scrollDays}`}>
+        <table className={`${x.table} ${x.slots}`}>
+          <thead>
+            <tr><th>الوقت</th>{days.map((day) => <th key={day}><small>{gDate(day, { weekday: 'short' })}</small>{Number(day.slice(8))}</th>)}</tr>
+          </thead>
+          <tbody>
+            {SLOTS.map((m) => (
+              <tr key={m}>
+                <th scope="row">{timeLabel(m)}</th>
+                {days.map((day) => {
+                  const on = d.date === day && d.minute === m;
+                  return (
+                    <td key={day}>
+                      <button type="button" className={x.slot} disabled={taken(day, m)} aria-pressed={on} aria-label={`${longDate(day)} ${timeLabel(m)}${taken(day, m) ? ' محجوز' : ''}`} onClick={() => set({ date: day, minute: m })}>
+                        {taken(day, m) ? 'محجوز' : on && <Icon name="check" size={16} />}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {err('minute')}
+      <div className={x.wrap}>
+        <table className={x.table}>
+          <thead><tr><th>البند</th><th>ر.س</th><th className={x.tick}><span className={x.sr}>إزالة</span></th></tr></thead>
+          <tbody>
+            {cart.map((id) => (
+              <tr key={id}>
+                <th scope="row">{itemName(id)}</th>
+                <td className={x.num}>{money(itemPrice(id))}</td>
+                <td className={x.tick}><button type="button" className={x.iconBtn} onClick={() => toggle(id)} aria-label={`إزالة ${itemName(id)}`}><Icon name="x" size={16} /></button></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><th>رسوم الزيارة</th><td className={x.num}>{t.fee ? money(t.fee) : 'مجانية'}</td><td /></tr>
+            <tr><th>ضريبة القيمة المضافة 15%</th><td className={x.num}>{money(t.vat)}</td><td /></tr>
+            <tr><th>الإجمالي</th><td className={x.num}>{money(t.total)}</td><td /></tr>
+          </tfoot>
+        </table>
+      </div>
       {tried && Object.values(errors).some(Boolean) && <p className={x.err}>أكمل الحقول المشار إليها لتأكيد الحجز.</p>}
-      <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>{pending ? 'نحجز موعدك…' : 'تأكيد الحجز'}</button>
+      <button type="submit" className={`${x.primary} ${x.wide}`} disabled={pending}>{pending ? 'جارٍ الحجز' : 'تأكيد الحجز'}</button>
     </form>
   );
 }
 
 /* ───────── visits ───────── */
-function FastDial({ visit, hours }: { visit: Visit; hours: number }) {
+function FastCells({ visit, hours }: { visit: Visit; hours: number }) {
   const now = useNow();
   const at = visitTime(visit);
   const start = at - hours * 3_600_000;
-  const phase = now < start ? 'before' : now < at ? 'during' : 'done';
-  const ratio = hours === 0 ? 0 : phase === 'before' ? 0 : phase === 'done' ? 1 : (now - start) / (at - start);
-  const R = 76;
-  const C = 2 * Math.PI * R;
-  const label = hours === 0 ? 'إلى موعد الزيارة' : phase === 'before' ? 'يبدأ صيامك بعد' : phase === 'during' ? 'المتبقي من الصيام' : 'اكتمل الصيام';
-  const target = hours && phase === 'before' ? start : at;
   return (
-    <div className={x.dial}>
-      <svg viewBox="0 0 180 180" aria-hidden="true">
-        <circle cx="90" cy="90" r={R} className={x.dialTrack} />
-        <circle cx="90" cy="90" r={R} className={x.dialFill} strokeDasharray={C} strokeDashoffset={C * (1 - ratio)} transform="rotate(-90 90 90)" />
-      </svg>
-      <div className={x.dialText}><small>{label}</small><strong dir="ltr">{clock(target - now)}</strong><small>{hours ? `الصيام من ${timeOfDay(start)}` : 'لا يلزم صيام'}</small></div>
+    <div className={x.wrap}>
+      <table className={x.table}>
+        <thead><tr><th>{hours ? 'الصيام من' : 'الصيام'}</th><th>{hours ? 'إلى' : 'الموعد'}</th><th>{hours && now < start ? 'يبدأ بعد' : 'المتبقي'}</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>{hours ? timeOfDay(start) : 'لا يلزم'}</td>
+            <td>{timeOfDay(at)}</td>
+            <td className={x.num}>{clock((hours && now < start ? start : at) - now)}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
 
 function VisitDetail({ visit, members, onCheck, onCancel, onMove, onSample, href, go }: { visit: Visit; members: Member[]; onCheck: (item: string) => void; onCancel: () => void; onMove: () => void; onSample: () => void; href: Href; go: Go }) {
   const [pending, run] = usePending();
+  const now = useNow();
+  const missed = visit.status === 'upcoming' && visitTime(visit) < now;
   const hours = fastHours(visit.items);
   const who = members.find((m) => m.id === visit.member)?.name ?? 'فرد محذوف';
-  const prep = [hours ? `صم ${hours} ساعات، والماء مسموح` : 'تناول طعامك كالمعتاد', 'جهّز الهوية أو رقمها', 'اشرب كأس ماء قبل وصول الأخصائي', 'اكتب الأدوية التي تتناولها لإخبار الأخصائي',];
+  const prep = [hours ? `صم ${hours} ساعات، والماء مسموح` : 'تناول طعامك كالمعتاد', 'جهّز الهوية أو رقمها', 'اشرب كأس ماء قبل وصول أخصائي السحب', 'اكتب أدويتك لأخصائي السحب',];
   return (
     <div className={x.page}>
-      <Head title={`زيارة ${visit.id}`} sub={`${who}، ${longDate(visit.date)} الساعة ${timeLabel(visit.minute)}`} back={{ to: href('visits'), go: () => go('visits') }} />
-      {visit.status === 'upcoming' ? (
+      <Head title={`طلب ${visit.id}`} facts={`${who}، ${longDate(visit.date)} الساعة ${timeLabel(visit.minute)}`} back={{ to: href('visits'), go: () => go('visits') }} />
+      {missed ? (
+        <section className={x.missed}>
+          <h2>فات الموعد</h2>
+          <button type="button" className={x.primary} onClick={onMove}>غيّر الموعد</button>
+        </section>
+      ) : visit.status === 'upcoming' ? (
         <>
-          <FastDial visit={visit} hours={hours} />
-          <section className={x.block}>
+          <FastCells visit={visit} hours={hours} />
+          <section className={x.sheetBlock}>
             <h2>تعليمات التحضير ({visit.checks.length} من {prep.length})</h2>
             {prep.map((p) => (<label key={p} className={x.check}><input type="checkbox" checked={visit.checks.includes(p)} onChange={() => onCheck(p)} /><span>{p}</span></label>))}
           </section>
         </>
       ) : (
-        <p className={x.note}>سُحبت العينة ونتيجتها متاحة في صفحة النتائج.</p>
+        <p className={x.note}>سُحبت العينة. النتيجة في صفحة النتائج.</p>
       )}
-      <section className={x.block}>
-        <h2>تفاصيل الطلب</h2>
-        <p>{expand(visit.items).map((t) => t.name).join('، ')}</p>
-        <Tubes tests={expand(visit.items)} />
-        <p className={x.muted}>{visit.district}، {visit.address}</p>
-        <p className={x.muted}>{visit.pay}، <b>{money(visit.total)}</b></p>
-      </section>
+      <dl className={x.props}>
+        <dt>التحاليل</dt><dd>{expand(visit.items).map((t) => t.name).join('، ')}</dd>
+        <dt>الأنابيب</dt><dd><Tubes tests={expand(visit.items)} /></dd>
+        <dt>العنوان</dt><dd>{visit.district}، {visit.address}</dd>
+        <dt>الجوال</dt><dd><bdi dir="ltr">{visit.phone}</bdi></dd>
+        <dt>الدفع</dt><dd>{visit.pay}</dd>
+        <dt>الإجمالي</dt><dd>{money(visit.total)}</dd>
+      </dl>
       {visit.status === 'upcoming' && (
         <>
           <div className={x.actions}>
-            <button type="button" className={s.btn} onClick={onMove}>تغيير الموعد</button>
-            <button type="button" className={s.btnDanger} onClick={onCancel}>إلغاء الزيارة</button>
+            <button type="button" className={x.btn} onClick={onMove}>غيّر الموعد</button>
+            <button type="button" className={x.danger} onClick={onCancel}>ألغِ الطلب</button>
           </div>
-          <div className={x.demo}>
-            <p>نموذج تجريبي: أنهِ الزيارة لترى كيف تصل النتيجة.</p>
-            <button type="button" className={`${s.btnPrimary} ${x.wide}`} disabled={pending} onClick={() => run(onSample, 1100)}>
-              {pending ? 'يجري تحليل العينة…' : 'محاكاة سحب العينة وإصدار النتيجة'}
+          {!missed && (
+            <button type="button" className={x.demoLink} disabled={pending} onClick={() => run(onSample, 1100)}>
+              {pending ? 'جارٍ تحليل العينة' : 'استلام النتيجة'}
             </button>
-          </div>
+          )}
         </>
       )}
     </div>
@@ -539,176 +576,329 @@ function VisitsPage({ visits, members, href, go }: { visits: Visit[]; members: M
   const sorted = [...visits].sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || visitTime(a) - visitTime(b));
   return (
     <div className={x.page}>
-      <Head title="زياراتي" sub="المواعيد القادمة والسابقة." />
+      <Head title="زياراتي" />
       {sorted.length === 0 ? (
-        <Empty icon="calendar" title="لا توجد زيارات" hint="اختر تحاليلك ثم حدد موعداً." action={<Link to={href('tests')} go={() => go('tests')} className={s.btnPrimary}>تصفح التحاليل</Link>} />
+        <Blank text="لا توجد زيارات" action={<Link to={href('tests')} go={() => go('tests')} className={x.link}>أضف تحليلاً</Link>} />
       ) : (
-        <ul className={x.list}>
-          {sorted.map((v) => (
-            <li key={v.id}>
-              <Link to={href('visits', v.id)} go={() => go('visits', v.id)} className={x.rowLink}>
-                <span className={x.dateBox}><strong>{Number(v.date.slice(8))}</strong><small>{gDate(v.date, { month: 'short' })}</small></span>
-                <span>
-                  <strong>{v.items.map(itemName).join('، ')}</strong>
-                  <small>{members.find((m) => m.id === v.member)?.name.split(' ')[0] ?? 'فرد محذوف'}، {timeLabel(v.minute)}، {v.status === 'done' ? 'مكتملة' : 'قادمة'}</small>
-                </span>
-                <Icon name="chevL" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className={x.wrap}>
+          <table className={`${x.table} ${x.visits}`}>
+            <thead><tr><th>الرقم</th><th>التاريخ</th><th>لمن</th><th>التحاليل</th><th>الحالة</th></tr></thead>
+            <tbody>
+              {sorted.map((v) => (
+                <tr key={v.id}>
+                  <th scope="row"><Link to={href('visits', v.id)} go={() => go('visits', v.id)} className={x.link}><bdi dir="ltr">{v.id}</bdi></Link></th>
+                  <td>{gDate(v.date, { day: 'numeric', month: 'short' })}، {timeLabel(v.minute)}</td>
+                  <td>{short(members.find((m) => m.id === v.member)?.name ?? 'فرد محذوف')}</td>
+                  <td>{v.items.map(itemName).join('، ')}</td>
+                  <td>{v.status === 'done' ? 'مكتملة' : visitTime(v) < Date.now() ? 'فات الموعد' : 'قادمة'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
 /* ───────── results ───────── */
-function ReportDetail({ report, reports, member, href, go }: { report: Report; reports: Report[]; member: string; href: Href; go: Go }) {
+function ReportDetail({ report, reports, member, age, say, href, go }: { age?: number; say: (text: string, tone?: 'ok' | 'err') => void; report: Report; reports: Report[]; member: string; href: Href; go: Go }) {
   const [only, setOnly] = useState(false);
   const [openKey, setOpenKey] = useState('');
   const history = reports.filter((r) => r.member === report.member && r.date <= report.date);
+  const earlier = history.filter((r) => r.date < report.date).sort((a, b) => b.date.localeCompare(a.date));
   const all = Object.entries(report.values);
-  const out = outCount(report);
-  const shown = only ? all.filter(([k, v]) => flagOf(MARKERS[k], v) !== 'ok') : all;
+  const out = outCount(report, age);
+  const shown = only ? all.filter(([k, v]) => flagOf(markerFor(k, age), v) !== 'ok') : all;
+  const fullDate = gDate(report.date, { day: 'numeric', month: 'long', year: 'numeric' });
+  const copy = () => {
+    const lines = all.map(([k, v]) => {
+      const m = markerFor(k, age);
+      const flag = flagOf(m, v);
+      return `${m.name}: ${v} ${m.unit} (${rangeText(m)})${flag === 'high' ? ' H' : flag === 'low' ? ' L' : ''}`;
+    });
+    const text = [member, `${report.title}، ${fullDate}`, report.id, ...lines].join('\n');
+    if (!navigator.clipboard) return say('تعذّر النسخ', 'err');
+    navigator.clipboard.writeText(text).then(() => say('نُسخت النتيجة'), () => say('تعذّر النسخ', 'err'));
+  };
   return (
     <div className={x.page}>
-      <Head title={report.title} sub={`${member}، ${gDate(report.date, { day: 'numeric', month: 'long', year: 'numeric' })}`} back={{ to: href('results'), go: () => go('results') }} />
-      <p className={x.verdict}><strong>{all.length - out} من {all.length}</strong> مؤشرات ضمن المدى المرجعي</p>
-      <button type="button" className={x.filterBtn} aria-pressed={only} onClick={() => setOnly((v) => !v)}><Icon name="filter" size={16} />الخارج عن المدى فقط ({out})</button>
-      {shown.length === 0 ? (<Empty icon="check" title="كل المؤشرات ضمن المدى" action={<button type="button" className={s.btn} onClick={() => setOnly(false)}>عرض الكل</button>} />) : (
-        <ul className={x.list}>
-          {shown.map(([key, value]) => {
-            const m = MARKERS[key];
-            const open = openKey === key;
-            return (
-              <li key={key} className={x.result}>
-                <div className={x.resultTop}><h2>{m.name}</h2><span className={x.value} dir="ltr"><strong>{value.toFixed(m.digits)}</strong> <small>{m.unit}</small></span></div>
-                <FlagChip flag={flagOf(m, value)} />
-                <RangeBar marker={m} value={value} />
-                <button type="button" className={x.trendBtn} aria-expanded={open} onClick={() => setOpenKey(open ? '' : key)}>
-                  <Icon name="chart" size={16} />
-                  {open ? 'إخفاء الاتجاه' : 'الاتجاه عبر النتائج السابقة'}
-                </button>
-                {open && <Trend markerKey={key} reports={history} />}
-              </li>
-            );
-          })}
-        </ul>
+      <Head title={report.title} facts={`${member}، ${fullDate}`} back={{ to: href('results'), go: () => go('results') }} />
+      <p className={x.muted}>رقم التقرير <bdi dir="ltr">{report.id}</bdi>{report.lab ? `، ${report.lab}` : ''}</p>
+      <div className={x.toolbar}>
+        <button type="button" className={`${x.btn} ${x.filterBtn}`} aria-pressed={only} onClick={() => setOnly((v) => !v)}><Icon name="filter" size={16} />الخارج عن المدى فقط</button>
+        <button type="button" className={x.btn} onClick={copy}><Icon name="copy" size={16} />انسخ للواتساب</button>
+        <button type="button" className={x.btn} onClick={() => window.print()}><Icon name="printer" size={16} />طباعة / PDF</button>
+      </div>
+      {shown.length === 0 ? (<Blank text="كل المؤشرات ضمن المدى" action={<button type="button" className={x.btn} onClick={() => setOnly(false)}>عرض الكل</button>} />) : (
+        <div className={x.wrap}>
+          <table className={`${x.table} ${x.report}`}>
+            <thead><tr><th>المؤشر</th><th>القيمة</th><th>العلامة</th><th>المدى</th><th>السابق</th></tr></thead>
+            <tbody>
+              {shown.map(([key, value]) => {
+                const m = markerFor(key, age);
+                const flag = flagOf(m, value);
+                const prev = earlier.find((r) => key in r.values)?.values[key];
+                return (
+                  <tr key={key}>
+                    <th scope="row"><button type="button" className={x.cellBtn} aria-expanded={openKey === key} onClick={() => setOpenKey(openKey === key ? '' : key)}>{m.name}</button></th>
+                    <td className={flag === 'ok' ? '' : x[flag]}><span className={x.val2}>{value.toFixed(m.digits)}<RangeBar marker={m} value={value} /></span></td>
+                    <td><Letter flag={flag} /><span className={x.sr}>{FLAG_LABEL[flag]}</span></td>
+                    <td>{rangeText(m)} <bdi className={x.muted}>{m.unit}</bdi>{!!age && age < 13 && <div className={x.muted}>{rangeLabel(key, age)}</div>}</td>
+                    <td className={x.num}>{prev?.toFixed(m.digits)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><td colSpan={5}>خارج المدى: {out} من {all.length}</td></tr></tfoot>
+          </table>
+        </div>
       )}
-      <p className={x.disclaimer}>المدى المرجعي هنا توضيحي ضمن نموذج تجريبي، ولا يغني عن استشارة الطبيب.</p>
+      {openKey && (
+        <section className={x.trendBox}>
+          <p className={x.title}>{MARKERS[openKey].name} عبر النتائج السابقة</p>
+          <Trend markerKey={openKey} reports={history} age={age} />
+        </section>
+      )}
+      <p className={x.muted}>المدى يختلف بين المختبرات وحسب العمر والجنس. راجع طبيبك.</p>
     </div>
   );
 }
 
-function ResultsPage({ reports, members, who, setWho, href, go }: { reports: Report[]; members: Member[]; who: string; setWho: (id: string) => void; href: Href; go: Go }) {
+function ResultsPage({ reports, members, who, setWho, onAdd, href, go }: { onAdd: () => void; reports: Report[]; members: Member[]; who: string; setWho: (id: string) => void; href: Href; go: Go }) {
   const mine = reports.filter((r) => r.member === who).sort((a, b) => b.date.localeCompare(a.date));
-  const keys = [...new Set(mine.flatMap((r) => Object.keys(r.values)))].filter((k) => mine.filter((r) => k in r.values).length > 1);
-  const [picked, setPicked] = useState('ldl');
-  const key = keys.includes(picked) ? picked : keys[0];
+  const keys = Object.keys(MARKERS).filter((k) => mine.some((r) => k in r.values));
+  const [picked, setPicked] = useState({ key: 'ldl', id: '' });
+  const key = keys.includes(picked.key) ? picked.key : keys[0];
+  const current = mine.find((r) => r.id === picked.id && key in r.values) ?? mine.find((r) => key in r.values);
+  const age = members.find((m) => m.id === who)?.age;
   return (
     <div className={x.page}>
-      <Head title="النتائج" sub="تقاريرك وتغيّر مؤشراتك مع الوقت." />
+      <Head title="النتائج" />
       <div className={x.chips} role="group" aria-label="صاحب النتائج">
-        {members.map((m) => (<button key={m.id} type="button" aria-pressed={who === m.id} onClick={() => setWho(m.id)}>{m.name.split(' ')[0]}</button>))}
+        {members.map((m) => (<button key={m.id} type="button" aria-pressed={who === m.id} onClick={() => setWho(m.id)}>{short(m.name)}</button>))}
+        <button type="button" className={x.addResult} onClick={onAdd}><Icon name="plus" size={16} />أضف نتيجة</button>
       </div>
-      {key && (
-        <section className={x.block}>
-          <label className={s.field}>
-            <span>اتجاه المؤشر</span>
-            <select className={s.input} value={key} onChange={(e) => setPicked(e.target.value)}>{keys.map((k) => <option key={k} value={k}>{MARKERS[k].name}</option>)}</select>
-          </label>
-          <Trend markerKey={key} reports={mine} />
-          <p className={x.muted}>الشريط المظلل هو المدى المرجعي: {rangeText(MARKERS[key])} <bdi>{MARKERS[key].unit}</bdi></p>
-        </section>
-      )}
-      {mine.length === 0 ? (
-        <Empty icon="doc" title="لا توجد نتائج بعد" hint="تظهر التقارير هنا بعد أول زيارة." action={<Link to={href('tests')} go={() => go('tests')} className={s.btnPrimary}>احجز تحليلاً</Link>} />
+      {!key || !current ? (
+        <Blank text="لا توجد نتائج بعد" action={<button type="button" className={x.btn} onClick={onAdd}>أضف نتيجة</button>} />
       ) : (
-        <ul className={x.list}>
-          {mine.map((r) => {
-            const out = outCount(r);
-            return (
-              <li key={r.id}>
-                <Link to={href('results', r.id)} go={() => go('results', r.id)} className={x.rowLink}>
-                  <span className={x.strip} aria-hidden="true">{Object.entries(r.values).map(([k, v]) => <i key={k} className={x[flagOf(MARKERS[k], v)]} />)}</span>
-                  <span><strong>{r.title}</strong><small>{gDate(r.date, { day: 'numeric', month: 'long', year: 'numeric' })}، {out ? `خارج المدى: ${out}` : 'الكل ضمن المدى'}</small></span>
-                  <Icon name="chevL" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div className={x.formula} aria-live="polite">
+            <strong>{MARKERS[key].name}</strong>
+            <span>{gDate(current.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <strong dir="ltr">{current.values[key].toFixed(MARKERS[key].digits)} {MARKERS[key].unit}</strong>
+            <span>{rangeLabel(key, age)}: {rangeText(markerFor(key, age))}</span>
+          </div>
+          <div className={x.wrap}>
+            <table className={`${x.table} ${x.matrix}`}>
+              <thead>
+                <tr>
+                  <th>المؤشر</th><th>المدى</th>
+                  {mine.map((r) => (
+                    <th key={r.id}>
+                      <Link to={href('results', r.id)} go={() => go('results', r.id)} className={x.link}>{gDate(r.date, { day: 'numeric', month: 'short', year: '2-digit' })}</Link>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((k) => {
+                  const m = markerFor(k, age);
+                  return (
+                    <tr key={k}>
+                      <th scope="row">{m.name}</th>
+                      <td><bdi dir="ltr">{m.low === 0 ? `< ${m.high}` : `${m.low}-${m.high}`}</bdi></td>
+                      {mine.map((r) => {
+                        const v = r.values[k];
+                        if (v === undefined) return <td key={r.id} />;
+                        const flag = flagOf(m, v);
+                        const on = k === key && r.id === current.id;
+                        return (
+                          <td key={r.id} className={`${flag === 'ok' ? '' : x[flag]} ${on ? x.picked : ''}`}>
+                            <button type="button" className={x.cellBtn} aria-pressed={on} onClick={() => setPicked({ key: k, id: r.id })}>
+                              <span className={x.val2}>{v.toFixed(m.digits)}<Letter flag={flag} /><RangeBar marker={m} value={v} /></span>
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr><th>خارج المدى</th><td />{mine.map((r) => <td key={r.id} className={x.num}>{outCount(r, age)}</td>)}</tr>
+              </tfoot>
+            </table>
+          </div>
+          <section className={x.trendBox}>
+            <p className={x.title}>اتجاه {MARKERS[key].name}</p>
+            <Trend markerKey={key} reports={mine} age={age} />
+          </section>
+        </>
       )}
     </div>
+  );
+}
+
+/* ───────── manual result entry ───────── */
+const ALIASES: Record<string, string> = { hb: 'hb hgb hemoglobin haemoglobin', wbc: 'wbc', plt: 'plt platelets', fbs: 'fbs glucose fpg', a1c: 'a1c hba1c', chol: 'chol cholesterol tc totalcholesterol', ldl: 'ldl ldlc', hdl: 'hdl hdlc', tg: 'tg triglycerides', vitd: 'vitd vitamind 25ohd', b12: 'b12 vitb12 vitaminb12', ferritin: 'ferritin', tsh: 'tsh', creat: 'creat creatinine', alt: 'alt sgpt' };
+const squash = (v: string) => norm(v).replace(/[^a-z0-9\u0621-\u064a]/g, '');
+
+/** reads lines such as "LDL 141" or "Vitamin D: 24 ng/mL" */
+function parseLines(text: string) {
+  const found: Record<string, string> = {};
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*(.+?)[\s:=]+(\d+(?:\.\d+)?)(?:\s.*)?$/);
+    if (!m) continue;
+    const label = squash(m[1]);
+    const key = Object.keys(MARKERS).find((k) => squash(MARKERS[k].name) === label || ALIASES[k].split(' ').includes(label));
+    if (key) found[key] = m[2];
+  }
+  return found;
+}
+
+function ResultForm({ onSave }: { onSave: (date: string, lab: string, values: Record<string, number>) => void }) {
+  const [date, setDate] = useState(todayIso());
+  const [lab, setLab] = useState('');
+  const [paste, setPaste] = useState('');
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false);
+  const filled = Object.entries(vals).filter(([, v]) => v !== '' && Number.isFinite(Number(v)));
+  const dateErr = !date || date > todayIso() ? 'اختر تاريخاً لا يتجاوز اليوم' : '';
+  const valErr = filled.length ? '' : 'أدخل قيمة واحدة على الأقل';
+  return (
+    <form
+      className={x.form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (!dateErr && !valErr) onSave(date, lab.trim(), Object.fromEntries(filled.map(([k, v]) => [k, Number(v)])));
+      }}
+    >
+      <label className={x.field}>
+        <span>تاريخ العينة</span>
+        <input className={x.input} type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
+        {tried && dateErr && <em className={x.err} role="alert">{dateErr}</em>}
+      </label>
+      <label className={x.field}>
+        <span>اسم المختبر</span>
+        <input className={x.input} value={lab} onChange={(e) => setLab(e.target.value)} />
+      </label>
+      <label className={x.field}>
+        <span>الصق النتيجة، قيمة في كل سطر</span>
+        <textarea className={x.input} rows={3} dir="ltr" placeholder="LDL 141" value={paste} onChange={(e) => { setPaste(e.target.value); setVals((old) => ({ ...old, ...parseLines(e.target.value) })); }} />
+      </label>
+      <div className={x.markerFields}>
+        {Object.entries(MARKERS).map(([k, m]) => (
+          <label key={k} className={x.field}>
+            <span>{m.name} <bdi>{m.unit}</bdi></span>
+            <input className={x.input} inputMode="decimal" dir="ltr" value={vals[k] ?? ''} onChange={(e) => setVals((old) => ({ ...old, [k]: e.target.value.replace(/[^\d.]/g, '') }))} />
+          </label>
+        ))}
+      </div>
+      {tried && valErr && <p className={x.err} role="alert">{valErr}</p>}
+      <button type="submit" className={`${x.primary} ${x.wide}`}>احفظ التقرير</button>
+    </form>
   );
 }
 
 /* ───────── family ───────── */
 const RELATIONS = ['الزوجة', 'الزوج', 'الابن', 'الابنة', 'الأب', 'الأم'];
 
-function MemberForm({ onAdd }: { onAdd: (m: Member) => void }) {
-  const [name, setName] = useState('');
-  const [age, setAge] = useState('');
-  const [relation, setRelation] = useState(RELATIONS[2]);
+function MemberForm({ initial, fixedRelation, submit, onSave }: { initial?: Member; fixedRelation?: boolean; submit: string; onSave: (m: Member) => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [age, setAge] = useState(initial?.age ? String(initial.age) : '');
+  const [relation, setRelation] = useState(initial?.relation ?? RELATIONS[2]);
   const [tried, setTried] = useState(false);
   const [pending, run] = usePending();
   const nameErr = name.trim().length < 3 ? 'اكتب الاسم (3 أحرف على الأقل)' : '';
   const ageErr = !age || Number(age) < 1 || Number(age) > 110 ? 'العمر من 1 إلى 110' : '';
   return (
     <form
-      className={s.stack}
+      className={x.form}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
-        if (!nameErr && !ageErr) run(() => onAdd({ id: uid(), name: name.trim(), relation, age: Number(age) }), 500);
+        if (!nameErr && !ageErr) run(() => onSave({ ...initial, id: initial?.id ?? uid(), name: name.trim(), relation, age: Number(age) }), 500);
       }}
     >
-      <label className={s.field}>
+      <label className={x.field}>
         <span>الاسم</span>
-        <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameErr} />
+        <input className={x.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!nameErr} />
         {tried && nameErr && <em className={x.err} role="alert">{nameErr}</em>}
       </label>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>العمر</span>
-        <input className={s.input} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} aria-invalid={tried && !!ageErr} />
+        <input className={x.input} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} aria-invalid={tried && !!ageErr} />
         {tried && ageErr && <em className={x.err} role="alert">{ageErr}</em>}
       </label>
-      <label className={s.field}>
-        <span>صلة القرابة</span>
-        <select className={s.input} value={relation} onChange={(e) => setRelation(e.target.value)}>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select>
-      </label>
-      <button type="submit" className={`${s.btnPrimary} ${x.wide}`} disabled={pending}>{pending ? 'نضيف الفرد…' : 'إضافة إلى العائلة'}</button>
+      {!fixedRelation && (
+        <label className={x.field}>
+          <span>صلة القرابة</span>
+          <select className={x.input} value={relation} onChange={(e) => setRelation(e.target.value)}>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select>
+        </label>
+      )}
+      <button type="submit" className={`${x.primary} ${x.wide}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : submit}</button>
     </form>
   );
 }
 
-function FamilyPage({ members, reports, onAdd, onRemove, onResults }: { members: Member[]; reports: Report[]; onAdd: () => void; onRemove: (m: Member) => void; onResults: (id: string) => void }) {
+function MemberRow({ member, latest, onPatch, onEdit, onRemove, onResults }: { member: Member; latest?: Report; onPatch: (m: Member) => void; onEdit: (m: Member) => void; onRemove: (m: Member) => void; onResults: (id: string) => void }) {
+  const [name, setName] = useState(member.name);
+  const [age, setAge] = useState(String(member.age || ''));
+  const [seen, setSeen] = useState(member);
+  if (seen !== member) {
+    // the edit sheet changed this person, so the cells follow
+    setSeen(member);
+    setName(member.name);
+    setAge(String(member.age || ''));
+  }
+  const nameErr = name.trim().length < 3 ? '3 أحرف على الأقل' : '';
+  const ageErr = (!age && member.age) || (age && (Number(age) < 1 || Number(age) > 110)) ? 'من 1 إلى 110' : '';
+  const commit = () => {
+    if (!nameErr && !ageErr && (name.trim() !== member.name || Number(age) !== member.age)) onPatch({ ...member, name: name.trim(), age: Number(age) });
+  };
+  return (
+    <tr>
+      <td className={`${x.edit} ${x.nameCol}`}>
+        <input className={x.input} value={name} aria-label={`اسم ${member.relation}`} aria-invalid={!!nameErr} onChange={(e) => setName(e.target.value)} onBlur={commit} />
+        {nameErr && <em className={x.err} role="alert">{nameErr}</em>}
+      </td>
+      <td>{member.relation}</td>
+      <td className={`${x.edit} ${x.ageCol}`}>
+        <input className={x.input} inputMode="numeric" value={age} aria-label={`عمر ${member.name}`} aria-invalid={!!ageErr} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} onBlur={commit} />
+        {ageErr && <em className={x.err} role="alert">{ageErr}</em>}
+      </td>
+      <td>{member.phone && <bdi dir="ltr">{member.phone}</bdi>}</td>
+      <td>{latest && gDate(latest.date)}</td>
+      <td>
+        <span className={x.rowActions}>
+          <button type="button" className={x.btn} onClick={() => onResults(member.id)}>النتائج</button>
+          <button type="button" className={x.iconBtn} aria-label={`عدّل ${member.name}`} onClick={() => onEdit(member)}><Icon name="edit" size={16} /></button>
+          {member.id !== 'me' && (<button type="button" className={x.iconBtn} aria-label={`حذف ${member.name}`} onClick={() => onRemove(member)}><Icon name="trash" size={16} /></button>)}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+function FamilyPage({ members, reports, onAdd, onEdit, onPatch, onRemove, onResults }: { onEdit: (m: Member) => void; onPatch: (m: Member) => void; members: Member[]; reports: Report[]; onAdd: () => void; onRemove: (m: Member) => void; onResults: (id: string) => void }) {
   return (
     <div className={x.page}>
-      <Head title="العائلة" sub="احجز لهم وتابع نتائجهم من حساب واحد." />
-      {members.length === 0 ? (<Empty icon="users" title="لا يوجد أفراد" />) : (
-        <ul className={x.list}>
-          {members.map((m) => {
-            const latest = reports.filter((r) => r.member === m.id).sort((a, b) => b.date.localeCompare(a.date))[0];
-            return (
-              <li key={m.id} className={x.member}>
-                <span className={x.face} aria-hidden="true">{m.name[0]}</span>
-                <div>
-                  <h2>{m.name}</h2>
-                  <p>{m.relation}، {arCount(m.age, 'سنة واحدة', 'سنتان', 'سنوات', 'سنة')}</p>
-                  <p>{latest ? `آخر نتيجة ${gDate(latest.date)}` : 'لا توجد نتائج بعد'}</p>
-                </div>
-                <div className={x.memberActions}>
-                  <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => onResults(m.id)}>النتائج</button>
-                  {m.id !== 'me' && (<button type="button" className={x.trash} aria-label={`حذف ${m.name}`} onClick={() => onRemove(m)}><Icon name="trash" /></button>)}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <button type="button" className={`${s.btnPrimary} ${x.wide}`} onClick={onAdd}><Icon name="plus" />إضافة فرد</button>
+      <Head title="العائلة" />
+      <div className={x.wrap}>
+        <table className={`${x.table} ${x.family}`}>
+          <thead><tr><th>الاسم</th><th>الصلة</th><th>العمر</th><th>الجوال</th><th>آخر نتيجة</th><th><span className={x.sr}>إجراءات</span></th></tr></thead>
+          <tbody>
+            {members.map((m) => (
+              <MemberRow key={m.id} member={m} latest={reports.filter((r) => r.member === m.id).sort((a, b) => b.date.localeCompare(a.date))[0]} onPatch={onPatch} onEdit={onEdit} onRemove={onRemove} onResults={onResults} />
+            ))}
+            <tr><td colSpan={6}><button type="button" className={x.cellBtn} onClick={onAdd}><Icon name="plus" size={16} />أضف فرداً</button></td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -716,7 +906,7 @@ function FamilyPage({ members, reports, onAdd, onRemove, onResults }: { members:
 /* ───────── app ───────── */
 const TITLES: Record<Page, string> = { tests: 'التحاليل', book: 'حجز زيارة', visits: 'زياراتي', results: 'النتائج', family: 'العائلة' };
 
-type Overlay = { kind: 'test'; id: string } | { kind: 'move'; id: string } | { kind: 'cancel'; id: string } | { kind: 'add' } | { kind: 'remove'; member: Member } | null;
+type Overlay = { kind: 'test'; id: string } | { kind: 'move'; id: string } | { kind: 'cancel'; id: string } | { kind: 'add' } | { kind: 'edit'; member: Member } | { kind: 'result' } | { kind: 'remove'; member: Member } | null;
 
 function MoveSheet({ visit, onSave }: { visit: Visit; onSave: (date: string, minute: number) => void }) {
   const [date, setDate] = useState(() => (visit.date > todayIso() ? visit.date : addDays(todayIso(), 1)));
@@ -724,33 +914,57 @@ function MoveSheet({ visit, onSave }: { visit: Visit; onSave: (date: string, min
   // the visit's own slot must not read as booked by someone else
   const busy = (m: number) => taken(date, m) && !(date === visit.date && m === visit.minute);
   return (
-    <div className={s.stack}>
-      <label className={s.field}>
+    <div className={x.form}>
+      <label className={x.field}>
         <span>اليوم</span>
-        <select className={s.input} value={date} onChange={(e) => setDate(e.target.value)}>
+        <select className={x.input} value={date} onChange={(e) => setDate(e.target.value)}>
           {Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i + 1)).map((d) => <option key={d} value={d}>{longDate(d)}</option>)}
         </select>
       </label>
-      <div className={x.slots} role="group" aria-label="الوقت">
+      <div className={x.chips} role="group" aria-label="الوقت">
         {SLOTS.map((m) => (
           <button key={m} type="button" disabled={busy(m)} aria-pressed={minute === m} onClick={() => setMinute(m)}>{busy(m) ? 'محجوز' : timeLabel(m)}</button>
         ))}
       </div>
-      <button type="button" className={`${s.btnPrimary} ${x.wide}`} disabled={busy(minute)} onClick={() => onSave(date, minute)}>حفظ الموعد الجديد</button>
+      <button type="button" className={`${x.primary} ${x.wide}`} disabled={busy(minute)} onClick={() => onSave(date, minute)}>حفظ الموعد الجديد</button>
     </div>
   );
 }
 
 export default function Tahlil() {
-  const { page, param, go, href } = useRoute('tahlil', PAGES, PAGES[0]);
-  const [cart, setCart] = usePersisted<string[]>('tahlil:cart', []);
-  const [members, setMembers] = usePersisted<Member[]>('tahlil:members', SEED_MEMBERS);
-  const [visits, setVisits] = usePersisted<Visit[]>('tahlil:visits', seedVisits);
-  const [reports, setReports] = usePersisted<Report[]>('tahlil:reports', seedReports);
+  const { page, param: rawParam, go, href } = useRoute('tahlil', PAGES, PAGES[0]);
+  const param = LEGACY_IDS[rawParam] ?? rawParam;
+  const [cart, setCart] = usePersisted<string[]>('tahlil:cart:2', []);
+  const [members, setMembers] = usePersisted<Member[]>('tahlil:members:2', SEED_MEMBERS);
+  const [visits, setVisits] = usePersisted<Visit[]>('tahlil:visits:2', seedVisits);
+  const [reports, setReports] = usePersisted<Report[]>('tahlil:reports:2', seedReports);
   const [who, setWho] = useState('me');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [toast, say] = useToast();
-  useTitle(`${TITLES[page]} — تحليل`);
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  useTitle(`${TITLES[page]} | تحليل`);
+  useStartBlank(() => {
+    // drop the seeded records and keep whatever the visitor added or edited
+    const seededVisits = new Set(seedVisits().map((v) => v.id));
+    const seededReports = new Set(seedReports().map((r) => r.id));
+    const untouched = (m: Member) => SEED_MEMBERS.some((s) => JSON.stringify(s) === JSON.stringify(m));
+    const ownVisits = visits.filter((v) => !seededVisits.has(v.id));
+    const ownReports = reports.filter((r) => !seededReports.has(r.id));
+    const linked = new Set([...ownVisits, ...ownReports].map((r) => r.member));
+    const kept = members.filter((m) => m.id !== 'me' && (linked.has(m.id) || !untouched(m)));
+    const me = members.find((m) => m.id === 'me');
+    setMembers([me && !untouched(me) ? me : { id: 'me', name: 'حسابي', relation: 'أنا', age: 0 }, ...kept]);
+    setVisits(ownVisits);
+    setReports(ownReports);
+    setWho('me');
+    setOverlay(null);
+    setUndo(null);
+  });
 
   const close = () => setOverlay(null);
   const toggle = (id: string) => {
@@ -759,13 +973,18 @@ export default function Tahlil() {
       return;
     }
     const pack = packById.get(id);
+    const clash = cart.find((c) => overlap(c, id).length > 0);
+    if (clash) {
+      say(`يتكرر مع ${itemName(clash)}: ${overlap(clash, id).map(itemName).join('، ')}`, 'err');
+      return;
+    }
     // a package replaces the single tests it already contains
     setCart([...cart.filter((c) => !pack?.tests.includes(c)), id]);
     say(`أضيف ${itemName(id)}`);
   };
 
   const book = (d: Draft) => {
-    const no = `TH-${3109 + visits.length}${uid().slice(0, 2)}`;
+    const no = `TL-26-${String(nextNo(visits.map((v) => v.id), 4817)).padStart(5, '0')}`;
     setVisits([...visits, { ...d, id: no, items: cart, total: totals(cart).total, status: 'upcoming', checks: [] }]);
     setCart([]);
     say('تم حجز الزيارة');
@@ -777,8 +996,8 @@ export default function Tahlil() {
   const sample = (v: Visit) => {
     const prev = reports.filter((r) => r.member === v.member).sort((a, b) => b.date.localeCompare(a.date));
     const values = Object.fromEntries(expand(v.items) .flatMap((t) => t.markers) .map((k) => [k, fakeValue(k, v.id, prev.find((r) => k in r.values)?.values[k])]),);
-    const id = `R-${v.id.slice(3)}`;
-    setReports([...reports, { id, member: v.member, date: todayIso(), title: v.items.map(itemName).join('، '), values }]);
+    const id = reportId(reports);
+    setReports([...reports, { id, member: v.member, date: v.date, title: v.items.map(itemName).join('، '), values }]);
     patchVisit(v.id, { status: 'done' });
     setWho(v.member);
     say('وصلت النتيجة');
@@ -787,10 +1006,18 @@ export default function Tahlil() {
 
   const memberName = (id: string) => members.find((m) => m.id === id)?.name ?? 'فرد محذوف';
   const upcoming = visits.filter((v) => v.status === 'upcoming').sort((a, b) => visitTime(a) - visitTime(b));
+  const activeWho = members.some((m) => m.id === who) ? who : 'me';
+  const addResult = (date: string, lab: string, values: Record<string, number>) => {
+    const id = reportId(reports);
+    setReports([...reports, { id, member: activeWho, date, lab, title: lab ? `تحاليل ${lab}` : 'نتيجة مدخلة', values }]);
+    close();
+    say('حُفظ التقرير');
+    go('results', id);
+  };
 
   let body;
   if (page === 'book') {
-    body = <BookPage cart={cart} toggle={toggle} members={members} onBook={book} href={href} go={go} />;
+    body = <BookPage last={visits[visits.length - 1]} cart={cart} toggle={toggle} members={members} onBook={book} href={href} go={go} />;
   } else if (page === 'visits') {
     const v = visits.find((i) => i.id === param);
     body = !param ? (
@@ -813,11 +1040,11 @@ export default function Tahlil() {
   } else if (page === 'results') {
     const r = reports.find((i) => i.id === param);
     body = !param ? (
-      <ResultsPage reports={reports} members={members} who={members.some((m) => m.id === who) ? who : 'me'} setWho={setWho} href={href} go={go} />
+      <ResultsPage reports={reports} members={members} who={activeWho} setWho={setWho} onAdd={() => setOverlay({ kind: 'result' })} href={href} go={go} />
     ) : !r ? (
       <NotFound title="التقرير غير موجود" to={href('results')} go={() => go('results')} />
     ) : (
-      <ReportDetail key={r.id} report={r} reports={reports} member={memberName(r.member)} href={href} go={go} />
+      <ReportDetail key={r.id} age={members.find((m) => m.id === r.member)?.age} say={say} report={r} reports={reports} member={memberName(r.member)} href={href} go={go} />
     );
   } else if (page === 'family') {
     body = (
@@ -826,6 +1053,8 @@ export default function Tahlil() {
         reports={reports}
         onAdd={() => setOverlay({ kind: 'add' })}
         onRemove={(member) => setOverlay({ kind: 'remove', member })}
+        onEdit={(member) => setOverlay({ kind: 'edit', member })}
+        onPatch={(next) => setMembers((all) => all.map((i) => (i.id === next.id ? next : i)))}
         onResults={(id) => {
           setWho(id);
           go('results');
@@ -833,7 +1062,7 @@ export default function Tahlil() {
       />
     );
   } else {
-    body = <TestsPage cart={cart} toggle={toggle} open={(id) => setOverlay({ kind: 'test', id })} visit={upcoming[0]} href={href} go={go} />;
+    body = <TestsPage cart={cart} toggle={toggle} open={(id) => setOverlay({ kind: 'test', id })} visit={upcoming.find((v) => visitTime(v) >= Date.now()) ?? upcoming[0]} href={href} go={go} />;
   }
 
   let layer = null;
@@ -842,20 +1071,19 @@ export default function Tahlil() {
     const covered = cart.some((c) => packById.get(c)?.tests.includes(t.id));
     layer = (
       <Sheet title={t.name} onClose={close}>
-        <div className={s.stack}>
-          <p>{t.about}</p>
-          <p className={x.muted}>{t.fast ? `يلزم صيام ${t.fast} ساعات، والماء مسموح.` : 'لا يلزم صيام.'} السحب في {TUBES[t.tube].label}.</p>
+        <div className={x.form}>
+          <p>عينة دم في {TUBES[t.tube].label} · {fastText(t.fast)} · {TURNAROUND}</p>
           <ul className={x.ranges}>{t.markers.map((k) => (<li key={k}><span>{MARKERS[k].name}</span><span>{rangeText(MARKERS[k])} <bdi>{MARKERS[k].unit}</bdi></span></li>))}</ul>
           <button
             type="button"
-            className={`${s.btnPrimary} ${x.wide}`}
+            className={`${x.primary} ${x.wide}`}
             disabled={covered}
             onClick={() => {
               toggle(t.id);
               close();
             }}
           >
-            {covered ? 'ضمن باقة في طلبك' : cart.includes(t.id) ? 'إزالة من الطلب' : `أضف إلى الطلب، ${money(t.price)}`}
+            {covered ? 'ضمن باقة في طلبك' : cart.includes(t.id) ? 'أزل من الطلب' : `أضف إلى الطلب، ${money(t.price)}`}
           </button>
         </div>
       </Sheet>
@@ -863,46 +1091,62 @@ export default function Tahlil() {
   } else if (overlay?.kind === 'move') {
     const v = visits.find((i) => i.id === overlay.id);
     layer = v && (
-      <Sheet title="تغيير الموعد" onClose={close}><MoveSheet visit={v} onSave={(date, minute) => { patchVisit(v.id, { date, minute }); close(); say('تغيّر موعد الزيارة'); }} /></Sheet>
+      <Sheet title="تغيير الموعد" onClose={close}><MoveSheet visit={v} onSave={(date, minute) => { patchVisit(v.id, { date, minute }); close(); say('تغيّر الموعد'); }} /></Sheet>
     );
   } else if (overlay?.kind === 'add') {
     layer = (
-      <Sheet title="فرد جديد" onClose={close}><MemberForm onAdd={(m) => { setMembers([...members, m]); close(); say('أضيف الفرد إلى العائلة'); }} /></Sheet>
+      <Sheet title="فرد جديد" onClose={close}><MemberForm submit="أضف إلى العائلة" onSave={(m) => { setMembers([...members, m]); close(); say('أضيف الفرد'); }} /></Sheet>
+    );
+  } else if (overlay?.kind === 'edit') {
+    const m = overlay.member;
+    layer = (
+      <Sheet title="تعديل البيانات" onClose={close}><MemberForm initial={m} fixedRelation={m.id === 'me'} submit="احفظ" onSave={(next) => { setMembers(members.map((i) => (i.id === next.id ? next : i))); close(); say('حُفظ التعديل'); }} /></Sheet>
+    );
+  } else if (overlay?.kind === 'result') {
+    layer = (
+      <Sheet title={`نتيجة: ${short(memberName(activeWho))}`} onClose={close}><ResultForm onSave={addResult} /></Sheet>
     );
   } else if (overlay?.kind === 'cancel') {
     const id = overlay.id;
     layer = (
-      <Dialog title="إلغاء الزيارة؟" onClose={close}>
-        <p>سيُحذف الموعد من قائمتك ولا يمكن استرجاعه.</p>
+      <Sheet title="إلغاء الطلب؟" onClose={close}>
+        <p>يُحذف الموعد من قائمتك.</p>
         <div className={x.actions}>
-          <button type="button" className={s.btn} onClick={close}>إبقاء الموعد</button>
-          <button type="button" className={s.btnDanger} onClick={() => { setVisits(visits.filter((v) => v.id !== id)); close(); say('ألغيت الزيارة'); go('visits'); }}>إلغاء الزيارة</button>
+          <button type="button" className={x.btn} onClick={close}>إبقاء الموعد</button>
+          <button type="button" className={x.danger} onClick={() => {
+            const gone = visits.find((v) => v.id === id);
+            setVisits(visits.filter((v) => v.id !== id));
+            if (gone) setUndo({ text: 'أُلغي الطلب', run: () => setVisits((all) => [...all, gone]) });
+            close();
+            go('visits');
+          }}>ألغِ الطلب</button>
         </div>
-      </Dialog>
+      </Sheet>
     );
   } else if (overlay?.kind === 'remove') {
     const m = overlay.member;
     const booked = visits.some((v) => v.member === m.id && v.status === 'upcoming');
     layer = (
-      <Dialog title={`حذف ${m.name}؟`} onClose={close}>
+      <Sheet title={`حذف ${m.name}؟`} onClose={close}>
         <p>{booked ? 'لهذا الفرد زيارة قادمة. ألغِ الزيارة أولاً ثم احذفه.' : 'تختفي نتائجه من التطبيق معه.'}</p>
         <div className={x.actions}>
-          <button type="button" className={s.btn} onClick={close}>تراجع</button>
+          <button type="button" className={x.btn} onClick={close}>إبقاء</button>
           <button
             type="button"
-            className={s.btnDanger}
+            className={x.danger}
             disabled={booked}
             onClick={() => {
               setMembers(members.filter((i) => i.id !== m.id));
               setReports(reports.filter((r) => r.member !== m.id));
               close();
-              say('حُذف الفرد');
+              const gone = reports.filter((r) => r.member === m.id);
+              setUndo({ text: 'حُذف الفرد', run: () => { setMembers((all) => [...all, m]); setReports((all) => [...all, ...gone]); } });
             }}
           >
             حذف
           </button>
         </div>
-      </Dialog>
+      </Sheet>
     );
   }
 
@@ -910,7 +1154,6 @@ export default function Tahlil() {
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={<div className={x.aside}><p className={x.brand}>تحليل</p><p>تحاليل مخبرية منزلية: اختر، احجز الزيارة، وافهم نتيجتك على شريط المدى.</p></div>}
       tabs={
         <TabBar
           items={[
@@ -924,7 +1167,18 @@ export default function Tahlil() {
           go={(p: Page) => go(p)}
         />
       }
-      overlay={<>{layer}<Toast toast={toast} /></>}
+      overlay={
+        <>
+          {layer}
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button type="button" onClick={() => { undo.run(); setUndo(null); }}>تراجع</button>
+            </div>
+          )}
+          <Toast toast={toast} />
+        </>
+      }
     >
       {body}
     </PhoneStage>

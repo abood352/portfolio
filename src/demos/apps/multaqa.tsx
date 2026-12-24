@@ -1,12 +1,12 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/700.css';
-import '@fontsource/reem-kufi/700.css';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import '@fontsource/rubik/400.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/rubik/700.css';
+import '@fontsource/el-messiri/600.css';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import x from './multaqa.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, timeLabel, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
+import { addDays, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
 import { Dialog, Link, Toast, s } from '../ui';
 
 const PAGES = ['agenda', 'session', 'mine', 'people', 'map', 'badge'] as const;
@@ -16,22 +16,16 @@ type Go = (p: Page, param?: string) => void;
 
 /* ───────── conference data ───────── */
 type TrackId = 'main' | 'tech' | 'design' | 'product' | 'lead';
-const TRACKS: Record<TrackId, { label: string; color: string }> = {
-  main: { label: 'عامة', color: '#c3b5ff' },
-  tech: { label: 'تقنية', color: '#00e5ff' },
-  design: { label: 'تصميم', color: '#ff86c8' },
-  product: { label: 'منتجات', color: '#ffc857' },
-  lead: { label: 'قيادة', color: '#7dffa6' },
-};
+const TRACKS: Record<TrackId, string> = { main: 'عامة', tech: 'تقنية', design: 'تصميم', product: 'منتجات', lead: 'قيادة' };
 const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 
 type RoomId = 'grand' | 'nakheel' | 'waha' | 'lab' | 'court';
 const ROOMS: { id: RoomId; name: string; floor: string; hint: string; x: number; y: number; w: number; h: number }[] = [
   { id: 'grand', name: 'القاعة الكبرى', floor: 'الدور الأرضي', hint: 'أمام المدخل الرئيسي مباشرة.', x: 90, y: 14, w: 156, h: 92 },
-  { id: 'nakheel', name: 'قاعة النخيل', floor: 'الدور الأرضي', hint: 'يمين مكتب التسجيل، الباب الثاني.', x: 14, y: 14, w: 68, h: 92 },
-  { id: 'waha', name: 'قاعة الواحة', floor: 'الدور الأرضي', hint: 'آخر الممر الأيسر.', x: 254, y: 14, w: 72, h: 92 },
-  { id: 'lab', name: 'معمل التجارب', floor: 'الدور الأرضي', hint: 'بجوار المصلى والمصاعد.', x: 14, y: 140, w: 110, h: 68 },
-  { id: 'court', name: 'ساحة التعارف', floor: 'الدور الأرضي', hint: 'ضيافة وقهوة طوال اليوم.', x: 172, y: 140, w: 154, h: 68 },
+  { id: 'nakheel', name: 'قاعة النخيل', floor: 'الدور الأرضي', hint: 'على يسار القاعة الكبرى، الباب الثاني.', x: 14, y: 14, w: 68, h: 92 },
+  { id: 'waha', name: 'قاعة الواحة', floor: 'الدور الأرضي', hint: 'آخر الممر الأيمن.', x: 254, y: 14, w: 72, h: 92 },
+  { id: 'lab', name: 'معمل التجارب', floor: 'الدور الأرضي', hint: 'يسار المدخل، بجوار المصلى والمصاعد.', x: 14, y: 140, w: 110, h: 68 },
+  { id: 'court', name: 'ساحة التعارف', floor: 'الدور الأرضي', hint: 'يمين المدخل فوق مكتب التسجيل. القهوة من 8:00 ص.', x: 172, y: 140, w: 154, h: 68 },
 ];
 const roomOf = (id: RoomId) => ROOMS.find((r) => r.id === id) ?? ROOMS[0];
 interface Speaker {
@@ -43,13 +37,14 @@ interface Speaker {
   bio: string;
 }
 const SPEAKERS: Speaker[] = [
-  { id: 'noura', name: 'نورة القحطاني', title: 'مديرة تصميم المنتجات', org: 'مختبر سهيل', city: 'الرياض', bio: 'تعمل منذ عشر سنوات على واجهات عربية تقرأ من اليمين دون تنازلات، وتقود فرق التصميم في منتجات الخدمات.' },
-  { id: 'faisal', name: 'فيصل الدوسري', title: 'مهندس أنظمة', org: 'منصة رواسي', city: 'الدمام', bio: 'يبني أنظمة موزعة تتحمل ذروة المواسم، ويكتب عن الأعطال بصراحة أكثر من النجاحات.' },
-  { id: 'reem', name: 'ريم الغامدي', title: 'باحثة تجربة مستخدم', org: 'استوديو مدار', city: 'جدة', bio: 'تدرس كيف يقرر الناس داخل التطبيقات، وتفضل جلسة ملاحظة واحدة على عشرة استبيانات.' },
-  { id: 'abdullah', name: 'عبدالله الشهري', title: 'رئيس المنتج', org: 'شركة أفنان', city: 'أبها', bio: 'ينقل الفرق من قوائم الميزات إلى أسئلة قابلة للقياس، ويحذف أكثر مما يضيف.' },
-  { id: 'lama', name: 'لمى العتيبي', title: 'مطورة واجهات', org: 'مختبر سهيل', city: 'الرياض', bio: 'مهتمة بأداء الواجهات وإمكانية الوصول، وتختبر عملها على هواتف قديمة عمداً.' },
-  { id: 'sultan', name: 'سلطان المطيري', title: 'مؤسس ومدير تنفيذي', org: 'بيت ثمار', city: 'القصيم', bio: 'أسس ثلاث شركات ناشئة، تعثرت منها اثنتان، ويتحدث عن الدروس بلا تجميل.' },
-  { id: 'hind', name: 'هند الزهراني', title: 'قائدة فريق بيانات', org: 'منصة رواسي', city: 'الطائف', bio: 'تحول الأرقام إلى قرارات يفهمها غير المختصين، وتدرب الفرق على قراءة التجارب.' },
+  { id: 'noura', name: 'نورة القحطاني', title: 'مديرة تصميم المنتجات', org: 'مختبر سهيل', city: 'الرياض', bio: 'مديرة التصميم في مختبر سهيل منذ 2020، وقادت إعادة بناء تطبيق حجز المواعيد بواجهة عربية.' },
+  { id: 'faisal', name: 'فيصل الدوسري', title: 'مهندس أنظمة', org: 'منصة رواسي', city: 'الدمام', bio: 'مهندس أنظمة في منصة رواسي منذ 2019، مسؤول عن خدمة الطلبات في موسم رمضان.' },
+  { id: 'reem', name: 'ريم الغامدي', title: 'باحثة تجربة مستخدم', org: 'استوديو مدار', city: 'جدة', bio: 'باحثة في استوديو مدار منذ 2021، وأجرت أكثر من 60 جلسة ملاحظة لتطبيقات الدفع والتوصيل.' },
+  { id: 'abdullah', name: 'عبدالله الشهري', title: 'رئيس المنتج', org: 'شركة أفنان', city: 'أبها', bio: 'رئيس المنتج في شركة أفنان منذ 2022، ومسؤول عن باقات الاشتراك للمنشآت الصغيرة.' },
+  { id: 'lama', name: 'لمى العتيبي', title: 'مطورة واجهات', org: 'مختبر سهيل', city: 'الرياض', bio: 'مطورة واجهات في مختبر سهيل منذ 2020، وتعمل على الأداء وإمكانية الوصول.' },
+  { id: 'sultan', name: 'سلطان المطيري', title: 'مؤسس ومدير تنفيذي', org: 'بيت ثمار', city: 'القصيم', bio: 'أسس ثلاث شركات ناشئة منذ 2014، أغلق اثنتين ويدير الثالثة في القصيم.' },
+  { id: 'hind', name: 'هند الزهراني', title: 'قائدة فريق بيانات', org: 'منصة رواسي', city: '', bio: 'تقود فريق البيانات في منصة رواسي منذ 2021، ومسؤولة عن تجارب صفحة الدفع.' },
+  { id: 'abdulrahman', name: 'د. عبدالرحمن بن محمد آل الشيخ مبارك', title: 'أستاذ هندسة البرمجيات المشارك', org: '', city: 'المدينة المنورة', bio: 'يدرّس هندسة البرمجيات منذ 2012، ويشرف على مشاريع التخرج المشتركة مع الشركات.' },
 ];
 const speakerOf = (id: string) => SPEAKERS.find((p) => p.id === id);
 interface Session {
@@ -62,34 +57,59 @@ interface Session {
   title: string;
   desc: string;
   speakers: string[];
+  full?: boolean;
+  notice?: string;
 }
 const T = (h: number, m = 0) => h * 60 + m;
 const mk = (id: string, day: number, start: number, end: number, track: TrackId, room: RoomId, title: string, speakers: string[], desc: string): Session => ({ id, day, start, end, track, room, title, speakers, desc });
 
 const SESSIONS: Session[] = [
-  mk('open', 0, T(9), T(9, 45), 'main', 'grand', 'الافتتاح: ما الذي نبنيه لعقد قادم', ['sultan'], 'كلمة ترحيب وخارطة الأيام الثلاثة، ثم ثلاثة أسئلة نعود إليها في الختام.'),
-  mk('rtl', 0, T(10), T(11), 'design', 'nakheel', 'واجهات عربية من اليمين دون ترقيع', ['noura'], 'نمط عمل يبدأ من الخصائص المنطقية بدل قلب التصميم في آخر المشروع.'),
-  mk('peak', 0, T(10, 30), T(11, 30), 'tech', 'waha', 'النجاة من ذروة الموسم', ['faisal'], 'كيف نختبر الحمل قبل أن يختبرنا الجمهور، ومتى نرفض الطلبات بلطف.'),
+  mk('open', 0, T(9, 10), T(9, 55), 'main', 'grand', 'الافتتاح وبرنامج الأيام الثلاثة', ['sultan'], 'كلمة ترحيب، ثم عرض البرنامج وأماكن القاعات، وثلاثة أسئلة تناقشها جلسة الختام.'),
+  mk('rtl', 0, T(10, 5), T(11), 'design', 'nakheel', 'واجهات عربية من اليمين دون ترقيع', ['noura'], 'نمط عمل يبدأ من الخصائص المنطقية بدل قلب التصميم في آخر المشروع.'),
+  mk('peak', 0, T(10, 35), T(11, 30), 'tech', 'waha', 'النجاة من ذروة الموسم', ['faisal'], 'اختبار الحمل قبل الموسم، وحدود الطلبات، ورسائل الرفض التي تظهر للعميل.'),
   mk('metric', 0, T(11, 45), T(12, 30), 'product', 'nakheel', 'مقياس واحد يكفي هذا الربع', ['abdullah'], 'اختيار مقياس يقود القرارات، وكيف تعرف أنه صار يضللك.'),
-  mk('a11y', 0, T(13, 30), T(14, 30), 'tech', 'lab', 'ورشة: الوصول يبدأ من لوحة المفاتيح', ['lama'], 'ورشة عملية تنقل نموذجاً كاملاً بلا فأرة. أحضر حاسوبك.'),
+  { ...mk('a11y', 0, T(13, 40), T(14, 30), 'tech', 'lab', 'ورشة: الوصول يبدأ من لوحة المفاتيح', ['lama'], 'ورشة عملية تنقل نموذجاً كاملاً بلا فأرة. أحضر حاسوبك.'), full: true },
   mk('trust', 0, T(14, 45), T(15, 30), 'lead', 'waha', 'الثقة داخل الفريق الموزع', ['hind', 'sultan'], 'حوار مفتوح عن القرارات غير المتزامنة وكيف تبقى واضحة.'),
-  mk('listen', 1, T(9, 30), T(10, 15), 'design', 'grand', 'الإصغاء قبل الرسم', ['reem'], 'طرق رخيصة للبحث مع المستخدمين في أسبوع واحد.'),
+  mk('listen', 1, T(9, 35), T(10, 20), 'design', 'grand', 'الإصغاء قبل الرسم', ['reem'], 'طرق رخيصة للبحث مع المستخدمين في أسبوع واحد.'),
   mk('offline', 1, T(10, 30), T(11, 30), 'tech', 'lab', 'تطبيقات تعمل بلا شبكة', ['faisal', 'lama'], 'المزامنة المؤجلة وحل التعارضات بأمثلة من الميدان.'),
-  mk('pricing', 1, T(11), T(12), 'product', 'waha', 'التسعير كجزء من التصميم', ['abdullah'], 'الصفحة التي يتردد عندها الناس أكثر من غيرها، ولماذا.'),
-  mk('hire', 1, T(13), T(14), 'lead', 'nakheel', 'أول عشرة موظفين', ['sultan'], 'من توظف أولاً، ومتى تؤجل التوظيف.'),
-  mk('motion', 1, T(14, 15), T(15), 'design', 'nakheel', 'الحركة التي تشرح ولا تزين', ['noura', 'reem'], 'متى تساعد الحركة على الفهم، ومتى تصبح ضجيجاً.'),
-  mk('data', 2, T(9, 30), T(10, 30), 'product', 'grand', 'قراءة التجارب دون خداع النفس', ['hind'], 'حجم العينة والإيقاف المبكر وأخطاء شائعة في التفسير.'),
-  mk('speed', 2, T(10, 45), T(11, 45), 'tech', 'waha', 'ثانيتان على هاتف قديم', ['lama'], 'ميزانية أداء واقعية، وما تحذفه أولاً.'),
-  mk('panel', 2, T(13), T(14), 'main', 'grand', 'الختام: جلسة أسئلة مفتوحة', ['noura', 'faisal', 'abdullah'], 'نعود إلى أسئلة الافتتاح بإجابات جمعناها من الحضور.'),
+  { ...mk('pricing', 1, T(11), T(12), 'product', 'waha', 'التسعير كجزء من التصميم', ['abdullah'], 'صفحة الأسعار: ترتيب الباقات، وعرض الضريبة، والأسئلة قبل الدفع.'), notice: 'تغيرت القاعة: من قاعة النخيل إلى قاعة الواحة' },
+  mk('hire', 1, T(13, 10), T(14), 'lead', 'nakheel', 'أول عشرة موظفين', ['sultan'], 'من توظف أولاً، ومتى تؤجل التوظيف.'),
+  mk('motion', 1, T(14, 20), T(15, 10), 'design', 'nakheel', 'الحركة في الواجهة: 6 أمثلة من تطبيق توصيل', ['noura', 'reem'], 'ستة انتقالات من تطبيق توصيل، ما بقي منها وما حُذف بعد الاختبار.'),
+  mk('data', 2, T(9, 20), T(10, 25), 'product', 'grand', 'قراءة التجارب دون خداع النفس', ['hind'], 'حجم العينة والإيقاف المبكر وأخطاء شائعة في التفسير.'),
+  mk('speed', 2, T(10, 50), T(11, 45), 'tech', 'waha', 'من 7.4 إلى 2.1 ثانية على هاتف بذاكرة 3GB', ['lama'], 'ميزانية أداء واقعية، وما تحذفه أولاً.'),
+  mk('panel', 2, T(13), T(14), 'main', 'grand', 'الختام: جلسة أسئلة مفتوحة', ['noura', 'faisal', 'abdullah', 'abdulrahman'], 'نعود إلى أسئلة الافتتاح بإجابات جمعناها من الحضور.'),
 ];
 const sessionOf = (id: string) => SESSIONS.find((q) => q.id === id);
 const DAY_NAMES = ['اليوم الأول', 'اليوم الثاني', 'اليوم الثالث'];
-const dayIso = (d: number) => addDays(todayIso(), d);
+/** the conference opens today if today is Sunday to Tuesday, otherwise next Sunday */
+const firstDay = () => {
+  const today = todayIso();
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return weekday <= 2 ? today : addDays(today, 7 - weekday);
+};
+const dayIso = (d: number) => addDays(firstDay(), d);
+
+/* registration, prayer and coffee rows: shown in the programme, not bookable */
+interface Break {
+  day: number;
+  start: number;
+  end: number;
+  title: string;
+  place: string;
+}
+const br = (day: number, start: number, end: number, title: string, place: string): Break => ({ day, start, end, title, place });
+const BREAKS: Break[] = [
+  ...[0, 1, 2].map((d) => br(d, T(8), T(9), 'التسجيل', 'مكتب التسجيل، الدور الأرضي')),
+  br(0, T(12, 30), T(13, 30), 'الصلاة والغداء', 'المصلى وساحة التعارف'),
+  br(0, T(14, 30), T(14, 45), 'استراحة قهوة', 'ساحة التعارف'),
+  br(1, T(12), T(13), 'الصلاة والغداء', 'المصلى وساحة التعارف'),
+  br(1, T(14), T(14, 15), 'استراحة قهوة', 'ساحة التعارف'),
+  br(2, T(10, 30), T(10, 45), 'استراحة قهوة', 'ساحة التعارف'),
+  br(2, T(11, 45), T(13), 'الصلاة والغداء', 'المصلى وساحة التعارف'),
+];
 const span = (q: Session) => `${timeLabel(q.start)} إلى ${timeLabel(q.end)}`;
 const overlaps = (a: Session, b: Session) => a.id !== b.id && a.day === b.day && a.start < b.end && b.start < a.end;
 const clashesOf = (q: Session, ids: string[]) => ids.map(sessionOf).filter((o): o is Session => !!o && overlaps(q, o));
-const trackStyle = (t: TrackId) => ({ '--track': TRACKS[t].color }) as CSSProperties;
-
 /* ───────── people nearby, questions, profile ───────── */
 interface Attendee {
   code: string;
@@ -102,31 +122,102 @@ const ATTENDEES: Attendee[] = [
   { code: 'MQ-4821', name: 'تركي السبيعي', role: 'مطور تطبيقات', org: 'بيت ثمار', phone: '0551204821' },
   { code: 'MQ-3177', name: 'أروى الحربي', role: 'مصممة واجهات', org: 'استوديو مدار', phone: '0503913177' },
   { code: 'MQ-9054', name: 'ماجد العنزي', role: 'محلل أعمال', org: 'شركة أفنان', phone: '0564409054' },
-  { code: 'MQ-6602', name: 'شهد البقمي', role: 'طالبة حاسب', org: 'جامعة المدينة', phone: '0538716602' },
+  { code: 'MQ-6602', name: 'شهد البقمي', role: 'طالبة حاسب', org: 'جامعة المدينة', phone: '' },
 ];
 interface Contact {
   code: string;
   note: string;
+  /* set only for people added by hand */
+  name?: string;
+  org?: string;
+  phone?: string;
 }
+const personOf = (c: Contact) => (c.name ? { name: c.name, role: '', org: c.org ?? '', phone: c.phone ?? '' } : ATTENDEES.find((a) => a.code === c.code));
 interface Question {
   id: string;
   session: string;
   text: string;
   by: string;
   votes: number;
-  order: number;
+  at: number;
   mine?: boolean;
 }
-const q = (id: string, session: string, by: string, votes: number, text: string): Question => ({ id, session, by, votes, text, order: votes % 7 });
+const q = (id: string, session: string, by: string, votes: number, minutes: number, text: string): Question => ({ id, session, by, votes, text, at: Date.now() - minutes * 60_000 });
 const SEED_QUESTIONS: Question[] = [
-  q('q1', 'open', 'ماجد', 18, 'ما أكبر افتراض تغير عندكم خلال العام الماضي؟'),
-  q('q2', 'rtl', 'أروى', 24, 'كيف تتعاملون مع الرسوم البيانية داخل واجهة من اليمين؟'),
-  q('q3', 'rtl', 'تركي', 11, 'هل تقلبون أيقونة التشغيل أيضاً؟'),
-  q('q4', 'peak', 'شهد', 9, 'متى يصبح اختبار الحمل أغلى من العطل نفسه؟'),
-  q('q5', 'metric', 'ماجد', 7, 'ماذا لو اختلف الفريقان على المقياس؟'),
-  q('q6', 'offline', 'تركي', 14, 'من يفوز عند تعديل السجل نفسه من جهازين؟'),
-  q('q7', 'panel', 'أروى', 31, 'ما الشيء الذي ستتوقفون عن فعله بعد الملتقى؟'),
+  q('q1', 'open', 'بدون اسم', 3, 47, 'هل تُنشر عروض الجلسات بعد الملتقى؟'),
+  q('q2', 'rtl', 'أروى الحربي', 24, 95, 'كيف تتعاملون مع الرسوم البيانية داخل واجهة من اليمين؟'),
+  q('q3', 'rtl', 'تركي السبيعي', 3, 12, 'هل تقلبون أيقونة التشغيل أيضاً؟'),
+  q('q8', 'rtl', 'بدون اسم', 0, 4, 'وش تسوون مع أرقام الجوال داخل جملة عربية؟'),
+  q('q4', 'peak', 'بدون اسم', 9, 33, 'متى يصبح اختبار الحمل أغلى من العطل نفسه؟'),
+  q('q5', 'metric', 'ماجد العنزي', 3, 21, 'ماذا لو اختلف الفريقان على المقياس؟'),
+  q('q6', 'offline', 'تركي السبيعي', 14, 180, 'من يفوز عند تعديل السجل نفسه من جهازين؟'),
+  q('q7', 'panel', 'أروى الحربي', 24, 260, 'ما الشيء الذي ستتوقفون عن فعله بعد الملتقى؟'),
 ];
+const ago = (at: number) => {
+  const min = Math.floor((Date.now() - at) / 60_000);
+  if (min < 1) return 'الآن';
+  if (min < 60) return `قبل ${min} د`;
+  if (min < 1440) return `قبل ${Math.floor(min / 60)} س`;
+  return `قبل ${arCount(Math.floor(min / 1440), 'يوم', 'يومين', 'أيام', 'يوماً')}`;
+};
+
+/* ───────── input and export helpers ───────── */
+const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+const fold = (v: string) =>
+  latinDigits(v)
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي');
+const normCode = (v: string) => {
+  const t = latinDigits(v).toUpperCase().replace(/\s/g, '');
+  const digits = /^(?:MQ-?)?(\d{4})$/.exec(t);
+  return digits ? `MQ-${digits[1]}` : t;
+};
+function download(name: string, type: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const speakerNames = (k: Session) => k.speakers.map((id) => speakerOf(id)?.name).join(' و');
+
+/** session times are Riyadh local (UTC+3); calendar files carry UTC */
+function toIcs(list: Session[]) {
+  const stamp = (day: number, min: number) => `${dayIso(day).replace(/-/g, '')}T${String(Math.floor((min - 180) / 60)).padStart(2, '0')}${String(min % 60).padStart(2, '0')}00Z`;
+  const esc = (v: string) => v.replace(/[\\;,]/g, '\\$&');
+  const events = list.flatMap((k) => [
+    'BEGIN:VEVENT',
+    `UID:${k.id}@multaqa.example`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
+    `DTSTART:${stamp(k.day, k.start)}`,
+    `DTEND:${stamp(k.day, k.end)}`,
+    `SUMMARY:${esc(k.title)}`,
+    `LOCATION:${esc(roomOf(k.room).name)}`,
+    `DESCRIPTION:${esc(speakerNames(k))}`,
+    'END:VEVENT',
+  ]);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//multaqa//schedule//AR', ...events, 'END:VCALENDAR', ''].join('\r\n');
+}
+const toText = (list: Session[]) =>
+  DAY_NAMES.map((name, d) => {
+    const inDay = list.filter((k) => k.day === d);
+    return inDay.length ? [`${name}، ${gDate(dayIso(d), { weekday: 'long', day: 'numeric', month: 'long' })}`, ...inDay.map((k) => `${timeLabel(k.start)} ${k.title} (${roomOf(k.room).name})`)].join('\n') : '';
+  })
+    .filter(Boolean)
+    .join('\n\n');
+function toCsv(contacts: Contact[]) {
+  const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+  const rows = contacts.map((c) => {
+    const p = personOf(c);
+    return p ? [p.name, p.phone, p.org, c.note] : null;
+  });
+  return '\uFEFF' + [['الاسم', 'الجوال', 'الجهة', 'ملاحظة'], ...rows.filter((r): r is string[] => !!r)].map((r) => r.map(cell).join(',')).join('\r\n');
+}
+
 interface Profile {
   name: string;
   role: string;
@@ -135,76 +226,90 @@ interface Profile {
 }
 const SEED_PROFILE: Profile = { name: 'سارة الشمري', role: 'مهندسة منتجات', org: 'استوديو مدار', phone: '0550183724' };
 const MY_CODE = 'MQ-7315';
-
-/** decorative square pattern derived from a string; not a scannable code */
-function Glyphs({ seed }: { seed: string }) {
-  let h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const cells: [number, number][] = [];
-  for (let r = 0; r < 15; r++)
-    for (let c = 0; c < 15; c++) {
-      h = (Math.imul(h, 1103515245) + 12345) >>> 0;
-      const corner = (r < 5 && (c < 5 || c > 9)) || (r > 9 && c < 5);
-      if (!corner && (h >>> 16) % 2 === 0) cells.push([c, r]);
-    }
-  return (
-    <svg viewBox="-1 -1 17 17" role="img" aria-label="رمز زخرفي للعرض فقط، لا يمكن مسحه" className={x.code}>
-      <rect x={-1} y={-1} width={17} height={17} rx={1} fill="#fff" />
-      {cells.map(([c, r]) => (
-        <circle key={`${c}-${r}`} cx={c + 0.5} cy={r + 0.5} r={0.46} fill="#1b1052" />
-      ))}
-      {[[0, 0], [10, 0], [0, 10]].map(([c, r]) => (
-        <g key={`${c}-${r}`}>
-          <rect x={c + 0.5} y={r + 0.5} width={4} height={4} rx={1.3} fill="none" stroke="#311b92" strokeWidth={1} />
-          <circle cx={c + 2.5} cy={r + 2.5} r={0.9} fill="#1b1052" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function Initials({ name }: { name: string }) {
-  const parts = name.split(' ');
-  return (
-    <span className={x.initials} aria-hidden="true">
-      {parts[0][0]}‌{parts.at(-1)?.[0]}
-    </span>
-  );
-}
+const SEED_CONTACT: Contact = { code: 'MQ-3177', note: 'مهتمة بتصميم الواجهات العربية' };
 
 function AddButton({ q: item, added, onToggle }: { q: Session; added: boolean; onToggle: (item: Session) => void }) {
   return (
-    <button type="button" className={added ? `${x.add} ${x.added}` : x.add} aria-pressed={added} aria-label={added ? `إزالة ${item.title} من جدولي` : `إضافة ${item.title} إلى جدولي`} onClick={() => onToggle(item)}>
-      <Icon name={added ? 'check' : 'plus'} size={20} />
+    <button type="button" disabled={item.full && !added} className={added ? `${x.add} ${x.added}` : x.add} aria-pressed={added} aria-label={added ? `إزالة ${item.title} من جدولي` : `إضافة ${item.title} إلى جدولي`} onClick={() => onToggle(item)}>
+      <Icon name={added ? 'check' : 'plus'} size={18} />
     </button>
   );
 }
 
-/** the day at a glance: one lane per track, filled blocks are in my schedule */
-function Lanes({ day, plan }: { day: number; plan: string[] }) {
-  const list = SESSIONS.filter((k) => k.day === day);
-  const from = T(9);
-  const total = T(16) - from;
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className={x.lanes} role="img" aria-label={`خريطة ${DAY_NAMES[day]}: ${list.length} جلسات موزعة على المسارات، منها ${list.filter((k) => plan.includes(k.id)).length} في جدولك`}>
-      {TRACK_IDS.map((t) => (
-        <div key={t} className={x.lane} style={trackStyle(t)}>
-          {list
-            .filter((k) => k.track === t)
-            .map((k) => (
-              <i key={k.id} className={plan.includes(k.id) ? x.blockOn : x.block} style={{ left: `${((k.start - from) / total) * 100}%`, width: `${((k.end - k.start) / total) * 100}%` }} />
-            ))}
-        </div>
-      ))}
-      <div className={x.hours}>
-        {[9, 11, 13, 15].map((h) => (
-          <span key={h} style={{ left: `${((T(h) - from) / total) * 100}%` }}>
-            {h % 12 || 12}
+    <div className={x.blank}>
+      <b>{title}</b>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+/* printed hall timetable: one column per room, 5-minute rows, cell height is the true duration */
+const GRID_FROM = T(9);
+const GRID_TO = T(16);
+const gridRow = (start: number, end: number) => `${(start - GRID_FROM) / 5 + 2} / ${(end - GRID_FROM) / 5 + 2}`;
+const HALF_HOURS = Array.from({ length: (GRID_TO - GRID_FROM) / 30 }, (_, i) => GRID_FROM + i * 30);
+
+function Timetable({ items, breaks, plan, picked, onPick, onOpen }: { items: Session[]; breaks: Break[]; plan: string[]; picked: string | null; onPick: (id: string) => void; onOpen: (id: string) => void }) {
+  return (
+    <div className={x.sheetScroll} role="region" aria-label="جدول القاعات" tabIndex={0}>
+      <div className={x.grid}>
+        <span className={x.corner}>الوقت</span>
+        {ROOMS.map((r, i) => (
+          <span key={r.id} className={x.colHead} style={{ gridColumn: i + 2 }}>
+            {r.name}
           </span>
         ))}
+        {HALF_HOURS.map((m) => (
+          <span key={m} className={x.line} style={{ gridRow: gridRow(m, m + 30) }} />
+        ))}
+        {ROOMS.map((r, i) => (
+          <span key={r.id} className={x.column} style={{ gridColumn: i + 2 }} />
+        ))}
+        {HALF_HOURS.map((m) => (
+          <span key={m} className={x.hour} style={{ gridRow: gridRow(m, m + 30) }}>
+            {Math.floor(m / 60) % 12 || 12}:{String(m % 60).padStart(2, '0')}
+          </span>
+        ))}
+        {breaks
+          .filter((b) => b.start >= GRID_FROM)
+          .map((b) => (
+            <span key={b.start} className={x.pause} style={{ gridColumn: '2 / 6', gridRow: gridRow(b.start, b.end) }}>
+              {b.title}
+            </span>
+          ))}
+        <div className={x.hospitality} style={{ gridRow: gridRow(GRID_FROM, GRID_TO) }}>
+          <span>ضيافة وقهوة</span>
+        </div>
+        {items.map((k) => {
+          const added = plan.includes(k.id);
+          const clash = added && clashesOf(k, plan).length > 0;
+          return (
+            <button
+              key={k.id}
+              type="button"
+              className={[x.cell, added && x.cellOn, clash && x.cellClash].filter(Boolean).join(' ')}
+              style={{ gridColumn: ROOMS.findIndex((r) => r.id === k.room) + 2, gridRow: gridRow(k.start, k.end) }}
+              aria-pressed={picked === k.id}
+              aria-label={`${k.title}، ${span(k)}، ${roomOf(k.room).name}${added ? '، في جدولي' : ''}${clash ? '، تعارض' : ''}`}
+              onClick={() => onPick(k.id)}
+              onDoubleClick={() => onOpen(k.id)}
+            >
+              {clash && <em>تعارض</em>}
+              {k.full && <em>اكتملت المقاعد</em>}
+              {k.notice && <em>تغيرت القاعة</em>}
+              <b>{k.title}</b>
+              <small>{speakerNames(k)}</small>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
+
 interface ListProps {
   items: Session[];
   plan: string[];
@@ -212,33 +317,38 @@ interface ListProps {
   go: Go;
   onToggle: (item: Session) => void;
 }
-function Timeline({ items, plan, href, go, onToggle }: ListProps) {
+function Timeline({ items, plan, href, go, onToggle, breaks = [] }: ListProps & { breaks?: Break[] }) {
+  const rows = [...items, ...breaks].sort((a, b) => a.start - b.start);
   return (
     <ol className={x.timeline}>
-      {items.map((k) => {
+      {rows.map((k) => {
+        if (!('id' in k))
+          return (
+            <li key={`break-${k.start}`} className={`${x.slot} ${x.breakSlot}`}>
+              <span className={x.time}>{timeLabel(k.start)}</span>
+              <p className={x.breakRow}>
+                {k.title}
+                <small>{k.place}</small>
+              </p>
+            </li>
+          );
         const added = plan.includes(k.id);
         const clash = added && clashesOf(k, plan).length > 0;
         return (
-          <li key={k.id} className={x.slot} style={trackStyle(k.track)}>
-            <div className={x.time}>
-              <b>{timeLabel(k.start)}</b>
-              <small>{k.end - k.start} دقيقة</small>
-            </div>
-            <article className={added ? `${x.card} ${x.cardOn}` : x.card}>
-              <Link to={href('session', k.id)} go={() => go('session', k.id)} className={x.cardLink}>
-                <span className={x.track}>{TRACKS[k.track].label}</span>
-                <h3>{k.title}</h3>
-                <p>
-                  {roomOf(k.room).name}، {k.speakers.map((id) => speakerOf(id)?.name).join(' و')}
-                </p>
-                {clash && (
-                  <span className={x.clash}>
-                    <Icon name="alert" size={14} /> تتعارض مع جلسة في جدولك
-                  </span>
-                )}
-              </Link>
-              <AddButton q={k} added={added} onToggle={onToggle} />
-            </article>
+          <li key={k.id} className={added ? `${x.slot} ${x.slotOn}` : x.slot}>
+            <span className={x.time}>
+              {timeLabel(k.start)}
+              <small>{k.end - k.start} د</small>
+            </span>
+            <Link to={href('session', k.id)} go={() => go('session', k.id)} className={x.rowTitle}>
+              <h3>{k.title}</h3>
+              <small>{speakerNames(k)}</small>
+              {k.notice && <span className={x.flag}>{k.notice}</span>}
+              {k.full && <span className={x.flag}>اكتملت المقاعد (30)</span>}
+              {clash && <span className={x.flag}>تعارض مع جلسة في جدولك</span>}
+            </Link>
+            <span className={x.rowRoom}>{roomOf(k.room).name}</span>
+            <AddButton q={k} added={added} onToggle={onToggle} />
           </li>
         );
       })}
@@ -286,12 +396,11 @@ function Missing({ what, to, go }: { what: string; to: string; go: () => void })
   return (
     <>
       <h1 className={x.srOnly}>{what}</h1>
-      <Empty
-        icon="compass"
+      <Blank
         title={what}
-        hint="ربما تغير الرابط أو لم يعد متاحاً."
+        hint="ارجع إلى القائمة واختر من جديد."
         action={
-          <Link to={to} go={go} className={`${s.btn} ${x.tall}`}>
+          <Link to={to} go={go} className={x.btn}>
             العودة
           </Link>
         }
@@ -307,7 +416,7 @@ function Questions({ session, list, votes, onVote, onAsk, onDelete }: { session:
   const [error, setError] = useState('');
   const [pending, run] = usePending();
   const score = (item: Question) => item.votes + (votes.includes(item.id) ? 1 : 0);
-  const shown = list.filter((item) => item.session === session).sort((a, b) => (sort === 'top' ? score(b) - score(a) : b.order - a.order));
+  const shown = list.filter((item) => item.session === session).sort((a, b) => (sort === 'top' ? score(b) - score(a) : b.at - a.at));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const value = text.trim();
@@ -345,23 +454,25 @@ function Questions({ session, list, votes, onVote, onAsk, onDelete }: { session:
             {error}
           </p>
         )}
-        <button type="submit" className={`${s.btnPrimary} ${x.tall}`} disabled={pending}>
-          <Icon name="send" size={18} /> {pending ? 'جار الإرسال' : 'أرسل السؤال'}
+        <button type="submit" className={x.primary} disabled={pending}>
+          <Icon name="send" size={18} /> {pending ? 'جارٍ الإرسال' : 'أرسل السؤال'}
         </button>
       </form>
       {shown.length === 0 ? (
-        <Empty icon="message" title="لا أسئلة بعد" hint="كن أول من يسأل في هذه الجلسة." />
+        <Blank title="لا أسئلة بعد" hint="اكتب سؤالك في الحقل أعلاه." />
       ) : (
         <ul className={x.questions}>
           {shown.map((item) => (
             <li key={item.id}>
-              <button type="button" className={x.vote} aria-pressed={votes.includes(item.id)} aria-label={`تأييد السؤال، ${score(item)} صوت`} onClick={() => onVote(item.id)}>
+              <button type="button" className={x.vote} aria-pressed={votes.includes(item.id)} aria-label={`تأييد السؤال، ${arCount(score(item), 'صوت واحد', 'صوتان', 'أصوات', 'صوتاً')}`} onClick={() => onVote(item.id)}>
                 <span className={x.chevUp} aria-hidden="true" />
                 <b className={s.num}>{score(item)}</b>
               </button>
               <div>
                 <p>{item.text}</p>
-                <small>{item.mine ? 'سؤالك' : item.by}</small>
+                <small>
+                  {item.mine ? 'سؤالك' : item.by}، {ago(item.at)}
+                </small>
               </div>
               {item.mine && (
                 <button type="button" className={x.iconBtn} aria-label="حذف سؤالي" onClick={() => onDelete(item.id)}>
@@ -393,9 +504,10 @@ function ProfileForm({ value, onSave }: { value: Profile; onSave: (p: Profile) =
     if (form.name.trim().length < 3) next.name = 'اكتب اسمك كما تريد ظهوره على البطاقة.';
     if (!form.role.trim()) next.role = 'المسمى مطلوب.';
     if (!form.org.trim()) next.org = 'الجهة مطلوبة.';
-    if (!/^05\d{8}$/.test(form.phone.trim())) next.phone = 'رقم من 10 خانات يبدأ بـ 05.';
+    const phone = latinDigits(form.phone).replace(/\s/g, '');
+    if (!/^05\d{8}$/.test(phone)) next.phone = 'اكتب رقماً من 10 خانات يبدأ بـ 05.';
     setErrors(next);
-    if (Object.keys(next).length === 0) run(() => onSave({ name: form.name.trim(), role: form.role.trim(), org: form.org.trim(), phone: form.phone.trim() }), 500);
+    if (Object.keys(next).length === 0) run(() => onSave({ name: form.name.trim(), role: form.role.trim(), org: form.org.trim(), phone }), 500);
   };
   return (
     <form className={x.form} onSubmit={submit} noValidate>
@@ -410,8 +522,8 @@ function ProfileForm({ value, onSave }: { value: Profile; onSave: (p: Profile) =
           )}
         </label>
       ))}
-      <button type="submit" className={`${s.btnPrimary} ${x.tall}`} disabled={pending}>
-        {pending ? 'جار الحفظ' : 'حفظ البطاقة'}
+      <button type="submit" className={x.primary} disabled={pending}>
+        {pending ? 'جارٍ الحفظ' : 'حفظ البطاقة'}
       </button>
     </form>
   );
@@ -424,7 +536,7 @@ function ExchangeForm({ contacts, onAdd }: { contacts: Contact[]; onAdd: (a: Att
   const has = (c: string) => contacts.some((k) => k.code === c);
   const exchange = (value: string) => {
     const found = ATTENDEES.find((a) => a.code === value);
-    if (!found) return setError(value === MY_CODE ? 'هذا رمز بطاقتك أنت.' : 'لا يوجد حاضر بهذا الرمز. جرب MQ-4821.');
+    if (!found) return setError(value === MY_CODE ? 'هذا رمز بطاقتك أنت.' : 'لا يوجد حاضر بهذا الرمز. تأكد من الرقم أسفل البطاقة.');
     if (has(value)) return setError('بطاقته محفوظة لديك من قبل.');
     setError('');
     run(() => {
@@ -440,15 +552,15 @@ function ExchangeForm({ contacts, onAdd }: { contacts: Contact[]; onAdd: (a: Att
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          exchange(code.trim().toUpperCase());
+          exchange(normCode(code));
         }}
       >
         <label className={s.field}>
           <span>رمز بطاقة الطرف الآخر</span>
           <input className={s.input} dir="ltr" placeholder="MQ-0000" value={code} aria-invalid={!!error} onChange={(e) => setCode(e.target.value)} />
         </label>
-        <button type="submit" className={`${s.btnPrimary} ${x.tall}`} disabled={pending}>
-          {pending ? 'جار التبادل' : 'تبادل'}
+        <button type="submit" className={x.primary} disabled={pending}>
+          {pending ? 'جارٍ التبادل' : 'تبادل'}
         </button>
       </form>
       {error && (
@@ -456,19 +568,18 @@ function ExchangeForm({ contacts, onAdd }: { contacts: Contact[]; onAdd: (a: Att
           {error}
         </p>
       )}
-      <h4 className={x.sub}>قريبون منك (محاكاة)</h4>
+      <h4 className={x.sub}>مسجلون في الملتقى</h4>
       {nearby.length === 0 ? (
-        <p className={x.muted}>تبادلت البطاقات مع كل من حولك.</p>
+        <p className={x.muted}>حفظت بطاقات كل من في القائمة.</p>
       ) : (
         <ul className={x.rows}>
           {nearby.map((a) => (
             <li key={a.code}>
-              <Initials name={a.name} />
               <div>
                 <b>{a.name}</b>
                 <small>{a.role}</small>
               </div>
-              <button type="button" className={`${s.btn} ${x.tall}`} disabled={pending} onClick={() => exchange(a.code)}>
+              <button type="button" className={x.btn} disabled={pending} onClick={() => exchange(a.code)}>
                 تبادل
               </button>
             </li>
@@ -479,26 +590,117 @@ function ExchangeForm({ contacts, onAdd }: { contacts: Contact[]; onAdd: (a: Att
   );
 }
 
+function ContactForm({ onSave }: { onSave: (c: Contact) => void }) {
+  const [form, setForm] = useState({ name: '', phone: '', org: '', note: '' });
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const fields: { key: keyof typeof form; label: string; ltr?: boolean }[] = [
+    { key: 'name', label: 'الاسم' },
+    { key: 'phone', label: 'رقم الجوال (اختياري)', ltr: true },
+    { key: 'org', label: 'الجهة (اختياري)' },
+    { key: 'note', label: 'ملاحظة (اختياري)' },
+  ];
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const name = form.name.trim();
+    const phone = latinDigits(form.phone).replace(/\s/g, '');
+    const next: { name?: string; phone?: string } = {};
+    if (name.length < 2) next.name = 'اكتب اسم الشخص.';
+    if (phone && !/^05\d{8}$/.test(phone)) next.phone = 'اكتب رقماً من 10 خانات يبدأ بـ 05، أو اترك الحقل فارغاً.';
+    setErrors(next);
+    if (!next.name && !next.phone) onSave({ code: uid(), name, phone, org: form.org.trim(), note: form.note.trim() });
+  };
+  return (
+    <form className={x.form} onSubmit={submit} noValidate>
+      {fields.map((f) => {
+        const error = f.key === 'name' || f.key === 'phone' ? errors[f.key] : undefined;
+        return (
+          <label key={f.key} className={s.field}>
+            <span>{f.label}</span>
+            <input className={s.input} dir={f.ltr ? 'ltr' : undefined} inputMode={f.ltr ? 'tel' : undefined} maxLength={80} value={form[f.key]} aria-invalid={!!error} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+            {error && (
+              <em className={x.error} role="alert">
+                {error}
+              </em>
+            )}
+          </label>
+        );
+      })}
+      <button type="submit" className={x.primary}>
+        أضف
+      </button>
+    </form>
+  );
+}
+
+/** what is on now and what comes next in my schedule, during the conference */
+function NowNext({ mine, href, go }: { mine: Session[]; href: Href; go: Go }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const today = todayIso();
+  if (today < dayIso(0)) return <p className={x.nowNext}>يبدأ {gDate(dayIso(0), { weekday: 'long' })} 8:00 ص</p>;
+  const day = [0, 1, 2].find((d) => dayIso(d) === today);
+  if (day === undefined) return null;
+  const clock = new Date();
+  const minute = clock.getHours() * 60 + clock.getMinutes();
+  const inDay = mine.filter((k) => k.day === day);
+  const now = inDay.find((k) => k.start <= minute && minute < k.end);
+  const next = inDay.find((k) => k.start > minute);
+  const wait = next ? next.start - minute : 0;
+  const rows = [now && { label: 'الآن', item: now }, next && { label: wait < 60 ? `التالي بعد ${wait} د` : `التالي ${timeLabel(next.start)}`, item: next }];
+  return (
+    <>
+      {rows.map(
+        (row) =>
+          row && (
+            <p key={row.label} className={x.nowNext}>
+              <b>{row.label}</b>
+              <span>{row.item.title}</span>
+              <Link to={href('map', row.item.room)} go={() => go('map', row.item.room)} className={x.roomLink}>
+                <Icon name="pin" size={16} /> {roomOf(row.item.room).name}
+              </Link>
+            </p>
+          ),
+      )}
+    </>
+  );
+}
+
 /* ───────── app ───────── */
+const TAB_LABELS = { agenda: 'البرنامج', mine: 'جدولي', people: 'المتحدثون', map: 'الخريطة', badge: 'بطاقتي' };
+
 export default function Multaqa() {
   const { page, param, go, href } = useRoute('multaqa', PAGES, PAGES[0]);
-  const [plan, setPlan] = usePersisted<string[]>('multaqa:plan', ['open', 'rtl', 'peak']);
-  const [questions, setQuestions] = usePersisted<Question[]>('multaqa:questions', SEED_QUESTIONS);
-  const [votes, setVotes] = usePersisted<string[]>('multaqa:votes', []);
-  const [profile, setProfile] = usePersisted<Profile>('multaqa:profile', SEED_PROFILE);
-  const [contacts, setContacts] = usePersisted<Contact[]>('multaqa:contacts', [{ code: 'MQ-3177', note: 'مهتمة بتصميم الواجهات العربية' }]);
+  const [plan, setPlan] = usePersisted<string[]>('multaqa:v2:plan', ['open', 'rtl', 'peak']);
+  const [questions, setQuestions] = usePersisted<Question[]>('multaqa:v2:questions', SEED_QUESTIONS);
+  const [votes, setVotes] = usePersisted<string[]>('multaqa:v2:votes', []);
+  const [profile, setProfile] = usePersisted<Profile>('multaqa:v2:profile', SEED_PROFILE);
+  const [contacts, setContacts] = usePersisted<Contact[]>('multaqa:v2:contacts', [SEED_CONTACT]);
   const [toast, showToast] = useToast();
   const [day, setDay] = useState(0);
   const [track, setTrack] = useState<TrackId | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
   const [clashFor, setClashFor] = useState<Session | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'profile' | 'exchange' | null>(null);
+  const [sheet, setSheet] = useState<'profile' | 'exchange' | 'manual' | null>(null);
   const [undo, setUndo] = useState<{ label: string; plan?: string[]; contacts?: Contact[] } | null>(null);
+  useStartBlank(() => {
+    setPlan([]);
+    // keep the visitor's own questions and contacts
+    setQuestions((list) => list.filter((k) => k.mine));
+    setVotes([]);
+    setContacts((list) => list.filter((k) => k.code !== SEED_CONTACT.code));
+    setUndo(null);
+    setClashFor(null);
+    setDeleting(null);
+  });
   const session = page === 'session' ? sessionOf(param) : undefined;
   const speaker = page === 'people' && param ? speakerOf(param) : undefined;
   const titles: Record<Page, string> = { agenda: 'البرنامج', session: session?.title ?? 'الجلسة', mine: 'جدولي', people: speaker?.name ?? 'المتحدثون', map: 'الخريطة', badge: 'بطاقتي' };
-  useTitle(`${titles[page]} — ملتقى`);
+  useTitle(`${titles[page]} | ملتقى`);
   const mine = plan
     .map(sessionOf)
     .filter((k): k is Session => !!k)
@@ -513,6 +715,8 @@ export default function Multaqa() {
     if (plan.includes(item.id)) {
       setUndo({ label: `أزيلت «${item.title}»`, plan });
       setPlan((list) => list.filter((id) => id !== item.id));
+    } else if (item.full) {
+      showToast('اكتملت المقاعد، اختر ورشة أخرى', 'err');
     } else if (clashesOf(item, plan).length) {
       setClashFor(item);
     } else add(item);
@@ -523,8 +727,8 @@ export default function Multaqa() {
   };
   const vote = (id: string) => setVotes((v) => (v.includes(id) ? v.filter((k) => k !== id) : [...v, id]));
   const ask = (sessionId: string, text: string) => {
-    setQuestions((list) => [...list, { id: uid(), session: sessionId, text, by: profile.name, votes: 0, order: Date.now(), mine: true }]);
-    showToast('وصل سؤالك إلى قائمة الجلسة');
+    setQuestions((list) => [...list, { id: uid(), session: sessionId, text, by: profile.name, votes: 0, at: Date.now(), mine: true }]);
+    showToast('أضيف سؤالك إلى قائمة الجلسة');
   };
   const undoBar = undo && (
     <div className={x.undo} role="status">
@@ -545,42 +749,78 @@ export default function Multaqa() {
   let screen;
   if (page === 'agenda') {
     const items = SESSIONS.filter((k) => k.day === day && (track === 'all' || k.track === track)).sort((a, b) => a.start - b.start);
+    const selected = items.find((k) => k.id === picked);
+    const inPlan = !!selected && plan.includes(selected.id);
     screen = (
-      <>
-        <header className={x.hero}>
+      <div className={x.agenda}>
+        <header className={x.toolbar}>
           <h1>ملتقى صُنّاع المنتجات</h1>
           <p>
-            الرياض، {gDate(dayIso(0))} إلى {gDate(dayIso(2))}
+            النسخة الرابعة، الرياض، {gDate(dayIso(0))} إلى {gDate(dayIso(2))}. التسجيل من 8:00 ص
           </p>
-          <DayTabs day={day} onPick={setDay} />
-          <Lanes day={day} plan={plan} />
+          <DayTabs
+            day={day}
+            onPick={(d) => {
+              setDay(d);
+              setPicked(null);
+            }}
+          />
+          <select
+            className={x.select}
+            aria-label="المسار"
+            value={track}
+            onChange={(e) => {
+              setTrack(e.target.value as TrackId | 'all');
+              setPicked(null);
+            }}
+          >
+            <option value="all">كل المسارات</option>
+            {TRACK_IDS.map((t) => (
+              <option key={t} value={t}>
+                {TRACKS[t]}
+              </option>
+            ))}
+          </select>
         </header>
-        <div className={x.filters} role="group" aria-label="تصفية حسب المسار">
-          <button type="button" aria-pressed={track === 'all'} onClick={() => setTrack('all')}>
-            كل المسارات
-          </button>
-          {TRACK_IDS.map((t) => (
-            <button key={t} type="button" style={trackStyle(t)} aria-pressed={track === t} onClick={() => setTrack(t)}>
-              <i aria-hidden="true" />
-              {TRACKS[t].label}
-            </button>
-          ))}
-        </div>
+        <NowNext mine={mine} href={href} go={go} />
         {undoBar}
         {items.length === 0 ? (
-          <Empty
-            icon="calendar"
+          <Blank
             title="لا جلسات لهذا المسار في هذا اليوم"
             action={
-              <button type="button" className={`${s.btn} ${x.tall}`} onClick={() => setTrack('all')}>
+              <button type="button" className={x.btn} onClick={() => setTrack('all')}>
                 عرض كل المسارات
               </button>
             }
           />
         ) : (
-          <Timeline items={items} plan={plan} href={href} go={go} onToggle={toggle} />
+          <>
+            <div className={x.selection} aria-live="polite">
+              {selected ? (
+                <>
+                  <p>
+                    <b>{selected.title}</b>
+                    <small>
+                      {span(selected)}، {roomOf(selected.room).name}
+                    </small>
+                  </p>
+                  <Link to={href('session', selected.id)} go={() => go('session', selected.id)} className={x.roomLink}>
+                    فتح الجلسة
+                  </Link>
+                  <button type="button" className={inPlan ? x.btn : x.primary} disabled={selected.full && !inPlan} onClick={() => toggle(selected)}>
+                    {inPlan ? 'إزالة من جدولي' : selected.full ? 'اكتملت المقاعد' : 'أضف إلى جدولي'}
+                  </button>
+                </>
+              ) : (
+                <p>
+                  <small>اختر جلسة من الجدول لعرض وقتها وإضافتها. المظلل بالأصفر في جدولك.</small>
+                </p>
+              )}
+            </div>
+            <Timetable items={items} breaks={BREAKS.filter((k) => k.day === day)} plan={plan} picked={picked} onPick={setPicked} onOpen={(id) => go('session', id)} />
+          </>
         )}
-      </>
+      </div>
     );
   } else if (page === 'session') {
     if (!session) screen = <Missing what="لم نجد هذه الجلسة" to={href('agenda')} go={() => go('agenda')} />;
@@ -589,27 +829,48 @@ export default function Multaqa() {
       const clashes = clashesOf(session, plan);
       screen = (
         <>
-          <header className={x.sessionHead} style={trackStyle(session.track)}>
+          <header className={x.head}>
             <Back to={href('agenda')} go={() => go('agenda')} label="البرنامج" />
-            <span className={x.track}>{TRACKS[session.track].label}</span>
             <h1>{session.title}</h1>
-            <p>
-              {DAY_NAMES[session.day]}، {span(session)}
-            </p>
-            <Link to={href('map', session.room)} go={() => go('map', session.room)} className={x.roomLink}>
-              <Icon name="pin" size={18} /> {roomOf(session.room).name} على الخريطة
-            </Link>
           </header>
+          <table className={x.facts}>
+            <tbody>
+              <tr>
+                <th scope="row">اليوم</th>
+                <td>
+                  {DAY_NAMES[session.day]}، {gDate(dayIso(session.day), { weekday: 'long', day: 'numeric', month: 'long' })}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">الوقت</th>
+                <td>{span(session)}</td>
+              </tr>
+              <tr>
+                <th scope="row">القاعة</th>
+                <td>
+                  <Link to={href('map', session.room)} go={() => go('map', session.room)} className={x.roomLink}>
+                    {roomOf(session.room).name} على الخريطة
+                  </Link>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">المسار</th>
+                <td>{TRACKS[session.track]}</td>
+              </tr>
+            </tbody>
+          </table>
           <div className={x.body}>
             <p>{session.desc}</p>
+            {session.notice && <p className={x.warnBox}>{session.notice}</p>}
+            {session.full && <p className={x.warnBox}>اكتملت المقاعد (30)</p>}
             {clashes.length > 0 && (
               <p className={x.warnBox}>
                 <Icon name="alert" size={18} />
                 <span>تتعارض في الوقت مع: {clashes.map((c) => c.title).join('، ')}</span>
               </p>
             )}
-            <button type="button" className={`${added ? s.btn : s.btnPrimary} ${x.tall}`} aria-pressed={added} onClick={() => toggle(session)}>
-              <Icon name={added ? 'check' : 'plus'} size={18} /> {added ? 'في جدولي، اضغط للإزالة' : 'أضف إلى جدولي'}
+            <button type="button" className={added ? x.btn : x.primary} aria-pressed={added} disabled={session.full && !added} onClick={() => toggle(session)}>
+              <Icon name={added ? 'check' : 'plus'} size={18} /> {added ? 'في جدولي · إزالة' : 'أضف إلى جدولي'}
             </button>
             {undoBar}
           </div>
@@ -620,12 +881,9 @@ export default function Multaqa() {
                 p && (
                   <li key={id}>
                     <Link to={href('people', id)} go={() => go('people', id)} className={x.rowLink}>
-                      <Initials name={p.name} />
                       <span>
                         <b>{p.name}</b>
-                        <small>
-                          {p.title}، {p.org}
-                        </small>
+                        <small>{[p.title, p.org].filter(Boolean).join('، ')}</small>
                       </span>
                       <Icon name="chevL" size={18} />
                     </Link>
@@ -644,6 +902,24 @@ export default function Multaqa() {
         <header className={x.head}>
           <h1>جدولي</h1>
           <p>{mine.length ? arCount(mine.length, 'جلسة واحدة محفوظة', 'جلستان محفوظتان', 'جلسات محفوظة', 'جلسة محفوظة') : 'لم تضف جلسات بعد'}</p>
+          {mine.length > 0 && (
+            <div className={x.exports}>
+              <button type="button" className={x.btn} onClick={() => download('multaqa.ics', 'text/calendar;charset=utf-8', toIcs(mine))}>
+                <Icon name="calendar" size={18} /> أضف للتقويم
+              </button>
+              <button
+                type="button"
+                className={x.btn}
+                onClick={() => {
+                  const failed = () => showToast('تعذر النسخ، اسمح بالوصول إلى الحافظة ثم أعد المحاولة', 'err');
+                  if (!navigator.clipboard) return failed();
+                  navigator.clipboard.writeText(toText(mine)).then(() => showToast('نُسخ جدولك'), failed);
+                }}
+              >
+                <Icon name="send" size={18} /> نسخ للواتساب
+              </button>
+            </div>
+          )}
         </header>
         {undoBar}
         {conflicts.map(([a, b]) => (
@@ -651,24 +927,23 @@ export default function Multaqa() {
             <h2>
               <Icon name="alert" size={18} /> تعارض في {DAY_NAMES[a.day]}
             </h2>
-            <p>الجلستان تتداخلان. اختر التي تحضرها.</p>
-            {[a, b].map((k) => (
-              <button key={k.id} type="button" style={trackStyle(k.track)} onClick={() => drop(k === a ? b : a)}>
-                <b>{k.title}</b>
-                <small>
-                  {span(k)}. احتفظ بهذه
-                </small>
-              </button>
-            ))}
+            <div>
+              {[a, b].map((k) => (
+                <button key={k.id} type="button" onClick={() => drop(k === a ? b : a)}>
+                  <b>{k.title}</b>
+                  <small>{span(k)}</small>
+                  <span>احتفظ بهذه</span>
+                </button>
+              ))}
+            </div>
           </section>
         ))}
         {mine.length === 0 ? (
-          <Empty
-            icon="calendar"
+          <Blank
             title="جدولك فارغ"
-            hint="أضف الجلسات من البرنامج وسننبهك عند تداخلها."
+            hint="أضف الجلسات من البرنامج."
             action={
-              <Link to={href('agenda')} go={() => go('agenda')} className={`${s.btnPrimary} ${x.tall}`}>
+              <Link to={href('agenda')} go={() => go('agenda')} className={x.primary}>
                 تصفح البرنامج
               </Link>
             }
@@ -695,13 +970,10 @@ export default function Multaqa() {
     else if (speaker) {
       screen = (
         <>
-          <header className={x.profile}>
+          <header className={x.head}>
             <Back to={href('people')} go={() => go('people')} label="المتحدثون" />
-            <Initials name={speaker.name} />
             <h1>{speaker.name}</h1>
-            <p>
-              {speaker.title}، {speaker.org}، {speaker.city}
-            </p>
+            <p>{[speaker.title, speaker.org, speaker.city].filter(Boolean).join('، ')}</p>
           </header>
           <div className={x.body}>
             <p>{speaker.bio}</p>
@@ -713,7 +985,7 @@ export default function Multaqa() {
       );
     } else {
       const term = search.trim();
-      const found = SPEAKERS.filter((p) => `${p.name} ${p.title} ${p.org} ${p.city}`.includes(term));
+      const found = SPEAKERS.filter((p) => fold(`${p.name} ${p.title} ${p.org} ${p.city}`).includes(fold(term)));
       screen = (
         <>
           <header className={x.head}>
@@ -724,33 +996,43 @@ export default function Multaqa() {
             </label>
           </header>
           {found.length === 0 ? (
-            <Empty
-              icon="search"
+            <Blank
               title="لا نتائج"
               hint={`لا يوجد متحدث يطابق «${term}».`}
               action={
-                <button type="button" className={`${s.btn} ${x.tall}`} onClick={() => setSearch('')}>
+                <button type="button" className={x.btn} onClick={() => setSearch('')}>
                   مسح البحث
                 </button>
               }
             />
           ) : (
-            <ul className={x.people}>
-              {found.map((p) => (
-                <li key={p.id}>
-                  <Link to={href('people', p.id)} go={() => go('people', p.id)} className={x.person}>
-                    <Initials name={p.name} />
-                    <b>{p.name}</b>
-                    <small>{p.title}</small>
-                    <span className={x.dots} aria-hidden="true">
-                      {SESSIONS.filter((k) => k.speakers.includes(p.id)).map((k) => (
-                        <i key={k.id} style={trackStyle(k.track)} />
-                      ))}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className={x.tableWrap}>
+              <table className={x.people}>
+                <thead>
+                  <tr>
+                    <th scope="col">الاسم</th>
+                    <th scope="col">المسمى</th>
+                    <th scope="col" className={x.wide}>الجهة</th>
+                    <th scope="col">عدد الجلسات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {found.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <Link to={href('people', p.id)} go={() => go('people', p.id)} className={x.person}>
+                          {p.name}
+                        </Link>
+                        {p.org && <small className={x.narrow}>{p.org}</small>}
+                      </td>
+                      <td>{p.title}</td>
+                      <td className={x.wide}>{p.org}</td>
+                      <td>{SESSIONS.filter((k) => k.speakers.includes(p.id)).length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       );
@@ -765,14 +1047,26 @@ export default function Multaqa() {
         <>
           <header className={x.head}>
             <h1>خريطة المكان</h1>
-            <p>مركز المؤتمرات (مكان افتراضي)</p>
+            <p>مركز واجهة الرياض للمؤتمرات، البوابة 3</p>
           </header>
           <svg className={x.map} viewBox="0 0 340 250" role="img" aria-label={`مخطط المركز، القاعة المحددة: ${current.name}`}>
             {ROOMS.map((r) => (
               <g key={r.id} className={r.id === current.id ? x.roomOn : x.room} onClick={() => go('map', r.id)}>
-                <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={r.id === 'court' ? 34 : 10} />
+                <rect x={r.x} y={r.y} width={r.w} height={r.h} />
                 <text x={r.x + r.w / 2} y={r.y + r.h / 2 + 4} textAnchor="middle" direction="rtl">
                   {r.name.replace(/^(قاعة|معمل|ساحة) /, '')}
+                </text>
+              </g>
+            ))}
+            {[
+              { name: 'المصلى', x: 14, w: 58 },
+              { name: 'المصاعد', x: 76, w: 58 },
+              { name: 'التسجيل', x: 214, w: 112 },
+            ].map((f) => (
+              <g key={f.name} className={x.facility}>
+                <rect x={f.x} y={218} width={f.w} height={28} />
+                <text x={f.x + f.w / 2} y={237} textAnchor="middle" direction="rtl">
+                  {f.name}
                 </text>
               </g>
             ))}
@@ -782,13 +1076,16 @@ export default function Multaqa() {
               المدخل
             </text>
           </svg>
-          <div className={x.filters} role="group" aria-label="اختر القاعة">
-            {ROOMS.map((r) => (
-              <button key={r.id} type="button" aria-pressed={r.id === current.id} onClick={() => go('map', r.id)}>
-                {r.name}
-              </button>
-            ))}
-          </div>
+          <label className={x.picker}>
+            <span>القاعة</span>
+            <select className={x.select} value={current.id} onChange={(e) => go('map', e.target.value)}>
+              {ROOMS.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className={x.body}>
             <h2>{current.name}</h2>
             <p>
@@ -797,7 +1094,7 @@ export default function Multaqa() {
             {undoBar}
           </div>
           {here.length === 0 ? (
-            <Empty icon="users" title="لا جلسات مجدولة هنا" hint="الساحة مخصصة للتعارف وتبادل البطاقات." />
+            <Blank title="لا جلسات مجدولة هنا" hint="الساحة مخصصة للتعارف وتبادل البطاقات." />
           ) : (
             <DayGroups items={here} plan={plan} href={href} go={go} onToggle={toggle} />
           )}
@@ -809,26 +1106,21 @@ export default function Multaqa() {
       <>
         <header className={x.head}>
           <h1>بطاقتي</h1>
-          <p>اعرضها عند الدخول أو للتعارف.</p>
         </header>
-        <div className={x.badgeWrap}>
-          <span className={x.lanyard} aria-hidden="true" />
-          <article className={x.badge}>
-            <span className={x.badgeKind}>حضور</span>
-            <h2>{profile.name}</h2>
-            <p>
-              {profile.role}، {profile.org}
-            </p>
-            <Glyphs seed={`${MY_CODE}${profile.name}`} />
-            <b className={s.num}>{MY_CODE}</b>
-            <small>رمز زخرفي للعرض فقط</small>
-          </article>
-        </div>
+        <article className={x.badge}>
+          <span className={x.badgeKind}>حضور</span>
+          <h2>{profile.name}</h2>
+          <p>
+            {profile.role}، {profile.org}
+          </p>
+          <b className={s.num}>{MY_CODE}</b>
+          <small>أعط هذا الرمز لمن تريد تبادل البطاقة معه، وأبرزه عند مكتب التسجيل.</small>
+        </article>
         <div className={x.actions}>
-          <button type="button" className={`${s.btnPrimary} ${x.tall}`} onClick={() => setSheet('exchange')}>
+          <button type="button" className={x.primary} onClick={() => setSheet('exchange')}>
             <Icon name="swap" size={18} /> تبادل بطاقة
           </button>
-          <button type="button" className={`${s.btn} ${x.tall}`} onClick={() => setSheet('profile')}>
+          <button type="button" className={x.btn} onClick={() => setSheet('profile')}>
             <Icon name="edit" size={18} /> تعديل
           </button>
         </div>
@@ -837,23 +1129,30 @@ export default function Multaqa() {
             <h2 id="mq-contacts">معارفي</h2>
             <span className={s.num}>{contacts.length}</span>
           </div>
+          <div className={x.exports}>
+            <button type="button" className={x.btn} onClick={() => setSheet('manual')}>
+              <Icon name="plus" size={18} /> إضافة يدوياً
+            </button>
+            {contacts.length > 0 && (
+              <button type="button" className={x.btn} onClick={() => download('multaqa-contacts.csv', 'text/csv;charset=utf-8', toCsv(contacts))}>
+                تصدير CSV
+              </button>
+            )}
+          </div>
           {undoBar}
           {contacts.length === 0 ? (
-            <Empty icon="users" title="لا بطاقات بعد" hint="تبادل بطاقتك مع من تلتقيه ليظهر هنا." />
+            <Blank title="لا بطاقات بعد" hint="تبادل بطاقة أو أضف شخصاً يدوياً." />
           ) : (
             <ul className={x.contacts}>
               {contacts.map((c) => {
-                const a = ATTENDEES.find((p) => p.code === c.code);
+                const a = personOf(c);
                 return (
                   a && (
                     <li key={c.code}>
-                      <Initials name={a.name} />
                       <div>
                         <b>{a.name}</b>
-                        <small>
-                          {a.role}، {a.org}
-                        </small>
-                        <small className={s.num}>{a.phone}</small>
+                        {(a.role || a.org) && <small>{[a.role, a.org].filter(Boolean).join('، ')}</small>}
+                        <small className={a.phone ? s.num : undefined}>{a.phone || 'لا يوجد رقم'}</small>
                       </div>
                       <button
                         type="button"
@@ -884,38 +1183,28 @@ export default function Multaqa() {
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}>
-          <p className={x.wordmark}>ملتقى</p>
-          <p>ثلاثة أيام، خمسة مسارات، وجدول شخصي ينبهك قبل أن تحجز جلستين في الساعة نفسها.</p>
-          <ul>
-            {TRACK_IDS.map((t) => (
-              <li key={t} style={trackStyle(t)}>
-                {TRACKS[t].label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      }
       tabs={
-        <TabBar<Page>
-          current={tab}
-          href={href}
-          go={(p) => {
-            setUndo(null);
-            go(p);
-          }}
-          items={[
-            { id: 'agenda', label: 'البرنامج', icon: 'calendar' },
-            { id: 'mine', label: 'جدولي', icon: 'check', count: conflicts.length },
-            { id: 'people', label: 'المتحدثون', icon: 'users' },
-            { id: 'map', label: 'الخريطة', icon: 'map' },
-            { id: 'badge', label: 'بطاقتي', icon: 'card' },
-          ]}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {(['agenda', 'mine', 'people', 'map', 'badge'] as const).map((p) => (
+            <Link
+              key={p}
+              to={href(p)}
+              go={() => {
+                setUndo(null);
+                go(p);
+              }}
+              current={tab === p}
+              className={x.tab}
+            >
+              {TAB_LABELS[p]}
+              {p === 'mine' && conflicts.length > 0 && <span aria-label={`، ${conflicts.length} تعارض`}>{conflicts.length}</span>}
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
+          <div className={x.dialogHost}>
           {clashFor && (
             <Dialog title="تعارض في المواعيد" onClose={() => setClashFor(null)}>
               <p className={x.dialogText}>
@@ -924,7 +1213,7 @@ export default function Multaqa() {
               <div className={x.dialogActions}>
                 <button
                   type="button"
-                  className={`${s.btnPrimary} ${x.tall}`}
+                  className={x.primary}
                   onClick={() => {
                     const gone = clashesOf(clashFor, plan).map((c) => c.id);
                     setUndo({ label: 'استبدلت الجلسة في جدولك', plan });
@@ -936,7 +1225,7 @@ export default function Multaqa() {
                 </button>
                 <button
                   type="button"
-                  className={`${s.btn} ${x.tall}`}
+                  className={x.btn}
                   onClick={() => {
                     add(clashFor);
                     setClashFor(null);
@@ -944,7 +1233,7 @@ export default function Multaqa() {
                 >
                   أبق الاثنتين
                 </button>
-                <button type="button" className={`${s.btn} ${x.tall}`} onClick={() => setClashFor(null)}>
+                <button type="button" className={x.btn} onClick={() => setClashFor(null)}>
                   إلغاء
                 </button>
               </div>
@@ -956,7 +1245,7 @@ export default function Multaqa() {
               <div className={x.dialogActions}>
                 <button
                   type="button"
-                  className={`${s.btnDanger} ${x.tall}`}
+                  className={x.danger}
                   onClick={() => {
                     setQuestions((list) => list.filter((k) => k.id !== deleting));
                     setDeleting(null);
@@ -965,12 +1254,14 @@ export default function Multaqa() {
                 >
                   حذف
                 </button>
-                <button type="button" className={`${s.btn} ${x.tall}`} onClick={() => setDeleting(null)}>
+                <button type="button" className={x.btn} onClick={() => setDeleting(null)}>
                   إلغاء
                 </button>
               </div>
             </Dialog>
           )}
+          </div>
+          <div className={x.sheetHost}>
           {sheet === 'profile' && (
             <Sheet title="تعديل البطاقة" onClose={() => setSheet(null)}>
               <ProfileForm
@@ -979,6 +1270,18 @@ export default function Multaqa() {
                   setProfile(p);
                   setSheet(null);
                   showToast('حُفظت بطاقتك');
+                }}
+              />
+            </Sheet>
+          )}
+          {sheet === 'manual' && (
+            <Sheet title="إضافة شخص" onClose={() => setSheet(null)}>
+              <ContactForm
+                onSave={(person) => {
+                  setContacts((list) => [person, ...list]);
+                  setUndo(null);
+                  setSheet(null);
+                  showToast(`أضيف ${person.name} إلى معارفك`);
                 }}
               />
             </Sheet>
@@ -995,7 +1298,10 @@ export default function Multaqa() {
               />
             </Sheet>
           )}
-          <Toast toast={toast} />
+          </div>
+          <div className={x.toastHost}>
+            <Toast toast={toast} />
+          </div>
         </>
       }
     >

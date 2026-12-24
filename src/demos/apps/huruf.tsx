@@ -1,16 +1,50 @@
-import '@fontsource/baloo-bhaijaan-2/400.css';
-import '@fontsource/baloo-bhaijaan-2/600.css';
-import '@fontsource/baloo-bhaijaan-2/700.css';
-import '@fontsource/baloo-bhaijaan-2/800.css';
+import '@fontsource/noto-kufi-arabic/400.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/noto-kufi-arabic/800.css';
+import '@fontsource/noto-naskh-arabic/700.css';
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import x from './huruf.module.css';
-import { PhoneStage, TabBar, arCount, gDate, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, arCount, gDate, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { addDays, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast, s } from '../ui';
 
 const PAGES = ['letters', 'letter', 'match', 'stickers', 'parent'] as const;
 type Page = (typeof PAGES)[number];
+
+/** Native modal: the browser keeps focus inside, closes on Escape and restores focus. */
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const previous = document.activeElement as HTMLElement | null;
+    el.showModal();
+    el.querySelector<HTMLElement>('input, button')?.focus();
+    return () => {
+      el.close();
+      previous?.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={x.modal}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}
 
 /* ───────── letters ───────── */
 interface Letter {
@@ -21,23 +55,21 @@ interface Letter {
   line: string;
   /** false when the letter never joins the one after it */
   joins: boolean;
-  shape: number;
-  tint: string;
 }
 
 const LETTERS: Letter[] = [
-  { id: 'alef', ch: 'أ', name: 'ألف', word: 'أرنب', line: 'الأرنب يقفز في الحديقة', joins: false, shape: 0, tint: '#ff7043' },
-  { id: 'ba', ch: 'ب', name: 'باء', word: 'بطة', line: 'البطة تسبح في البركة', joins: true, shape: 1, tint: '#4fc3f7' },
-  { id: 'ta', ch: 'ت', name: 'تاء', word: 'تفاحة', line: 'أكلت ليان تفاحة حمراء', joins: true, shape: 2, tint: '#ffd54f' },
-  { id: 'jeem', ch: 'ج', name: 'جيم', word: 'جمل', line: 'الجمل يمشي على الرمل', joins: true, shape: 3, tint: '#8fd67a' },
-  { id: 'seen', ch: 'س', name: 'سين', word: 'سمكة', line: 'السمكة تعيش في الماء', joins: true, shape: 1, tint: '#ff7043' },
-  { id: 'sheen', ch: 'ش', name: 'شين', word: 'شمس', line: 'الشمس تضيء الصباح', joins: true, shape: 0, tint: '#4fc3f7' },
-  { id: 'fa', ch: 'ف', name: 'فاء', word: 'فراشة', line: 'الفراشة تطير بين الزهور', joins: true, shape: 3, tint: '#ffd54f' },
-  { id: 'qaf', ch: 'ق', name: 'قاف', word: 'قمر', line: 'القمر يظهر في الليل', joins: true, shape: 2, tint: '#8fd67a' },
-  { id: 'kaf', ch: 'ك', name: 'كاف', word: 'كرة', line: 'لعب سعود بالكرة', joins: true, shape: 0, tint: '#4fc3f7' },
-  { id: 'meem', ch: 'م', name: 'ميم', word: 'موزة', line: 'الموزة صفراء وحلوة', joins: true, shape: 2, tint: '#ff7043' },
-  { id: 'noon', ch: 'ن', name: 'نون', word: 'نجمة', line: 'النجمة تلمع في السماء', joins: true, shape: 3, tint: '#8fd67a' },
-  { id: 'waw', ch: 'و', name: 'واو', word: 'وردة', line: 'الوردة رائحتها طيبة', joins: false, shape: 1, tint: '#ffd54f' },
+  { id: 'alef', ch: 'أ', name: 'ألف', word: 'أرنب', line: 'الأرنب يقفز في الحديقة', joins: false },
+  { id: 'ba', ch: 'ب', name: 'باء', word: 'بطة', line: 'البطة تسبح في البركة', joins: true },
+  { id: 'ta', ch: 'ت', name: 'تاء', word: 'تفاحة', line: 'تفاحة حمراء في السلة', joins: true },
+  { id: 'jeem', ch: 'ج', name: 'جيم', word: 'جمل', line: 'الجمل يمشي على الرمل', joins: true },
+  { id: 'seen', ch: 'س', name: 'سين', word: 'سمكة', line: 'السمكة تعيش في الماء', joins: true },
+  { id: 'sheen', ch: 'ش', name: 'شين', word: 'شمس', line: 'الشمس تضيء الصباح', joins: true },
+  { id: 'fa', ch: 'ف', name: 'فاء', word: 'فراشة', line: 'الفراشة تطير بين الزهور', joins: true },
+  { id: 'qaf', ch: 'ق', name: 'قاف', word: 'قمر', line: 'القمر يظهر في الليل', joins: true },
+  { id: 'kaf', ch: 'ك', name: 'كاف', word: 'كرة', line: 'الكرة تحت الكرسي', joins: true },
+  { id: 'meem', ch: 'م', name: 'ميم', word: 'موزة', line: 'الموزة صفراء وحلوة', joins: true },
+  { id: 'noon', ch: 'ن', name: 'نون', word: 'نجمة', line: 'النجمة تلمع في السماء', joins: true },
+  { id: 'waw', ch: 'و', name: 'واو', word: 'وردة', line: 'الوردة رائحتها طيبة', joins: false },
 ];
 
 const byId = new Map(LETTERS.map((l) => [l.id, l]));
@@ -52,25 +84,15 @@ const formsOf = (l: Letter) => {
   ];
 };
 
-/* ───────── big shapes: circle, pebble, flower, house ───────── */
-const SHAPES = [
-  'M50 3a47 47 0 1 1 0 94a47 47 0 1 1 0-94Z',
-  'M55 4C82 6 98 27 96 53C94 82 74 97 47 96C20 95 3 79 4 52C5 24 27 2 55 4Z',
-  'M50 4C62 4 68 12 71 19C82 16 96 24 93 39C100 44 100 58 92 64C96 78 85 91 70 85C65 98 39 99 32 86C18 92 4 80 9 66C0 59 0 43 9 38C4 24 17 12 30 18C33 9 40 4 50 4Z',
-  'M50 4C58 4 90 28 94 38C97 46 94 80 89 88C82 97 18 97 11 88C6 80 3 46 6 38C10 28 42 4 50 4Z',
-];
-
-function Blob({ shape, tint, children, label }: { shape: number; tint: string; children: ReactNode; label?: string }) {
+/* ───────── copybook line ───────── */
+/** A glyph standing on a ruled school line: descenders drop below it, the rest sit on top. */
+function Ruled({ text, size, label }: { text: string; size: 'tile' | 'hero' | 'form'; label?: string }) {
   return (
-    <span className={x.blob} role={label ? 'img' : undefined} aria-label={label}>
-      <svg viewBox="0 0 100 106" aria-hidden="true">
-        <path d={SHAPES[shape]} transform="translate(0 6)" fill={tint} />
-        <path d={SHAPES[shape]} transform="translate(0 6)" fill="#12324a" opacity="0.28" />
-        <path d={SHAPES[shape]} fill={tint} />
-        <ellipse cx="30" cy="26" rx="11" ry="6" transform="rotate(-35 30 26)" fill="#fff" opacity="0.45" />
-      </svg>
-      <span className={x.blobIn}>{children}</span>
-    </span>
+    <svg className={`${x.ruled} ${x[size]}`} viewBox="0 0 100 80" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <line className={x.mid} x1="-600" x2="700" y1="24" y2="24" />
+      <line className={x.base} x1="-600" x2="700" y1="54" y2="54" />
+      <text x="50" y="54" textAnchor="middle">{text}</text>
+    </svg>
   );
 }
 
@@ -135,17 +157,14 @@ const ART: Record<string, ReactNode> = {
     <>
       <path d="M50 4v12M50 84v12M4 50h12M84 50h12M17 17l9 9M74 74l9 9M83 17l-9 9M26 74l-9 9" stroke="#ff9d1c" strokeWidth="7" strokeLinecap="round" />
       <circle cx="50" cy="50" r="27" fill="#ffd43b" />
-      {eye(41, 46)}
-      {eye(59, 46)}
-      <path d="M40 58q10 10 20 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" />
     </>
   ),
   fa: (
     <>
-      <path d="M48 50C30 6 2 14 12 38C16 50 34 52 48 52Z" fill="#8b6be8" />
-      <path d="M52 50C70 6 98 14 88 38C84 50 66 52 52 52Z" fill="#8b6be8" />
-      <path d="M48 54C24 52 10 68 24 82C36 92 46 72 48 54Z" fill="#ff6fa5" />
-      <path d="M52 54C76 52 90 68 76 82C64 92 54 72 52 54Z" fill="#ff6fa5" />
+      <path d="M48 50C30 6 2 14 12 38C16 50 34 52 48 52Z" fill="#d9772b" />
+      <path d="M52 50C70 6 98 14 88 38C84 50 66 52 52 52Z" fill="#d9772b" />
+      <path d="M48 54C24 52 10 68 24 82C36 92 46 72 48 54Z" fill="#f2c14e" />
+      <path d="M52 54C76 52 90 68 76 82C64 92 54 72 52 54Z" fill="#f2c14e" />
       <circle cx="26" cy="31" r="6" fill="#ffd43b" />
       <circle cx="74" cy="31" r="6" fill="#ffd43b" />
       <rect x="45" y="30" width="10" height="52" rx="5" fill={INK} />
@@ -157,7 +176,7 @@ const ART: Record<string, ReactNode> = {
       <path d="M64 8C36 6 12 26 12 52C12 78 34 94 58 92C72 91 84 83 90 72C66 80 40 66 40 42C40 26 50 13 64 8Z" fill="#ffd43b" />
       <circle cx="28" cy="46" r="5" fill="#eab308" />
       <circle cx="38" cy="72" r="7" fill="#eab308" />
-      <path d="M74 22l4 9l9 4l-9 4l-4 9l-4-9l-9-4l9-4Z" fill="#8b6be8" />
+      <path d="M74 22l4 9l9 4l-9 4l-4 9l-4-9l-9-4l9-4Z" fill="#d9772b" />
     </>
   ),
   kaf: (
@@ -179,9 +198,6 @@ const ART: Record<string, ReactNode> = {
   noon: (
     <>
       <path d="M50 6l13 28l31 4l-23 21l6 31L50 75L23 90l6-31L6 38l31-4Z" fill="#ffc21c" stroke="#ffc21c" strokeWidth="6" strokeLinejoin="round" />
-      {eye(41, 50)}
-      {eye(59, 50)}
-      <path d="M42 62q8 8 16 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" />
     </>
   ),
   waw: (
@@ -206,7 +222,7 @@ function Stars({ n, big }: { n: number; big?: boolean }) {
   return (
     <span className={`${x.stars} ${big ? x.starsBig : ''}`} role="img" aria-label={`${n} من 3 نجوم`}>
       {[0, 1, 2].map((i) => (
-        <svg key={i} viewBox="0 0 24 24" className={i < n ? x.starOn : x.starOff} style={{ animationDelay: `${i * 140}ms` }}><path d={STAR} strokeWidth="2" strokeLinejoin="round" /></svg>
+        <svg key={i} viewBox="0 0 24 24" className={i < n ? x.starOn : x.starOff}><path d={STAR} strokeWidth="2" strokeLinejoin="round" /></svg>
       ))}
     </span>
   );
@@ -222,19 +238,56 @@ interface Entry {
 }
 
 function seedLog(): Entry[] {
-  const day = (n: number) => addDays(todayIso(), -n);
-  return [
-    { id: 'e1', date: day(4), kind: 'trace', letter: 'alef', stars: 3 },
-    { id: 'e2', date: day(3), kind: 'trace', letter: 'ba', stars: 2 },
-    { id: 'e3', date: day(1), kind: 'match', stars: 2 },
-    { id: 'e4', date: day(1), kind: 'trace', letter: 'ta', stars: 1 },
+  // [days ago, letter id or 'match', stars]
+  const rows: [number, string, number][] = [
+    [19, 'alef', 2],
+    [19, 'match', 2],
+    [17, 'ba', 1],
+    [16, 'alef', 3],
+    [14, 'ba', 1],
+    [13, 'seen', 2],
+    [13, 'match', 2],
+    [10, 'ba', 2],
+    [9, 'meem', 1],
+    [7, 'match', 3],
+    [5, 'alef', 3],
+    [4, 'seen', 2],
+    [2, 'ba', 2],
+    [1, 'match', 2],
   ];
+  return rows.map(([ago, what, stars], i): Entry => {
+    const base = { id: `e${i + 1}`, date: addDays(todayIso(), -ago), stars };
+    return what === 'match' ? { ...base, kind: 'match' } : { ...base, kind: 'trace', letter: what };
+  });
 }
 
 const bestOf = (log: Entry[], letter: string) => log.reduce((a, e) => (e.kind === 'trace' && e.letter === letter ? Math.max(a, e.stars) : a), 0);
 
-/** best tracing stars per letter, plus every finished matching round */
-const totalStars = (log: Entry[]) => LETTERS.reduce((a, l) => a + bestOf(log, l.id), 0) + log.reduce((a, e) => a + (e.kind === 'match' ? e.stars : 0), 0);
+/** best tracing stars per letter, plus the best matching round of each day */
+function totalStars(log: Entry[]) {
+  const days = new Map<string, number>();
+  for (const e of log) if (e.kind === 'match') days.set(e.date, Math.max(days.get(e.date) ?? 0, e.stars));
+  return [...days.values()].reduce((a, n) => a + n, LETTERS.reduce((a, l) => a + bestOf(log, l.id), 0));
+}
+
+/* ───────── speech ───────── */
+const NO_VOICE = 'لا يوجد صوت عربي على هذا الجهاز';
+
+/** Reads the parts with an Arabic voice; false when the device has none. */
+function speak(...parts: string[]) {
+  if (!('speechSynthesis' in window)) return false;
+  const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('ar'));
+  if (!voice) return false;
+  window.speechSynthesis.cancel();
+  for (const part of parts) {
+    const u = new SpeechSynthesisUtterance(part);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+  }
+  return true;
+}
 
 /* ───────── stickers ───────── */
 interface Sticker {
@@ -244,7 +297,7 @@ interface Sticker {
   art: string;
 }
 const STICKERS: Sticker[] = [
-  { id: 'sun', name: 'شمس ضاحكة', need: 3, art: 'sheen' },
+  { id: 'sun', name: 'شمس', need: 3, art: 'sheen' },
   { id: 'duck', name: 'بطة صفراء', need: 6, art: 'ba' },
   { id: 'rabbit', name: 'أرنب أبيض', need: 10, art: 'alef' },
   { id: 'butterfly', name: 'فراشة ملونة', need: 14, art: 'fa' },
@@ -270,19 +323,37 @@ function shuffle<T>(list: T[], seed: number): T[] {
 /* ───────── tracing board ───────── */
 const SIZE = 320;
 const BRUSH = 26;
+const BASE = 205;
+const GLYPH_FONT = "700 220px 'Noto Naskh Arabic'";
 interface Pt {
   x: number;
   y: number;
 }
 
 function drawGlyph(ctx: CanvasRenderingContext2D, ch: string, outline: boolean) {
-  ctx.font = "800 230px 'Baloo Bhaijaan 2', sans-serif";
+  ctx.font = `${GLYPH_FONT}, serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const m = ctx.measureText(ch);
-  const y = SIZE / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-  ctx.fillText(ch, SIZE / 2, y);
-  if (outline) ctx.strokeText(ch, SIZE / 2, y);
+  // the baseline never moves; only a glyph that would be clipped shrinks
+  const fit = Math.min(1, (BASE - 8) / m.actualBoundingBoxAscent, (SIZE - BASE - 8) / Math.max(1, m.actualBoundingBoxDescent), (SIZE - 16) / m.width);
+  if (fit < 1) ctx.font = `700 ${Math.floor(220 * fit)}px 'Noto Naskh Arabic', serif`;
+  ctx.fillText(ch, SIZE / 2, BASE);
+  if (outline) ctx.strokeText(ch, SIZE / 2, BASE);
+}
+
+function drawRules(ctx: CanvasRenderingContext2D) {
+  const line = (y: number, color: string, width: number, dash: number[]) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(SIZE, y);
+    ctx.stroke();
+  };
+  line(95, '#c9c9c9', 2, [8, 6]);
+  line(BASE, '#b5451f', 3, []);
 }
 
 function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number) => void }) {
@@ -294,7 +365,7 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
   const mask = useRef<Uint8ClampedArray | null>(null);
   const [cover, setCover] = useState(0);
   const [touched, setTouched] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -306,9 +377,10 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
       const o = off.getContext('2d', { willReadFrequently: true });
       if (!alive || !g || !o) return;
       g.clearRect(0, 0, SIZE, SIZE);
-      g.fillStyle = '#d4eefb';
-      g.strokeStyle = '#1788c4';
-      g.lineWidth = 2.5;
+      drawRules(g);
+      g.fillStyle = '#ececec';
+      g.strokeStyle = '#111111';
+      g.lineWidth = 2;
       g.setLineDash([7, 7]);
       drawGlyph(g, letter.ch, true);
       drawGlyph(o, letter.ch, false);
@@ -323,7 +395,7 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
       targets.current = points;
       setReady(true);
     };
-    document.fonts.load("800 230px 'Baloo Bhaijaan 2'", letter.ch).then(paint, paint);
+    document.fonts.load(GLYPH_FONT, letter.ch).then(paint, paint);
     return () => {
       alive = false;
     };
@@ -337,7 +409,7 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
   const stroke = (from: Pt, to: Pt) => {
     const c = ink.current?.getContext('2d');
     if (!c) return;
-    c.strokeStyle = '#ff7043';
+    c.strokeStyle = '#b5451f';
     c.lineWidth = BRUSH;
     c.lineCap = 'round';
     c.beginPath();
@@ -365,7 +437,7 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
     last.current = p;
     stroke(p, p);
     setTouched(true);
-    setError(false);
+    setError('');
   };
   const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!last.current) return;
@@ -387,15 +459,19 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
     last.current = null;
     setCover(0);
     setTouched(false);
-    setError(false);
+    setError('');
   };
 
   const finish = () => {
     if (!touched) {
-      setError(true);
+      setError('ارسم بإصبعك فوق الحرف، ثم اضغط «انتهيت».');
       return;
     }
-    const neat = stats.current.total > 0 && stats.current.inside / stats.current.total > 0.55;
+    if (cover < 10) {
+      setError('أكمل التلوين، ثم اضغط «انتهيت».');
+      return;
+    }
+    const neat = stats.current.total > 0 && stats.current.inside / stats.current.total > 0.45;
     onDone(cover >= 70 && neat ? 3 : cover >= 35 ? 2 : 1);
   };
 
@@ -415,7 +491,7 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
           onPointerUp={up}
           onPointerCancel={up}
         />
-        {!ready && <span className={`${x.boardWait} ${s.skeleton}`}>نجهّز اللوحة</span>}
+        {!ready && <span className={x.boardWait}>نجهّز اللوحة</span>}
       </div>
       <div className={x.meter}>
         <span>لوّنت من الحرف</span>
@@ -425,11 +501,11 @@ function TraceBoard({ letter, onDone }: { letter: Letter; onDone: (stars: number
         <b className={s.num}>{cover}%</b>
       </div>
       {error && (
-        <p className={x.error} role="alert">ارسم بإصبعك فوق الحرف أولاً، ثم اضغط «انتهيت».</p>
+        <p className={x.error} role="alert">{error}</p>
       )}
       <div className={x.actions}>
-        <button type="button" className={`${x.chunk} ${x.coral}`} onClick={finish}><Icon name="check" /> انتهيت</button>
-        <button type="button" className={`${x.chunk} ${x.white}`} onClick={clear} disabled={!touched}><Icon name="refresh" /> امسح</button>
+        <button type="button" className={`${x.chunk} ${x.primary}`} onClick={finish}><Icon name="check" /> انتهيت</button>
+        <button type="button" className={`${x.chunk} ${x.plain}`} onClick={clear} disabled={!touched}><Icon name="refresh" /> امسح</button>
       </div>
       <button type="button" className={x.alt} onClick={() => onDone(1)}>لا أستطيع الرسم الآن: قلت اسم الحرف بصوت عال</button>
     </div>
@@ -466,27 +542,30 @@ function Letters({ log, child, nav }: { log: Entry[]; child: string; nav: Nav })
   return (
     <div className={x.page}>
       <header className={x.head}>
-        <div><h1>أهلاً {child}</h1><p>عرفت <span className={s.num}>{done}</span> من <span className={s.num}>{LETTERS.length}</span> حرفاً</p></div>
+        <h1>أهلاً {child}</h1>
         <Score total={totalStars(log)} nav={nav} />
       </header>
 
       {next ? (
         <Link to={nav.href('letter', next.id)} go={() => nav.go('letter', next.id)} className={x.today}>
-          <Blob shape={next.shape} tint="#fff"><span className={x.todayCh}>{next.ch}</span></Blob>
-          <span className={x.todayText}><b>هيا نرسم حرف ال{next.name}</b><span>{next.word}</span></span>
+          <Ruled text={next.ch} size="tile" />
+          <span className={x.todayText}><b>{log.length === 0 ? 'ابدأ بحرف' : 'ارسم حرف'} ال{next.name}</b><span className={x.naskh}>{next.word}</span></span>
           <Picture id={next.id} />
         </Link>
       ) : (
-        <p className={x.cheer}>أتقنت كل الحروف بثلاث نجوم. جرّب لعبة المطابقة.</p>
+        <p className={x.cheer}>كل الحروف بثلاث نجوم. العب المطابقة.</p>
       )}
 
-      <h2 className={x.h2}>كل الحروف</h2>
-      <ul className={x.grid}>
+      <div className={x.titleRow}>
+        <h2 className={x.h2}><span className={s.num}>{LETTERS.length}</span> حرفاً</h2>
+        <p>تدرّب على <span className={s.num}>{done}</span> من <span className={s.num}>{LETTERS.length}</span></p>
+      </div>
+      <ul className={x.chart}>
         {LETTERS.map((l) => (
           <li key={l.id}>
-            <Link to={nav.href('letter', l.id)} go={() => nav.go('letter', l.id)} className={x.tile}>
-              <Blob shape={l.shape} tint={l.tint}><span className={x.tileCh}>{l.ch}</span></Blob>
-              <span className={x.tileName}>{l.name}</span>
+            <Link to={nav.href('letter', l.id)} go={() => nav.go('letter', l.id)} className={x.cell}>
+              <Ruled text={l.ch} size="tile" />
+              <span className={x.cellName}>{l.name}</span>
               <Stars n={bestOf(log, l.id)} />
             </Link>
           </li>
@@ -497,7 +576,7 @@ function Letters({ log, child, nav }: { log: Entry[]; child: string; nav: Nav })
 }
 
 /* ───────── one letter: card then tracing ───────── */
-function LetterPage({ letter, log, add, nav }: { letter: Letter; log: Entry[]; add: Add; nav: Nav }) {
+function LetterPage({ letter, log, add, nav, listen }: { letter: Letter; log: Entry[]; add: Add; nav: Nav; listen: (l: Letter) => void }) {
   const [mode, setMode] = useState<'card' | 'trace'>('card');
   const [result, setResult] = useState<number | null>(null);
   const [round, setRound] = useState(0);
@@ -522,7 +601,7 @@ function LetterPage({ letter, log, add, nav }: { letter: Letter; log: Entry[]; a
       </header>
 
       <div className={x.modes} role="group" aria-label="طريقة التعلم">
-        <button type="button" aria-pressed={mode === 'card'} onClick={() => setMode('card')}>أتعرّف</button>
+        <button type="button" aria-pressed={mode === 'card'} onClick={() => setMode('card')}>تعرّف</button>
         <button
           type="button"
           aria-pressed={mode === 'trace'}
@@ -531,17 +610,19 @@ function LetterPage({ letter, log, add, nav }: { letter: Letter; log: Entry[]; a
             setResult(null);
           }}
         >
-          أرسم
+          ارسم
         </button>
       </div>
 
       {mode === 'card' && (
         <>
-          <div className={x.hero}><Blob shape={letter.shape} tint={letter.tint} label={`حرف ${letter.name}`}><span className={x.heroCh}>{letter.ch}</span></Blob></div>
-          <div className={x.wordCard}><Picture id={letter.id} label={`رسمة ${letter.word}`} /><div><strong>{letter.word}</strong><p>{letter.line}</p></div></div>
+          <div className={x.plate}>
+            <Ruled text={letter.ch} size="hero" label={`حرف ${letter.name}`} />
+            <div className={x.wordCard}><Picture id={letter.id} label={`رسمة ${letter.word}`} /><div><strong>{letter.word}</strong><p>{letter.line}</p><button type="button" className={`${x.chunk} ${x.plain} ${x.listen}`} onClick={() => listen(letter)}><Icon name="play" /> استمع</button></div></div>
+          </div>
           <h2 className={x.h2}>شكله في الكلمة</h2>
-          <dl className={x.forms}>{formsOf(letter).map((f) => (<div key={f.label}><dt>{f.label}</dt><dd>{f.text}</dd></div>))}</dl>
-          <button type="button" className={`${x.chunk} ${x.coral} ${x.wide}`} onClick={() => setMode('trace')}><Icon name="edit" /> أرسم الحرف</button>
+          <dl className={x.forms}>{formsOf(letter).map((f) => (<div key={f.label}><dt>{f.label}</dt><dd><Ruled text={f.text} size="form" label={f.text} /></dd></div>))}</dl>
+          <button type="button" className={`${x.chunk} ${x.primary} ${x.wide}`} onClick={() => setMode('trace')}><Icon name="edit" /> ارسم الحرف</button>
         </>
       )}
 
@@ -550,11 +631,11 @@ function LetterPage({ letter, log, add, nav }: { letter: Letter; log: Entry[]; a
       {mode === 'trace' && result !== null && (
         <div className={x.result} role="status">
           <Stars n={result} big />
-          <strong>{result === 3 ? 'رسمة رائعة' : result === 2 ? 'أحسنت' : 'بداية جميلة'}</strong>
-          <p>{result === 3 ? `أتقنت حرف ال${letter.name}.` : 'لوّن الحرف كله لتجمع ثلاث نجوم.'}</p>
+          <strong>{result === 3 ? 'ثلاث نجوم' : result === 2 ? 'لوّنت أغلبه' : 'أكمل التلوين'}</strong>
+          <p>حرف ال{letter.name}</p>
           <Picture id={letter.id} />
-          <Link to={nav.href('letter', next.id)} go={() => nav.go('letter', next.id)} className={`${x.chunk} ${x.coral} ${x.wide}`}>الحرف التالي: {next.name} <Icon name="arrowL" /></Link>
-          <button type="button" className={`${x.chunk} ${x.white} ${x.wide}`} onClick={again}><Icon name="refresh" /> أرسمه مرة أخرى</button>
+          <Link to={nav.href('letter', next.id)} go={() => nav.go('letter', next.id)} className={`${x.chunk} ${x.primary} ${x.wide}`}>الحرف التالي: {next.name} <Icon name="arrowL" /></Link>
+          <button type="button" className={`${x.chunk} ${x.plain} ${x.wide}`} onClick={again}><Icon name="refresh" /> ارسمه مرة أخرى</button>
         </div>
       )}
     </div>
@@ -562,13 +643,18 @@ function LetterPage({ letter, log, add, nav }: { letter: Letter; log: Entry[]; a
 }
 
 /* ───────── matching game ───────── */
-function Match({ log, add, nav }: { log: Entry[]; add: Add; nav: Nav }) {
-  const [round, setRound] = useState(() => log.filter((e) => e.kind === 'match').length + 1);
-  const [pick, setPick] = useState<string | null>(null);
-  const [solved, setSolved] = useState<string[]>([]);
-  const [misses, setMisses] = useState(0);
-  const [wrong, setWrong] = useState<string | null>(null);
-  const [say, setSay] = useState('اختر حرفاً ثم اختر رسمته');
+interface Game {
+  round: number;
+  pick: string | null;
+  solved: string[];
+  misses: number;
+  wrong: string | null;
+  say: string;
+}
+const newGame = (round: number): Game => ({ round, pick: null, solved: [], misses: 0, wrong: null, say: 'اختر حرفاً، ثم اختر رسمته' });
+
+function Match({ log, add, nav, game, setGame, listen }: { log: Entry[]; add: Add; nav: Nav; game: Game; setGame: (g: Game) => void; listen: (l: Letter) => void }) {
+  const { round, pick, solved, misses, wrong, say } = game;
 
   const set = shuffle(LETTERS, round).slice(0, 4);
   const pictures = shuffle(set, round + 57);
@@ -577,42 +663,31 @@ function Match({ log, add, nav }: { log: Entry[]; add: Add; nav: Nav }) {
 
   const choosePicture = (l: Letter) => {
     if (!pick) {
-      setSay('اختر حرفاً أولاً');
+      setGame({ ...game, say: 'اختر حرفاً أولاً' });
       return;
     }
     if (pick === l.id) {
       const nextSolved = [...solved, l.id];
-      setSolved(nextSolved);
-      setPick(null);
-      setWrong(null);
-      setSay(`صحيح. ${l.word} تبدأ بحرف ال${l.name}`);
+      setGame({ ...game, solved: nextSolved, pick: null, wrong: null, say: `صحيح. ${l.word} تبدأ بحرف ال${l.name}` });
+      listen(l);
       if (nextSolved.length === set.length) add({ kind: 'match', stars });
     } else {
-      setMisses((m) => m + 1);
-      setWrong(l.id);
-      setSay(`هذه رسمة ${l.word}. جرّب رسمة أخرى`);
+      setGame({ ...game, misses: misses + 1, wrong: l.id, say: `هذه رسمة ${l.word}. جرّب رسمة أخرى` });
     }
   };
 
-  const restart = () => {
-    setRound((r) => r + 1);
-    setSolved([]);
-    setPick(null);
-    setWrong(null);
-    setMisses(0);
-    setSay('اختر حرفاً ثم اختر رسمته');
-  };
+  const restart = () => setGame(newGame(round + 1));
 
   return (
     <div className={x.page}>
-      <header className={x.head}><div><h1>لعبة المطابقة</h1><p>الجولة <span className={s.num}>{round}</span></p></div><Score total={totalStars(log)} nav={nav} /></header>
+      <header className={x.head}><div className={x.titleRow}><h1>المطابقة</h1><p>الجولة <span className={s.num}>{round}</span></p></div><Score total={totalStars(log)} nav={nav} /></header>
       <p className={x.say} role="status">{say}</p>
       {won ? (
         <div className={x.result}>
           <Stars n={stars} big />
           <strong>طابقت كل الحروف</strong>
-          <p>{misses === 0 ? 'دون أي خطأ.' : <>حاولت من جديد <span className={s.num}>{misses}</span> مرة حتى وصلت.</>}</p>
-          <button type="button" className={`${x.chunk} ${x.coral} ${x.wide}`} onClick={restart}><Icon name="play" /> جولة جديدة</button>
+          <p>{misses === 0 ? 'من أول محاولة.' : `حاولت من جديد ${arCount(misses, 'مرة واحدة', 'مرتين', 'مرات', 'مرة')}.`}</p>
+          <button type="button" className={`${x.chunk} ${x.primary} ${x.wide}`} onClick={restart}><Icon name="play" /> جولة جديدة</button>
         </div>
       ) : (
         <div className={x.match}>
@@ -626,12 +701,10 @@ function Match({ log, add, nav }: { log: Entry[]; add: Add; nav: Nav }) {
                   aria-label={`حرف ${l.name}${solved.includes(l.id) ? '، تمت مطابقته' : ''}`}
                   disabled={solved.includes(l.id)}
                   onClick={() => {
-                    setPick(l.id);
-                    setWrong(null);
-                    setSay(`أين الرسمة التي تبدأ بحرف ال${l.name}؟`);
+                    setGame({ ...game, pick: l.id, wrong: null, say: `أين الرسمة التي تبدأ بحرف ال${l.name}؟` });
                   }}
                 >
-                  <Blob shape={l.shape} tint={l.tint}><span className={x.tileCh}>{l.ch}</span></Blob>
+                  <Ruled text={l.ch} size="tile" />
                   {solved.includes(l.id) && <Icon name="check" className={x.tick} />}
                 </button>
               </li>
@@ -663,31 +736,39 @@ function Match({ log, add, nav }: { log: Entry[]; add: Add; nav: Nav }) {
 /* ───────── stickers ───────── */
 const SPOTS = 6;
 
-function Stickers({ total, scene, setScene, nav }: { total: number; scene: string[]; setScene: (v: string[]) => void; nav: Nav }) {
+function Stickers({ total, scene, setScene, nav, full }: { total: number; scene: string[]; setScene: (v: string[]) => void; nav: Nav; full: () => void }) {
   const open = STICKERS.filter((st) => total >= st.need);
   const upcoming = STICKERS.find((st) => total < st.need);
   const placed = scene.filter((id) => open.some((st) => st.id === id));
-  const toggle = (id: string) => setScene(placed.includes(id) ? placed.filter((p) => p !== id) : [...placed, id].slice(-SPOTS));
+  const toggle = (id: string) => {
+    if (placed.includes(id)) setScene(placed.filter((p) => p !== id));
+    else if (placed.length >= SPOTS) full();
+    else setScene([...placed, id]);
+  };
 
   return (
     <div className={x.page}>
-      <header className={x.head}><div><h1>ملصقاتي</h1><p>جمعت <StarCount n={total} /></p></div></header>
+      <header className={x.head}><h1>ملصقاتي</h1><p>رصيدك: <StarCount n={total} /></p></header>
 
       <div className={x.scene} role="group" aria-label="لوحتي">
-        {placed.length === 0 && <p>لوحتك فارغة. المس ملصقاً مفتوحاً لتلصقه هنا.</p>}
-        {placed.map((id) => {
-          const st = STICKERS.find((v) => v.id === id);
+        {Array.from({ length: SPOTS }, (_, i) => {
+          const st = STICKERS.find((v) => v.id === placed[i]);
           return st ? (
-            <button key={id} type="button" className={x.stuck} onClick={() => toggle(id)} aria-label={`انزع ملصق ${st.name} من اللوحة`}><Picture id={st.art} /></button>
-          ) : null;
+            <button key={st.id} type="button" className={x.stuck} onClick={() => toggle(st.id)} aria-label={`انزع ملصق ${st.name} من اللوحة`}><Picture id={st.art} /></button>
+          ) : (
+            <span key={i} className={x.slot} aria-hidden="true">{i + 1}</span>
+          );
         })}
       </div>
+      {placed.length === 0 && <p>لوحتك فارغة. المس ملصقاً مفتوحاً لتلصقه هنا.</p>}
+
+      <p className={x.spots}>اللوحة <bdi dir="ltr" className={s.num}>{placed.length}/{SPOTS}</bdi></p>
 
       {upcoming && (
         <p className={x.nextSticker}>بقي <span className={s.num}>{upcoming.need - total}</span> من النجوم لتفتح «{upcoming.name}»</p>
       )}
       {open.length === 0 && (
-        <Link to={nav.href('letters')} go={() => nav.go('letters')} className={`${x.chunk} ${x.coral} ${x.wide}`}>ارسم حرفاً لتفتح أول ملصق</Link>
+        <Link to={nav.href('letters')} go={() => nav.go('letters')} className={`${x.chunk} ${x.primary} ${x.wide}`}>ارسم حرفاً لتفتح أول ملصق</Link>
       )}
 
       <ul className={x.album}>
@@ -725,7 +806,7 @@ function Gate({ onPass, nav }: { onPass: () => void; nav: Nav }) {
       return;
     }
     if (Number(value) !== a * b) {
-      setError('الناتج غير صحيح. هذا سؤال جديد.');
+      setError('جرّب هذا السؤال الجديد.');
       setTries((t) => t + 1);
       setValue('');
       return;
@@ -741,7 +822,7 @@ function Gate({ onPass, nav }: { onPass: () => void; nav: Nav }) {
         <label htmlFor="huruf-gate">كم ناتج <bdi dir="ltr" className={s.num}>{a} × {b}</bdi> ؟</label>
         <input
           id="huruf-gate"
-          className={s.input}
+          className={x.field}
           inputMode="numeric"
           autoComplete="off"
           value={value}
@@ -752,14 +833,48 @@ function Gate({ onPass, nav }: { onPass: () => void; nav: Nav }) {
         {error && (
           <p id="huruf-gate-err" className={x.error} role="alert">{error}</p>
         )}
-        <button type="submit" className={`${x.chunk} ${x.coral} ${x.wide}`} disabled={pending || !value.trim()}><Icon name="lock" /> {pending ? 'نفتح الركن' : 'ادخل'}</button>
+        <button type="submit" className={`${x.chunk} ${x.primary} ${x.wide}`} disabled={pending || !value.trim()}><Icon name="lock" /> {pending ? 'نفتح الركن' : 'ادخل'}</button>
         <Link to={nav.href('letters')} go={() => nav.go('letters')} className={x.alt}>أنا طفل، أعدني إلى الحروف</Link>
       </form>
     </div>
   );
 }
 
-function Parent({ log, child, rename, askReset }: { log: Entry[]; child: string; rename: (n: string) => void; askReset: () => void }) {
+/** A4 tracing sheet, rendered on <body> and visible only in print. */
+function PrintSheet({ child, letters }: { child: string; letters: Letter[] }) {
+  const height = `${Math.min(45, Math.floor(240 / letters.length))}mm`;
+  return createPortal(
+    <div className={x.sheet} dir="rtl" lang="ar">
+      <header>
+        <h1>ورقة تتبّع</h1>
+        <p>الاسم: {child}</p>
+        <p>التاريخ: {gDate(todayIso(), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </header>
+      {letters.map((l) => (
+        <svg key={l.id} viewBox="0 0 800 160" style={{ height }} role="img" aria-label={`حرف ${l.name}`}>
+          {[700, 500, 300, 100].map((cx) => (
+            <text key={cx} x={cx} y="112" textAnchor="middle">{l.ch}</text>
+          ))}
+          <line className={x.mid} x1="0" x2="800" y1="52" y2="52" />
+          <line x1="0" x2="800" y1="112" y2="112" />
+        </svg>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+interface ParentProps {
+  log: Entry[];
+  child: string;
+  rename: (n: string) => void;
+  askReset: () => void;
+  askNewChild: () => void;
+  canReset: boolean;
+  undo: (() => void) | null;
+}
+
+function Parent({ log, child, rename, askReset, askNewChild, canReset, undo }: ParentProps) {
   const [name, setName] = useState(child);
   const [error, setError] = useState('');
   const [pending, run] = usePending();
@@ -773,6 +888,8 @@ function Parent({ log, child, rename, askReset }: { log: Entry[]; child: string;
     return b > 0 && b < 3;
   });
   const recent = [...log].reverse().slice(0, 6);
+  const unfinished = LETTERS.filter((l) => bestOf(log, l.id) < 3);
+  const toPrint = unfinished.length ? unfinished : LETTERS.slice(0, 4);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -790,12 +907,12 @@ function Parent({ log, child, rename, askReset }: { log: Entry[]; child: string;
       <header className={x.head}>
         <div>
           <h1>تقدّم {child}</h1>
-          <p><span className={s.num}>{LETTERS.filter((l) => bestOf(log, l.id) === 3).length}</span> أتقنها،{' '}<span className={s.num}>{needs.length}</span> تحتاج تمريناً</p>
+          <p>متقن: <span className={s.num}>{LETTERS.filter((l) => bestOf(log, l.id) === 3).length}</span> · يحتاج إعادة: <span className={s.num}>{needs.length}</span></p>
         </div>
       </header>
 
       <section className={x.panel}>
-        <h2>نشاط آخر سبعة أيام</h2>
+        <h2>تمارين هذا الأسبوع</h2>
         <div className={x.week} role="img" aria-label={week.map((d) => `${gDate(d.date, { weekday: 'long' })}: ${d.n}`).join('، ')}>
           {week.map((d) => (
             <div key={d.date}><b className={s.num}>{d.n}</b><i style={{ height: `${(d.n / top) * 72 + 6}px` }} /><span>{gDate(d.date, { weekday: 'narrow' })}</span></div>
@@ -805,25 +922,39 @@ function Parent({ log, child, rename, askReset }: { log: Entry[]; child: string;
 
       <section className={x.panel}>
         <h2>الحروف</h2>
-        <ul className={x.rows}>
-          {LETTERS.map((l) => (
-            <li key={l.id}>
-              <span className={x.dot} style={{ background: l.tint }}>{l.ch}</span>
-              <span>{l.name}</span>
-              {bestOf(log, l.id) ? <Stars n={bestOf(log, l.id)} /> : <small>لم يبدأ</small>}
-            </li>
-          ))}
-        </ul>
+        <div className={x.tableWrap}>
+          <table className={x.table}>
+            <thead>
+              <tr><th scope="col">الحرف</th><th scope="col">أفضل نجوم</th><th scope="col">المحاولات</th><th scope="col">آخر تمرين</th></tr>
+            </thead>
+            <tbody>
+              {LETTERS.map((l) => {
+                const tries = log.filter((e) => e.kind === 'trace' && e.letter === l.id);
+                const lastDate = tries.reduce((a, e) => (e.date > a ? e.date : a), '');
+                return (
+                  <tr key={l.id}>
+                    <th scope="row"><span className={x.naskh}>{l.ch}</span> {l.name}</th>
+                    <td>{tries.length ? <Stars n={bestOf(log, l.id)} /> : 'لم يبدأ'}</td>
+                    <td className={x.count}>{tries.length}</td>
+                    <td>{lastDate ? gDate(lastDate) : ''}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" className={`${x.chunk} ${x.plain} ${x.wide}`} onClick={() => window.print()}>اطبع ورقة تتبّع</button>
       </section>
+      <PrintSheet child={child} letters={toPrint} />
 
       <section className={x.panel}>
-        <h2>آخر الأنشطة</h2>
+        <h2>السجل</h2>
         {recent.length === 0 ? (
-          <p className={s.empty}>لا أنشطة بعد. تظهر هنا بعد أول رسمة أو جولة.</p>
+          <p className={x.muted}>السجل فارغ. يظهر هنا أول تمرين أو جولة.</p>
         ) : (
           <ul className={x.rows}>
             {recent.map((e) => (
-              <li key={e.id}><span>{e.kind === 'match' ? 'جولة مطابقة' : `رسم حرف ال${byId.get(e.letter ?? '')?.name ?? ''}`}</span><small>{gDate(e.date)}</small><Stars n={e.stars} /></li>
+              <li key={e.id}><span>{e.kind === 'match' ? 'جولة مطابقة' : `تتبّع حرف ال${byId.get(e.letter ?? '')?.name ?? ''}`}</span><small>{gDate(e.date)}</small><Stars n={e.stars} /></li>
             ))}
           </ul>
         )}
@@ -831,31 +962,53 @@ function Parent({ log, child, rename, askReset }: { log: Entry[]; child: string;
 
       <form className={x.panel} onSubmit={submit} noValidate>
         <label htmlFor="huruf-name">اسم الطفل</label>
-        <input id="huruf-name" className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!error} />
+        <input id="huruf-name" className={x.field} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!error} />
         {error && (
           <p className={x.error} role="alert">{error}</p>
         )}
-        <button type="submit" className={`${x.chunk} ${x.coral} ${x.wide}`} disabled={pending || name.trim() === child}>{pending ? 'نحفظ' : 'احفظ الاسم'}</button>
-        <button type="button" className={`${x.chunk} ${x.white} ${x.wide}`} onClick={askReset} disabled={log.length === 0}><Icon name="trash" /> ابدأ التعلم من جديد</button>
+        <button type="submit" className={`${x.chunk} ${x.primary} ${x.wide}`} disabled={pending || name.trim() === child}>{pending ? 'نحفظ' : 'احفظ الاسم'}</button>
+        <button type="button" className={`${x.chunk} ${x.plain} ${x.wide}`} onClick={askNewChild}><Icon name="plus" /> طفل جديد</button>
+        <button type="button" className={`${x.chunk} ${x.plain} ${x.wide} ${x.reset}`} onClick={askReset} disabled={!canReset}><Icon name="trash" /> ابدأ التعلم من جديد</button>
+        {undo && (
+          <button type="button" className={x.alt} onClick={undo}>تراجع عن المسح</button>
+        )}
       </form>
     </div>
   );
 }
 
 /* ───────── app ───────── */
+const TABS: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'letters', label: 'الحروف', icon: 'grid' },
+  { id: 'match', label: 'ألعب', icon: 'layers' },
+  { id: 'stickers', label: 'ملصقاتي', icon: 'star' },
+  { id: 'parent', label: 'للوالدين', icon: 'lock' },
+];
 const TITLES: Record<Page, string> = { letters: 'الحروف', letter: 'الحرف', match: 'المطابقة', stickers: 'الملصقات', parent: 'ركن الوالدين' };
 
 export default function Huruf() {
   const { page, param, go, href } = useRoute<Page>('huruf', PAGES, PAGES[0]);
-  const [log, setLog] = usePersisted<Entry[]>('huruf:log', seedLog);
+  const [log, setLog] = usePersisted<Entry[]>('huruf:log:v2', seedLog);
   const [child, setChild] = usePersisted('huruf:child', 'ليان');
-  const [scene, setScene] = usePersisted<string[]>('huruf:scene', ['sun']);
+  const [scene, setScene] = usePersisted<string[]>('huruf:scene:v2', ['duck', 'sun']);
   const [unlocked, setUnlocked] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'reset' | 'child' | null>(null);
+  const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [backup, setBackup] = usePersisted<{ log: Entry[]; scene: string[]; child: string } | null>('huruf:undo', null);
+  const [game, setGame] = useState(() => newGame(log.filter((e) => e.kind === 'match').length + 1));
   const [toast, showToast] = useToast();
   const nav: Nav = { href, go };
   const letter = byId.get(param);
-  useTitle(`${page === 'letter' && letter ? `حرف ال${letter.name}` : TITLES[page]} — حروف`);
+  useTitle(`${page === 'letter' && letter ? `حرف ال${letter.name}` : TITLES[page]} | حروف`);
+  // some browsers load the voice list lazily: ask for it early
+  useEffect(() => {
+    window.speechSynthesis?.getVoices();
+    return () => window.speechSynthesis?.cancel();
+  }, []);
+  const listen = (l: Letter) => {
+    if (!speak(l.name, l.word, l.line)) showToast(NO_VOICE, 'err');
+  };
 
   // the parent area locks again as soon as the child leaves it
   useEffect(() => {
@@ -867,35 +1020,76 @@ export default function Huruf() {
     const before = totalStars(log);
     const after = totalStars(next);
     setLog(next);
+    setBackup(null);
     const fresh = STICKERS.filter((st) => st.need > before && st.need <= after).pop();
     if (fresh) showToast(`ملصق جديد: ${fresh.name}`);
   };
 
-  const reset = () => {
+  // practice entries the visitor added stay; the seeded history and stickers go
+  useStartBlank(() => {
+    const seeded = new Set(seedLog().map((e) => e.id));
+    setLog((all) => all.filter((e) => !seeded.has(e.id)));
+    setScene([]);
+    setBackup(null);
+    setGame(newGame(1));
+  });
+
+  const wipe = (message: string) => {
+    setBackup({ log, scene, child });
     setLog([]);
     setScene([]);
-    setConfirm(false);
-    showToast('بدأنا من جديد');
+    setGame(newGame(1));
+    setConfirm(null);
+    showToast(message);
   };
+  const addChild = (e: FormEvent) => {
+    e.preventDefault();
+    const v = newName.trim();
+    if (v.length < 2 || v.length > 14) {
+      setNameError('الاسم من حرفين إلى 14 حرفاً.');
+      return;
+    }
+    wipe(`سجل جديد باسم ${v}`);
+    setChild(v);
+  };
+  const undo = backup
+    ? () => {
+        setLog(backup.log);
+        setScene(backup.scene);
+        setChild(backup.child);
+        setGame(newGame(backup.log.filter((e) => e.kind === 'match').length + 1));
+        setBackup(null);
+        showToast('رجع السجل السابق');
+      }
+    : null;
 
   let body: ReactNode;
   if (page === 'letter') {
     body = letter ? (
-      <LetterPage key={letter.id} letter={letter} log={log} add={add} nav={nav} />
+      <LetterPage key={letter.id} letter={letter} log={log} add={add} nav={nav} listen={listen} />
     ) : (
       <div className={x.page}>
         <div className={x.result}>
           <h1>لم نجد هذا الحرف</h1>
           <p>ربما تغيّر الرابط.</p>
-          <Link to={href('letters')} go={() => go('letters')} className={`${x.chunk} ${x.coral} ${x.wide}`}>عد إلى الحروف</Link>
+          <Link to={href('letters')} go={() => go('letters')} className={`${x.chunk} ${x.primary} ${x.wide}`}>عد إلى الحروف</Link>
         </div>
       </div>
     );
-  } else if (page === 'match') body = <Match log={log} add={add} nav={nav} />;
-  else if (page === 'stickers') body = <Stickers total={totalStars(log)} scene={scene} setScene={setScene} nav={nav} />;
+  } else if (page === 'match') body = <Match log={log} add={add} nav={nav} game={game} setGame={setGame} listen={listen} />;
+  else if (page === 'stickers') body = <Stickers total={totalStars(log)} scene={scene} setScene={setScene} nav={nav} full={() => showToast(`اللوحة ${SPOTS}/${SPOTS}. انزع ملصقاً أولاً`, 'err')} />;
   else if (page === 'parent')
     body = unlocked ? (
-      <Parent log={log} child={child} rename={(n) => { setChild(n); showToast('حُفظ الاسم'); }} askReset={() => setConfirm(true)} />
+      <Parent
+        key={child}
+        log={log}
+        child={child}
+        rename={(n) => { setChild(n); showToast('حُفظ الاسم'); }}
+        askReset={() => setConfirm('reset')}
+        askNewChild={() => { setNewName(''); setNameError(''); setConfirm('child'); }}
+        canReset={log.length > 0 || scene.length > 0}
+        undo={undo}
+      />
     ) : (
       <Gate onPass={() => setUnlocked(true)} nav={nav} />
     );
@@ -907,34 +1101,47 @@ export default function Huruf() {
       scrollKey={`${page}/${param}`}
       aside={
         <div className={x.aside}>
-          <Blob shape={2} tint="#ff7043"><span className={x.asideCh}>ح</span></Blob>
           <h2>حروف</h2>
-          <p>يتعرّف الطفل على الحرف، يرسمه بإصبعه، يطابقه مع رسمته، ويجمع النجوم والملصقات.</p>
+          <Ruled text="ح" size="hero" />
+          <p>تعليم الحروف للأطفال من 4 إلى 7 سنوات</p>
         </div>
       }
       tabs={
-        <TabBar<Page>
-          items={[
-            { id: 'letters', label: 'الحروف', icon: 'grid' },
-            { id: 'match', label: 'ألعب', icon: 'layers' },
-            { id: 'stickers', label: 'ملصقاتي', icon: 'star' },
-            { id: 'parent', label: 'للوالدين', icon: 'lock' },
-          ]}
-          current={page === 'letter' ? 'letters' : page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {TABS.map((tab) => (
+            <Link key={tab.id} to={href(tab.id)} go={() => go(tab.id)} current={(page === 'letter' ? 'letters' : page) === tab.id} className={x.tab}>
+              <Icon name={tab.icon} size={22} />
+              <span>{tab.label}</span>
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
-          {confirm && (
-            <Dialog title="تبدأ من جديد؟" onClose={() => setConfirm(false)}>
-              <p>ستُمسح النجوم والملصقات وسجل الأنشطة. لا يمكن التراجع.</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={reset}>امسح التقدم</button>
-                <button type="button" className={s.btn} onClick={() => setConfirm(false)}>إلغاء</button>
+          {confirm === 'reset' && (
+            <Modal title="تبدأ من جديد؟" onClose={() => setConfirm(null)}>
+              <p>تُمسح النجوم والملصقات والسجل. يمكنك التراجع من ركن الوالدين قبل أول تمرين جديد.</p>
+              <div className={x.pair}>
+                <button type="button" className={`${x.chunk} ${x.primary} ${x.danger}`} onClick={() => wipe('بدأنا من جديد')}>امسح التقدم</button>
+                <button type="button" className={`${x.chunk} ${x.plain}`} onClick={() => setConfirm(null)}>إلغاء</button>
               </div>
-            </Dialog>
+            </Modal>
+          )}
+          {confirm === 'child' && (
+            <Modal title="طفل جديد" onClose={() => setConfirm(null)}>
+              <form className={x.newChild} onSubmit={addChild} noValidate>
+                <p>يُمسح سجل {child} وملصقاته. يمكنك التراجع قبل أول تمرين جديد.</p>
+                <label htmlFor="huruf-new">اسم الطفل</label>
+                <input id="huruf-new" className={x.field} value={newName} onChange={(e) => setNewName(e.target.value)} aria-invalid={!!nameError} />
+                {nameError && (
+                  <p className={x.error} role="alert">{nameError}</p>
+                )}
+                <div className={x.pair}>
+                  <button type="submit" className={`${x.chunk} ${x.primary} ${x.danger}`}>ابدأ السجل الجديد</button>
+                  <button type="button" className={`${x.chunk} ${x.plain}`} onClick={() => setConfirm(null)}>إلغاء</button>
+                </div>
+              </form>
+            </Modal>
           )}
           <Toast toast={toast} />
         </>

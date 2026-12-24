@@ -1,17 +1,15 @@
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/rubik/800.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
+import '@fontsource/readex-pro/500.css';
+import '@fontsource/readex-pro/600.css';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { arCount, Empty, sar, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast, type Tone } from '../ui';
+import { arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { Icon } from '../icons';
+import { uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast, type Tone } from '../ui';
 import x from './nuqta.module.css';
 
-/* ───────── القائمة ───────── */
-type Art = 'burger' | 'skewer' | 'fries' | 'salad' | 'cup' | 'sweet';
-type Cat = 'burger' | 'grill' | 'side' | 'drink' | 'sweet';
+/* ───────── Menu ───────── */
 interface Mod {
   id: string;
   label: string;
@@ -26,12 +24,11 @@ interface Item {
   id: string;
   name: string;
   price: number;
-  cat: Cat;
-  art: Art;
+  cat: string;
   groups?: ModGroup[];
+  out?: boolean;
 }
 
-const catLabel: Record<Cat, string> = { burger: 'برغر', grill: 'مشويات', side: 'مقبلات', drink: 'مشروبات', sweet: 'حلويات' };
 const size: ModGroup = {
   title: 'الحجم',
   multi: false,
@@ -68,34 +65,37 @@ const ice: ModGroup = {
   ],
 };
 
-const menu: Item[] = [
-  { id: 'b1', name: 'برغر النقطة', price: 28, cat: 'burger', art: 'burger', groups: [size, burgerExtras] },
-  { id: 'b2', name: 'برغر دجاج مقرمش', price: 24, cat: 'burger', art: 'burger', groups: [size, burgerExtras] },
-  { id: 'b3', name: 'برغر فطر وجبن', price: 31, cat: 'burger', art: 'burger', groups: [size, burgerExtras] },
-  { id: 'g1', name: 'شيش طاووق', price: 34, cat: 'grill', art: 'skewer', groups: [grillExtras] },
-  { id: 'g2', name: 'كباب لحم', price: 39, cat: 'grill', art: 'skewer', groups: [grillExtras] },
-  { id: 'g3', name: 'مشاوي مشكلة', price: 62, cat: 'grill', art: 'skewer', groups: [grillExtras] },
-  { id: 's1', name: 'بطاطس مقلية', price: 11, cat: 'side', art: 'fries', groups: [size] },
-  { id: 's2', name: 'سلطة فتوش', price: 16, cat: 'side', art: 'salad' },
-  { id: 's3', name: 'حمص بالطحينة', price: 13, cat: 'side', art: 'salad' },
-  { id: 'd1', name: 'ليمون بالنعناع', price: 14, cat: 'drink', art: 'cup', groups: [ice] },
-  { id: 'd2', name: 'مشروب غازي', price: 6, cat: 'drink', art: 'cup', groups: [ice] },
-  { id: 'd3', name: 'ماء', price: 2, cat: 'drink', art: 'cup' },
-  { id: 'w1', name: 'كنافة بالقشطة', price: 19, cat: 'sweet', art: 'sweet' },
-  { id: 'w2', name: 'أم علي', price: 17, cat: 'sweet', art: 'sweet' },
+const sampleMenu: Item[] = [
+  { id: 'b1', name: 'برغر الركن', price: 28, cat: 'برغر', groups: [size, burgerExtras] },
+  { id: 'b2', name: 'برغر دجاج مقرمش', price: 24, cat: 'برغر', groups: [size, burgerExtras] },
+  { id: 'b3', name: 'برغر فطر وجبن', price: 31, cat: 'برغر', groups: [size, burgerExtras] },
+  { id: 'g1', name: 'شيش طاووق', price: 34, cat: 'مشويات', groups: [grillExtras] },
+  { id: 'g2', name: 'كباب لحم', price: 39, cat: 'مشويات', groups: [grillExtras] },
+  { id: 'g3', name: 'مشاوي مشكلة لشخص (كباب، أوصال، طاووق) مع خبز وثومية', price: 63.5, cat: 'مشويات', groups: [grillExtras] },
+  { id: 's1', name: 'بطاطس مقلية', price: 11, cat: 'مقبلات', groups: [size] },
+  { id: 's2', name: 'سلطة فتوش', price: 16, cat: 'مقبلات' },
+  { id: 's3', name: 'حمص بالطحينة', price: 13, cat: 'مقبلات' },
+  { id: 'd1', name: 'ليمون بالنعناع', price: 14, cat: 'مشروبات', groups: [ice] },
+  { id: 'd2', name: 'كولا علبة', price: 5.5, cat: 'مشروبات', groups: [ice] },
+  { id: 'd3', name: 'ماء 330 مل', price: 1.5, cat: 'مشروبات' },
+  { id: 'w1', name: 'كنافة بالقشطة', price: 19, cat: 'حلويات' },
+  { id: 'w2', name: 'أم علي', price: 17, cat: 'حلويات', out: true },
 ];
-const itemOf = (id: string) => menu.find((m) => m.id === id) ?? menu[0];
 const allMods = (item: Item) => item.groups?.flatMap((g) => g.options) ?? [];
 
-/* ───────── البيانات ───────── */
+/* ───────── Data ───────── */
 type Method = 'cash' | 'card' | 'wallet';
-const methodLabel: Record<Method, string> = { cash: 'نقدي', card: 'بطاقة', wallet: 'محفظة' };
+const methodLabel: Record<Method, string> = { cash: 'كاش', card: 'مدى', wallet: 'STC Pay' };
 type OrderType = 'dine' | 'takeaway';
 const typeLabel: Record<OrderType, string> = { dine: 'محلي', takeaway: 'سفري' };
 
 interface Line {
   key: string;
   item: string;
+  // name, unit price and modifier text are copied at the time of sale
+  name: string;
+  price: number;
+  modLabel: string;
   qty: number;
   mods: string[];
   note: string;
@@ -123,6 +123,8 @@ interface Order {
   change: number;
   refundedAt: number;
   refundReason: string;
+  inv: number;
+  cashier: string;
 }
 interface Ticket {
   id: string;
@@ -132,6 +134,7 @@ interface Ticket {
   type: OrderType;
   items: { name: string; qty: number; mods: string }[];
   extra: boolean;
+  cancel?: string;
   at: number;
   done: number;
 }
@@ -143,7 +146,17 @@ interface Shift {
   counted: number;
   note: string;
 }
+interface Settings {
+  name: string;
+  vatNo: string;
+  address: string;
+  cashier: string;
+}
 interface Db {
+  menu: Item[];
+  settings: Settings;
+  inv: number;
+  openId: string | null;
   orders: Order[];
   tickets: Ticket[];
   draft: Order;
@@ -155,15 +168,15 @@ interface Db {
 }
 
 const tables = [
-  { id: 't1', n: 1, seats: 2, round: true },
-  { id: 't2', n: 2, seats: 2, round: true },
-  { id: 't3', n: 3, seats: 4, round: false },
-  { id: 't4', n: 4, seats: 4, round: false },
-  { id: 't5', n: 5, seats: 6, round: false },
-  { id: 't6', n: 6, seats: 4, round: false },
-  { id: 't7', n: 7, seats: 2, round: true },
-  { id: 't8', n: 8, seats: 8, round: false },
-  { id: 't9', n: 9, seats: 4, round: true },
+  { id: 't1', n: 1, seats: 2, round: true, family: false },
+  { id: 't2', n: 2, seats: 2, round: true, family: false },
+  { id: 't3', n: 3, seats: 4, round: false, family: false },
+  { id: 't4', n: 4, seats: 4, round: false, family: false },
+  { id: 't5', n: 5, seats: 6, round: false, family: false },
+  { id: 't6', n: 6, seats: 4, round: false, family: false },
+  { id: 't7', n: 7, seats: 2, round: true, family: true },
+  { id: 't8', n: 8, seats: 8, round: false, family: true },
+  { id: 't9', n: 9, seats: 4, round: true, family: true },
 ];
 const tableName = (id: string | null) => (id ? `طاولة ${tables.find((t) => t.id === id)?.n ?? ''}` : 'بدون طاولة');
 
@@ -181,25 +194,36 @@ const blank = (table: string | null = null, type: OrderType = table ? 'dine' : '
   change: 0,
   refundedAt: 0,
   refundReason: '',
+  inv: 0,
+  cashier: '',
 });
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const money = (n: number) => sar(n, Number.isInteger(round2(n)) ? 0 : 2);
-const unitPrice = (l: Line) => {
-  const item = itemOf(l.item);
-  return item.price + allMods(item).reduce((a, m) => a + (l.mods.includes(m.id) ? m.price : 0), 0);
-};
-const modText = (l: Line) =>
-  [...allMods(itemOf(l.item)).filter((m) => l.mods.includes(m.id) && m.id !== 'reg').map((m) => m.label), l.note]
-    .filter(Boolean)
-    .join('، ');
+const money = (n: number) => sar(round2(n), 2);
+const invText = (n: number) => `INV-${String(n).padStart(6, '0')}`;
+const unitPrice = (l: Line) => l.price;
+const modText = (l: Line) => [l.modLabel, l.note].filter(Boolean).join('، ');
+function makeLine(item: Item, mods: string[] = [], note = '', qty = 1, sent = false): Line {
+  const picked = allMods(item).filter((m) => mods.includes(m.id));
+  return {
+    key: uid(),
+    item: item.id,
+    name: item.name,
+    price: round2(item.price + picked.reduce((a, m) => a + m.price, 0)),
+    modLabel: picked.filter((m) => m.id !== 'reg').map((m) => m.label).join('، '),
+    qty,
+    mods,
+    note,
+    sent,
+  };
+}
 function totals(o: Order) {
   const sub = o.lines.reduce((a, l) => a + unitPrice(l) * l.qty, 0);
-  const off = round2(Math.min(sub, o.discount.kind === 'pct' ? (sub * o.discount.value) / 100 : o.discount.value));
+  const off = round2(Math.min(sub, o.discount.kind === 'pct' ? (sub * o.discount.value) / 100 : Math.min(o.discount.value, sub * 0.5)));
   const total = round2(sub - off);
   return { sub, off, total, vat: round2((total * 15) / 115), count: o.lines.reduce((a, l) => a + l.qty, 0) };
 }
-/** صافي ما دخل الدرج والأجهزة من طلب مدفوع (الباقي يُخصم من النقدي). */
+/** Net amount per method for a paid order (change comes out of cash). */
 function received(o: Order): Record<Method, number> {
   const r = { cash: 0, card: 0, wallet: 0 };
   for (const p of o.payments) r[p.method] += p.amount;
@@ -208,26 +232,47 @@ function received(o: Order): Record<Method, number> {
 }
 
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 function seed(): Db {
   const now = Date.now();
-  const line = (item: string, qty = 1, mods: string[] = [], sent = true): Line => ({ key: uid(), item, qty, mods, note: '', sent });
-  const paid = (no: number, ago: number, lines: Line[], method: Method, table: string | null = null): Order => {
-    const o = { ...blank(table), id: `o${no}`, no, lines, status: 'paid' as const, at: now - ago * MIN, paidAt: now - (ago - 2) * MIN };
+  const cashier = 'نورة القحطاني';
+  const line = (id: string, qty = 1, mods: string[] = [], note = '') => makeLine(sampleMenu.find((m) => m.id === id) ?? sampleMenu[0], mods, note, qty, true);
+  const paid = (no: number, ago: number, lines: Line[], method: Method, table: string | null = null, pct = 0): Order => {
+    const o: Order = { ...blank(table), id: `o${no}`, no, lines, discount: { kind: 'pct', value: pct }, status: 'paid', at: now - ago * MIN, paidAt: now - (ago - 2) * MIN, inv: no + 3772, cashier };
     return { ...o, payments: [{ method, amount: totals(o).total }] };
   };
   const open = (no: number, ago: number, table: string, lines: Line[]): Order => ({ ...blank(table), id: `o${no}`, no, lines, at: now - ago * MIN });
-  const orders: Order[] = [
-    open(1048, 4, 't7', [line('b2', 2, ['reg']), line('d1', 2)]),
-    open(1047, 11, 't3', [line('g3', 1, ['garlic']), line('s2'), line('d3', 3)]),
-    open(1046, 19, 't5', [line('g1', 3), line('g2', 2), line('d2', 4)]),
-    paid(1045, 34, [line('b1', 1, ['big', 'cheese']), line('s1', 1, ['reg'])], 'card'),
-    paid(1044, 71, [line('g2', 2), line('s3'), line('d2', 2)], 'cash', 't2'),
-    paid(1043, 118, [line('b3', 2, ['reg']), line('w1', 2)], 'wallet'),
-    paid(1042, 160, [line('b1', 3, ['reg']), line('d1', 3)], 'cash'),
-    paid(1041, 232, [line('g3', 2), line('s2', 2), line('w2', 2)], 'card', 't8'),
+  const split = paid(1045, 34, [line('b1', 1, ['big', 'cheese'], 'الصوص على جنب'), line('s1', 1, ['reg'])], 'card');
+  split.payments = [
+    { method: 'card', amount: 30 },
+    { method: 'cash', amount: round2(totals(split).total - 30) },
   ];
-  const tickets: Ticket[] = orders.filter((o) => o.status === 'open').map((o) => ticketFor(o, o.lines, o.at, false));
-  return { orders, tickets, draft: blank(), table: null, seq: 1049, shiftStart: now - 300 * MIN, float: 500, shifts: [] };
+  const cash = paid(1044, 71, [line('g2', 2), line('s3', 1, [], 'حساسية سمسم'), line('d2', 2)], 'cash', 't2');
+  cash.payments = [{ method: 'cash', amount: 200 }];
+  cash.change = round2(200 - totals(cash).total);
+  const refunded: Order = { ...paid(1042, 160, [line('g2', 1), line('d1', 1)], 'cash'), status: 'refunded', refundedAt: now - 140 * MIN, refundReason: 'الكباب ما استوى' };
+  const orders: Order[] = [
+    open(1048, 3, 't7', [line('b2', 2, ['reg'], 'الصوص على جنب'), line('d1', 2)]),
+    open(1047, 7, 't3', [line('g3', 1, ['garlic'], 'حساسية سمسم'), line('s2'), line('d3', 3)]),
+    open(1046, 23, 't5', [line('g1', 3), line('g2', 2), line('d2', 4)]),
+    split,
+    cash,
+    paid(1043, 118, [line('b3', 2, ['reg']), line('w1', 2)], 'wallet', null, 10),
+    refunded,
+    paid(1041, 232, [line('g3', 2), line('s2', 2), line('w1', 2)], 'card', 't8'),
+  ];
+  const tickets: Ticket[] = orders.map((o) => ({ ...ticketFor(o, o.lines, o.at, false), done: o.status === 'open' ? 0 : o.paidAt + 9 * MIN }));
+  const shift = (days: number, expected: number, diff: number, note = ''): Shift => ({
+    id: `sh${days}`,
+    start: now - days * DAY - 8 * 60 * MIN,
+    end: now - days * DAY,
+    expected,
+    counted: round2(expected + diff),
+    note,
+  });
+  const shifts = [shift(1, 494, -7, 'باقي زائد رجع لطاولة 4'), shift(2, 1287.25, 0), shift(4, 942.5, 10, 'بقشيش دخل الدرج'), shift(7, 1105.75, -3.5, 'فكة ناقصة')];
+  const settings = { name: 'مطعم ركن الياسمين', vatNo: '300000000000003', address: 'الرياض، حي الياسمين', cashier };
+  return { menu: sampleMenu, settings, inv: 4818, openId: null, orders, tickets, draft: blank(), table: null, seq: 1049, shiftStart: now - 300 * MIN, float: 487, shifts };
 }
 function ticketFor(o: Order, lines: Line[], at: number, extra: boolean): Ticket {
   return {
@@ -236,32 +281,36 @@ function ticketFor(o: Order, lines: Line[], at: number, extra: boolean): Ticket 
     no: o.no,
     table: o.table,
     type: o.type,
-    items: lines.map((l) => ({ name: itemOf(l.item).name, qty: l.qty, mods: modText(l) })),
+    items: lines.map((l) => ({ name: l.name, qty: l.qty, mods: modText(l) })),
     extra,
     at,
     done: 0,
   };
 }
 
-/* ───────── منطق الطلب ───────── */
-const currentOrder = (db: Db) => (db.table ? (db.orders.find((o) => o.status === 'open' && o.table === db.table) ?? blank(db.table)) : db.draft);
+/* ───────── Order logic ───────── */
+const currentOrder = (db: Db) =>
+  db.table
+    ? (db.orders.find((o) => o.status === 'open' && o.table === db.table) ?? blank(db.table))
+    : (db.orders.find((o) => o.status === 'open' && o.id === db.openId) ?? db.draft);
 
-/** يحفظ الطلب في مكانه: المسودة على الكاونتر، أو قائمة الطلبات إن كان على طاولة. */
+/** Stores an order where it belongs: the counter draft, or the orders list once it has a table or was sent. */
 function putOrder(db: Db, o: Order): Db {
-  if (!o.table) return { ...db, draft: o };
   const exists = db.orders.some((v) => v.id === o.id);
-  if (!o.lines.length) return { ...db, orders: db.orders.filter((v) => v.id !== o.id) };
+  if (!o.table && !exists) return { ...db, draft: o };
+  if (!o.lines.length) return { ...db, openId: db.openId === o.id ? null : db.openId, orders: db.orders.filter((v) => v.id !== o.id) };
   return { ...db, orders: exists ? db.orders.map((v) => (v.id === o.id ? o : v)) : [o, ...db.orders] };
 }
 
-/** ينقل طلباً مفتوحاً إلى طاولة (أو يدمجه فيها إن كانت مشغولة). */
+/** Moves an open order to a table, merging if the table is taken. */
 function moveOrder(db: Db, from: Order, to: string): Db {
   if (from.table === to) return { ...db, table: to };
   const target = db.orders.find((o) => o.status === 'open' && o.table === to);
   const base: Db = {
     ...db,
     orders: db.orders.filter((o) => o.id !== from.id),
-    draft: from.table ? db.draft : blank(),
+    draft: from.id === db.draft.id ? blank() : db.draft,
+    openId: null,
     table: to,
   };
   if (!from.lines.length) return base;
@@ -275,7 +324,7 @@ function moveOrder(db: Db, from: Order, to: string): Db {
   };
 }
 
-/** يرسل الأصناف غير المرسلة إلى المطبخ، ويعطي الطلب رقماً إن لم يكن له رقم. */
+/** Sends unsent lines to the kitchen and numbers the order if needed. */
 function sendToKitchen(db: Db, o: Order): { db: Db; order: Order } {
   const pending = o.lines.filter((l) => !l.sent);
   const no = o.no || db.seq;
@@ -294,14 +343,15 @@ function sendToKitchen(db: Db, o: Order): { db: Db; order: Order } {
 type SetDb = (fn: (db: Db) => Db) => void;
 type Show = (text: string, tone?: 'ok' | 'err') => void;
 
-const pages = ['sale', 'tables', 'kitchen', 'orders', 'shift'] as const;
+const pages = ['sale', 'tables', 'kitchen', 'orders', 'shift', 'setup'] as const;
 type Page = (typeof pages)[number];
-const pageInfo: Record<Page, { label: string; icon: IconName }> = {
-  sale: { label: 'البيع', icon: 'grid' },
-  tables: { label: 'الطاولات', icon: 'layers' },
-  kitchen: { label: 'المطبخ', icon: 'clock' },
-  orders: { label: 'الطلبات', icon: 'receipt' },
-  shift: { label: 'الوردية', icon: 'wallet' },
+const pageInfo: Record<Page, { label: string }> = {
+  sale: { label: 'البيع' },
+  tables: { label: 'الطاولات' },
+  kitchen: { label: 'المطبخ' },
+  orders: { label: 'الطلبات' },
+  shift: { label: 'الوردية' },
+  setup: { label: 'إعداد المطعم' },
 };
 type Route = ReturnType<typeof useRoute<Page>>;
 
@@ -310,25 +360,77 @@ const clock = (ms: number) => {
   return timeLabel(d.getHours() * 60 + d.getMinutes());
 };
 
-/* ───────── الإيصال ───────── */
-function ReceiptSheet({ order }: { order: Order }) {
+const dayText = (ms: number) => gDate(new Date(ms).toISOString());
+const minutesSince = (ms: number) => Math.max(1, Math.round((Date.now() - ms) / MIN));
+
+/** Prints a copy of one receipt or report on an 80mm roll, nothing else on the page. */
+function printSlip(el: HTMLElement | null) {
+  if (!el) return;
+  document.querySelectorAll(`.${x.printRoot}`).forEach((n) => n.remove());
+  const box = document.createElement('div');
+  box.className = `${x.theme} ${x.printRoot}`;
+  box.dir = 'rtl';
+  const page = document.createElement('style');
+  page.textContent = '@page { size: 80mm auto; margin: 4mm; }';
+  box.append(page, el.cloneNode(true));
+  document.body.append(box);
+  window.addEventListener('afterprint', () => box.remove(), { once: true });
+  window.print();
+}
+
+function PrintButton({ target }: { target: { current: HTMLDivElement | null } }) {
+  return (
+    <button type="button" className={`${x.btn} ${x.printBtn}`} onClick={() => printSlip(target.current)}>
+      اطبع
+    </button>
+  );
+}
+
+/** Status as plain coloured text. */
+function Label({ t, children }: { t: Tone; children: ReactNode }) {
+  return <span className={`${x.label} ${x[t]}`}>{children}</span>;
+}
+
+function Blank({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <p>{title}</p>
+      {action}
+    </div>
+  );
+}
+
+/* ───────── Receipt ───────── */
+function ReceiptSheet({ order, settings, sheet }: { order: Order; settings: Settings; sheet?: { current: HTMLDivElement | null } }) {
   const t = totals(order);
   return (
-    <div className={x.paper}>
+    <div className={x.paper} ref={sheet}>
       <div className={x.paperHead}>
-        <strong>مطعم نقطة</strong>
-        <span>الرياض، حي الياسمين</span>
+        <strong>{settings.name}</strong>
+        <span>{settings.address}</span>
         <span>
-          طلب <b className={s.num}>#{order.no}</b>، {typeLabel[order.type]}
+          الرقم الضريبي <span className={x.num}>{settings.vatNo}</span>
+        </span>
+        {order.inv > 0 && (
+          <>
+            <b>فاتورة ضريبية مبسطة</b>
+            <span className={x.num}>{invText(order.inv)}</span>
+          </>
+        )}
+        <span>
+          طلب <b className={x.num}>#{order.no}</b>، {typeLabel[order.type]}
           {order.table && `، ${tableName(order.table)}`}
         </span>
-        <span className={s.num}>{clock(order.paidAt || order.at)}</span>
+        <span>
+          {dayText(order.paidAt || order.at)}، <span className={x.num}>{clock(order.paidAt || order.at)}</span>
+        </span>
+        <span>الكاشير {order.cashier || settings.cashier}</span>
       </div>
       <ul className={x.paperLines}>
         {order.lines.map((l) => (
           <li key={l.key}>
             <span>
-              <b className={s.num}>{l.qty}×</b> {itemOf(l.item).name}
+              <b className={x.num}>{l.qty}×</b> {l.name}
               {modText(l) && <small>{modText(l)}</small>}
             </span>
             <span>{money(unitPrice(l) * l.qty)}</span>
@@ -367,64 +469,7 @@ function ReceiptSheet({ order }: { order: Order }) {
   );
 }
 
-function Glyph({ art }: { art: Art }) {
-  const shapes: Record<Art, ReactNode> = {
-    burger: (
-      <>
-        <path d="M8 22c0-8 7-13 16-13s16 5 16 13z" fill="#e8a33d" />
-        <path d="M7 27q4 4 8 0t8 0 8 0 10 0" fill="none" stroke="#5f8f3e" strokeWidth="3" />
-        <rect x="8" y="29" width="32" height="6" rx="3" fill="#6b3522" />
-        <rect x="9" y="36" width="30" height="6" rx="3" fill="#e8a33d" />
-      </>
-    ),
-    skewer: (
-      <>
-        <path d="M6 42 42 6" stroke="#231815" strokeWidth="2" />
-        {[0, 1, 2].map((i) => (
-          <rect key={i} x={10 + i * 9} y={28 - i * 9} width="11" height="11" rx="3" fill={i === 1 ? '#5f8f3e' : '#a9482a'} transform={`rotate(-45 ${15.5 + i * 9} ${33.5 - i * 9})`} />
-        ))}
-      </>
-    ),
-    fries: (
-      <>
-        {[13, 18, 23, 28, 33].map((px, i) => (
-          <rect key={px} x={px} y={i % 2 ? 6 : 11} width="4" height="22" rx="1" fill="#f0b43c" />
-        ))}
-        <path d="M10 22h28l-4 20H14z" fill="#e5482d" />
-      </>
-    ),
-    salad: (
-      <>
-        <circle cx="17" cy="21" r="8" fill="#5f8f3e" />
-        <circle cx="30" cy="19" r="9" fill="#8cb35a" />
-        <circle cx="24" cy="23" r="5" fill="#e5482d" />
-        <path d="M6 24h36c0 10-8 17-18 17S6 34 6 24z" fill="#d9a678" />
-      </>
-    ),
-    cup: (
-      <>
-        <path d="M26 4 24 16" stroke="#e5482d" strokeWidth="3" strokeLinecap="round" />
-        <path d="M12 14h24l-4 29H16z" fill="#f6d865" />
-        <path d="M11 13h26v4H11z" fill="#231815" />
-        <circle cx="24" cy="30" r="5" fill="#fff7ed" />
-      </>
-    ),
-    sweet: (
-      <>
-        <path d="M6 29 24 14l18 15z" fill="#e8902c" />
-        <path d="M6 29h36v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="#f6d8a0" />
-        <circle cx="24" cy="13" r="4" fill="#5f8f3e" />
-      </>
-    ),
-  };
-  return (
-    <svg viewBox="0 0 48 48" className={x.glyph} aria-hidden="true">
-      {shapes[art]}
-    </svg>
-  );
-}
-
-/* ───────── نوافذ البيع ───────── */
+/* ───────── Sale dialogs ───────── */
 function ModsDialog({ item, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (mods: string[], note: string) => void }) {
   const [mods, setMods] = useState<string[]>(() => item.groups?.filter((g) => !g.multi).map((g) => g.options[0].id) ?? []);
   const [note, setNote] = useState('');
@@ -437,7 +482,7 @@ function ModsDialog({ item, onClose, onAdd }: { item: Item; onClose: () => void;
   return (
     <Dialog title={item.name} onClose={onClose}>
       <form
-        className={s.stack}
+        className={x.stack}
         onSubmit={(e) => {
           e.preventDefault();
           onAdd(mods, note.trim());
@@ -455,15 +500,15 @@ function ModsDialog({ item, onClose, onAdd }: { item: Item; onClose: () => void;
             ))}
           </fieldset>
         ))}
-        <label className={s.field}>
+        <label className={x.field}>
           <span>ملاحظة للمطبخ (اختياري)</span>
-          <input className={s.input} value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} />
+          <input className={x.input} value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <div className={s.row}>
-          <button type="submit" className={s.btnPrimary}>
-            أضف للطلب {money(price)}
+        <div className={x.row}>
+          <button type="submit" className={x.btnPrimary}>
+            أضف {money(price)}
           </button>
-          <button type="button" className={s.btn} onClick={onClose}>
+          <button type="button" className={x.btn} onClick={onClose}>
             إلغاء
           </button>
         </div>
@@ -479,7 +524,7 @@ function DiscountDialog({ order, onClose, onApply }: { order: Order; onClose: ()
   const { sub } = totals(order);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(value);
+    const n = Number(latin(value));
     if (!value.trim() || !Number.isFinite(n) || n < 0) return setError('أدخل رقماً صفراً أو أكبر.');
     if (kind === 'pct' && n > 50) return setError('أقصى خصم مسموح للكاشير 50%.');
     if (kind === 'amt' && n > sub * 0.5) return setError('أقصى خصم مسموح للكاشير 50%.');
@@ -487,18 +532,18 @@ function DiscountDialog({ order, onClose, onApply }: { order: Order; onClose: ()
   };
   return (
     <Dialog title="خصم على الطلب" onClose={onClose}>
-      <form className={s.stack} onSubmit={submit} noValidate>
-        <div className={s.segmented} role="group" aria-label="نوع الخصم">
+      <form className={x.stack} onSubmit={submit} noValidate>
+        <div className={x.seg} role="group" aria-label="نوع الخصم">
           {(['pct', 'amt'] as const).map((k) => (
             <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
               {k === 'pct' ? 'نسبة %' : 'مبلغ ثابت'}
             </button>
           ))}
         </div>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>{kind === 'pct' ? 'النسبة المئوية' : 'المبلغ بالريال'}</span>
           <input
-            className={s.input}
+            className={x.input}
             inputMode="decimal"
             value={value}
             aria-invalid={!!error}
@@ -513,12 +558,15 @@ function DiscountDialog({ order, onClose, onApply }: { order: Order; onClose: ()
             {error}
           </p>
         )}
-        <div className={s.row}>
-          <button type="submit" className={s.btnPrimary}>
-            طبّق الخصم
+        <div className={x.row}>
+          <button type="submit" className={x.btnPrimary}>
+            طبّق
           </button>
-          <button type="button" className={s.btn} onClick={() => onApply({ kind: 'pct', value: 0 })}>
+          <button type="button" className={x.btn} onClick={() => onApply({ kind: 'pct', value: 0 })}>
             أزل الخصم
+          </button>
+          <button type="button" className={x.btn} onClick={onClose}>
+            إلغاء
           </button>
         </div>
       </form>
@@ -554,9 +602,27 @@ function PayDialog({ order, onClose, onPaid }: { order: Order; onClose: () => vo
     setError('');
   };
 
+  const collect = () => run(() => onPaid(parts, change), 900);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (pending || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9.]$/.test(e.key) && left > 0) press(e.key);
+    else if (e.key === 'Backspace' && left > 0) press('del');
+    else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+      if (left > 0) add(typed ? Number(typed) : left);
+      else collect();
+    } else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <Dialog title="الدفع" onClose={() => !pending && onClose()}>
-      <div className={s.stack}>
+      <div className={x.stack}>
         <div className={x.due}>
           <span>{left > 0 ? 'المتبقي' : 'الباقي للعميل'}</span>
           <strong aria-live="polite">{money(left > 0 ? left : change)}</strong>
@@ -577,7 +643,7 @@ function PayDialog({ order, onClose, onPaid }: { order: Order; onClose: () => vo
         )}
         {left > 0 && (
           <>
-            <div className={s.segmented} role="group" aria-label="طريقة الدفع">
+            <div className={x.seg} role="group" aria-label="طريقة الدفع">
               {(Object.keys(methodLabel) as Method[]).map((m) => (
                 <button type="button" key={m} aria-pressed={method === m} onClick={() => setMethod(m)}>
                   {methodLabel[m]}
@@ -585,7 +651,7 @@ function PayDialog({ order, onClose, onPaid }: { order: Order; onClose: () => vo
               ))}
             </div>
             <output className={x.typed} aria-label="المبلغ المدخل">
-              <span className={s.num}>{typed || left}</span> ر.س
+              <span className={x.num}>{typed || left.toFixed(2)}</span> ر.س
             </output>
             <div className={x.pad}>
               {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
@@ -595,15 +661,15 @@ function PayDialog({ order, onClose, onPaid }: { order: Order; onClose: () => vo
               ))}
             </div>
             {method === 'cash' && (
-              <div className={s.row}>
+              <div className={x.row}>
                 {[50, 100, 200, 500].map((v) => (
-                  <button type="button" key={v} className={`${s.btn} ${x.quick}`} onClick={() => add(v)}>
-                    <span className={s.num}>{v}</span>
+                  <button type="button" key={v} className={`${x.btn} ${x.quick}`} onClick={() => add(v)}>
+                    <span className={x.num}>{v}</span>
                   </button>
                 ))}
               </div>
             )}
-            <button type="button" className={s.btn} onClick={() => add(typed ? Number(typed) : left)}>
+            <button type="button" className={x.btn} onClick={() => add(typed ? Number(typed) : left)}>
               سجّل دفعة {methodLabel[method]}
             </button>
           </>
@@ -613,26 +679,31 @@ function PayDialog({ order, onClose, onPaid }: { order: Order; onClose: () => vo
             {error}
           </p>
         )}
-        <button type="button" className={`${s.btnPrimary} ${x.big}`} disabled={left > 0 || pending} onClick={() => run(() => onPaid(parts, change), 900)}>
-          {pending ? 'جارٍ إتمام الدفع' : 'أتمم الدفع'}
+        <button type="button" className={`${x.btnPrimary} ${x.big}`} disabled={left > 0 || pending} onClick={collect}>
+          {pending ? 'جارٍ التحصيل' : 'تحصيل'}
         </button>
       </div>
     </Dialog>
   );
 }
 
-/* ───────── البيع ───────── */
-type SaleModal = { kind: 'mods'; item: Item } | { kind: 'discount' } | { kind: 'pay' } | { kind: 'done'; order: Order } | { kind: 'clear' };
+/* ───────── Sale ───────── */
+type SaleModal = { kind: 'mods'; item: Item } | { kind: 'discount' } | { kind: 'pay' } | { kind: 'done'; order: Order } | { kind: 'clear' } | { kind: 'merge'; table: string } | { kind: 'void'; line: Line };
 
 function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; route: Route }) {
-  const [cat, setCat] = useState<Cat | 'all'>('all');
+  const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState<SaleModal | null>(null);
   const receipt = useRef<HTMLElement>(null);
+  const slip = useRef<HTMLDivElement>(null);
+  const [reason, setReason] = useState('');
+  const cats = [...new Set(db.menu.map((m) => m.cat))];
   const order = currentOrder(db);
   const t = totals(order);
   const unsent = order.lines.some((l) => !l.sent);
-  const list = menu.filter((m) => (cat === 'all' || m.cat === cat) && m.name.includes(query.trim()));
+  const sentLines = order.lines.filter((l) => l.sent);
+  const sentAt = db.tickets.reduce((a, tk) => (tk.orderId === order.id && !tk.cancel ? Math.max(a, tk.at) : a), 0);
+  const list = db.menu.filter((m) => (cat === 'all' || m.cat === cat) && m.name.includes(query.trim()));
 
   const change = (fn: (o: Order) => Order) => setDb((d) => putOrder(d, fn(currentOrder(d))));
   const add = (item: Item, mods: string[], note: string) =>
@@ -641,7 +712,7 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
       const same = o.lines.find((l) => !l.sent && l.item === item.id && l.note === note && [...l.mods].sort().join() === [...mods].sort().join());
       const lines = same
         ? o.lines.map((l) => (l.key === same.key ? { ...l, qty: l.qty + 1 } : l))
-        : [...o.lines, { key: uid(), item: item.id, qty: 1, mods, note, sent: false }];
+        : [...o.lines, makeLine(item, mods, note)];
       const fresh = !o.lines.length && !!o.table;
       const next = { ...o, lines, at: o.lines.length ? o.at : Date.now(), no: fresh ? d.seq : o.no };
       return putOrder(fresh ? { ...d, seq: d.seq + 1 } : d, next);
@@ -652,33 +723,60 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
       return { ...o, lines, discount: lines.length ? o.discount : { kind: 'pct', value: 0 } };
     });
 
-  const chooseTable = (id: string) =>
+  const chooseTable = (id: string) => {
+    if (id && !order.table && order.lines.length && db.orders.some((o) => o.status === 'open' && o.table === id)) return setModal({ kind: 'merge', table: id });
     setDb((d) => {
       const o = currentOrder(d);
       if (id) return o.table ? { ...d, table: id } : moveOrder(d, o, id);
-      return { ...d, table: null };
+      return { ...d, table: null, openId: null };
     });
+  };
   const setType = (type: OrderType) => {
-    if (type === 'takeaway' && order.table) return setDb((d) => ({ ...d, table: null, draft: { ...d.draft, type } }));
+    if (type === 'takeaway' && order.table) return setDb((d) => ({ ...d, table: null, openId: null, draft: { ...d.draft, type } }));
     change((o) => ({ ...o, type }));
   };
 
   const send = () => {
+    const no = order.no || db.seq;
     setDb((d) => {
-      const r = sendToKitchen(d, currentOrder(d));
-      return putOrder(r.db, r.order);
+      const o = currentOrder(d);
+      const res = sendToKitchen(d, o);
+      if (res.order.table) return putOrder(res.db, res.order);
+      // a sent counter order is parked in the orders list and the counter is freed
+      return {
+        ...res.db,
+        orders: [res.order, ...res.db.orders.filter((v) => v.id !== res.order.id)],
+        draft: o.id === d.draft.id ? blank() : d.draft,
+        openId: null,
+      };
     });
-    show('وصل الطلب إلى المطبخ');
+    show(`أُرسل #${no} للمطبخ`);
+  };
+
+  const voidLine = (line: Line) => {
+    const why = reason.trim();
+    if (why.length < 3) return show('اكتب سبب الإلغاء', 'err');
+    setDb((d) => {
+      const o = currentOrder(d);
+      const lines = o.lines.filter((l) => l.key !== line.key);
+      const next = putOrder(d, { ...o, lines, discount: lines.length ? o.discount : { kind: 'pct', value: 0 } });
+      const notice: Ticket = { ...ticketFor(o, [line], Date.now(), false), cancel: why };
+      return { ...next, tickets: [...next.tickets, notice] };
+    });
+    setModal(null);
+    show(`أُلغي صنف من #${order.no}`);
   };
 
   const pay = (payments: Payment[], cashBack: number) => {
     const sent = sendToKitchen(db, order);
-    const done: Order = { ...sent.order, status: 'paid', paidAt: Date.now(), payments, change: cashBack };
+    const done: Order = { ...sent.order, inv: db.inv, cashier: db.settings.cashier, status: 'paid', paidAt: Date.now(), payments, change: cashBack };
     setDb(() => ({
       ...sent.db,
       orders: [done, ...sent.db.orders.filter((o) => o.id !== done.id)],
-      draft: order.table ? sent.db.draft : blank(),
+      draft: order.id === db.draft.id ? blank() : sent.db.draft,
       table: null,
+      openId: null,
+      inv: db.inv + 1,
     }));
     setModal({ kind: 'done', order: done });
   };
@@ -688,49 +786,62 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
       <section className={x.menu} aria-label="القائمة">
         <header className={x.head}>
           <h1>البيع</h1>
+          <Link to={route.href('setup')} go={() => route.go('setup')} className={`${x.btn} ${x.setupLink}`}>
+            إعداد المطعم
+          </Link>
           <label className={x.search}>
             <Icon name="search" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن صنف" aria-label="ابحث عن صنف" />
           </label>
         </header>
         <div className={x.chips} role="group" aria-label="التصنيفات">
-          {(['all', ...Object.keys(catLabel)] as (Cat | 'all')[]).map((c) => (
+          {['all', ...cats].map((c) => (
             <button type="button" key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>
-              {c === 'all' ? 'الكل' : catLabel[c]}
+              {c === 'all' ? 'الكل' : c}
             </button>
           ))}
         </div>
         {list.length === 0 ? (
-          <Empty
-            icon="search"
+          <Blank
             title="لا يوجد صنف بهذا الاسم"
             action={
-              <button type="button" className={s.btn} onClick={() => { setQuery(''); setCat('all'); }}>
+              <button type="button" className={x.btn} onClick={() => { setQuery(''); setCat('all'); }}>
                 امسح البحث
               </button>
             }
           />
         ) : (
-          <ul className={x.tiles}>
-            {list.map((m) => {
-              const qty = order.lines.reduce((a, l) => a + (l.item === m.id ? l.qty : 0), 0);
-              return (
-                <li key={m.id}>
-                  <button type="button" className={x.tile} onClick={() => (m.groups ? setModal({ kind: 'mods', item: m }) : add(m, [], ''))}>
-                    <Glyph art={m.art} />
-                    <span className={x.tileName}>{m.name}</span>
-                    <span className={x.tilePrice}>{money(m.price)}</span>
-                    {qty > 0 && (
-                      <b className={x.dot} key={qty}>
-                        {qty}
-                        <span className={x.sr}> في الطلب</span>
-                      </b>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className={x.priceList}>
+            {cats
+              .filter((c) => list.some((m) => m.cat === c))
+              .map((c) => (
+                <section key={c} className={x.catGroup}>
+                  <h2>{c}</h2>
+                  <ul>
+                    {list
+                      .filter((m) => m.cat === c)
+                      .map((m) => {
+                        const qty = order.lines.reduce((a, l) => a + (l.item === m.id ? l.qty : 0), 0);
+                        return (
+                          <li key={m.id}>
+                            <button type="button" className={x.priceRow} disabled={m.out} onClick={() => (m.groups ? setModal({ kind: 'mods', item: m }) : add(m, [], ''))}>
+                              <span>{m.name}</span>
+                              {qty > 0 ? (
+                                <b className={x.inOrder}>
+                                  {qty}×<span className={x.sr}> في الطلب</span>
+                                </b>
+                              ) : (
+                                <span />
+                              )}
+                              <span className={x.price}>{m.out ? 'خلص' : money(m.price)}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              ))}
+          </div>
         )}
       </section>
 
@@ -739,13 +850,18 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
           <h2>
             {order.no ? (
               <>
-                طلب <span className={s.num}>#{order.no}</span>
+                طلب <span className={x.num}>#{order.no}</span>
               </>
             ) : (
               'طلب جديد'
             )}
           </h2>
-          <div className={s.segmented} role="group" aria-label="نوع الطلب">
+          {db.openId && !order.table && (
+            <button type="button" className={x.btn} onClick={() => setDb((d) => ({ ...d, openId: null }))}>
+              طلب جديد
+            </button>
+          )}
+          <div className={x.seg} role="group" aria-label="نوع الطلب">
             {(['dine', 'takeaway'] as const).map((k) => (
               <button type="button" key={k} aria-pressed={order.type === k} onClick={() => setType(k)}>
                 {typeLabel[k]}
@@ -756,7 +872,7 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
         {order.type === 'dine' && (
           <label className={x.tableSelect}>
             <span>الطاولة</span>
-            <select className={s.input} value={order.table ?? ''} onChange={(e) => chooseTable(e.target.value)}>
+            <select className={x.input} value={order.table ?? ''} onChange={(e) => chooseTable(e.target.value)}>
               <option value="">بدون طاولة</option>
               {tables.map((tb) => (
                 <option key={tb.id} value={tb.id}>
@@ -770,34 +886,63 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
 
         <div className={x.roll}>
           {order.lines.length === 0 ? (
-            <p className={x.blankRoll}>الإيصال فارغ. اضغط على صنف لإضافته.</p>
+            <p className={x.blankRoll}>لا أصناف</p>
           ) : (
-            <ul className={x.cartLines}>
-              {order.lines.map((l) => (
-                <li key={l.key}>
-                  <div className={s.grow}>
-                    <strong>{itemOf(l.item).name}</strong>
-                    {modText(l) && <small>{modText(l)}</small>}
-                    <span>{money(unitPrice(l) * l.qty)}</span>
-                  </div>
-                  {l.sent ? (
-                    <span className={x.sentMark}>
-                      <b className={s.num}>{l.qty}×</b> في المطبخ
+            <>
+              {sentLines.length > 0 && (
+                <>
+                  <ul className={x.cartLines} aria-label="أصناف في المطبخ">
+                    {sentLines.map((l) => (
+                      <li key={l.key}>
+                        <span className={x.qty}>{l.qty}×</span>
+                        <div className={x.lineName}>
+                          <span>{l.name}</span>
+                          {modText(l) && <small>{modText(l)}</small>}
+                          <button
+                            type="button"
+                            className={x.voidBtn}
+                            onClick={() => {
+                              setReason('');
+                              setModal({ kind: 'void', line: l });
+                            }}
+                          >
+                            إلغاء صنف
+                          </button>
+                        </div>
+                        <span className={x.amount}>{money(unitPrice(l) * l.qty)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={x.tear}>
+                    <span>
+                      أُرسل للمطبخ{sentAt > 0 && <> {clock(sentAt)}</>}
                     </span>
-                  ) : (
-                    <div className={x.stepper}>
-                      <button type="button" onClick={() => setQty(l.key, 1)} aria-label={`زد ${itemOf(l.item).name}`}>
-                        <Icon name="plus" />
-                      </button>
-                      <b className={s.num}>{l.qty}</b>
-                      <button type="button" onClick={() => setQty(l.key, -1)} aria-label={`أنقص ${itemOf(l.item).name}`}>
-                        <Icon name={l.qty === 1 ? 'trash' : 'minus'} />
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                  </p>
+                </>
+              )}
+              <ul className={x.cartLines}>
+                {order.lines
+                  .filter((l) => !l.sent)
+                  .map((l) => (
+                    <li key={l.key}>
+                      <span className={x.qty}>{l.qty}×</span>
+                      <div className={x.lineName}>
+                        <span>{l.name}</span>
+                        {modText(l) && <small>{modText(l)}</small>}
+                        <div className={x.stepper}>
+                          <button type="button" onClick={() => setQty(l.key, 1)} aria-label={`زد ${l.name}`}>
+                            <Icon name="plus" />
+                          </button>
+                          <button type="button" onClick={() => setQty(l.key, -1)} aria-label={`أنقص ${l.name}`}>
+                            <Icon name={l.qty === 1 ? 'trash' : 'minus'} />
+                          </button>
+                        </div>
+                      </div>
+                      <span className={x.amount}>{money(unitPrice(l) * l.qty)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </>
           )}
           <dl className={x.sums}>
             <div>
@@ -806,7 +951,7 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
             </div>
             {t.off > 0 && (
               <div>
-                <dt>الخصم {order.discount.kind === 'pct' && <span className={s.num}>{order.discount.value}%</span>}</dt>
+                <dt>الخصم {order.discount.kind === 'pct' && <span className={x.num}>{order.discount.value}%</span>}</dt>
                 <dd>{money(t.off)}</dd>
               </div>
             )}
@@ -822,28 +967,28 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
         </div>
 
         <div className={x.actions}>
-          <button type="button" className={s.btn} disabled={!t.count} onClick={() => setModal({ kind: 'discount' })}>
-            <Icon name="tag" /> خصم
+          <button type="button" className={x.btn} disabled={!t.count} onClick={() => setModal({ kind: 'discount' })}>
+            خصم
           </button>
-          <button type="button" className={s.btn} disabled={!unsent} onClick={send}>
-            <Icon name="send" /> أرسل للمطبخ
+          <button type="button" className={x.btn} disabled={!unsent} onClick={send}>
+            أرسل
           </button>
-          <button type="button" className={s.btnDanger} disabled={!t.count || order.lines.some((l) => l.sent)} onClick={() => setModal({ kind: 'clear' })}>
-            <Icon name="trash" /> أفرغ
+          <button type="button" className={x.btnDanger} disabled={!t.count || order.lines.some((l) => l.sent)} onClick={() => setModal({ kind: 'clear' })}>
+            أفرغ
           </button>
-          <button type="button" className={`${s.btnPrimary} ${x.big} ${x.payBtn}`} disabled={!t.count} onClick={() => setModal({ kind: 'pay' })}>
-            ادفع {money(t.total)}
+          <button type="button" className={`${x.btnPrimary} ${x.big} ${x.payBtn}`} disabled={!t.count} onClick={() => setModal({ kind: 'pay' })}>
+            حصّل {money(t.total)}
           </button>
         </div>
       </aside>
 
       {t.count > 0 && (
         <div className={x.mobileBar}>
-          <button type="button" className={s.btn} onClick={() => receipt.current?.scrollIntoView({ block: 'start' })}>
-            الإيصال (<span className={s.num}>{t.count}</span>)
+          <button type="button" className={x.btn} onClick={() => receipt.current?.scrollIntoView({ block: 'start' })}>
+            الإيصال (<span className={x.num}>{t.count}</span>)
           </button>
-          <button type="button" className={s.btnPrimary} onClick={() => setModal({ kind: 'pay' })}>
-            ادفع {money(t.total)}
+          <button type="button" className={x.btnPrimary} onClick={() => setModal({ kind: 'pay' })}>
+            حصّل {money(t.total)}
           </button>
         </div>
       )}
@@ -873,37 +1018,78 @@ function Sale({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; ro
         <Dialog title="إفراغ الطلب" onClose={() => setModal(null)}>
           <p>ستُحذف كل الأصناف من هذا الطلب.</p>
           <div className={x.dialogActions}>
-            <button type="button" className={s.btnDanger} onClick={() => { change((o) => ({ ...o, lines: [], discount: { kind: 'pct', value: 0 } })); setModal(null); }}>
+            <button type="button" className={x.btnDanger} onClick={() => { change((o) => ({ ...o, lines: [], discount: { kind: 'pct', value: 0 } })); setModal(null); }}>
               أفرغ الطلب
             </button>
-            <button type="button" className={s.btn} onClick={() => setModal(null)}>
-              تراجع
+            <button type="button" className={x.btn} onClick={() => setModal(null)}>
+              إلغاء
             </button>
           </div>
         </Dialog>
       )}
-      {modal?.kind === 'done' && (
-        <Dialog key="done" title={modal.order.change > 0 ? `تم الدفع. الباقي ${money(modal.order.change)}` : 'تم الدفع'} onClose={() => setModal(null)}>
+      {modal?.kind === 'merge' && (
+        <Dialog title={`${tableName(modal.table)} مشغولة`} onClose={() => setModal(null)}>
+          <p>تُضاف الأصناف الحالية إلى طلب الطاولة.</p>
           <div className={x.dialogActions}>
-            <button type="button" className={s.btnPrimary} onClick={() => setModal(null)}>
+            <button
+              type="button"
+              className={x.btnPrimary}
+              onClick={() => {
+                setDb((d) => moveOrder(d, currentOrder(d), modal.table));
+                setModal(null);
+              }}
+            >
+              ادمج
+            </button>
+            <button type="button" className={x.btn} onClick={() => setModal(null)}>
+              إلغاء
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {modal?.kind === 'void' && (
+        <Dialog title={`إلغاء ${modal.line.name}`} onClose={() => setModal(null)}>
+          <form
+            className={x.stack}
+            onSubmit={(e) => {
+              e.preventDefault();
+              voidLine(modal.line);
+            }}
+          >
+            <label className={x.field}>
+              <span>سبب الإلغاء</span>
+              <input className={x.input} value={reason} maxLength={60} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <div className={x.row}>
+              <button type="submit" className={x.btnDanger}>
+                ألغِ الصنف
+              </button>
+              <button type="button" className={x.btn} onClick={() => setModal(null)}>
+                رجوع
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {modal?.kind === 'done' && (
+        <Dialog key="done" title={modal.order.change > 0 ? `#${modal.order.no} مدفوع، الباقي ${money(modal.order.change)}` : `#${modal.order.no} مدفوع`} onClose={() => setModal(null)}>
+          <div className={x.dialogActions}>
+            <button type="button" className={x.btnPrimary} onClick={() => setModal(null)}>
               طلب جديد
             </button>
-            <Link to={route.href('orders', modal.order.id)} go={() => route.go('orders', modal.order.id)} className={s.btn}>
+            <Link to={route.href('orders', modal.order.id)} go={() => route.go('orders', modal.order.id)} className={x.btn}>
               افتح الطلب
             </Link>
+            <PrintButton target={slip} />
           </div>
-          <div className={x.printer}>
-            <div className={x.printing}>
-              <ReceiptSheet order={modal.order} />
-            </div>
-          </div>
+          <ReceiptSheet order={modal.order} settings={db.settings} sheet={slip} />
         </Dialog>
       )}
     </div>
   );
 }
 
-/* ───────── الطاولات ───────── */
+/* ───────── Tables ───────── */
 function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; route: Route }) {
   const [moveTo, setMoveTo] = useState('');
   const [mergeWith, setMergeWith] = useState('');
@@ -943,57 +1129,70 @@ function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
       <header className={x.head}>
         <h1>الطاولات</h1>
         <p>
-          <span className={s.num}>{busy}</span> مشغولة من <span className={s.num}>{tables.length}</span>
+          <span className={x.num}>{busy}</span> مشغولة من <span className={x.num}>{tables.length}</span>
         </p>
       </header>
       <div className={x.split}>
-        <ul className={x.floor} aria-label="مخطط الصالة">
-          {tables.map((tb) => {
-            const o = openOn(tb.id);
-            return (
-              <li key={tb.id} data-seats={tb.seats}>
-                <Link to={route.href('tables', tb.id)} go={() => route.go('tables', tb.id)} current={tb.id === route.param} className={`${x.table} ${tb.round ? x.round : ''} ${o ? x.taken : ''}`}>
-                  <strong>{tableName(tb.id)}</strong>
-                  <span>{o ? money(totals(o).total) : 'فارغة'}</span>
-                  <small>
-                    {arCount(tb.seats, 'مقعد', 'مقعدان', 'مقاعد', 'مقعداً')}
-                  </small>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <section className={x.card} aria-live="polite">
+        <div className={x.floorPlan}>
+          {[false, true].map((family) => (
+            <section key={String(family)}>
+              <h2>{family ? 'العائلات' : 'الصالة'}</h2>
+              <ul className={x.floor} aria-label={family ? 'طاولات العائلات' : 'طاولات الصالة'}>
+                {tables
+                  .filter((tb) => tb.family === family)
+                  .map((tb) => {
+                    const o = openOn(tb.id);
+                    return (
+                      <li key={tb.id} data-seats={tb.seats}>
+                        <Link to={route.href('tables', tb.id)} go={() => route.go('tables', tb.id)} current={tb.id === route.param} className={`${x.table} ${tb.round ? x.round : ''} ${o ? x.taken : ''}`}>
+                          <strong>{tableName(tb.id)}</strong>
+                          {o ? (
+                            <>
+                              <span className={x.price}>{money(totals(o).total)}</span>
+                              <small>{minutesSince(o.at) > 120 ? dayText(o.at) : `${minutesSince(o.at)} د`}</small>
+                            </>
+                          ) : (
+                            <small>{arCount(tb.seats, 'مقعد', 'مقعدان', 'مقاعد', 'مقعداً')}</small>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <section className={x.side} aria-live="polite">
           {!selected ? (
-            <Empty icon="layers" title="اختر طاولة" hint="لفتحها أو نقل طلبها أو دمجه." />
+            <Blank title="اختر طاولة" />
           ) : (
-            <div className={s.stack}>
-              <div className={s.spread}>
+            <div className={x.stack}>
+              <div className={x.spread}>
                 <h2>{tableName(selected.id)}</h2>
-                <Tag t={order ? 'warn' : 'ok'}>{order ? 'مشغولة' : 'فارغة'}</Tag>
+                <Label t={order ? 'warn' : 'ok'}>{order ? 'مشغولة' : 'فارغة'}</Label>
               </div>
               {order ? (
                 <>
                   <p className={x.muted}>
-                    منذ {arCount(Math.max(1, Math.round((Date.now() - order.at) / MIN)), 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}، طلب <span className={s.num}>#{order.no}</span>
+                    {minutesSince(order.at) > 120 ? `منذ ${dayText(order.at)}` : `منذ ${arCount(minutesSince(order.at), 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}`}، طلب <span className={x.num}>#{order.no}</span>
                   </p>
                   <ul className={x.mini}>
                     {order.lines.map((l) => (
                       <li key={l.key}>
                         <span>
-                          <b className={s.num}>{l.qty}×</b> {itemOf(l.item).name}
+                          <b className={x.num}>{l.qty}×</b> {l.name}
                         </span>
                         <span>{money(unitPrice(l) * l.qty)}</span>
                       </li>
                     ))}
                   </ul>
-                  <button type="button" className={s.btnPrimary} onClick={() => open(selected.id)}>
-                    أضف أصنافاً أو ادفع
+                  <button type="button" className={x.btnPrimary} onClick={() => open(selected.id)}>
+                    أضف أو حصّل
                   </button>
                   <div className={x.pick}>
-                    <label className={s.field}>
+                    <label className={x.field}>
                       <span>انقل إلى طاولة فارغة</span>
-                      <select className={s.input} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+                      <select className={x.input} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
                         <option value="">اختر</option>
                         {tables.filter((t) => !openOn(t.id)).map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1002,14 +1201,14 @@ function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
                         ))}
                       </select>
                     </label>
-                    <button type="button" className={s.btn} disabled={!moveTo || !!openOn(moveTo)} onClick={move}>
+                    <button type="button" className={x.btn} disabled={!moveTo || !!openOn(moveTo)} onClick={move}>
                       انقل
                     </button>
                   </div>
                   <div className={x.pick}>
-                    <label className={s.field}>
+                    <label className={x.field}>
                       <span>ادمج مع طاولة مشغولة</span>
-                      <select className={s.input} value={mergeWith} disabled={busy < 2} onChange={(e) => setMergeWith(e.target.value)}>
+                      <select className={x.input} value={mergeWith} disabled={busy < 2} onChange={(e) => setMergeWith(e.target.value)}>
                         <option value="">{busy < 2 ? 'لا توجد طاولة أخرى مشغولة' : 'اختر'}</option>
                         {tables.filter((t) => t.id !== selected.id && openOn(t.id)).map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1018,7 +1217,7 @@ function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
                         ))}
                       </select>
                     </label>
-                    <button type="button" className={s.btn} disabled={!mergeWith || !openOn(mergeWith)} onClick={() => setConfirm(true)}>
+                    <button type="button" className={x.btn} disabled={!mergeWith || !openOn(mergeWith)} onClick={() => setConfirm(true)}>
                       ادمج
                     </button>
                   </div>
@@ -1026,7 +1225,7 @@ function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
               ) : (
                 <>
                   <p className={x.muted}>لا يوجد طلب على هذه الطاولة.</p>
-                  <button type="button" className={s.btnPrimary} onClick={() => open(selected.id)}>
+                  <button type="button" className={x.btnPrimary} onClick={() => open(selected.id)}>
                     افتح الطاولة
                   </button>
                 </>
@@ -1041,11 +1240,11 @@ function Tables({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
             ستنتقل أصناف {tableName(selected.id)} إلى {tableName(mergeWith)} في طلب واحد. لا يمكن فصلها بعد الدمج.
           </p>
           <div className={x.dialogActions}>
-            <button type="button" className={s.btnPrimary} onClick={merge}>
+            <button type="button" className={x.btnPrimary} onClick={merge}>
               ادمج الطلبين
             </button>
-            <button type="button" className={s.btn} onClick={() => setConfirm(false)}>
-              تراجع
+            <button type="button" className={x.btn} onClick={() => setConfirm(false)}>
+              إلغاء
             </button>
           </div>
         </Dialog>
@@ -1060,11 +1259,10 @@ function Missing({ title, back, route }: { title: string; back: Page; route: Rou
       <header className={x.head}>
         <h1>{pageInfo[back].label}</h1>
       </header>
-      <Empty
-        icon="alert"
+      <Blank
         title={title}
         action={
-          <Link to={route.href(back)} go={() => route.go(back)} className={s.btn}>
+          <Link to={route.href(back)} go={() => route.go(back)} className={x.btn}>
             العودة إلى {pageInfo[back].label}
           </Link>
         }
@@ -1073,24 +1271,21 @@ function Missing({ title, back, route }: { title: string; back: Page; route: Rou
   );
 }
 
-/* ───────── المطبخ ───────── */
+/* ───────── Kitchen ───────── */
 function age(min: number): { tone: Tone; label: string } {
   if (min < 8) return { tone: 'ok', label: 'جديدة' };
-  if (min < 15) return { tone: 'warn', label: 'متأخرة قليلاً' };
-  return { tone: 'bad', label: 'متأخرة جداً' };
+  if (min < 15) return { tone: 'warn', label: '+8 د' };
+  return { tone: 'bad', label: '+15 د' };
 }
 
 function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; route: Route }) {
   const [now, setNow] = useState(() => Date.now());
-  const [live, setLive] = useState(true);
   useEffect(() => {
-    if (!live) return;
-    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [live]);
+  }, []);
   const active = db.tickets.filter((t) => !t.done).sort((a, b) => a.at - b.at);
-  const recent = db.tickets.filter((t) => t.done).sort((a, b) => b.done - a.done).slice(0, 5);
+  const recent = db.tickets.filter((t) => t.done && !t.cancel).sort((a, b) => b.done - a.done).slice(0, 5);
   const mark = (id: string, done: number) => setDb((d) => ({ ...d, tickets: d.tickets.map((t) => (t.id === id ? { ...t, done } : t)) }));
 
   return (
@@ -1098,19 +1293,14 @@ function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show;
       <header className={x.head}>
         <h1>المطبخ</h1>
         <p>
-          {active.length ? arCount(active.length, 'تذكرة واحدة', 'تذكرتان', 'تذاكر', 'تذكرة') : 'لا تذاكر'} قيد التحضير
+          {active.length ? arCount(active.length, 'بون واحد', 'بونان', 'بونات', 'بوناً') : 'لا بونات'} قيد التحضير
         </p>
-        <button type="button" className={s.btn} aria-pressed={!live} onClick={() => setLive((v) => !v)}>
-          <Icon name={live ? 'pause' : 'play'} /> {live ? 'أوقف العدّادات' : 'شغّل العدّادات'}
-        </button>
       </header>
       {active.length === 0 ? (
-        <Empty
-          icon="check"
-          title="لا توجد تذاكر بانتظار التحضير"
-          hint="كل طلب يُرسل من شاشة البيع يظهر هنا."
+        <Blank
+          title="لا بونات"
           action={
-            <Link to={route.href('sale')} go={() => route.go('sale')} className={s.btn}>
+            <Link to={route.href('sale')} go={() => route.go('sale')} className={x.btn}>
               افتح شاشة البيع
             </Link>
           }
@@ -1121,13 +1311,13 @@ function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show;
             const secs = Math.max(0, Math.floor((now - tk.at) / 1000));
             const a = age(secs / 60);
             return (
-              <li key={tk.id} className={`${x.slip} ${x[`age_${a.tone}`] ?? ''}`}>
+              <li key={tk.id} className={`${x.slip} ${tk.cancel ? x.slipCancel : ''}`}>
                 <header>
                   <h2>
-                    <span className={s.num}>#{tk.no}</span>
+                    <span className={x.num}>#{tk.no}</span>
                   </h2>
-                  <time className={s.num}>
-                    {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
+                  <time className={`${x.num} ${x[a.tone]}`}>
+                    {secs > 7200 ? dayText(tk.at) : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}
                   </time>
                 </header>
                 <div className={x.slipMeta}>
@@ -1135,12 +1325,13 @@ function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show;
                     {tk.table ? tableName(tk.table) : typeLabel[tk.type]}
                     {tk.extra && '، إضافة'}
                   </span>
-                  <Tag t={a.tone}>{a.label}</Tag>
+                  <Label t={tk.cancel ? 'bad' : a.tone}>{tk.cancel ? 'إلغاء' : a.label}</Label>
                 </div>
+                {tk.cancel && <p className={x.cancelNote}>ألغِ من التحضير: {tk.cancel}</p>}
                 <ul>
                   {tk.items.map((it, i) => (
                     <li key={i}>
-                      <b className={s.num}>{it.qty}×</b>
+                      <b className={x.num}>{it.qty}×</b>
                       <span>
                         {it.name}
                         {it.mods && <small>{it.mods}</small>}
@@ -1150,13 +1341,13 @@ function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show;
                 </ul>
                 <button
                   type="button"
-                  className={s.btnPrimary}
+                  className={x.btnPrimary}
                   onClick={() => {
                     mark(tk.id, Date.now());
-                    show(`الطلب #${tk.no} جاهز للتقديم`);
+                    show(tk.cancel ? `استُلم إلغاء #${tk.no}` : `#${tk.no} جاهز`);
                   }}
                 >
-                  <Icon name="check" /> جاهز
+                  {tk.cancel ? 'تم' : 'جاهز'}
                 </button>
               </li>
             );
@@ -1164,27 +1355,41 @@ function Kitchen({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show;
         </ul>
       )}
       {recent.length > 0 && (
-        <section className={x.card}>
+        <section className={x.block}>
           <h2>آخر ما سُلّم</h2>
-          <ul className={x.mini}>
-            {recent.map((tk) => (
-              <li key={tk.id}>
-                <span>
-                  <b className={s.num}>#{tk.no}</b> {tk.table ? tableName(tk.table) : typeLabel[tk.type]}، {clock(tk.done)}
-                </span>
-                <button type="button" className={s.btn} onClick={() => mark(tk.id, 0)}>
-                  أعده للتحضير
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className={x.scroll}>
+            <table className={x.table2}>
+              <thead>
+                <tr>
+                  <th>الطلب</th>
+                  <th>المكان</th>
+                  <th>سُلّم</th>
+                  <th><span className={x.sr}>إجراء</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((tk) => (
+                  <tr key={tk.id}>
+                    <td className={x.num}>#{tk.no}</td>
+                    <td>{tk.table ? tableName(tk.table) : typeLabel[tk.type]}</td>
+                    <td>{clock(tk.done)}</td>
+                    <td className={x.end}>
+                      <button type="button" className={x.btn} onClick={() => mark(tk.id, 0)}>
+                        أعده للتحضير
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>
   );
 }
 
-/* ───────── الطلبات ───────── */
+/* ───────── Orders ───────── */
 const statusInfo: Record<Order['status'], { tone: Tone; label: string }> = {
   open: { tone: 'warn', label: 'مفتوح' },
   paid: { tone: 'ok', label: 'مدفوع' },
@@ -1194,6 +1399,8 @@ const statusInfo: Record<Order['status'], { tone: Tone; label: string }> = {
 function Orders({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; route: Route }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<Order['status'] | 'all'>('all');
+  const [range, setRange] = useState<'all' | 'today' | 'week'>('all');
+  const slip = useRef<HTMLDivElement>(null);
   const [refunding, setRefunding] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -1220,29 +1427,30 @@ function Orders({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
     return (
       <div className={x.pageBody}>
         <header className={x.head}>
-          <Link to={route.href('orders')} go={() => route.go('orders')} className={s.btn}>
+          <Link to={route.href('orders')} go={() => route.go('orders')} className={x.btn}>
             <Icon name="arrowR" /> الطلبات
           </Link>
           <h1>
-            طلب <span className={s.num}>#{order.no}</span>
+            طلب <span className={x.num}>#{order.no}</span>
           </h1>
-          <Tag t={st.tone}>{st.label}</Tag>
+          <Label t={st.tone}>{st.label}</Label>
         </header>
         <div className={x.detail}>
-          <ReceiptSheet order={order} />
-          <div className={s.stack}>
-            {order.status === 'refunded' && <p className={x.card}>سبب الاسترجاع: {order.refundReason}</p>}
+          <ReceiptSheet order={order} settings={db.settings} sheet={slip} />
+          <div className={x.stack}>
+            <PrintButton target={slip} />
+            {order.status === 'refunded' && <p className={x.reason}>سبب الاسترجاع: {order.refundReason}</p>}
             {order.status === 'paid' && (
-              <button type="button" className={s.btnDanger} onClick={() => setRefunding(true)}>
+              <button type="button" className={x.btnDanger} onClick={() => setRefunding(true)}>
                 <Icon name="refresh" /> استرجع الطلب كاملاً
               </button>
             )}
             {order.status === 'open' && (
               <button
                 type="button"
-                className={s.btnPrimary}
+                className={x.btnPrimary}
                 onClick={() => {
-                  setDb((d) => ({ ...d, table: order.table }));
+                  setDb((d) => ({ ...d, table: order.table, openId: order.table ? null : order.id }));
                   route.go('sale');
                 }}
               >
@@ -1253,25 +1461,25 @@ function Orders({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
         </div>
         {refunding && (
           <Dialog title="استرجاع الطلب" onClose={() => !pending && setRefunding(false)}>
-            <form className={s.stack} onSubmit={refund} noValidate>
+            <form className={x.stack} onSubmit={refund} noValidate>
               <p>
                 سيُعاد <b>{money(totals(order).total)}</b> بنفس طرق الدفع ويُخصم من الوردية الحالية. لا يمكن التراجع.
               </p>
-              <label className={s.field}>
+              <label className={x.field}>
                 <span>سبب الاسترجاع</span>
-                <input className={s.input} value={reason} aria-invalid={!!error} onChange={(e) => { setReason(e.target.value); setError(''); }} />
+                <input className={x.input} value={reason} aria-invalid={!!error} onChange={(e) => { setReason(e.target.value); setError(''); }} />
               </label>
               {error && (
                 <p className={x.error} role="alert">
                   {error}
                 </p>
               )}
-              <div className={s.row}>
-                <button type="submit" className={s.btnDanger} disabled={pending}>
-                  {pending ? 'جارٍ الاسترجاع' : 'أكد الاسترجاع'}
+              <div className={x.row}>
+                <button type="submit" className={x.btnDanger} disabled={pending}>
+                  {pending ? 'جارٍ الاسترجاع' : 'استرجع'}
                 </button>
-                <button type="button" className={s.btn} disabled={pending} onClick={() => setRefunding(false)}>
-                  تراجع
+                <button type="button" className={x.btn} disabled={pending} onClick={() => setRefunding(false)}>
+                  إلغاء
                 </button>
               </div>
             </form>
@@ -1282,9 +1490,11 @@ function Orders({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
   }
 
   const q = query.trim().replace('#', '');
+  const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : range === 'week' ? Date.now() - 7 * DAY : 0;
   const list = db.orders
+    .filter((o) => (o.paidAt || o.at) >= since)
     .filter((o) => status === 'all' || o.status === status)
-    .filter((o) => !q || String(o.no).includes(q) || tableName(o.table).includes(q) || o.lines.some((l) => itemOf(l.item).name.includes(q)))
+    .filter((o) => !q || String(o.no).includes(q) || (!!o.table && tableName(o.table).includes(q)) || o.lines.some((l) => l.name.includes(q)))
     .sort((a, b) => b.no - a.no);
 
   return (
@@ -1303,42 +1513,77 @@ function Orders({ db, setDb, show, route }: { db: Db; setDb: SetDb; show: Show; 
           </button>
         ))}
       </div>
-      {list.length === 0 ? (
-        <Empty
-          icon="search"
+      <div className={x.chips} role="group" aria-label="الفترة">
+        {(['all', 'today', 'week'] as const).map((k) => (
+          <button type="button" key={k} aria-pressed={range === k} onClick={() => setRange(k)}>
+            {k === 'all' ? 'كل التواريخ' : k === 'today' ? 'اليوم' : 'آخر 7 أيام'}
+          </button>
+        ))}
+      </div>
+      {db.orders.length === 0 ? (
+        <Blank title="لا طلبات بعد" />
+      ) : list.length === 0 ? (
+        <Blank
           title="لا توجد طلبات مطابقة"
           action={
-            <button type="button" className={s.btn} onClick={() => { setQuery(''); setStatus('all'); }}>
+            <button type="button" className={x.btn} onClick={() => { setQuery(''); setStatus('all'); setRange('all'); }}>
               امسح البحث والتصفية
             </button>
           }
         />
       ) : (
-        <ul className={x.orderList}>
-          {list.map((o) => (
-            <li key={o.id}>
-              <Link to={route.href('orders', o.id)} go={() => route.go('orders', o.id)} className={x.orderRow}>
-                <b className={s.num}>#{o.no}</b>
-                <span className={x.orderItems}>
-                  {o.lines.map((l) => `${itemOf(l.item).name} ×${l.qty}`).join('، ')}
-                  <small>
-                    {o.table ? tableName(o.table) : typeLabel[o.type]}، {clock(o.paidAt || o.at)}
-                  </small>
-                </span>
-                <Tag t={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Tag>
-                <strong>{money(totals(o).total)}</strong>
-                <Icon name="chevL" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className={x.scroll}>
+          <table className={`${x.table2} ${x.orders}`}>
+            <thead>
+              <tr>
+                <th>الطلب</th>
+                <th>الوقت</th>
+                <th>المكان</th>
+                <th>الأصناف</th>
+                <th className={x.payCol}>الدفع</th>
+                <th>الحالة</th>
+                <th className={x.end}>المبلغ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((o) => (
+                <tr key={o.id}>
+                  <td>
+                    <Link to={route.href('orders', o.id)} go={() => route.go('orders', o.id)} className={x.noLink}>
+                      #{o.no}
+                    </Link>
+                  </td>
+                  <td className={x.when}>
+                    {clock(o.paidAt || o.at)}
+                    <small>{dayText(o.paidAt || o.at)}</small>
+                  </td>
+                  <td>{o.table ? tableName(o.table) : typeLabel[o.type]}</td>
+                  <td className={x.itemsCol}>{o.lines.map((l) => `${l.name} ×${l.qty}`).join('، ')}</td>
+                  <td className={x.payCol}>{o.payments.map((p) => methodLabel[p.method]).join(' + ') || 'لم يُدفع'}</td>
+                  <td>
+                    <Label t={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Label>
+                  </td>
+                  <td className={x.end}>{money(totals(o).total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={4}>{arCount(list.length, 'طلب واحد', 'طلبان', 'طلبات', 'طلباً')}، صافي المدفوع</td>
+                <td className={x.payCol} />
+                <td />
+                <td className={x.end}>{money(list.reduce((a, o) => a + (o.status === 'paid' ? totals(o).total : 0), 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-/* ───────── الوردية ───────── */
-const notes = [500, 200, 100, 50, 10, 5, 1];
+/* ───────── Shift ───────── */
+const notes = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25];
 
 function shiftTotals(db: Db) {
   const sales: Record<Method, number> = { cash: 0, card: 0, wallet: 0 };
@@ -1360,6 +1605,31 @@ function shiftTotals(db: Db) {
 const diffInfo = (d: number): { tone: Tone; label: string } =>
   d === 0 ? { tone: 'ok', label: 'مطابق' } : d < 0 ? { tone: 'bad', label: 'عجز' } : { tone: 'warn', label: 'زيادة' };
 
+function downloadCsv(db: Db) {
+  const cell = (v: string | number) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const rows: (string | number)[][] = [['الفاتورة', 'الوقت', 'الأصناف', 'الخصم', 'الضريبة', 'الإجمالي', 'الدفع', 'الحالة']];
+  for (const o of db.orders) {
+    if (!(o.paidAt >= db.shiftStart || o.refundedAt >= db.shiftStart) || !o.paidAt) continue;
+    const t = totals(o);
+    rows.push([
+      invText(o.inv),
+      `${dayText(o.paidAt)} ${clock(o.paidAt)}`,
+      o.lines.map((l) => `${l.name} ×${l.qty}`).join('، '),
+      t.off.toFixed(2),
+      t.vat.toFixed(2),
+      t.total.toFixed(2),
+      o.payments.map((p) => methodLabel[p.method]).join(' + '),
+      statusInfo[o.status].label,
+    ]);
+  }
+  const blob = new Blob(['\ufeff' + rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'shift.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
   const [counts, setCounts] = useState<Record<number, string>>({});
   const [note, setNote] = useState('');
@@ -1367,17 +1637,31 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
   const [confirm, setConfirm] = useState(false);
   const [pending, run] = usePending();
   const t = shiftTotals(db);
+  const slip = useRef<HTMLDivElement>(null);
   const entered = notes.some((n) => (counts[n] ?? '') !== '');
-  const counted = notes.reduce((a, n) => a + n * Number(counts[n] || 0), 0);
+  const counted = round2(notes.reduce((a, n) => a + n * Number(counts[n] || 0), 0));
   const diff = round2(counted - t.expected);
   const info = diffInfo(diff);
   const openCount = db.orders.filter((o) => o.status === 'open').length;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!entered) return setError('عُدّ النقد في الدرج أولاً بإدخال عدد كل فئة.');
-    if (diff !== 0 && note.trim().length < 3) return setError(`يوجد ${info.label}. اكتب سببه قبل الإغلاق.`);
+    if (!entered) return setError('عُدّ الكاش: أدخل عدد كل فئة.');
+    if (diff !== 0 && note.trim().length < 3) return setError(`${diff < 0 ? 'يوجد عجز' : 'توجد زيادة'}. اكتب السبب قبل الإغلاق.`);
     setConfirm(true);
+  };
+  const copy = () => {
+    const text = [
+      `${db.settings.name}، ملخص الوردية ${dayText(Date.now())}`,
+      `الكاشير: ${db.settings.cashier}`,
+      ...(Object.keys(methodLabel) as Method[]).map((m) => `${methodLabel[m]}: ${money(t.sales[m])}`),
+      `المرتجعات: ${money(t.refunds)}`,
+      `الفرق: ${entered ? money(diff) : 'لم يُعدّ الدرج'}`,
+    ].join('\n');
+    Promise.resolve(navigator.clipboard?.writeText(text) ?? Promise.reject()).then(
+      () => show('نُسخ الملخص'),
+      () => show('تعذر النسخ', 'err'),
+    );
   };
   const close = () =>
     run(() => {
@@ -1391,7 +1675,7 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
       setCounts({});
       setNote('');
       setConfirm(false);
-      show('أُغلقت الوردية وبدأت وردية جديدة');
+      show(`أُغلقت الوردية، العهدة ${money(counted)}`);
     }, 800);
 
   return (
@@ -1399,13 +1683,18 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
       <header className={x.head}>
         <h1>الوردية</h1>
         <p>
-          بدأت <span className={s.num}>{clock(db.shiftStart)}</span>، الكاشير نورة القحطاني
+          بدأت <span className={x.num}>{clock(db.shiftStart)}</span>، الكاشير {db.settings.cashier}
         </p>
       </header>
-      <div className={x.detail}>
-        <div className={x.paper}>
+      <div className={x.columns}>
+        <div className={x.report}>
+        <div className={x.paper} ref={slip}>
           <div className={x.paperHead}>
             <strong>ملخص الوردية</strong>
+            <span>
+              {db.settings.name}، {dayText(Date.now())}
+            </span>
+            <span>الكاشير {db.settings.cashier}</span>
             <span>
               {t.orders ? arCount(t.orders, 'طلب مدفوع واحد', 'طلبان مدفوعان', 'طلبات مدفوعة', 'طلباً مدفوعاً') : 'لا طلبات مدفوعة'}
             </span>
@@ -1430,32 +1719,42 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
               <dd>{money(round2(((t.gross - t.refunds) * 15) / 115))}</dd>
             </div>
             <div>
-              <dt>رصيد الافتتاح</dt>
+              <dt>العهدة</dt>
               <dd>{money(db.float)}</dd>
             </div>
             <div className={x.grand}>
-              <dt>النقد المتوقع في الدرج</dt>
+              <dt>الكاش المتوقع في الدرج</dt>
               <dd>{money(t.expected)}</dd>
             </div>
           </dl>
         </div>
+          <div className={x.reportActions}>
+            <PrintButton target={slip} />
+            <button type="button" className={x.btn} onClick={copy}>
+              نسخ للواتساب
+            </button>
+            <button type="button" className={x.btn} onClick={() => downloadCsv(db)}>
+              تصدير CSV
+            </button>
+          </div>
+        </div>
 
-        <form className={x.card} onSubmit={submit} noValidate>
-          <h2>عدّ النقد</h2>
+        <form className={x.countForm} onSubmit={submit} noValidate>
+          <h2>عدّ الكاش</h2>
           <ul className={x.count}>
             {notes.map((n) => (
               <li key={n}>
                 <label htmlFor={`nq-${n}`}>
-                  فئة <span className={s.num}>{n}</span>
+                  فئة <span className={x.num}>{n < 1 ? n.toFixed(2) : n}</span>
                 </label>
                 <input
                   id={`nq-${n}`}
-                  className={s.input}
+                  className={x.input}
                   inputMode="numeric"
                   value={counts[n] ?? ''}
                   placeholder="0"
                   onChange={(e) => {
-                    const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                    const v = latin(e.target.value).replace(/\D/g, '').slice(0, 4);
                     setCounts((c) => ({ ...c, [n]: v }));
                     setError('');
                   }}
@@ -1470,61 +1769,81 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
             </span>
             {entered && (
               <span>
-                <Tag t={info.tone}>{info.label}</Tag> {diff !== 0 && <b>{money(Math.abs(diff))}</b>}
+                <Label t={info.tone}>{info.label}</Label> {diff !== 0 && <b>{money(Math.abs(diff))}</b>}
               </span>
             )}
           </div>
-          <label className={s.field}>
-            <span>ملاحظة {entered && diff !== 0 ? '(مطلوبة)' : '(اختياري)'}</span>
-            <input className={s.input} value={note} onChange={(e) => { setNote(e.target.value); setError(''); }} />
+          <label className={x.field}>
+            <span>ملاحظة {entered && diff !== 0 ? '(مطلوبة)' : '(اختيارية)'}</span>
+            <input className={x.input} value={note} onChange={(e) => { setNote(e.target.value); setError(''); }} />
           </label>
           {error && (
             <p className={x.error} role="alert">
               {error}
             </p>
           )}
-          <button type="submit" className={s.btnPrimary}>
+          <button type="submit" className={x.btnPrimary}>
             أغلق الوردية
           </button>
         </form>
       </div>
 
-      <section className={x.card}>
+      <section className={x.block}>
         <h2>الورديات المغلقة</h2>
         {db.shifts.length === 0 ? (
-          <Empty icon="wallet" title="لم تُغلق أي وردية بعد" />
+          <Blank title="لم تُغلق أي وردية بعد" />
         ) : (
-          <ul className={x.mini}>
-            {db.shifts.map((sh) => {
-              const d = round2(sh.counted - sh.expected);
-              return (
-                <li key={sh.id}>
-                  <span>
-                    {clock(sh.start)} إلى {clock(sh.end)}، المعدود {money(sh.counted)}
-                    {sh.note && <small>{sh.note}</small>}
-                  </span>
-                  <Tag t={diffInfo(d).tone}>
-                    {diffInfo(d).label} {d !== 0 && money(Math.abs(d))}
-                  </Tag>
-                </li>
-              );
-            })}
-          </ul>
+          <div className={x.scroll}>
+            <table className={x.table2}>
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th className={x.end}>المتوقع</th>
+                  <th className={x.end}>المعدود</th>
+                  <th className={x.end}>الفرق</th>
+                  <th>ملاحظة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {db.shifts.map((sh) => {
+                  const d = round2(sh.counted - sh.expected);
+                  return (
+                    <tr key={sh.id}>
+                      <td className={x.when}>
+                        {dayText(sh.start)}
+                        <small>
+                          {clock(sh.start)} إلى {clock(sh.end)}
+                        </small>
+                      </td>
+                      <td className={x.end}>{money(sh.expected)}</td>
+                      <td className={x.end}>{money(sh.counted)}</td>
+                      <td className={x.end}>
+                        <Label t={diffInfo(d).tone}>
+                          {diffInfo(d).label} {d !== 0 && money(Math.abs(d))}
+                        </Label>
+                      </td>
+                      <td>{sh.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
       {confirm && (
         <Dialog title="إغلاق الوردية" onClose={() => !pending && setConfirm(false)}>
           <p>
-            المعدود <b>{money(counted)}</b> ({info.label}). سيصبح رصيد افتتاح الوردية التالية.
+            المعدود <b>{money(counted)}</b> ({info.label}). يصبح عهدة الوردية التالية.
             {openCount > 0 && ` الطلبات المفتوحة (${openCount}) ستنتقل إلى الوردية التالية.`}
           </p>
           <div className={x.dialogActions}>
-            <button type="button" className={s.btnPrimary} disabled={pending} onClick={close}>
-              {pending ? 'جارٍ الإغلاق' : 'أكد الإغلاق'}
+            <button type="button" className={x.btnPrimary} disabled={pending} onClick={close}>
+              {pending ? 'جارٍ الإغلاق' : 'أغلق'}
             </button>
-            <button type="button" className={s.btn} disabled={pending} onClick={() => setConfirm(false)}>
-              تراجع
+            <button type="button" className={x.btn} disabled={pending} onClick={() => setConfirm(false)}>
+              إلغاء
             </button>
           </div>
         </Dialog>
@@ -1533,38 +1852,146 @@ function ShiftPage({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
   );
 }
 
+const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace('٫', '.');
+
+/** One item per line: name, price, category. */
+function parseMenu(text: string) {
+  const items: Item[] = [];
+  const bad: string[] = [];
+  text.split('\n').forEach((raw, i) => {
+    if (!raw.trim()) return;
+    const [name = '', price = '', cat = '', ...rest] = raw.split(/[,،]/).map((p) => p.trim());
+    const value = Number(latin(price));
+    if (!name || !cat || rest.length || !(value > 0)) bad.push(`سطر ${i + 1}: ${raw.trim()}`);
+    else items.push({ id: uid(), name, price: round2(value), cat });
+  });
+  return { items, bad };
+}
+
+function Setup({ db, setDb, show }: { db: Db; setDb: SetDb; show: Show }) {
+  const [form, setForm] = useState(db.settings);
+  const [float, setFloat] = useState(String(db.float));
+  const [text, setText] = useState('');
+  const [bad, setBad] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const fields: [keyof Settings, string][] = [
+    ['name', 'اسم المطعم'],
+    ['vatNo', 'الرقم الضريبي'],
+    ['address', 'العنوان'],
+    ['cashier', 'اسم الكاشير'],
+  ];
+  const save = () => {
+    const parsed = parseMenu(text);
+    const opening = Number(latin(float));
+    setBad(parsed.bad);
+    if (fields.some(([k]) => !form[k].trim())) return setError('املأ كل الحقول.'), false;
+    if (!/^\d{15}$/.test(latin(form.vatNo.trim()))) return setError('الرقم الضريبي 15 رقماً.'), false;
+    if (!float.trim() || !(opening >= 0)) return setError('العهدة رقم صفر أو أكبر.'), false;
+    if (parsed.bad.length) return setError('صحّح أسطر القائمة.'), false;
+    setError('');
+    setDb((d) => ({ ...d, settings: form, float: round2(opening), menu: parsed.items.length ? parsed.items : d.menu }));
+    setText('');
+    show(parsed.items.length ? `حُفظ، القائمة ${arCount(parsed.items.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفاً')}` : 'حُفظ');
+    return true;
+  };
+  return (
+    <div className={x.pageBody}>
+      <header className={x.head}>
+        <h1>إعداد المطعم</h1>
+      </header>
+      <form
+        className={x.setup}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        {fields.map(([k, label]) => (
+          <label key={k} className={x.field}>
+            <span>{label}</span>
+            <input className={x.input} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />
+          </label>
+        ))}
+        <label className={x.field}>
+          <span>العهدة (ر.س)</span>
+          <input className={x.input} inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
+        </label>
+        <label className={x.field}>
+          <span>القائمة: صنف، سعر، تصنيف (سطر لكل صنف)</span>
+          <textarea className={`${x.input} ${x.menuPaste}`} rows={6} value={text} placeholder="شاورما دجاج، 12.50، ساندويتش" onChange={(e) => setText(e.target.value)} />
+        </label>
+        {error && (
+          <div className={x.error} role="alert">
+            {error}
+            {bad.map((b) => (
+              <div key={b}>{b}</div>
+            ))}
+          </div>
+        )}
+        <div className={x.row}>
+          <button type="submit" className={x.btnPrimary}>
+            احفظ
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Nuqta() {
   const route = useRoute('nuqta', pages, 'sale');
   const { page, go, href } = route;
-  const [db, setDb] = usePersisted<Db>('nuqta:db', seed);
+  const [db, setDb] = usePersisted<Db>('nuqta:db:2', seed);
   const [toast, show] = useToast();
-  useTitle(`${pageInfo[page].label} — نقطة`);
+  useTitle(`${pageInfo[page].label} | نقطة`);
   const cooking = db.tickets.filter((t) => !t.done).length;
   const props = { db, setDb, show, route };
 
+  // Menu, settings and the visitor's own orders stay
+  useStartBlank(() => {
+    const seeded = seed();
+    const orderIds = new Set(seeded.orders.map((o) => o.id));
+    const shiftIds = new Set(seeded.shifts.map((s) => s.id));
+    setDb((d) => {
+      const orders = d.orders.filter((o) => !orderIds.has(o.id));
+      const numbering = orders.length ? {} : { seq: 1001, inv: 1, shiftStart: Date.now() };
+      return {
+        ...d,
+        ...numbering,
+        orders,
+        tickets: d.tickets.filter((t) => !orderIds.has(t.orderId)),
+        shifts: d.shifts.filter((s) => !shiftIds.has(s.id)),
+        openId: d.openId && orderIds.has(d.openId) ? null : d.openId,
+      };
+    });
+    go('sale');
+  });
+
   return (
     <div className={x.theme}>
-      <nav className={x.nav} aria-label="أقسام نقطة البيع">
-        <div className={x.brand} aria-hidden="true">
-          <i />
-          نقطة
-        </div>
-        {pages.map((p) => (
-          <Link key={p} to={href(p)} go={() => go(p)} current={p === page} className={x.navItem}>
-            <span className={x.navIcon}>
-              <Icon name={pageInfo[p].icon} size={22} />
-              {p === 'kitchen' && cooking > 0 && <b>{cooking}</b>}
-            </span>
-            <span>{pageInfo[p].label}</span>
-          </Link>
-        ))}
-      </nav>
+      <header className={x.topbar}>
+        <span className={x.brand}>نقطة</span>
+        <nav className={x.tabs} aria-label="أقسام نقطة البيع">
+          {pages.filter((p) => p !== 'setup').map((p) => (
+            <Link key={p} to={href(p)} go={() => go(p)} current={p === page} className={x.tab}>
+              {pageInfo[p].label}
+              {p === 'kitchen' && cooking > 0 && <b className={x.num}>{cooking}</b>}
+            </Link>
+          ))}
+        </nav>
+        <span className={x.who}>
+          <span>{db.settings.address}</span>
+          <span>{db.settings.cashier}</span>
+        </span>
+      </header>
       <main className={x.main}>
         {page === 'sale' && <Sale {...props} />}
         {page === 'tables' && <Tables {...props} />}
         {page === 'kitchen' && <Kitchen {...props} />}
         {page === 'orders' && <Orders {...props} />}
         {page === 'shift' && <ShiftPage db={db} setDb={setDb} show={show} />}
+        {page === 'setup' && <Setup db={db} setDb={setDb} show={show} />}
       </main>
       <Toast toast={toast} />
     </div>

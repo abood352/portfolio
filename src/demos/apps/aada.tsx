@@ -1,14 +1,13 @@
-import '@fontsource/baloo-bhaijaan-2/400.css';
-import '@fontsource/baloo-bhaijaan-2/600.css';
-import '@fontsource/baloo-bhaijaan-2/700.css';
-import '@fontsource/baloo-bhaijaan-2/800.css';
-import '@fontsource/lalezar/400.css';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import x from './aada.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, hijri, timeLabel, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, daysBetween, todayIso, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['today', 'habit', 'year', 'add', 'reminders'] as const;
 type Page = (typeof PAGES)[number];
@@ -28,6 +27,8 @@ interface Habit {
   /** minutes after midnight */
   time: number;
   remind: boolean;
+  /** id of the template it came from */
+  tpl?: string;
 }
 
 /** habit id → sorted-or-not list of done dates */
@@ -47,32 +48,32 @@ interface Template {
 
 const CATS: { id: Cat | 'all'; label: string }[] = [
   { id: 'all', label: 'الكل' },
-  { id: 'body', label: 'الجسد' },
-  { id: 'mind', label: 'الذهن' },
+  { id: 'body', label: 'الصحة' },
+  { id: 'mind', label: 'التعلم' },
   { id: 'home', label: 'البيت والمال' },
 ];
 
 const TEMPLATES: Template[] = [
-  { id: 'water', name: 'شرب الماء', glyph: 'drop', target: 7, time: 480, cat: 'body', hint: 'ثمانية أكواب موزعة على اليوم' },
-  { id: 'walk', name: 'المشي نصف ساعة', glyph: 'compass', target: 5, time: 1050, cat: 'body', hint: 'بعد العصر حين يبرد الجو' },
-  { id: 'gym', name: 'تمرين القوة', glyph: 'dumbbell', target: 3, time: 1140, cat: 'body', hint: 'ثلاث حصص تكفي للبداية' },
-  { id: 'sleep', name: 'النوم قبل 11', glyph: 'moon', target: 6, time: 1320, cat: 'body', hint: 'أطفئ الشاشة قبلها بنصف ساعة' },
-  { id: 'fruit', name: 'حصتا فاكهة', glyph: 'leaf', target: 7, time: 780, cat: 'body', hint: 'واحدة صباحاً وأخرى عصراً' },
-  { id: 'read', name: 'قراءة 20 صفحة', glyph: 'book', target: 7, time: 1260, cat: 'mind', hint: 'كتاب ورقي قبل النوم' },
-  { id: 'journal', name: 'تدوين اليوم', glyph: 'edit', target: 5, time: 1290, cat: 'mind', hint: 'ثلاثة أسطر تكفي' },
-  { id: 'calm', name: 'عشر دقائق هدوء', glyph: 'heart', target: 7, time: 360, cat: 'mind', hint: 'تنفس بطيء دون هاتف' },
-  { id: 'lang', name: 'درس لغة', glyph: 'globe', target: 4, time: 960, cat: 'mind', hint: 'درس قصير أفضل من لا شيء' },
-  { id: 'phone', name: 'ساعة بلا هاتف', glyph: 'phone', target: 7, time: 1200, cat: 'mind', hint: 'ضعه في غرفة أخرى' },
-  { id: 'family', name: 'اتصال بالأهل', glyph: 'users', target: 2, time: 1110, cat: 'home', hint: 'مكالمة قصيرة بلا عجلة' },
-  { id: 'tidy', name: 'ترتيب البيت', glyph: 'home', target: 4, time: 1020, cat: 'home', hint: 'ربع ساعة لزاوية واحدة' },
-  { id: 'money', name: 'تسجيل المصروف', glyph: 'wallet', target: 7, time: 1350, cat: 'home', hint: 'دقيقة واحدة قبل النوم' },
+  { id: 'water', name: 'شرب الماء', glyph: 'drop', target: 7, time: 480, cat: 'body', hint: '8 أكواب × 250 مل' },
+  { id: 'walk', name: 'المشي نصف ساعة', glyph: 'compass', target: 5, time: 1050, cat: 'body', hint: '30 دقيقة بعد العصر' },
+  { id: 'gym', name: 'تمرين القوة', glyph: 'dumbbell', target: 3, time: 1140, cat: 'body', hint: '3 حصص، 45 دقيقة' },
+  { id: 'sleep', name: 'النوم قبل 11', glyph: 'moon', target: 6, time: 1320, cat: 'body', hint: 'الشاشة تنطفي 10:30' },
+  { id: 'fruit', name: 'حصتا فاكهة', glyph: 'leaf', target: 7, time: 780, cat: 'body', hint: 'حبة الصبح وحبة العصر' },
+  { id: 'read', name: 'قراءة 20 صفحة', glyph: 'book', target: 7, time: 1260, cat: 'mind', hint: '20 صفحة قبل النوم' },
+  { id: 'journal', name: 'تدوين اليوم', glyph: 'edit', target: 5, time: 1290, cat: 'mind', hint: '3 أسطر قبل النوم' },
+  { id: 'calm', name: 'عشر دقائق هدوء', glyph: 'heart', target: 7, time: 360, cat: 'mind', hint: 'تنفس بطيء بدون جوال' },
+  { id: 'lang', name: 'درس لغة', glyph: 'globe', target: 4, time: 960, cat: 'mind', hint: 'درس 15 دقيقة' },
+  { id: 'phone', name: 'ساعة بلا هاتف', glyph: 'phone', target: 7, time: 1200, cat: 'mind', hint: 'الجوال في غرفة ثانية' },
+  { id: 'family', name: 'اتصال بالأهل', glyph: 'users', target: 2, time: 1110, cat: 'home', hint: 'مكالمة 10 دقائق' },
+  { id: 'tidy', name: 'ترتيب البيت', glyph: 'home', target: 4, time: 1020, cat: 'home', hint: '15 دقيقة لزاوية وحدة' },
+  { id: 'money', name: 'تسجيل المصروف', glyph: 'wallet', target: 7, time: 1350, cat: 'home', hint: 'مصروف اليوم قبل النوم' },
 ];
 
-const TIMES = Array.from({ length: 38 }, (_, i) => 300 + i * 30);
+const TIMES = Array.from({ length: 76 }, (_, i) => 300 + i * 15);
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const WEEKDAY_INITIALS = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
-const dayNames = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً');
-const weekNames = (n: number) => arCount(n, 'أسبوع واحد', 'أسبوعان', 'أسابيع', 'أسبوعاً');
+const dayNames = (n: number) => arCount(n, 'يوم واحد', 'يومان', 'أيام', 'يوم');
+const weekNames = (n: number) => arCount(n, 'أسبوع واحد', 'أسبوعان', 'أسابيع', 'أسبوع');
 const targetLabel = (t: number) => (t >= 7 ? 'كل يوم' : `${arCount(t, 'مرة', 'مرتان', 'مرات', 'مرة')} في الأسبوع`);
 
 /* ───────── seed ───────── */
@@ -83,18 +84,17 @@ const noise = (a: number, b: number) => {
 };
 
 const SEEDS = [
-  { id: 'water', rate: 0.86, run: 23, today: true },
-  { id: 'read', rate: 0.72, run: 12, today: false },
-  { id: 'walk', rate: 0.62, run: 4, today: true },
-  { id: 'gym', rate: 0.4, run: 0, today: false },
-  { id: 'sleep', rate: 0.66, run: 6, today: false },
+  { id: 'water', name: 'لترين ماء (القارورة الكبيرة)', since: 212, time: 465, rate: 0.86, run: 9, today: true },
+  { id: 'read', name: 'ورد القرآن صفحتين', since: 143, time: 315, rate: 0.74, run: 31, today: false },
+  { id: 'walk', name: 'مشي الممشى 40 دقيقة', since: 96, time: 1020, rate: 0.6, run: 2, today: true },
+  { id: 'gym', name: 'النادي: ظهر وأرجل', since: 51, time: 1230, rate: 0.42, run: 0, today: false },
+  { id: 'sleep', name: 'الجوال برا الغرفة 11:15', since: 18, time: 1380, rate: 0.66, run: 5, today: false },
 ];
 
 function seedHabits(): Habit[] {
-  const created = addDays(todayIso(), -364);
-  return SEEDS.map(({ id }) => {
-    const t = TEMPLATES.find((tp) => tp.id === id) as Template;
-    return { id, name: t.name, glyph: t.glyph, target: t.target, time: t.time, remind: id !== 'gym', created };
+  return SEEDS.map(({ id, name, since, time }) => {
+    const tp = TEMPLATES.find((item) => item.id === id) as Template;
+    return { id, tpl: id, name, glyph: tp.glyph, target: tp.target, time, remind: id !== 'gym', created: addDays(todayIso(), -since) };
   });
 }
 
@@ -103,10 +103,12 @@ function seedLog(): Log {
   return Object.fromEntries(
     SEEDS.map((seed, h) => {
       const days: string[] = [];
-      for (let back = 364; back >= 0; back--) {
-        // habits build up over the year, with a clean run right before today
-        const rate = seed.rate - (back / 364) * 0.25;
-        const done = back === 0 ? seed.today : back <= seed.run ? true : back === seed.run + 1 ? false : noise(h + 1, back) < rate;
+      const first = seed.today ? 0 : 1;
+      for (let back = seed.since; back >= 0; back--) {
+        const inRun = back >= first && back < first + seed.run;
+        // a six-day trip leaves the same gap in every habit
+        const away = back >= 38 && back <= 43;
+        const done = inRun || (back >= first && back !== first + seed.run && !away && noise(h + 1, back) < seed.rate);
         if (done) days.push(addDays(today, -back));
       }
       return [seed.id, days];
@@ -160,7 +162,54 @@ function streaks(done: Set<string>, target: number) {
   return { now, best: Math.max(best, now) };
 }
 
-const streakText = (n: number, target: number) => (target >= 7 ? dayNames(n) : weekNames(n));
+const streakText = (n: number, target: number) => (n === 0 ? 'ما بدأت' : target >= 7 ? dayNames(n) : weekNames(n));
+
+/** a weekly habit whose target was already met earlier in the week of `iso` */
+function metBefore(done: Set<string>, target: number, iso: string) {
+  if (target >= 7) return false;
+  let n = 0;
+  for (let d = weekStart(iso); d < iso; d = addDays(d, 1)) if (done.has(d)) n++;
+  return n >= target;
+}
+
+/** still counts for that day: either logged, or the week is not covered yet */
+const isDue = (h: Habit, done: Set<string>, iso: string) => done.has(iso) || !metBefore(done, h.target, iso);
+
+/** calendar file with one daily event and alarm per enabled reminder (floating local time) */
+function buildIcs(habits: Habit[]) {
+  const day = todayIso().replaceAll('-', '');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const esc = (v: string) => v.replace(/[\\;,]/g, (c) => `\\${c}`);
+  const events = habits.flatMap((h) => {
+    const at = `${String(Math.floor(h.time / 60)).padStart(2, '0')}${String(h.time % 60).padStart(2, '0')}00`;
+    const title = esc(`${h.name} (${targetLabel(h.target)})`);
+    return [
+      'BEGIN:VEVENT',
+      `UID:aada-${h.id}@aada.demo`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${day}T${at}`,
+      'DURATION:PT10M',
+      'RRULE:FREQ=DAILY',
+      `SUMMARY:${title}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${title}`,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+    ];
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//aada//ar', ...events, 'END:VCALENDAR', ''].join('\r\n');
+}
+
+function downloadIcs(habits: Habit[]) {
+  const url = URL.createObjectURL(new Blob([buildIcs(habits)], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'aada-reminders.ics';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** share of the last 30 days (or since creation) that met the habit's weekly pace */
 function rate30(h: Habit, done: Set<string>) {
@@ -178,15 +227,6 @@ function Glyph({ name, size = 22 }: { name: GlyphName; size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3c3.5 4.4 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.6 6-11Z" />
       <path d="M9 14.5a3 3 0 0 0 3 3" />
-    </svg>
-  );
-}
-
-function Flame({ size, lit = true }: { size: number; lit?: boolean }) {
-  return (
-    <svg className={`${x.flame} ${lit ? '' : x.flameOff}`} width={size} height={size * 1.2} viewBox="0 0 100 120" aria-hidden="true">
-      <path className={x.flameOuter} d="M52 4c4 22 40 38 40 70 0 25-19 42-42 42S8 99 8 76c0-17 9-28 19-38 1 11 6 17 12 19C35 34 42 17 52 4Z" />
-      <path className={x.flameInner} d="M51 52c3 13 22 22 22 39 0 13-10 22-23 22s-22-9-22-21c0-11 7-17 12-23 1 6 3 9 7 10-2-12 0-20 4-27Z" />
     </svg>
   );
 }
@@ -220,7 +260,7 @@ function Heatmap({ level, selected, onSelect, label }: { level: (iso: string) =>
       const iso = addDays(first, w * 7 + d);
       if (iso > today) break;
       cells.push(
-        <rect key={iso} x={w * CELL} y={16 + d * CELL} width={11} height={11} rx={3} className={`${x.cell} ${x[`l${level(iso)}`]} ${iso === selected ? x.cellOn : ''}`} onClick={() => onSelect(iso)}>
+        <rect key={iso} x={w * CELL} y={16 + d * CELL} width={11} height={11} className={`${x.cell} ${x[`l${level(iso)}`]} ${iso === selected ? x.cellOn : ''}`} onClick={() => onSelect(iso)}>
           <title>{gDate(iso)}</title>
         </rect>,
       );
@@ -254,26 +294,32 @@ function Heatmap({ level, selected, onSelect, label }: { level: (iso: string) =>
   );
 }
 
-/** the big satisfying check: fills, pops and throws sparks when it turns on */
-function Check({ on, burst, label, onToggle }: { on: boolean; burst: boolean; label: string; onToggle: () => void }) {
+/* ───────── boxed panel with a title bar ───────── */
+function Panel({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
   return (
-    <button type="button" className={`${x.check} ${on ? x.checkOn : ''} ${burst ? x.burst : ''}`} aria-pressed={on} aria-label={label} onClick={onToggle}>
-      <span className={x.checkDisc}>
-        <Icon name="check" size={24} />
-      </span>
-      {burst && (
-        <span className={x.sparks} aria-hidden="true">
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-            <i key={a} style={{ rotate: `${a}deg` }} />
-          ))}
-        </span>
-      )}
-    </button>
+    <section className={x.panel}>
+      <div className={x.titleBar}>
+        <h2>{title}</h2>
+        {tools}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Blank({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <Panel title={title}>
+      <div className={x.blank}>
+        <p>{text}</p>
+        {children}
+      </div>
+    </Panel>
   );
 }
 
 /* ───────── habit form (template, custom and edit) ───────── */
-type Draft = Pick<Habit, 'name' | 'glyph' | 'target' | 'time' | 'remind'>;
+type Draft = Pick<Habit, 'name' | 'glyph' | 'target' | 'time' | 'remind' | 'tpl'>;
 const GLYPHS: { id: GlyphName; label: string }[] = [
   { id: 'star', label: 'نجمة' },
   { id: 'drop', label: 'قطرة' },
@@ -292,17 +338,17 @@ function HabitForm({ initial, taken, submit, onSave }: { initial: Draft; taken: 
   const send = (e: FormEvent) => {
     e.preventDefault();
     const name = draft.name.trim();
-    if (name.length < 2) return setError('اكتب اسماً من حرفين على الأقل.');
-    if (taken.includes(name)) return setError('لديك عادة بهذا الاسم. اختر اسماً مختلفاً.');
+    if (name.length < 2) return setError('اكتب اسم من حرفين على الأقل');
+    if (taken.includes(name)) return setError('عندك عادة بنفس الاسم');
     setError('');
     run(() => onSave({ ...draft, name }), 600);
   };
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   return (
     <form className={x.form} onSubmit={send} noValidate>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>اسم العادة</span>
-        <input className={s.input} value={draft.name} maxLength={30} aria-invalid={!!error} aria-describedby={error ? 'aada-name-err' : undefined} onChange={(e) => set({ name: e.target.value })} />
+        <input className={x.input} value={draft.name} maxLength={30} aria-invalid={!!error} aria-describedby={error ? 'aada-name-err' : undefined} onChange={(e) => set({ name: e.target.value })} />
         {error && (
           <em id="aada-name-err" className={x.error} role="alert">
             {error}
@@ -330,9 +376,9 @@ function HabitForm({ initial, taken, submit, onSave }: { initial: Draft; taken: 
           ))}
         </div>
       </fieldset>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>وقت التذكير</span>
-        <select className={s.input} value={draft.time} onChange={(e) => set({ time: Number(e.target.value) })}>
+        <select className={x.input} value={draft.time} onChange={(e) => set({ time: Number(e.target.value) })}>
           {TIMES.map((t) => (
             <option key={t} value={t}>
               {timeLabel(t)}
@@ -344,7 +390,7 @@ function HabitForm({ initial, taken, submit, onSave }: { initial: Draft; taken: 
         <input type="checkbox" checked={draft.remind} onChange={(e) => set({ remind: e.target.checked })} />
         <span>ذكرني بها</span>
       </label>
-      <button type="submit" className={`${s.btnPrimary} ${x.cta}`} disabled={pending}>
+      <button type="submit" className={`${x.btnPrimary} ${x.cta}`} disabled={pending}>
         {pending ? 'لحظة واحدة' : submit}
       </button>
     </form>
@@ -356,95 +402,101 @@ interface Data {
   habits: Habit[];
   sets: Map<string, Set<string>>;
   toggle: (id: string, iso: string) => void;
-  burst: string;
   href: Href;
   go: Go;
 }
 
-function Today({ habits, sets, toggle, burst, href, go }: Data) {
+const hijriPart = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', opts).format(new Date(`${iso}T00:00:00`));
+
+function Today({ habits, sets, toggle, href, go }: Data) {
   const today = todayIso();
-  const [day, setDay] = useState(today);
-  const active = habits.filter((h) => h.created <= day);
-  const doneCount = active.filter((h) => sets.get(h.id)?.has(day)).length;
-  const any = new Set(habits.flatMap((h) => [...(sets.get(h.id) ?? [])]));
-  const run = dayRun(any);
-  const all = active.length > 0 && doneCount === active.length;
-  const sorted = [...active].sort((a, b) => a.time - b.time);
+  const days = [6, 5, 4, 3, 2, 1, 0].map((back) => addDays(today, -back));
+  const due = habits.filter((h) => isDue(h, sets.get(h.id) ?? new Set(), today));
+  const left = due.filter((h) => !sets.get(h.id)?.has(today)).length;
+  const sorted = [...habits].sort((a, b) => a.time - b.time);
+  const tally = (iso: string) => {
+    const list = habits.filter((h) => h.created <= iso && isDue(h, sets.get(h.id) ?? new Set(), iso));
+    return list.length ? `${list.filter((h) => sets.get(h.id)?.has(iso)).length}/${list.length}` : '-';
+  };
   return (
     <>
-      <header className={x.hero}>
-        <div className={x.heroText}>
-          <h1>{day === today ? 'عادات اليوم' : `عادات ${WEEKDAYS[weekday(day)]}`}</h1>
+      <header className={x.leaf}>
+        <h1 className={x.srOnly}>عادات اليوم</h1>
+        <p className={x.leafBand}>{gDate(today, { weekday: 'long' })}</p>
+        <div className={x.leafDates}>
           <p>
-            {gDate(day)}، {hijri(day)}
+            <b>{hijriPart(today, { day: 'numeric' })}</b>
+            <span>{hijriPart(today, { month: 'long' })}</span>
           </p>
-          <p className={x.heroCount}>
-            {all ? 'أتممت كل شيء. أحسنت.' : active.length ? `أنجزت ${doneCount} من ${active.length}` : 'لا عادات في هذا اليوم'}
+          <p>
+            <b>{gDate(today, { day: 'numeric' })}</b>
+            <span>{gDate(today, { month: 'long' })}</span>
           </p>
         </div>
-        <Link to={href('year')} go={() => go('year')} className={x.streakBadge}>
-          <Flame size={92} lit={run > 0} />
-          <b className={s.num}>{run}</b>
-          <span>أيام متتالية</span>
-        </Link>
+        {habits.length > 0 && <p className={x.leafTear}>{left === 0 ? 'اكتمل اليوم' : `بقي ${left} من ${due.length}`}</p>}
       </header>
 
-      <div className={x.strip} role="group" aria-label="اختر يوماً من الأيام السبعة الأخيرة">
-        {[6, 5, 4, 3, 2, 1, 0].map((back) => {
-          const iso = addDays(today, -back);
-          const list = habits.filter((h) => h.created <= iso);
-          const share = list.length ? list.filter((h) => sets.get(h.id)?.has(iso)).length / list.length : 0;
-          return (
-            <button key={iso} type="button" aria-pressed={day === iso} aria-label={`${gDate(iso)}، الإنجاز ${Math.round(share * 100)} بالمئة`} onClick={() => setDay(iso)}>
-              <span>{back === 0 ? 'اليوم' : WEEKDAYS[weekday(iso)].replace('ال', '')}</span>
-              <i style={{ ['--share' as string]: share }} />
-              <b className={s.num}>{Number(iso.slice(8))}</b>
-            </button>
-          );
-        })}
-      </div>
-
       {sorted.length === 0 ? (
-        <Empty
-          icon="plus"
-          title={habits.length ? 'لم تكن لديك عادات بعد' : 'ابدأ بعادتك الأولى'}
-          hint="اختر قالباً جاهزاً وعدله كما تريد."
-          action={
-            <Link to={href('add')} go={() => go('add')} className={s.btnPrimary}>
-              أضف عادة
-            </Link>
-          }
-        />
+        <Blank title="جدول العادات" text="ما عندك عادات">
+          <Link to={href('add')} go={() => go('add')} className={x.btnPrimary}>
+            أضف عادة
+          </Link>
+        </Blank>
       ) : (
-        <ul className={x.habits}>
-          {sorted.map((h) => {
-            const done = sets.get(h.id) ?? new Set<string>();
-            const on = done.has(day);
-            const count = weekCount(done, weekStart(day));
-            const st = streaks(done, h.target);
-            return (
-              <li key={h.id} className={on ? x.rowDone : ''}>
-                <Link to={href('habit', h.id)} go={() => go('habit', h.id)} className={x.habitLink}>
-                  <span className={x.glyph}>
-                    <Glyph name={h.glyph} />
-                  </span>
-                  <span className={x.habitBody}>
-                    <strong>{h.name}</strong>
-                    <span className={x.pips} aria-label={`${count} من ${h.target} هذا الأسبوع`} role="img">
-                      {Array.from({ length: h.target }, (_, i) => (
-                        <i key={i} className={i < count ? x.pipOn : ''} />
-                      ))}
-                    </span>
-                    <small>
-                      {st.now > 0 ? `سلسلة ${streakText(st.now, h.target)}` : 'ابدأ سلسلة جديدة'}
-                    </small>
-                  </span>
-                </Link>
-                <Check on={on} burst={burst === `${h.id}|${day}`} label={`${on ? 'ألغ إنجاز' : 'أنجزت'} ${h.name}`} onToggle={() => toggle(h.id, day)} />
-              </li>
-            );
-          })}
-        </ul>
+        <Panel title="آخر سبعة أيام">
+          <div className={x.tableWrap}>
+            <table className={`${x.table} ${x.chart}`}>
+              <thead>
+                <tr>
+                  <th scope="col">العادة</th>
+                  {days.map((iso) => (
+                    <th key={iso} scope="col" className={iso === today ? x.todayCol : x.dayCol} aria-label={gDate(iso)}>
+                      <span>{iso === today ? 'اليوم' : WEEKDAY_INITIALS[weekday(iso)]}</span>
+                      <span className={x.num}>{Number(iso.slice(8))}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((h) => {
+                  const done = sets.get(h.id) ?? new Set<string>();
+                  return (
+                    <tr key={h.id}>
+                      <th scope="row">
+                        <Link to={href('habit', h.id)} go={() => go('habit', h.id)} className={x.habitLink}>
+                          {h.name}
+                        </Link>
+                        <small>{!isDue(h, done, today) ? 'استوفت الأسبوع' : `${weekCount(done, weekStart(today))} من ${h.target} هذا الأسبوع`}</small>
+                      </th>
+                      {days.map((iso) => {
+                        const on = done.has(iso);
+                        const before = iso < h.created;
+                        return (
+                          <td key={iso} className={iso === today ? x.todayCol : ''}>
+                            <button type="button" className={x.logCell} disabled={before} aria-pressed={on} aria-label={`${h.name}، ${gDate(iso)}`} onClick={() => toggle(h.id, iso)}>
+                              {before ? '-' : on && <Icon name="check" size={16} />}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">المنجز</th>
+                  {days.map((iso) => (
+                    <td key={iso} className={iso === today ? x.todayCol : ''}>
+                      <span className={x.num}>{tally(iso)}</span>
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Panel>
       )}
     </>
   );
@@ -463,111 +515,107 @@ function Detail({ habit, data, onEdit, onDelete }: { habit: Habit; data: Data; o
   const monthIso = base.toISOString().slice(0, 10);
   const lead = weekday(monthIso);
   const length = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+  const facts: [string, string][] = [
+    ['الهدف', targetLabel(habit.target)],
+    ['التذكير', habit.remind ? timeLabel(habit.time) : 'متوقف'],
+    ['السلسلة الحالية', streakText(st.now, habit.target)],
+    ['أطول سلسلة', streakText(st.best, habit.target)],
+    ['المجموع', done.size ? dayNames(done.size) : 'ما بدأت'],
+    ['هذا الأسبوع', week >= habit.target ? 'استوفت الأسبوع' : `${week} من ${habit.target}`],
+  ];
   return (
     <>
-      <header className={x.detailHead}>
-        <Link to={data.href('today')} go={() => data.go('today')} className={x.back}>
-          <Icon name="arrowR" />
-          <span>اليوم</span>
+      <nav className={x.crumbs} aria-label="مسار الصفحة">
+        <Link to={data.href('today')} go={() => data.go('today')}>
+          اليوم
         </Link>
-        <span className={x.glyphBig}>
-          <Glyph name={habit.glyph} size={30} />
-        </span>
-        <h1>{habit.name}</h1>
-        <p>
-          {targetLabel(habit.target)}، التذكير {habit.remind ? timeLabel(habit.time) : 'متوقف'}
-        </p>
-      </header>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{habit.name}</span>
+      </nav>
+      <h1 className={x.title}>
+        <Glyph name={habit.glyph} size={18} />
+        <span>{habit.name}</span>
+      </h1>
 
-      <section className={x.fire} aria-label="السلسلة">
-        <Flame size={64} lit={st.now > 0} />
-        <div>
-          <strong>{streakText(st.now, habit.target)}</strong>
-          <span>سلسلتك الحالية</span>
-        </div>
-        <dl>
-          <div>
-            <dt>الأفضل</dt>
-            <dd>{streakText(st.best, habit.target)}</dd>
+      <div className={x.split}>
+        <Panel title="بيانات العادة">
+          <table className={`${x.table} ${x.facts}`}>
+            <tbody>
+              {facts.map(([label, value]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className={x.actions}>
+            <button type="button" className={x.btn} onClick={onEdit}>
+              عدّل
+            </button>
+            <button type="button" className={x.btnDanger} onClick={onDelete}>
+              احذف
+            </button>
           </div>
-          <div>
-            <dt>المجموع</dt>
-            <dd>{dayNames(done.size)}</dd>
-          </div>
-        </dl>
-      </section>
+        </Panel>
 
-      <section className={x.block}>
-        <h2>هدف هذا الأسبوع</h2>
-        <div className={x.meter} role="progressbar" aria-label="تقدم الأسبوع" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={Math.min(week, habit.target)}>
-          {Array.from({ length: habit.target }, (_, i) => (
-            <i key={i} className={i < week ? x.pipOn : ''} />
-          ))}
-        </div>
-        <p className={x.muted}>{week >= habit.target ? 'حققت هدف الأسبوع.' : `بقي ${arCount(habit.target - week, 'إنجاز واحد', 'إنجازان', 'إنجازات', 'إنجازاً')} لتحقيق الهدف.`}</p>
-      </section>
-
-      <section className={x.block}>
-        <div className={x.calHead}>
-          <h2>{gDate(monthIso, { month: 'long', year: 'numeric' })}</h2>
-          <button type="button" aria-label="الشهر السابق" disabled={offset >= 11} onClick={() => setOffset(offset + 1)}>
-            <Icon name="chevR" />
-          </button>
-          <button type="button" aria-label="الشهر التالي" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
-            <Icon name="chevL" />
-          </button>
-        </div>
-        <div className={x.cal}>
-          {WEEKDAYS.map((w, i) => (
-            <span key={w} aria-hidden="true">
-              {WEEKDAY_INITIALS[i]}
-            </span>
-          ))}
-          {Array.from({ length: lead }, (_, i) => (
-            <span key={`lead-${i}`} />
-          ))}
-          {Array.from({ length }, (_, i) => {
-            const iso = addDays(monthIso, i);
-            const on = done.has(iso);
-            return (
-              <button key={iso} type="button" className={iso === today ? x.calToday : ''} disabled={iso > today} aria-pressed={on} aria-label={gDate(iso)} onClick={() => data.toggle(habit.id, iso)}>
-                <span className={s.num}>{i + 1}</span>
-                {on && <Icon name="check" size={11} />}
+        <Panel
+          title={gDate(monthIso, { month: 'long', year: 'numeric' })}
+          tools={
+            <div className={x.monthNav}>
+              <button type="button" aria-label="الشهر السابق" disabled={offset >= 11} onClick={() => setOffset(offset + 1)}>
+                <Icon name="chevR" />
               </button>
-            );
-          })}
-        </div>
-        <p className={x.muted}>اضغط أي يوم مضى لتسجيله أو إلغائه.</p>
-      </section>
-
-      <section className={x.block}>
-        <h2>سنتك مع هذه العادة</h2>
-        <Heatmap level={(iso) => (done.has(iso) ? 4 : 0)} selected={day} onSelect={setDay} label={`خريطة سنة ${habit.name}، ${dayNames(done.size)} منجزة`} />
-        <p className={x.muted}>{done.has(day) ? 'أنجزت في هذا اليوم.' : 'لم تنجز في هذا اليوم.'}</p>
-      </section>
-
-      <div className={x.actions}>
-        <button type="button" className={`${s.btn} ${x.tap}`} onClick={onEdit}>
-          <Icon name="edit" />
-          عدل العادة
-        </button>
-        <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={onDelete}>
-          <Icon name="trash" />
-          احذف
-        </button>
+              <button type="button" aria-label="الشهر التالي" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
+                <Icon name="chevL" />
+              </button>
+            </div>
+          }
+        >
+          <div className={x.body}>
+            <div className={x.cal}>
+              {WEEKDAYS.map((w, i) => (
+                <span key={w} aria-hidden="true">
+                  {WEEKDAY_INITIALS[i]}
+                </span>
+              ))}
+              {Array.from({ length: lead }, (_, i) => (
+                <span key={`lead-${i}`} />
+              ))}
+              {Array.from({ length }, (_, i) => {
+                const iso = addDays(monthIso, i);
+                const on = done.has(iso);
+                return (
+                  <button key={iso} type="button" className={iso === today ? x.calToday : ''} disabled={iso > today} aria-pressed={on} aria-label={gDate(iso)} onClick={() => data.toggle(habit.id, iso)}>
+                    <span className={x.num}>{i + 1}</span>
+                    {on && <Icon name="check" size={11} />}
+                  </button>
+                );
+              })}
+            </div>
+            <p className={x.note}>اضغط على اليوم لتسجيله أو إلغائه</p>
+          </div>
+        </Panel>
       </div>
+
+      <Panel title="آخر 53 أسبوع">
+        <div className={x.body}>
+          <Heatmap level={(iso) => (done.has(iso) ? 4 : 0)} selected={day} onSelect={setDay} label={`خريطة سنة ${habit.name}، أيام الإنجاز: ${done.size}`} />
+          <p className={x.note}>{done.has(day) ? 'مسجلة في هذا اليوم' : 'ما تسجلت في هذا اليوم'}</p>
+        </div>
+      </Panel>
     </>
   );
 }
 
 /* ───────── year and stats ───────── */
-function Year({ habits, sets, toggle, href, go }: Data) {
+function Year({ habits, sets, toggle, href, go, onCopy }: Data & { onCopy: (text: string) => void }) {
   const today = todayIso();
   const [filter, setFilter] = useState('all');
   const [day, setDay] = useState(today);
   const chosen = habits.filter((h) => filter === 'all' || h.id === filter);
   const share = (iso: string) => {
-    const list = chosen.filter((h) => h.created <= iso);
+    const list = chosen.filter((h) => h.created <= iso && isDue(h, sets.get(h.id) ?? new Set(), iso));
     return list.length ? list.filter((h) => sets.get(h.id)?.has(iso)).length / list.length : 0;
   };
   const level = (iso: string) => {
@@ -583,139 +631,166 @@ function Year({ habits, sets, toggle, href, go }: Data) {
   });
   const best = byWeekday.reduce((a, b) => (b.value > a.value ? b : a));
   const ranking = habits.map((h) => ({ h, rate: rate30(h, sets.get(h.id) ?? new Set()) })).sort((a, b) => b.rate - a.rate);
-  const listed = chosen.filter((h) => h.created <= day);
+  const summary = () => {
+    const start = weekStart(today);
+    let total = 0;
+    let goal = 0;
+    const lines = habits.map((h) => {
+      const done = sets.get(h.id) ?? new Set<string>();
+      const n = Math.min(weekCount(done, start), h.target);
+      const st = streaks(done, h.target).now;
+      total += n;
+      goal += h.target;
+      return `${h.name}: ${n}/${h.target}، ${st ? `سلسلة ${streakText(st, h.target)}` : 'ما بدأت'}`;
+    });
+    return [`ملخص الأسبوع: ${gDate(start)} إلى ${gDate(addDays(start, 6))}`, ...lines, `المجموع: ${total} من ${goal}`].join('\n');
+  };
 
   if (!habits.length)
     return (
       <>
-        <header className={x.pageHead}>
-          <h1>سنتك</h1>
-        </header>
-        <Empty
-          icon="chart"
-          title="لا بيانات بعد"
-          hint="أضف عادة وسجلها لتظهر خريطتك."
-          action={
-            <Link to={href('add')} go={() => go('add')} className={s.btnPrimary}>
-              أضف عادة
-            </Link>
-          }
-        />
+        <h1 className={x.title}>السجل</h1>
+        <Blank title="خريطة السنة" text="ما فيه تسجيل">
+          <Link to={href('add')} go={() => go('add')} className={x.btnPrimary}>
+            أضف عادة
+          </Link>
+        </Blank>
       </>
     );
 
   return (
     <>
-      <header className={x.pageHead}>
-        <h1>سنتك</h1>
-        <p>
-          {dayNames(activeDays)} من الحركة، منها {dayNames(fullDays)} كاملة.
-        </p>
-      </header>
-
-      <div className={x.chips} role="group" aria-label="اعرض عادة">
-        {[{ id: 'all', name: 'كل العادات' }, ...habits].map((h) => (
-          <button key={h.id} type="button" aria-pressed={filter === h.id} onClick={() => setFilter(h.id)}>
-            {h.name}
-          </button>
-        ))}
+      <div className={x.head}>
+        <h1 className={x.title}>السجل</h1>
+        <label className={x.inline}>
+          <span>العادة</span>
+          <select className={x.input} value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="all">كل العادات</option>
+            {habits.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
-      <section className={x.block}>
-        <h2 className={x.srOnly}>خريطة السنة</h2>
-        <Heatmap level={level} selected={day} onSelect={setDay} label={`خريطة 53 أسبوعاً، ${dayNames(activeDays)} فيها إنجاز`} />
-        {listed.length === 0 ? (
-          <p className={x.muted}>لم تبدأ هذه العادة في ذلك اليوم.</p>
-        ) : (
+      <Panel title="خريطة السنة">
+        <div className={x.body}>
+          <Heatmap level={level} selected={day} onSelect={setDay} label={`خريطة 53 أسبوع، أيام الإنجاز: ${dayNames(activeDays)}`} />
           <ul className={x.dayList}>
-            {listed.map((h) => {
+            {chosen.map((h) => {
               const on = !!sets.get(h.id)?.has(day);
               return (
                 <li key={h.id}>
                   <button type="button" aria-pressed={on} onClick={() => toggle(h.id, day)}>
-                    <Glyph name={h.glyph} size={18} />
+                    <Glyph name={h.glyph} size={16} />
                     <span>{h.name}</span>
-                    <em>{on ? 'منجزة' : 'لم تنجز'}</em>
+                    <em>{on ? 'مسجلة' : 'ما تسجلت'}</em>
                   </button>
                 </li>
               );
             })}
           </ul>
-        )}
-      </section>
-
-      <section className={x.block}>
-        <h2>أيام الأسبوع</h2>
-        <p className={x.muted}>
-          أقوى أيامك {best.name} خلال آخر 13 أسبوعاً.
-        </p>
-        <div className={x.bars} role="img" aria-label={byWeekday.map((d) => `${d.name} ${d.value} بالمئة`).join('، ')}>
-          {byWeekday.map((d) => (
-            <div key={d.name} className={d.name === best.name ? x.barBest : ''}>
-              <b className={s.num}>{d.value}%</b>
-              <i style={{ height: `${Math.max(4, d.value)}px` }} />
-              <span>{d.name.replace('ال', '')}</span>
-            </div>
-          ))}
         </div>
-      </section>
+        <div className={x.panelFoot}>
+          <p>
+            أيام فيها تسجيل: <span className={x.num}>{activeDays}</span>، كاملة: <span className={x.num}>{fullDays}</span>
+          </p>
+          <button type="button" className={x.btn} onClick={() => onCopy(summary())}>
+            انسخ ملخص الأسبوع
+          </button>
+        </div>
+      </Panel>
 
-      <section className={x.block}>
-        <h2>الالتزام في آخر 30 يوماً</h2>
-        <ul className={x.ranking}>
-          {ranking.map(({ h, rate }) => (
-            <li key={h.id}>
-              <Link to={href('habit', h.id)} go={() => go('habit', h.id)}>
-                <span>{h.name}</span>
-                <b className={s.num}>{rate}%</b>
-                <i>
-                  <i style={{ transform: `scaleX(${rate / 100})` }} />
-                </i>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className={x.pair}>
+        {best.value > 0 && (
+          <Panel title="أيام الأسبوع، آخر 13 أسبوع">
+            <table className={x.table}>
+              <thead>
+                <tr>
+                  <th scope="col">اليوم</th>
+                  <th scope="col" className={x.end}>
+                    نسبة الإنجاز
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {byWeekday.map((d) => (
+                  <tr key={d.name} className={d.name === best.name ? x.best : ''}>
+                    <th scope="row">{d.name}</th>
+                    <td className={x.end}>
+                      <span className={x.num}>{d.value}%</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        )}
+        <Panel title="الالتزام في آخر 30 يوم">
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th scope="col">العادة</th>
+                <th scope="col" className={x.end}>
+                  النسبة
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {ranking.map(({ h, rate }) => (
+                <tr key={h.id}>
+                  <th scope="row">
+                    <Link to={href('habit', h.id)} go={() => go('habit', h.id)} className={x.habitLink}>
+                      {h.name}
+                    </Link>
+                  </th>
+                  <td className={x.end}>
+                    <span className={x.num}>{rate}%</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      </div>
     </>
   );
 }
 
 /* ───────── templates ───────── */
-function Add({ habits, onPick }: { habits: Habit[]; onPick: (d: Draft) => void }) {
+function Add({ habits, onPick, go }: { habits: Habit[]; onPick: (d: Draft) => void; go: Go }) {
   const [cat, setCat] = useState<Cat | 'all'>('all');
   const [query, setQuery] = useState('');
   const q = query.trim();
   const list = TEMPLATES.filter((t) => (cat === 'all' || t.cat === cat) && (!q || t.name.includes(q) || t.hint.includes(q)));
-  const names = new Set(habits.map((h) => h.name));
   return (
     <>
-      <header className={x.pageHead}>
-        <h1>عادة جديدة</h1>
-        <p>ابدأ من قالب، أو اكتب عادتك بنفسك.</p>
-      </header>
-      <div className={x.tools}>
-        <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في القوالب" aria-label="ابحث في القوالب" />
-        <button type="button" className={`${s.btnPrimary} ${x.tap}`} onClick={() => onPick({ name: q, glyph: 'star', target: 7, time: 1200, remind: true })}>
-          <Icon name="plus" />
-          من الصفر
-        </button>
-      </div>
-      <div className={x.chips} role="group" aria-label="تصنيف القوالب">
-        {CATS.map((c) => (
-          <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
-            {c.label}
+      <h1 className={x.title}>عادة جديدة</h1>
+      <Panel title="القوالب">
+        <div className={x.toolbar}>
+          <label className={x.inline}>
+            <span>بحث</span>
+            <input className={x.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button type="button" className={x.btnPrimary} onClick={() => onPick({ name: q, glyph: 'star', target: 7, time: 1200, remind: true })}>
+            من الصفر
           </button>
-        ))}
-      </div>
-      {list.length === 0 ? (
-        <Empty
-          icon="search"
-          title="لا قوالب تطابق بحثك"
-          hint="جرب كلمة أقصر أو أنشئها من الصفر."
-          action={
+        </div>
+        <div className={x.tabs} role="group" aria-label="تصنيف القوالب">
+          {CATS.map((c) => (
+            <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {list.length === 0 ? (
+          <div className={x.blank}>
+            <p>ما فيه قالب بهذا الاسم</p>
             <button
               type="button"
-              className={`${s.btn} ${x.tap}`}
+              className={x.btn}
               onClick={() => {
                 setQuery('');
                 setCat('all');
@@ -723,128 +798,161 @@ function Add({ habits, onPick }: { habits: Habit[]; onPick: (d: Draft) => void }
             >
               امسح البحث
             </button>
-          }
-        />
-      ) : (
-        <ul className={x.templates}>
-          {list.map((t) => {
-            const added = names.has(t.name);
-            return (
-              <li key={t.id}>
-                <button type="button" disabled={added} onClick={() => onPick({ name: t.name, glyph: t.glyph, target: t.target, time: t.time, remind: true })}>
-                  <span className={x.glyph}>
-                    <Glyph name={t.glyph} />
-                  </span>
-                  <strong>{t.name}</strong>
-                  <small>{t.hint}</small>
-                  <em>{added ? 'مضافة' : targetLabel(t.target)}</em>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+          </div>
+        ) : (
+          <div className={x.tableWrap}>
+            <table className={x.table}>
+              <thead>
+                <tr>
+                  <th scope="col">العادة</th>
+                  <th scope="col">الهدف</th>
+                  <th scope="col">
+                    <span className={x.srOnly}>إجراء</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((t) => {
+                  const added = habits.find((h) => h.tpl === t.id);
+                  return (
+                    <tr key={t.id}>
+                      <th scope="row">
+                        {t.name}
+                        <small>{t.hint}</small>
+                      </th>
+                      <td>{targetLabel(t.target)}</td>
+                      <td className={x.end}>
+                        <button type="button" className={x.textBtn} aria-label={added ? `افتح ${added.name}` : `أضف ${t.name}`} onClick={() => (added ? go('habit', added.id) : onPick({ tpl: t.id, name: t.name, glyph: t.glyph, target: t.target, time: t.time, remind: true }))}>
+                          {added ? 'افتح' : 'أضف'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </>
   );
 }
 
 /* ───────── reminders ───────── */
 function Reminders({ data, update }: { data: Data; update: (id: string, patch: Partial<Habit>) => void }) {
-  const [preview, setPreview] = useState<Habit | null>(null);
-  useEffect(() => {
-    if (!preview) return;
-    const t = setTimeout(() => setPreview(null), 5000);
-    return () => clearTimeout(t);
-  }, [preview]);
   const list = [...data.habits].sort((a, b) => a.time - b.time);
   const on = list.filter((h) => h.remind);
   const today = todayIso();
+  const [previewId, setPreviewId] = useState('');
+  const preview = list.find((h) => h.id === previewId);
   return (
     <>
-      <header className={x.pageHead}>
-        <h1>التذكيرات</h1>
-        <p>{on.length ? `${arCount(on.length, 'تذكير واحد مفعل', 'تذكيران مفعلان', 'تذكيرات مفعلة', 'تذكيراً مفعلاً')}، أولها ${timeLabel(on[0].time)}.` : 'كل التذكيرات متوقفة.'}</p>
-      </header>
-      <div aria-live="polite">
-        {preview && (
-          <div className={x.notice}>
-            <Flame size={30} />
-            <div>
-              <strong>حان وقت {preview.name}</strong>
-              <small>معاينة لشكل التنبيه، {timeLabel(preview.time)}</small>
-            </div>
-            <button type="button" aria-label="أخف المعاينة" onClick={() => setPreview(null)}>
-              <Icon name="x" />
-            </button>
-          </div>
-        )}
-      </div>
+      <h1 className={x.title}>التذكيرات</h1>
+      {preview && (
+        <p className={x.notice} role="status">
+          <b>عادة · {timeLabel(preview.time)}</b>
+          <span>وقت {preview.name}</span>
+        </p>
+      )}
       {list.length === 0 ? (
-        <Empty
-          icon="bell"
-          title="لا تذكيرات"
-          hint="أضف عادة لتحدد وقت تذكيرها."
-          action={
-            <Link to={data.href('add')} go={() => data.go('add')} className={s.btnPrimary}>
-              أضف عادة
-            </Link>
-          }
-        />
+        <Blank title="مواعيد التذكير" text="ما فيه تذكيرات">
+          <Link to={data.href('add')} go={() => data.go('add')} className={x.btnPrimary}>
+            أضف عادة
+          </Link>
+        </Blank>
       ) : (
-        <ol className={x.timeline}>
-          {list.map((h) => (
-            <li key={h.id} className={h.remind ? '' : x.muteRow}>
-              <div className={x.reminderTop}>
-                <span className={x.glyph}>
-                  <Glyph name={h.glyph} />
-                </span>
-                <span className={x.habitBody}>
-                  <strong>{h.name}</strong>
-                  <small>{data.sets.get(h.id)?.has(today) ? 'أنجزت اليوم' : h.remind ? 'تنتظرك اليوم' : 'بلا تذكير'}</small>
-                </span>
-                <button type="button" className={x.switch} role="switch" aria-checked={h.remind} aria-label={`تذكير ${h.name}`} onClick={() => update(h.id, { remind: !h.remind })}>
-                  <i />
-                </button>
-              </div>
-              <div className={x.reminderBottom}>
-                <select className={s.input} aria-label={`وقت تذكير ${h.name}`} value={h.time} disabled={!h.remind} onChange={(e) => update(h.id, { time: Number(e.target.value) })}>
-                  {TIMES.map((t) => (
-                    <option key={t} value={t}>
-                      {timeLabel(t)}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className={`${s.btn} ${x.tap}`} disabled={!h.remind} onClick={() => setPreview(h)}>
-                  عاين التنبيه
-                </button>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Panel title="مواعيد التذكير">
+          <div className={x.tableWrap}>
+            <table className={`${x.table} ${x.times}`}>
+              <thead>
+                <tr>
+                  <th scope="col">الوقت</th>
+                  <th scope="col">العادة</th>
+                  <th scope="col">تذكير</th>
+                  <th scope="col">
+                    <span className={x.srOnly}>معاينة</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((h) => (
+                  <tr key={h.id}>
+                    <td>
+                      <select className={x.input} aria-label={`وقت تذكير ${h.name}`} value={h.time} disabled={!h.remind} onChange={(e) => update(h.id, { time: Number(e.target.value) })}>
+                        {TIMES.map((t) => (
+                          <option key={t} value={t}>
+                            {timeLabel(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <th scope="row">
+                      {h.name}
+                      <small>{data.sets.get(h.id)?.has(today) ? 'مسجلة اليوم' : !isDue(h, data.sets.get(h.id) ?? new Set(), today) ? 'استوفت الأسبوع' : 'ما تسجلت'}</small>
+                    </th>
+                    <td>
+                      <label className={x.check}>
+                        <input type="checkbox" checked={h.remind} aria-label={`تذكير ${h.name}`} onChange={() => update(h.id, { remind: !h.remind })} />
+                      </label>
+                    </td>
+                    <td className={x.end}>
+                      <button type="button" className={x.textBtn} aria-label={`عاين تذكير ${h.name}`} onClick={() => setPreviewId(h.id)}>
+                        عاين
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className={x.panelFoot}>
+            <p>{on.length ? `${arCount(on.length, 'تذكير واحد مفعل', 'تذكيران مفعلان', 'تذكيرات مفعلة', 'تذكير مفعل')}، أولها ${timeLabel(on[0].time)}` : 'كل التذكيرات متوقفة'}</p>
+            {on.length > 0 && (
+              <button type="button" className={x.btnPrimary} onClick={() => downloadIcs(on)}>
+                أضف التذكيرات لتقويم الجوال
+              </button>
+            )}
+          </div>
+        </Panel>
       )}
     </>
   );
 }
 
 /* ───────── app ───────── */
+const NAV: { id: Page; label: string }[] = [
+  { id: 'today', label: 'اليوم' },
+  { id: 'year', label: 'السجل' },
+  { id: 'add', label: 'أضف' },
+  { id: 'reminders', label: 'التذكيرات' },
+];
+
 export default function Aada() {
   const { page, param, go, href } = useRoute('aada', PAGES, PAGES[0]);
-  const [habits, setHabits] = usePersisted<Habit[]>('aada:habits', seedHabits);
-  const [log, setLog] = usePersisted<Log>('aada:log', seedLog);
+  const [habits, setHabits] = usePersisted<Habit[]>('aada:habits:v2', seedHabits);
+  const [log, setLog] = usePersisted<Log>('aada:log:v2', seedLog);
   const [toast, showToast] = useToast();
   const [sheet, setSheet] = useState<{ mode: 'new'; draft: Draft } | { mode: 'edit'; habit: Habit } | null>(null);
-  const [confirm, setConfirm] = useState<Habit | null>(null);
-  const [burst, setBurst] = useState('');
+  const [undo, setUndo] = useState<{ text: string; restore: () => void } | null>(null);
 
   useEffect(() => {
-    if (!burst) return;
-    const t = setTimeout(() => setBurst(''), 700);
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 7000);
     return () => clearTimeout(t);
-  }, [burst]);
+  }, [undo]);
+
+  useStartBlank(() => {
+    const seeded = new Set(SEEDS.map((s) => s.id));
+    setHabits((list) => list.filter((h) => !seeded.has(h.id)));
+    setLog((l) => Object.fromEntries(Object.entries(l).filter(([id]) => !seeded.has(id))));
+    setUndo(null);
+    setSheet(null);
+    showToast('انمسحت العادات');
+  });
 
   const habit = page === 'habit' ? habits.find((h) => h.id === param) : undefined;
-  const titles: Record<Page, string> = { today: 'اليوم', habit: habit?.name ?? 'عادة غير موجودة', year: 'سنتك', add: 'عادة جديدة', reminders: 'التذكيرات' };
-  useTitle(`${titles[page]} — عادة`);
+  const titles: Record<Page, string> = { today: 'اليوم', habit: habit?.name ?? 'عادة غير موجودة', year: 'السجل', add: 'عادة جديدة', reminders: 'التذكيرات' };
+  useTitle(`${titles[page]} | عادة`);
 
   const sets = new Map(habits.map((h) => [h.id, new Set(log[h.id] ?? [])]));
 
@@ -855,8 +963,7 @@ export default function Aada() {
     setLog((l) => ({ ...l, [id]: on ? (l[id] ?? []).filter((d) => d !== iso) : [...(l[id] ?? []), iso] }));
     // backfilling before the creation date moves the habit's start with it
     if (!on) setHabits((list) => list.map((h) => (h.id === id && iso < h.created ? { ...h, created: iso } : h)));
-    setBurst(on ? '' : `${id}|${iso}`);
-    if (!on && iso === todayIso() && habits.every((h) => h.id === id || sets.get(h.id)?.has(iso))) showToast('اكتمل يومك. الشعلة مستمرة.');
+    if (!on && iso === todayIso() && habits.every((h) => h.id === id || sets.get(h.id)?.has(iso) || metBefore(sets.get(h.id) ?? new Set(), h.target, iso))) showToast('تسجلت كل عادات اليوم');
   };
   const update = (id: string, patch: Partial<Habit>) => setHabits((list) => list.map((h) => (h.id === id ? { ...h, ...patch } : h)));
 
@@ -865,98 +972,98 @@ export default function Aada() {
       update(sheet.habit.id, draft);
       showToast('حفظت التعديلات');
     } else {
-      setHabits((list) => [...list, { ...draft, id: uid(), created: todayIso() }]);
+      setHabits((list) => [...list, { ...draft, tpl: sheet?.mode === 'new' ? sheet.draft.tpl : undefined, id: uid(), created: todayIso() }]);
       showToast(`أضيفت ${draft.name}`);
       go('today');
     }
     setSheet(null);
   };
 
-  const remove = () => {
-    if (!confirm) return;
-    setHabits((list) => list.filter((h) => h.id !== confirm.id));
-    setLog((l) => Object.fromEntries(Object.entries(l).filter(([id]) => id !== confirm.id)));
-    showToast(`حذفت ${confirm.name}`);
-    setConfirm(null);
+  const remove = (target: Habit) => {
+    const at = habits.findIndex((h) => h.id === target.id);
+    const days = log[target.id] ?? [];
+    setHabits((list) => list.filter((h) => h.id !== target.id));
+    setLog((l) => Object.fromEntries(Object.entries(l).filter(([id]) => id !== target.id)));
+    setUndo({
+      text: `انحذفت ${target.name}`,
+      restore: () => {
+        setHabits((list) => [...list.slice(0, at), target, ...list.slice(at)]);
+        setLog((l) => ({ ...l, [target.id]: days }));
+      },
+    });
     go('today');
   };
 
-  const data: Data = { habits, sets, toggle, burst, href, go };
+  const copy = (text: string) => {
+    const failed = () => showToast('ما قدرنا ننسخ الملخص', 'err');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => showToast('انتسخ الملخص، الصقه في واتساب'), failed);
+  };
+
+  const data: Data = { habits, sets, toggle, href, go };
   const taken = habits.filter((h) => sheet?.mode !== 'edit' || h.id !== sheet.habit.id).map((h) => h.name);
-  const remaining = habits.filter((h) => !sets.get(h.id)?.has(todayIso())).length;
+  const remaining = habits.filter((h) => !sets.get(h.id)?.has(todayIso()) && !metBefore(sets.get(h.id) ?? new Set(), h.target, todayIso())).length;
 
   return (
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.brand}>
-          <Flame size={120} />
-          <p className={x.wordmark}>عادة</p>
-          <p>خطوة صغيرة كل يوم، وسلسلة لا تريد أن تقطعها.</p>
-        </div>
-      }
       tabs={
-        <TabBar<Page>
-          current={page === 'habit' ? 'today' : page}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'today', label: 'اليوم', icon: 'check', count: remaining },
-            { id: 'year', label: 'سنتك', icon: 'chart' },
-            { id: 'add', label: 'أضف', icon: 'plus' },
-            { id: 'reminders', label: 'التذكيرات', icon: 'bell' },
-          ]}
-        />
+        <nav className={x.nav} aria-label="أقسام التطبيق">
+          {NAV.map((item) => {
+            const current = (page === 'habit' ? 'today' : page) === item.id;
+            return (
+              <Link key={item.id} to={href(item.id)} go={() => go(item.id)} current={current}>
+                {item.label}
+                {item.id === 'today' && remaining > 0 && <span className={x.num}> ({remaining})</span>}
+              </Link>
+            );
+          })}
+        </nav>
       }
       overlay={
         <>
           {sheet && (
-            <Sheet title={sheet.mode === 'edit' ? 'عدل العادة' : 'عادة جديدة'} onClose={() => setSheet(null)}>
+            <Sheet title={sheet.mode === 'edit' ? 'تعديل العادة' : 'عادة جديدة'} onClose={() => setSheet(null)}>
               <HabitForm initial={sheet.mode === 'edit' ? sheet.habit : sheet.draft} taken={taken} submit={sheet.mode === 'edit' ? 'احفظ التعديلات' : 'أضف العادة'} onSave={({ name, glyph, target, time, remind }) => save({ name, glyph, target, time, remind })} />
             </Sheet>
           )}
-          {confirm && (
-            <Dialog title={`حذف ${confirm.name}؟`} onClose={() => setConfirm(null)}>
-              <p className={x.muted}>يحذف سجلها وسلسلتها ولا يمكن استرجاعهما.</p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setConfirm(null)}>
-                  تراجع
-                </button>
-                <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={remove}>
-                  احذف العادة
-                </button>
-              </div>
-            </Dialog>
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  undo.restore();
+                  setUndo(null);
+                }}
+              >
+                تراجع
+              </button>
+            </div>
           )}
           <Toast toast={toast} />
         </>
       }
     >
       <div className={x.page}>
+        <p className={x.brandStrip}>عادة</p>
         {page === 'today' && <Today {...data} />}
         {page === 'habit' &&
           (habit ? (
-            <Detail key={habit.id} habit={habit} data={data} onEdit={() => setSheet({ mode: 'edit', habit })} onDelete={() => setConfirm(habit)} />
+            <Detail key={habit.id} habit={habit} data={data} onEdit={() => setSheet({ mode: 'edit', habit })} onDelete={() => remove(habit)} />
           ) : (
             <>
-              <header className={x.pageHead}>
-                <h1>عادة غير موجودة</h1>
-              </header>
-              <Empty
-                icon="search"
-                title="لم نجد هذه العادة"
-                hint="ربما حذفتها."
-                action={
-                  <Link to={href('today')} go={() => go('today')} className={s.btnPrimary}>
-                    عد إلى اليوم
-                  </Link>
-                }
-              />
+              <h1 className={x.title}>عادة غير موجودة</h1>
+              <Blank title="تفاصيل العادة" text="ما لقينا هذي العادة، يمكن انحذفت">
+                <Link to={href('today')} go={() => go('today')} className={x.btnPrimary}>
+                  ارجع لليوم
+                </Link>
+              </Blank>
             </>
           ))}
-        {page === 'year' && <Year {...data} />}
-        {page === 'add' && <Add habits={habits} onPick={(draft) => setSheet({ mode: 'new', draft })} />}
+        {page === 'year' && <Year {...data} onCopy={copy} />}
+        {page === 'add' && <Add habits={habits} go={go} onPick={(draft) => setSheet({ mode: 'new', draft })} />}
         {page === 'reminders' && <Reminders data={data} update={update} />}
       </div>
     </PhoneStage>

@@ -1,13 +1,15 @@
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/reem-kufi/700.css';
+import '@fontsource/cairo/400.css';
+import '@fontsource/cairo/500.css';
+import '@fontsource/cairo/600.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import '@fontsource/noto-naskh-arabic/500.css';
+import '@fontsource/noto-naskh-arabic/700.css';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import x from './nagham.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, usePending } from '../gulf';
-import { Icon } from '../icons';
-import { uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { PhoneStage, Sheet, arCount, usePending } from '../gulf';
+import { Icon, type IconName } from '../icons';
+import { uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Link, Toast } from '../ui';
 
 const PAGES = ['now', 'library', 'list', 'queue', 'lines'] as const;
 type Page = (typeof PAGES)[number];
@@ -18,49 +20,56 @@ interface Track {
   title: string;
   artist: string;
   dur: number;
-  from: string;
-  to: string;
+  /** cover color id from SWATCHES */
+  cover: string;
   lines: string[];
+  /** set only for the visitor's own files (in memory until the page closes) */
+  url?: string;
 }
 
 const TRACKS: Track[] = [
   {
-    id: 'matar', title: 'مطر على النافذة', artist: 'ليان الحربي', dur: 184, from: '#ff4d6d', to: '#5b2a86',
+    id: 'matar', title: 'مطر على النافذة', artist: 'ليان الحربي', dur: 184, cover: 'palm',
     lines: ['طرق المطر زجاج غرفتي', 'فأيقظ في الدفاتر اسمك القديم', 'تركت الشاي يبرد على مهل', 'وقلت للغيم خذني معك', 'كل قطرة رسالة لم تصل', 'وكل نافذة تنتظر أحداً', 'إذا صحا الصباح على هدوئه', 'سأفتح الباب ولا أسأل أين كنت'],
   },
   {
-    id: 'rimal', title: 'رمال المساء', artist: 'فرقة سدير', dur: 212, from: '#ffb24d', to: '#c2255c',
+    id: 'rimal', title: 'رمال المساء (حفلة الرياض، تسجيل مباشر)', artist: 'فرقة سدير', dur: 212, cover: 'dusk',
     lines: ['مشينا والرمل ما زال دافئاً', 'والشمس تطوي عباءتها', 'يا ليل لا تستعجل علينا', 'ففي الحكاية بقية', 'نار صغيرة وحديث طويل', 'وصوت بعيد ينادي الرفاق', 'من ضيّع الدرب فليتبع ضحكتنا'],
   },
   {
-    id: 'qahwa', title: 'قهوة الفجر', artist: 'تركي السبيعي', dur: 156, from: '#d9a066', to: '#6b2d1f',
+    id: 'qahwa', title: 'قهوة الفجر', artist: 'تركي السبيعي', dur: 156, cover: 'rose',
     lines: ['دلة على الجمر تهمس', 'وهيل يملأ الدار', 'صباحك يا من سبقت الضوء', 'فنجانك الأول ينتظر', 'لا خبر أجمل من وجهك', 'ولا عجلة في هذا الوقت'],
   },
   {
-    id: 'mina', title: 'أضواء الميناء', artist: 'ليان الحربي', dur: 198, from: '#3ec6c0', to: '#1d3f8f',
+    id: 'mina', title: 'أضواء الميناء', artist: 'ليان الحربي', dur: 198, cover: 'sun',
     lines: ['السفن تنام على كتف الرصيف', 'والموج يعدّ المصابيح', 'واحد للذي سافر', 'وواحد للذي بقي', 'وثالث لي حين أعود', 'يا بحر كم خبأت من وداع', 'رد إلينا صوتاً واحداً'],
   },
-  { id: 'sarab', title: 'سراب', artist: 'نواف العتيبي', dur: 231, from: '#f4d35e', to: '#ee6c4d', lines: [] },
+  { id: 'sarab', title: 'سراب 2', artist: 'نواف العتيبي', dur: 231, cover: 'rose', lines: [] },
   {
-    id: 'darb', title: 'درب العودة', artist: 'فرقة سدير', dur: 176, from: '#7bd389', to: '#14555a',
+    id: 'darb', title: 'درب العودة', artist: 'فرقة سدير', dur: 176, cover: 'sea',
     lines: ['هذا الطريق أعرف حجارته', 'وأعرف ظل السدرة في آخره', 'طال الغياب ولم يطل', 'ما دام في البيت قنديل', 'أمي تعدّ الخطى من بعيد', 'وأنا أعدّ الشبابيك'],
   },
-  { id: 'ghaima', title: 'غيمة صغيرة', artist: 'ريم الدوسري', dur: 143, from: '#8ec5ff', to: '#7048e8', lines: [] },
+  { id: 'ghaima', title: 'مسودة غيمة (بدون توزيع)', artist: 'ريم الدوسري', dur: 143, cover: 'sun', lines: [] },
   {
-    id: 'sahra', title: 'سهرة على السطح', artist: 'ريم الدوسري', dur: 204, from: '#e879f9', to: '#3b1d6e',
+    id: 'sahra', title: 'سهرة على السطح', artist: 'ريم الدوسري', dur: 204, cover: 'palm',
     lines: ['فرشنا الليل على سطحنا', 'وعلقنا النجوم بخيط', 'قل شيئاً لا يكتب', 'أو دعنا نسكت معاً', 'المدينة تحتنا تغفو', 'ونحن أول الساهرين وآخرهم'],
   },
-  { id: 'nabd', title: 'نبض الشارع', artist: 'نواف العتيبي', dur: 167, from: '#ff7a45', to: '#86144a', lines: [] },
+  { id: 'nabd', title: 'نبض الشارع - آلي', artist: 'فنان غير معروف', dur: 167, cover: 'sea', lines: [] },
+  { id: 'dalla', title: 'دلّة', artist: 'تركي السبيعي', dur: 97, cover: 'sun', lines: [] },
+  { id: 'tariq', title: 'على طريق القصيم بعد صلاة العشاء', artist: 'نواف العتيبي', dur: 263, cover: 'dusk', lines: [] },
+  { id: 'shurfa', title: 'شرفة', artist: 'ليان الحربي مع ريم الدوسري', dur: 189, cover: 'rose', lines: [] },
+  { id: 'samri', title: 'سامري الليلة الأخيرة (جلسة كاملة)', artist: 'فرقة سدير', dur: 428, cover: 'sea', lines: [] },
+  { id: 'wasm', title: 'أول الوسم', artist: 'ريم الدوسري', dur: 171, cover: 'palm', lines: [] },
 ];
 
 const byId = new Map(TRACKS.map((t) => [t.id, t]));
 
 const SWATCHES = [
-  { id: 'rose', label: 'وردي', from: '#ff4d6d', to: '#4c1d5f' },
-  { id: 'sun', label: 'كهرماني', from: '#ffc24d', to: '#b5305c' },
-  { id: 'sea', label: 'بحري', from: '#4fd1c5', to: '#23408e' },
-  { id: 'palm', label: 'نخيلي', from: '#9be564', to: '#12615c' },
-  { id: 'dusk', label: 'بنفسجي', from: '#b794f4', to: '#2a1b5e' },
+  { id: 'rose', label: 'طوبي', color: '#8a3b32' },
+  { id: 'sun', label: 'قمحي', color: '#8f6420' },
+  { id: 'sea', label: 'بحري', color: '#2b5876' },
+  { id: 'palm', label: 'نخيلي', color: '#1f4d36' },
+  { id: 'dusk', label: 'فحمي', color: '#4a4a42' },
 ];
 
 interface Playlist {
@@ -71,15 +80,16 @@ interface Playlist {
 }
 
 const SEED_LISTS: Playlist[] = [
-  { id: 'morning', name: 'صباح هادئ', swatch: 'sun', ids: ['qahwa', 'ghaima', 'darb'] },
-  { id: 'drive', name: 'طريق الليل', swatch: 'sea', ids: ['mina', 'rimal', 'nabd', 'sarab'] },
-  { id: 'rain', name: 'أيام المطر', swatch: 'dusk', ids: ['matar', 'sahra'] },
+  { id: 'morning', name: 'دوام الصبح', swatch: 'sun', ids: ['qahwa', 'ghaima', 'darb', 'matar', 'sahra', 'rimal', 'mina'] },
+  { id: 'drive', name: 'خط الدمام إلى الرياض', swatch: 'sea', ids: ['mina', 'rimal', 'nabd', 'sarab'] },
+  { id: 'rain', name: 'مذاكرة آخر الليل', swatch: 'dusk', ids: ['matar', 'sahra'] },
 ];
+const SEED_LIKED = ['matar', 'mina', 'darb', 'qahwa'];
 
 const SLEEP = [
-  { label: 'بعد 20 ثانية (للتجربة)', secs: 20 },
   { label: 'بعد 15 دقيقة', secs: 900 },
   { label: 'بعد 30 دقيقة', secs: 1800 },
+  { label: 'بعد 45 دقيقة', secs: 2700 },
   { label: 'بعد 60 دقيقة', secs: 3600 },
 ];
 
@@ -92,12 +102,76 @@ interface Undo {
   run: () => void;
 }
 
+const TABS: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'now', label: 'الآن', icon: 'play' },
+  { id: 'library', label: 'المكتبة', icon: 'layers' },
+  { id: 'queue', label: 'الدور', icon: 'grid' },
+  { id: 'lines', label: 'الكلمات', icon: 'mic' },
+];
+
 const ROW = 64;
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const tracksLabel = (n: number) => arCount(n, 'مقطوعة واحدة', 'مقطوعتان', 'مقطوعات', 'مقطوعة');
-const totalMin = (ids: string[]) => Math.round(ids.reduce((a, id) => a + (byId.get(id)?.dur ?? 0), 0) / 60);
+const minutesLabel = (n: number) => arCount(n, 'دقيقة واحدة', 'دقيقتان', 'دقائق', 'دقيقة');
+const totalText = (ids: string[]) => {
+  const secs = ids.reduce((a, id) => a + (byId.get(id)?.dur ?? 0), 0);
+  if (secs < 60) return clock(secs);
+  const min = Math.round(secs / 60);
+  if (min < 60) return minutesLabel(min);
+  const hours = arCount(Math.floor(min / 60), 'ساعة', 'ساعتان', 'ساعات', 'ساعة');
+  return min % 60 ? `${hours} و${minutesLabel(min % 60)}` : hours;
+};
+/** search ignores diacritics and common Arabic spelling variants */
+const fold = (v: string) =>
+  v.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+interface Lyrics {
+  lines: string[];
+  at: (number | null)[];
+}
+
+/** plain lines or LRC lines such as [01:02.50] text */
+function parseLyrics(text: string): Lyrics {
+  const out: Lyrics = { lines: [], at: [] };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (/^\[[a-z]+:.*\]$/i.test(line)) continue;
+    const m = /^\[(\d+):(\d{1,2}(?:\.\d+)?)\]\s*(.*)$/.exec(line);
+    const words = m ? m[3] : line;
+    if (!words) continue;
+    out.lines.push(words);
+    out.at.push(m ? Number(m[1]) * 60 + Number(m[2]) : null);
+  }
+  return out;
+}
+
+function stamp(sec: number) {
+  const cs = Math.round(sec * 100);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `[${two(Math.floor(cs / 6000))}:${two(Math.floor(cs / 100) % 60)}.${two(cs % 100)}]`;
+}
+
+function downloadLrc(name: string, lyrics: Lyrics) {
+  const body = lyrics.lines.map((line, i) => `${lyrics.at[i] === null ? '' : stamp(lyrics.at[i]!)}${line}`).join('\n');
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name}.lrc`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** duration in seconds, or null when the browser cannot read the file */
+const probe = (url: string) =>
+  new Promise<number | null>((resolve) => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => resolve(Number.isFinite(a.duration) ? Math.max(1, Math.round(a.duration)) : null);
+    a.onerror = () => resolve(null);
+    a.src = url;
+  });
 const swatchOf = (id: string) => SWATCHES.find((w) => w.id === id) ?? SWATCHES[0];
-const grad = (from: string, to: string) => ({ '--from': from, '--to': to }) as CSSProperties;
+const coverStyle = (id: string) => ({ '--cover': swatchOf(id).color }) as CSSProperties;
 const tracksOf = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
 
 function move<T>(list: T[], from: number, to: number) {
@@ -116,15 +190,6 @@ function shuffled<T>(list: T[]) {
   return next;
 }
 
-/** stable pseudo-random bar heights for a track */
-function barsOf(id: string) {
-  let seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973;
-  return Array.from({ length: 40 }, () => {
-    seed = (seed * 137 + 71) % 9973;
-    return 0.25 + (seed % 75) / 100;
-  });
-}
-
 /* ───────── small pieces ───────── */
 function Skip({ dir }: { dir: 'prev' | 'next' }) {
   return (
@@ -134,51 +199,58 @@ function Skip({ dir }: { dir: 'prev' | 'next' }) {
   );
 }
 
-function Art({ from, to, size = 48 }: { from: string; to: string; size?: number }) {
-  return <span className={x.art} style={{ ...grad(from, to), inlineSize: size, blockSize: size }} aria-hidden="true" />;
-}
+const REEL_MIN = 28;
+const REEL_MAX = 80;
+/** wound tape area grows linearly with time, so the diameter follows a square root */
+const reelSize = (share: number) => Math.sqrt(REEL_MIN ** 2 + (REEL_MAX ** 2 - REEL_MIN ** 2) * Math.max(0, Math.min(1, share)));
 
-function Disc({ track, playing }: { track: Track; playing: boolean }) {
+function Cassette({ track, pos }: { track: Track; pos: number }) {
+  const done = pos / track.dur;
   return (
-    <div className={`${x.deck} ${playing ? x.on : ''}`} style={grad(track.from, track.to)} aria-hidden="true">
-      <div className={x.disc}>
-        <span className={x.label}>
-          <b>{track.title}</b>
+    <div className={x.cassette} style={coverStyle(track.cover)} aria-hidden="true">
+      <div className={x.paper}>
+        <b>{track.title}</b>
+        <span>
+          {track.artist}
+          <span className={x.num}>{clock(track.dur)}</span>
         </span>
       </div>
-      <svg className={x.arm} viewBox="0 0 60 150">
-        <circle cx="42" cy="16" r="12" className={x.armBase} />
-        <path d="M42 16 L42 96 L22 128" className={x.armRod} />
-        <rect x="12" y="122" width="16" height="22" rx="4" transform="rotate(32 20 133)" className={x.armHead} />
-      </svg>
+      <div className={x.reels}>
+        {[1 - done, done].map((share, i) => (
+          <span key={i} className={x.slot}>
+            <span className={x.reel} style={{ inlineSize: reelSize(share), blockSize: reelSize(share) }}>
+              <i className={x.hub} />
+            </span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
-function Wave({ track, pos, playing, onSeek }: { track: Track; pos: number; playing: boolean; onSeek: (v: number) => void }) {
-  const bars = barsOf(track.id);
-  const done = (pos / track.dur) * bars.length;
+function Seek({ track, pos, onSeek }: { track: Track; pos: number; onSeek: (v: number) => void }) {
+  const share = `${(pos / track.dur) * 100}%`;
   return (
     <div className={x.seek}>
-      <div className={`${x.wave} ${playing ? x.on : ''}`}>
-        {bars.map((h, i) => (
-          <i key={i} className={i < done ? x.played : undefined} style={{ blockSize: `${h * 100}%`, animationDelay: `${(i % 7) * -130}ms` }} />
-        ))}
+      <div className={x.seekBar}>
+        <i />
+        <i className={x.seekFill} style={{ inlineSize: share }} />
+        <i className={x.knob} style={{ insetInlineStart: share }} />
         <input type="range" min={0} max={track.dur - 1} value={pos} onChange={(e) => onSeek(Number(e.target.value))} aria-label="موضع التشغيل" aria-valuetext={`${clock(pos)} من ${clock(track.dur)}`} />
       </div>
       <div className={x.times}>
-        <span>{clock(pos)}</span>
-        <span>{clock(track.dur)}</span>
+        <span className={x.num}>{clock(pos)}</span>
+        <span className={x.num}>{clock(track.dur)}</span>
       </div>
     </div>
   );
 }
 
-function TrackRow({ track, active, playing, onPlay, children }: { track: Track; active: boolean; playing: boolean; onPlay: () => void; children?: ReactNode }) {
+function TrackRow({ n, track, active, playing, onPlay, children }: { n: number; track: Track; active: boolean; playing: boolean; onPlay: () => void; children?: ReactNode }) {
   return (
     <li className={`${x.row} ${active ? x.rowActive : ''}`}>
       <button type="button" className={x.rowMain} onClick={onPlay} aria-label={`تشغيل ${track.title}`}>
-        <Art from={track.from} to={track.to} />
+        <span className={`${x.num} ${x.rowNo}`}>{n}</span>
         <span className={x.rowText}>
           <strong>{track.title}</strong>
           <small>
@@ -186,10 +258,29 @@ function TrackRow({ track, active, playing, onPlay, children }: { track: Track; 
             {track.artist}
           </small>
         </span>
-        <span className={`${s.num} ${x.rowTime}`}>{clock(track.dur)}</span>
+        <span className={`${x.num} ${x.rowTime}`}>{clock(track.dur)}</span>
       </button>
       {children}
     </li>
+  );
+}
+
+function Total({ ids }: { ids: string[] }) {
+  return (
+    <p className={x.total}>
+      <span>{tracksLabel(ids.length)}</span>
+      <span>{totalText(ids)}</span>
+    </p>
+  );
+}
+
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.empty}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
@@ -207,10 +298,10 @@ function ListForm({ initial, taken, onSave }: { initial?: Playlist; taken: strin
   };
   return (
     <form className={x.form} onSubmit={submit} noValidate>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>اسم القائمة</span>
         <input
-          className={s.input}
+          className={x.input}
           value={name}
           maxLength={30}
           aria-invalid={!!error}
@@ -228,12 +319,12 @@ function ListForm({ initial, taken, onSave }: { initial?: Playlist; taken: strin
         {SWATCHES.map((w) => (
           <label key={w.id}>
             <input type="radio" name="swatch" checked={swatch === w.id} onChange={() => setSwatch(w.id)} />
-            <Art from={w.from} to={w.to} size={44} />
+            <i style={coverStyle(w.id)} />
             <span>{w.label}</span>
           </label>
         ))}
       </fieldset>
-      <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={pending}>{pending ? 'جارٍ الحفظ' : initial ? 'حفظ التعديلات' : 'إنشاء القائمة'}</button>
+      <button type="submit" className={x.primary} disabled={pending}>{pending ? 'جارٍ الحفظ' : initial ? 'حفظ التعديلات' : 'إنشاء القائمة'}</button>
     </form>
   );
 }
@@ -261,7 +352,7 @@ function QueueList({ items, onMove, onRemove, onPlay }: { items: Track[]; onMove
   return (
     <ol className={x.queue}>
       {items.map((t, i) => (
-        <li key={t.id} className={`${x.qRow} ${drag?.from === i ? x.dragging : ''}`} style={{ transform: `translateY(${shift(i)}px)`, transition: drag && drag.from !== i ? 'transform 160ms' : 'none' }}>
+        <li key={t.id} className={`${x.qRow} ${drag?.from === i ? x.dragging : ''}`} style={{ transform: `translateY(${shift(i)}px)`, transition: drag && drag.from !== i ? 'transform 150ms' : 'none' }}>
           <span className={x.grip} aria-hidden="true" onPointerDown={(e) => down(e, i)} onPointerMove={(e) => drag && setDrag({ ...drag, dy: e.clientY - drag.start })} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
             <i />
             <i />
@@ -290,9 +381,9 @@ type SheetState = { kind: 'sleep' } | { kind: 'track'; id: string } | { kind: 'n
 
 export default function Nagham() {
   const { page, param, go, href } = useRoute<Page>('nagham', PAGES, 'now');
-  const [lists, setLists] = usePersisted<Playlist[]>('nagham:lists', SEED_LISTS);
-  const [liked, setLiked] = usePersisted<string[]>('nagham:liked', ['matar', 'mina']);
-  const [queue, setQueue] = usePersisted<string[]>('nagham:queue', ['matar', 'rimal', 'qahwa', 'mina', 'sahra']);
+  const [lists, setLists] = usePersisted<Playlist[]>('nagham:lists2', SEED_LISTS);
+  const [liked, setLiked] = usePersisted<string[]>('nagham:liked2', SEED_LIKED);
+  const [queue, setQueue] = usePersisted<string[]>('nagham:queue2', ['matar', 'rimal', 'qahwa', 'mina', 'sahra']);
   const [currentId, setCurrentId] = usePersisted<string>('nagham:current', 'matar');
   const [pos, setPos] = usePersisted<number>('nagham:pos', 37);
   const [repeat, setRepeat] = usePersisted<Repeat>('nagham:repeat', 'off');
@@ -306,15 +397,50 @@ export default function Nagham() {
   const [follow, setFollow] = useState(true);
   const [toast, say] = useToast();
   const activeLine = useRef<HTMLLIElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [, setAdded] = useState(0);
+  const [ownLyrics, setOwnLyrics] = usePersisted<Record<string, Lyrics>>('nagham:lyrics', {});
+  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
+
+  useStartBlank(() => {
+    setLists((all) => all.filter((l) => !SEED_LISTS.some((seeded) => seeded.id === l.id)));
+    setLiked((ids) => ids.filter((id) => !SEED_LIKED.includes(id)));
+    setSheet(null);
+    setConfirmDelete(false);
+    setUndo(null);
+    if (page === 'list') go('library');
+  });
+
+  // own files live in memory only: forget ids left over from an earlier visit
+  useEffect(() => {
+    const alive = (id: string) => byId.has(id);
+    if (!queue.every(alive)) setQueue(queue.filter(alive));
+    if (!liked.every(alive)) setLiked(liked.filter(alive));
+    if (!lists.every((l) => l.ids.every(alive))) setLists(lists.map((l) => ({ ...l, ids: l.ids.filter(alive) })));
+    if (!alive(currentId)) {
+      setCurrentId(TRACKS[0].id);
+      setPos(0);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = byId.get(currentId) ?? TRACKS[0];
   const index = queue.indexOf(current.id);
   const upcoming = tracksOf(queue.slice(index + 1));
-  const lineCount = current.lines.length;
+  const custom = ownLyrics[current.id];
+  const lines = custom?.lines ?? current.lines;
+  const lineCount = lines.length;
+  const stamped = !!custom && custom.at.some((v) => v !== null);
+  const nextStamp = custom ? custom.at.indexOf(null) : -1;
+  const atEnd = index >= queue.length - 1 && repeat === 'off';
+  // with list repeat on, the last track is followed by the first
+  const nextUp = upcoming[0] ?? (repeat === 'all' ? byId.get(queue[0]) : undefined);
   /* the first few seconds are the intro, then lines are spread evenly */
   const intro = 6;
   const step = lineCount ? (current.dur - intro) / lineCount : 0;
-  const lineIndex = lineCount && pos >= intro ? Math.min(lineCount - 1, Math.floor((pos - intro) / step)) : -1;
+  const lineIndex = stamped
+    ? custom.at.reduce<number>((last, v, i) => (v !== null && Math.floor(v) <= pos ? i : last), -1)
+    : lineCount && pos >= intro ? Math.min(lineCount - 1, Math.floor((pos - intro) / step)) : -1;
 
   const start = (id: string) => {
     // a track started from outside the queue joins it right after the current one
@@ -331,7 +457,8 @@ export default function Nagham() {
   };
 
   const skip = (delta: 1 | -1) => {
-    if (delta === -1 && pos > 4) return setPos(0);
+    if (delta === -1 && (pos > 4 || (index <= 0 && repeat === 'off'))) return setPos(0);
+    if (delta === 1 && atEnd) return;
     const next = queue[index + delta] ?? (delta === 1 ? queue[0] : queue[queue.length - 1]);
     if (next) {
       setCurrentId(next);
@@ -358,11 +485,41 @@ export default function Nagham() {
   };
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || current.url) return;
     const t = setTimeout(() => (pos + 1 >= current.dur ? finish() : setPos(pos + 1)), 1000);
     return () => clearTimeout(t);
     // finish() reads the latest state on every tick because the effect re-runs with it
   }, [playing, pos, current.id, sleep, repeat, queue]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unplayable = () => {
+    setPlaying(false);
+    say(`تعذر تشغيل ${current.title}، جرّب mp3`, 'err');
+  };
+  const playAudio = () => {
+    audio.current?.play().catch((e: DOMException) => {
+      if (e.name !== 'AbortError') unplayable();
+    });
+  };
+
+  // the visitor's own files drive the position from the audio element
+  useEffect(() => {
+    const a = audio.current;
+    if (!a) return;
+    if (!current.url) return a.pause();
+    if (a.getAttribute('src') !== current.url) {
+      a.src = current.url;
+      a.currentTime = pos;
+    }
+    if (playing) playAudio();
+    else a.pause();
+  }, [current.url, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const a = audio.current;
+    if (!a || !current.url || Math.abs(a.currentTime - pos) <= 1.2) return;
+    a.currentTime = pos;
+    if (playing) playAudio();
+  }, [pos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (typeof sleep !== 'number') return;
@@ -387,8 +544,7 @@ export default function Nagham() {
     const box = el?.closest<HTMLElement>('[data-demo-scroll]');
     if (!el || !box) return;
     const delta = el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    box.scrollBy({ top: delta, behavior: still ? 'auto' : 'smooth' });
+    box.scrollBy({ top: delta });
   }, [page, lineIndex, follow]);
 
   const toggleLike = (id: string) => {
@@ -407,6 +563,74 @@ export default function Nagham() {
     say(next ? 'ستعمل بعد الحالية' : 'أضيفت إلى آخر الدور');
   };
 
+  const addFiles = async (files: File[]) => {
+    let added = 0;
+    const failed: string[] = [];
+    for (const file of files) {
+      const id = `f-${file.size}-${file.name}`;
+      if (byId.has(id)) continue;
+      const url = URL.createObjectURL(file);
+      const dur = await probe(url);
+      if (dur === null || byId.has(id)) {
+        URL.revokeObjectURL(url);
+        if (dur === null) failed.push(file.name);
+        continue;
+      }
+      const name = file.name.replace(/\.[^.]+$/, '');
+      const cut = name.indexOf(' - ');
+      const look = SWATCHES[TRACKS.length % SWATCHES.length];
+      const track: Track = {
+        id,
+        title: cut > 0 ? name.slice(cut + 3).trim() : name,
+        artist: cut > 0 ? name.slice(0, cut).trim() : 'فنان غير معروف',
+        dur, cover: look.id, lines: [], url,
+      };
+      TRACKS.push(track);
+      byId.set(id, track);
+      added++;
+    }
+    setAdded((n) => n + 1);
+    if (added) {
+      setTab('tracks');
+      setQuery('');
+    }
+    if (failed.length) say(`تعذر تشغيل ${failed[0]}، جرّب mp3`, 'err');
+    else say(added ? `أُضيفت ${tracksLabel(added)}` : 'الملفات مضافة من قبل');
+  };
+
+  const stampLine = () => {
+    if (!custom || nextStamp < 0) return;
+    const now = current.url && audio.current ? audio.current.currentTime : pos;
+    setOwnLyrics({ ...ownLyrics, [current.id]: { ...custom, at: custom.at.map((v, i) => (i === nextStamp ? now : v)) } });
+  };
+
+  const saveLyrics = () => {
+    if (!draft) return;
+    const parsed = parseLyrics(draft.text);
+    const rest = { ...ownLyrics };
+    if (parsed.lines.length) rest[draft.id] = parsed;
+    else delete rest[draft.id];
+    setOwnLyrics(rest);
+    setDraft(null);
+    say(parsed.lines.length ? 'حُفظت الكلمات' : 'أُزيلت الكلمات المضافة');
+  };
+
+  const editLyrics = () =>
+    setDraft({
+      id: current.id,
+      text: lines.map((line, i) => `${custom && custom.at[i] !== null ? stamp(custom.at[i]!) : ''}${line}`).join('\n'),
+    });
+
+  const copyList = async (name: string, rows: Track[]) => {
+    const text = [name, ...rows.map((r, i) => `${i + 1}. ${r.title}، ${r.artist} (${clock(r.dur)})`), `المدة: ${totalText(rows.map((r) => r.id))}`].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      say('نُسخت');
+    } catch {
+      say(`تعذر نسخ ${name}، اسمح بالوصول إلى الحافظة`, 'err');
+    }
+  };
+
   const patchList = (id: string, patch: Partial<Playlist>) => setLists((all) => all.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
   const listId = page === 'list' ? param : '';
@@ -415,8 +639,8 @@ export default function Nagham() {
   const listIds = isLiked ? liked : (openList?.ids ?? []);
   const listName = isLiked ? 'المقطوعات المفضلة' : openList?.name;
 
-  const titles: Record<Page, string> = { now: current.title, library: 'المكتبة', list: listName ?? 'قائمة غير موجودة', queue: 'دور التشغيل', lines: 'كلمات متزامنة' };
-  useTitle(`${titles[page]} — نغم`);
+  const titles: Record<Page, string> = { now: current.title, library: 'المكتبة', list: listName ?? 'قائمة غير موجودة', queue: 'دور التشغيل', lines: 'الكلمات' };
+  useTitle(`${titles[page]} | نغم`);
 
   const playButton = (size: string) => (
     <button type="button" className={`${x.play} ${size}`} onClick={() => setPlaying(!playing)} aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'}>
@@ -437,21 +661,21 @@ export default function Nagham() {
   );
 
   const q = query.trim();
-  const found = TRACKS.filter((t) => !q || t.title.includes(q) || t.artist.includes(q));
+  const found = TRACKS.filter((t) => !q || fold(t.title).includes(fold(q)) || fold(t.artist).includes(fold(q)));
 
   let body: ReactNode;
 
   if (page === 'now') {
     body = (
-      <div className={x.now} style={grad(current.from, current.to)}>
+      <div className={x.now}>
         <header className={x.nowHead}>
           <span className={x.brand}>نغم</span>
-          <button type="button" className={`${x.chip} ${sleep !== null ? x.chipOn : ''}`} onClick={() => setSheet({ kind: 'sleep' })}>
+          <button type="button" className={`${x.button} ${sleep !== null ? x.buttonOn : ''}`} onClick={() => setSheet({ kind: 'sleep' })}>
             <Icon name="moon" size={18} />
-            {sleep === null ? 'مؤقت النوم' : sleep === 'end' ? 'حتى نهاية المقطوعة' : <span className={s.num}>{clock(sleep)}</span>}
+            {sleep === null ? 'مؤقت النوم' : sleep === 'end' ? 'حتى نهاية المقطوعة' : <span className={x.num}>{clock(sleep)}</span>}
           </button>
         </header>
-        <Disc track={current} playing={playing} />
+        <Cassette track={current} pos={pos} />
         <div className={x.meta}>
           <div>
             <h1>{current.title}</h1>
@@ -460,31 +684,29 @@ export default function Nagham() {
           {likeButton(current)}
           {moreButton(current)}
         </div>
-        <Wave track={current} pos={pos} playing={playing} onSeek={setPos} />
+        <Seek track={current} pos={pos} onSeek={setPos} />
         <div className={x.transport}>
-          <button type="button" className={x.icon} onClick={() => skip(-1)} aria-label="السابقة">
+          <button type="button" className={x.icon} onClick={() => skip(-1)} aria-label="السابق">
             <Skip dir="prev" />
           </button>
           {playButton(x.big)}
-          <button type="button" className={x.icon} onClick={() => skip(1)} aria-label="التالية">
+          <button type="button" className={x.icon} disabled={atEnd} onClick={() => skip(1)} aria-label="التالي">
             <Skip dir="next" />
           </button>
         </div>
         <div className={x.under}>
-          <button type="button" className={`${x.chip} ${repeat !== 'off' ? x.chipOn : ''}`} onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}>
+          <button type="button" className={repeat !== 'off' ? x.underOn : undefined} onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}>
             <Icon name="refresh" size={18} />
             {REPEAT_LABEL[repeat]}
           </button>
-          <Link to={href('lines')} go={() => go('lines')} className={x.chip}>
+          <Link to={href('lines')} go={() => go('lines')}>
             <Icon name="mic" size={18} />
             الكلمات
           </Link>
         </div>
         <Link to={href('queue')} go={() => go('queue')} className={x.peek}>
-          <span>
-            <small>التالية</small>
-            <strong>{upcoming[0]?.title ?? 'لا شيء في الدور'}</strong>
-          </span>
+          <small>التالية</small>
+          <strong>{nextUp?.title ?? 'لا شيء في الدور'}</strong>
           <Icon name="chevL" size={20} />
         </Link>
       </div>
@@ -494,41 +716,49 @@ export default function Nagham() {
       <div className={x.page}>
         <header className={x.head}>
           <h1>المكتبة</h1>
-          <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.sm}`} onClick={() => setSheet({ kind: 'new' })}>
-            <Icon name="plus" size={18} />
-            قائمة جديدة
-          </button>
+          <div className={x.headActions}>
+            <button type="button" className={x.button} onClick={() => setSheet({ kind: 'new' })}>
+              قائمة جديدة
+            </button>
+            <button type="button" className={x.primary} onClick={() => picker.current?.click()}>
+              <Icon name="plus" size={18} />
+              أضف ملفات
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept="audio/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                addFiles([...(e.target.files ?? [])]);
+                e.target.value = '';
+              }}
+            />
+          </div>
         </header>
-        <div className={s.segmented} role="group" aria-label="عرض المكتبة">
+        <p className={x.filesNote}>المقطوعات المدرجة بلا صوت. تبقى ملفاتك حتى إغلاق الصفحة.</p>
+        <div className={x.viewTabs} role="group" aria-label="عرض المكتبة">
           <button type="button" aria-pressed={tab === 'lists'} onClick={() => setTab('lists')}>القوائم</button>
           <button type="button" aria-pressed={tab === 'tracks'} onClick={() => setTab('tracks')}>كل المقطوعات</button>
         </div>
         {tab === 'lists' ? (
           <>
-            <Link to={href('list', 'liked')} go={() => go('list', 'liked')} className={x.likedCard}>
-              <Icon name="heart" size={28} />
-              <span>
-                <strong>المقطوعات المفضلة</strong>
-                <small>{tracksLabel(liked.length)}</small>
-              </span>
-            </Link>
-            {lists.length === 0 ? (
-              <Empty icon="layers" title="لا توجد قوائم بعد" hint="أنشئ قائمة واجمع فيها ما تحب سماعه." />
-            ) : (
-              <ul className={x.crates}>
-                {lists.map((l) => (
-                  <li key={l.id}>
-                    <Link to={href('list', l.id)} go={() => go('list', l.id)} className={x.crate}>
-                      <span className={x.sleeve} style={grad(swatchOf(l.swatch).from, swatchOf(l.swatch).to)} aria-hidden="true">
-                        <i />
-                      </span>
-                      <strong>{l.name}</strong>
-                      <small>{tracksLabel(l.ids.length)}</small>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className={x.shelf}>
+              {[{ id: 'liked', name: 'المفضلة', swatch: 'palm', ids: liked }, ...lists].map((l) => (
+                <li key={l.id}>
+                  <Link to={href('list', l.id)} go={() => go('list', l.id)}>
+                    <span className={x.spine} style={coverStyle(l.swatch)} aria-hidden="true" />
+                    <span className={x.shelfName}>{l.name}</span>
+                    <span className={x.shelfMeta}>
+                      <span>{tracksLabel(l.ids.length)}</span>
+                      {l.ids.length > 0 && <span>{totalText(l.ids)}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {lists.length === 0 && <Blank title="لا توجد قوائم بعد" hint="أنشئ أول قائمة" />}
           </>
         ) : (
           <>
@@ -537,24 +767,24 @@ export default function Nagham() {
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث باسم المقطوعة أو الفنان" aria-label="بحث في المقطوعات" />
             </label>
             {found.length === 0 ? (
-              <Empty
-                icon="search"
+              <Blank
                 title="لا توجد نتائج"
                 hint={`لا مقطوعة تطابق «${q}».`}
                 action={
-                  <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setQuery('')}>مسح البحث</button>
+                  <button type="button" className={x.button} onClick={() => setQuery('')}>مسح البحث</button>
                 }
               />
             ) : (
-              <ul className={x.tracks}>
-                {found.map((t) => (
-                  <TrackRow key={t.id} track={t} active={t.id === current.id} playing={playing} onPlay={() => playFrom(t.id, found.map((f) => f.id))}>
+              <ul>
+                {found.map((t, i) => (
+                  <TrackRow key={t.id} n={i + 1} track={t} active={t.id === current.id} playing={playing} onPlay={() => playFrom(t.id, found.map((f) => f.id))}>
                     {likeButton(t)}
                     {moreButton(t)}
                   </TrackRow>
                 ))}
               </ul>
             )}
+            {found.length > 0 && <Total ids={found.map((f) => f.id)} />}
           </>
         )}
       </div>
@@ -564,37 +794,40 @@ export default function Nagham() {
       body = (
         <div className={x.page}>
           <h1 className={x.srTitle}>قائمة غير موجودة</h1>
-          <Empty
-            icon="layers"
+          <Blank
             title="هذه القائمة غير موجودة"
             hint="ربما حذفتها أو أن الرابط غير صحيح."
             action={
-              <Link to={href('library')} go={() => go('library')} className={`${s.btn} ${s.btnPrimary}`}>العودة إلى المكتبة</Link>
+              <Link to={href('library')} go={() => go('library')} className={x.primary}>العودة إلى المكتبة</Link>
             }
           />
         </div>
       );
     } else {
-      const look = isLiked ? SWATCHES[0] : swatchOf(openList!.swatch);
+      const look = swatchOf(isLiked ? 'palm' : openList!.swatch);
       const rows = tracksOf(listIds);
       body = (
         <div className={x.page}>
-          <div className={x.hero} style={grad(look.from, look.to)}>
+          <div className={x.hero}>
             <Link to={href('library')} go={() => go('library')} className={x.back}>
               <Icon name="arrowR" size={20} />
               المكتبة
             </Link>
-            <h1>{listName}</h1>
+            <div className={x.heroTitle}>
+              <span className={x.spine} style={coverStyle(look.id)} aria-hidden="true" />
+              <h1>{listName}</h1>
+            </div>
             <p>
-              {tracksLabel(rows.length)}، <span className={s.num}>{totalMin(listIds)}</span> دقيقة تقريباً
+              {tracksLabel(rows.length)}
+              {rows.length > 0 && `، ${totalText(listIds)}`}
             </p>
           </div>
           <div className={x.actions}>
-            <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!rows.length} onClick={() => playFrom(listIds[0], listIds)}>
+            <button type="button" className={x.primary} disabled={!rows.length} onClick={() => playFrom(listIds[0], listIds)}>
               <Icon name="play" size={18} />
               تشغيل الكل
             </button>
-            <button type="button" className={s.btn} disabled={rows.length < 2} onClick={() => { const mix = shuffled(listIds); playFrom(mix[0], mix); }}>
+            <button type="button" className={x.button} disabled={rows.length < 2} onClick={() => { const mix = shuffled(listIds); playFrom(mix[0], mix); }}>
               <Icon name="swap" size={18} />
               تشغيل عشوائي
             </button>
@@ -612,23 +845,30 @@ export default function Nagham() {
               </>
             )}
           </div>
+          {rows.length > 0 && (
+            <button type="button" className={x.textLink} onClick={() => copyList(listName, rows)}>نسخ القائمة</button>
+          )}
           {rows.length === 0 ? (
-            <Empty
-              icon={isLiked ? 'heart' : 'layers'}
+            <Blank
               title="القائمة فارغة"
-              hint={isLiked ? 'اضغط القلب بجانب أي مقطوعة لتظهر هنا.' : 'أضف مقطوعات من زر الإضافة.'}
+              hint={isLiked ? 'اضغط القلب بجانب أي مقطوعة لتظهر هنا.' : undefined}
               action={
                 openList && (
-                  <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setSheet({ kind: 'add' })}>إضافة مقطوعات</button>
+                  <button type="button" className={x.button} onClick={() => setSheet({ kind: 'add' })}>إضافة مقطوعات</button>
                 )
               }
             />
           ) : (
-            <ul className={x.tracks}>
+            <ul>
               {rows.map((t, i) => (
-                <TrackRow key={t.id} track={t} active={t.id === current.id} playing={playing} onPlay={() => playFrom(t.id, listIds)}>
+                <TrackRow key={t.id} n={i + 1} track={t} active={t.id === current.id} playing={playing} onPlay={() => playFrom(t.id, listIds)}>
                   {openList && (
                     <button type="button" className={`${x.icon} ${x.up}`} disabled={i === 0} aria-label={`تقديم ${t.title} في القائمة`} onClick={() => patchList(openList.id, { ids: move(openList.ids, i, i - 1) })}>
+                      <Icon name="chevD" size={18} />
+                    </button>
+                  )}
+                  {openList && (
+                    <button type="button" className={x.icon} disabled={i === rows.length - 1} aria-label={`تأخير ${t.title} في القائمة`} onClick={() => patchList(openList.id, { ids: move(openList.ids, i, i + 1) })}>
                       <Icon name="chevD" size={18} />
                     </button>
                   )}
@@ -652,6 +892,7 @@ export default function Nagham() {
               ))}
             </ul>
           )}
+          {rows.length > 0 && <Total ids={listIds} />}
         </div>
       );
     }
@@ -662,33 +903,31 @@ export default function Nagham() {
           <h1>دور التشغيل</h1>
           <button
             type="button"
-            className={`${s.btn} ${s.sm}`}
+            className={x.button}
             disabled={upcoming.length < 2}
-            onClick={() => { const before = queue; setQueue([...queue.slice(0, index + 1), ...shuffled(queue.slice(index + 1))]); offerUndo('خلطنا ترتيب القادم', () => setQueue(before)); }}
+            onClick={() => { const before = queue; setQueue([...queue.slice(0, index + 1), ...shuffled(queue.slice(index + 1))]); offerUndo('خُلط الدور', () => setQueue(before)); }}
           >
             <Icon name="swap" size={18} />
             خلط القادم
           </button>
         </header>
         <h2 className={x.sub}>الحالية</h2>
-        <ul className={x.tracks}>
-          <TrackRow track={current} active playing={playing} onPlay={() => setPlaying(!playing)}>
+        <ul>
+          <TrackRow n={index + 1 || 1} track={current} active playing={playing} onPlay={() => setPlaying(!playing)}>
             {likeButton(current)}
           </TrackRow>
         </ul>
         <h2 className={x.sub}>القادم، {tracksLabel(upcoming.length)}</h2>
         {upcoming.length === 0 ? (
-          <Empty
-            icon="layers"
+          <Blank
             title="لا شيء بعد هذه المقطوعة"
             hint="أضف من المكتبة أو شغّل قائمة كاملة."
             action={
-              <Link to={href('library')} go={() => go('library')} className={`${s.btn} ${s.sm}`}>فتح المكتبة</Link>
+              <Link to={href('library')} go={() => go('library')} className={x.button}>فتح المكتبة</Link>
             }
           />
         ) : (
           <>
-            <p className={x.hint}>اسحب المقبض أو استخدم السهمين لإعادة الترتيب.</p>
             <QueueList
               items={upcoming}
               onPlay={start}
@@ -705,42 +944,78 @@ export default function Nagham() {
     );
   } else {
     body = (
-      <div className={x.lyrics} style={grad(current.from, current.to)}>
+      <div className={x.lyrics}>
         <header className={x.lyricsHead}>
           <div>
             <h1>{current.title}</h1>
             <p>{current.artist}</p>
           </div>
-          {lineCount > 0 && (
-            <button type="button" className={`${x.chip} ${follow ? x.chipOn : ''}`} aria-pressed={follow} onClick={() => setFollow(!follow)}>
+          {lineCount > 0 && draft?.id !== current.id && (
+            <button type="button" className={`${x.button} ${follow ? x.buttonOn : ''}`} aria-pressed={follow} onClick={() => setFollow(!follow)}>
               {follow && <Icon name="check" size={16} />}
               تتبع السطر
             </button>
           )}
         </header>
-        {lineCount === 0 ? (
-          <Empty
-            icon="mic"
-            title="مقطوعة موسيقية بلا كلمات"
+        {draft?.id === current.id ? (
+          <form className={x.lyricsForm} onSubmit={(e) => { e.preventDefault(); saveLyrics(); }}>
+            <label className={x.field}>
+              <span>الكلمات، سطر لكل جملة (تُقبل صيغة LRC)</span>
+              <textarea className={x.input} rows={10} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+            </label>
+            <div className={x.lyricsTools}>
+              <button type="submit" className={x.primary}>حفظ</button>
+              <button type="button" className={x.button} onClick={() => setDraft(null)}>إلغاء</button>
+            </div>
+          </form>
+        ) : lineCount === 0 ? (
+          <Blank
+            title="لا توجد كلمات"
             action={
-              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => start(TRACKS[0].id)}>جرّب «{TRACKS[0].title}»</button>
+              <button type="button" className={x.button} onClick={editLyrics}>أضف الكلمات</button>
             }
           />
         ) : (
-          <ol className={x.lines}>
-            {current.lines.map((text, i) => (
-              <li key={text} ref={i === lineIndex ? activeLine : undefined}>
-                <button
-                  type="button"
-                  className={i === lineIndex ? x.lineOn : i < lineIndex ? x.linePast : undefined}
-                  aria-current={i === lineIndex ? 'true' : undefined}
-                  onClick={() => { setPos(Math.ceil(intro + i * step)); setPlaying(true); }}
-                >
-                  {text}
-                </button>
-              </li>
-            ))}
-          </ol>
+          <>
+            <div className={x.lyricsTools}>
+              <button type="button" className={x.button} onClick={editLyrics}>{custom ? 'تعديل الكلمات' : 'أضف الكلمات'}</button>
+              {nextStamp >= 0 && (
+                <button type="button" className={x.primary} disabled={!playing} onClick={stampLine}>السطر التالي</button>
+              )}
+              {stamped && (
+                <>
+                  <button type="button" className={x.button} onClick={() => downloadLrc(current.title, custom)}>تنزيل LRC</button>
+                  <button type="button" className={x.textLink} onClick={() => {
+                    const before = ownLyrics;
+                    setOwnLyrics({ ...ownLyrics, [current.id]: { ...custom, at: custom.lines.map(() => null) } });
+                    offerUndo('مُسح التوقيت', () => setOwnLyrics(before));
+                  }}>مسح التوقيت</button>
+                </>
+              )}
+            </div>
+            {nextStamp >= 0 && (
+              <p className={x.stampHint}>{playing ? `اضغط «السطر التالي» عند بداية: ${lines[nextStamp]}` : 'شغّل المقطوعة لضبط توقيت الأسطر.'}</p>
+            )}
+            <ol className={x.lines}>
+              {lines.map((text, i) => (
+                <li key={i} ref={i === lineIndex ? activeLine : undefined}>
+                  <button
+                    type="button"
+                    className={i === lineIndex ? x.lineOn : i < lineIndex ? x.linePast : undefined}
+                    aria-current={i === lineIndex ? 'true' : undefined}
+                    onClick={() => {
+                      const at = stamped ? custom.at[i] : intro + i * step;
+                      if (at === null) return;
+                      setPos(Math.ceil(at));
+                      setPlaying(true);
+                    }}
+                  >
+                    {text}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
         )}
       </div>
     );
@@ -754,15 +1029,15 @@ export default function Nagham() {
         <Sheet title="مؤقت النوم" onClose={() => setSheet(null)}>
           <div className={x.options}>
             {SLEEP.map((o) => (
-              <button key={o.secs} type="button" onClick={() => { setSleep(o.secs); setSheet(null); say('ضبطنا مؤقت النوم'); }}>
+              <button key={o.secs} type="button" onClick={() => { setSleep(o.secs); setSheet(null); say(`يتوقف ${o.label}`); }}>
                 {o.label}
               </button>
             ))}
-            <button type="button" aria-pressed={sleep === 'end'} onClick={() => { setSleep('end'); setSheet(null); say('سيتوقف التشغيل بنهاية المقطوعة'); }}>
+            <button type="button" aria-pressed={sleep === 'end'} onClick={() => { setSleep('end'); setSheet(null); say('يتوقف بنهاية المقطوعة'); }}>
               عند نهاية المقطوعة
             </button>
             {sleep !== null && (
-              <button type="button" className={x.optionDanger} onClick={() => { setSleep(null); setSheet(null); say('ألغي مؤقت النوم'); }}>
+              <button type="button" className={x.optionDanger} onClick={() => { setSleep(null); setSheet(null); say('أُلغي مؤقت النوم'); }}>
                 إلغاء المؤقت
               </button>
             )}
@@ -808,7 +1083,7 @@ export default function Nagham() {
               const id = `pl-${uid()}`;
               setLists([...lists, { id, name, swatch, ids: sheet.trackId ? [sheet.trackId] : [] }]);
               setSheet(null);
-              say('أنشأنا القائمة');
+              say('أُنشئت القائمة');
               go('list', id);
             }}
           />
@@ -822,7 +1097,7 @@ export default function Nagham() {
             onSave={(name, swatch) => {
               patchList(openList.id, { name, swatch });
               setSheet(null);
-              say('حفظنا التعديلات');
+              say('حُفظت');
             }}
           />
         </Sheet>
@@ -835,7 +1110,7 @@ export default function Nagham() {
               return (
                 <li key={t.id}>
                   <button type="button" aria-pressed={inside} onClick={() => patchList(openList.id, { ids: inside ? openList.ids.filter((id) => id !== t.id) : [...openList.ids, t.id] })}>
-                    <Art from={t.from} to={t.to} size={40} />
+                    <span className={x.spine} style={coverStyle(t.cover)} aria-hidden="true" />
                     <span className={x.rowText}>
                       <strong>{t.title}</strong>
                       <small>{t.artist}</small>
@@ -851,15 +1126,22 @@ export default function Nagham() {
         </Sheet>
       )}
       {confirmDelete && openList && (
-        <Dialog title="حذف القائمة" onClose={() => setConfirmDelete(false)}>
+        <Sheet title="حذف القائمة" onClose={() => setConfirmDelete(false)}>
           <p>ستحذف قائمة «{openList.name}». تبقى المقطوعات في المكتبة.</p>
-          <div className={s.row}>
-            <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={() => { setLists(lists.filter((l) => l.id !== openList.id)); setConfirmDelete(false); say('حذفنا القائمة'); go('library'); }}>
+          <div className={x.actions}>
+            <button type="button" className={x.danger} onClick={() => {
+              const gone = openList;
+              const at = lists.indexOf(gone);
+              setLists(lists.filter((l) => l.id !== gone.id));
+              setConfirmDelete(false);
+              offerUndo(`حُذفت «${gone.name}»`, () => setLists((all) => [...all.slice(0, at), gone, ...all.slice(at)]));
+              go('library');
+            }}>
               حذف
             </button>
-            <button type="button" className={s.btn} onClick={() => setConfirmDelete(false)}>إبقاء القائمة</button>
+            <button type="button" className={x.button} onClick={() => setConfirmDelete(false)}>إبقاء القائمة</button>
           </div>
-        </Dialog>
+        </Sheet>
       )}
       {undo && (
         <div key={undo.n} className={x.undo} role="status">
@@ -870,38 +1152,48 @@ export default function Nagham() {
         </div>
       )}
       <Toast toast={toast} />
+      <audio
+        ref={audio}
+        preload="metadata"
+        onTimeUpdate={(e) => current.url && setPos(Math.min(current.dur - 1, Math.floor(e.currentTarget.currentTime)))}
+        onEnded={() => {
+          finish();
+          // repeating the same file: the position effect may see no change
+          if (repeat === 'one' && sleep !== 'end') {
+            if (audio.current) audio.current.currentTime = 0;
+            playAudio();
+          }
+        }}
+        onError={() => current.url && unplayable()}
+      />
     </>
   );
 
   const tabs = (
     <>
       {page !== 'now' && (
-        <div className={x.mini} style={grad(current.from, current.to)}>
+        <div className={x.mini}>
           <Link to={href('now')} go={() => go('now')} className={x.miniMain}>
-            <span className={`${x.miniDisc} ${playing ? x.on : ''}`} aria-hidden="true" />
             <span className={x.rowText}>
               <strong>{current.title}</strong>
               <small>{current.artist}</small>
             </span>
           </Link>
           {playButton(x.small)}
-          <button type="button" className={x.icon} onClick={() => skip(1)} aria-label="التالية">
+          <button type="button" className={x.icon} disabled={atEnd} onClick={() => skip(1)} aria-label="التالي">
             <Skip dir="next" />
           </button>
           <i className={x.miniBar} style={{ transform: `scaleX(${pos / current.dur})` }} aria-hidden="true" />
         </div>
       )}
-      <TabBar<Page>
-        current={page === 'list' ? 'library' : page}
-        href={(p) => href(p)}
-        go={(p) => go(p)}
-        items={[
-          { id: 'now', label: 'الآن', icon: 'play' },
-          { id: 'library', label: 'المكتبة', icon: 'layers' },
-          { id: 'queue', label: 'الدور', icon: 'grid' },
-          { id: 'lines', label: 'الكلمات', icon: 'mic' },
-        ]}
-      />
+      <nav className={x.tabs} aria-label="أقسام التطبيق">
+        {TABS.map((tabItem) => (
+          <Link key={tabItem.id} to={href(tabItem.id)} go={() => go(tabItem.id)} current={tabItem.id === (page === 'list' ? 'library' : page)}>
+            <Icon name={tabItem.icon} size={20} />
+            {tabItem.label}
+          </Link>
+        ))}
+      </nav>
     </>
   );
 
@@ -914,7 +1206,7 @@ export default function Nagham() {
       aside={
         <div className={x.aside}>
           <p className={x.asideName}>نغم</p>
-          <p>مشغّل موسيقى تجريبي بلا صوت: المقطوعات والفنانون من الخيال، والتقدم محاكاة.</p>
+          <p>المقطوعات المدرجة بلا صوت. أضف ملفاتك لتسمعها.</p>
         </div>
       }
     >

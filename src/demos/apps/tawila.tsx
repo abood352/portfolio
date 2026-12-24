@@ -1,12 +1,12 @@
-import '@fontsource/tajawal/400.css';
-import '@fontsource/tajawal/500.css';
-import '@fontsource/tajawal/700.css';
-import '@fontsource/el-messiri/700.css';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { arCount, Empty, gDate, timeLabel, usePending } from '../gulf';
-import { Icon, type IconName } from '../icons';
-import { todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, s, Tag, Toast, type Tone } from '../ui';
+import '@fontsource/noto-naskh-arabic/700.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, Fragment, type KeyboardEvent, type ReactNode } from 'react';
+import { arCount, gDate, timeLabel } from '../gulf';
+import { Icon } from '../icons';
+import { uid, usePersisted, useRoute, useTitle, useToast, useStartBlank } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 import x from './tawila.module.css';
 
 /* ───────── البيانات ───────── */
@@ -81,6 +81,8 @@ interface Night {
   res: Res[];
   wait: Wait[];
   sit: Record<string, Sitting>;
+  /** The visitor's own night: starts empty and follows the device clock. */
+  own?: boolean;
 }
 
 const OPEN = 18 * 60;
@@ -88,43 +90,72 @@ const CLOSE = 24 * 60;
 const GRACE = 15;
 const HOLD = 60;
 const allergyList = ['المكسرات', 'الغلوتين', 'الألبان', 'المأكولات البحرية', 'البيض', 'السمسم'];
-const statusName: Record<ResStatus, string> = { booked: 'مؤكد', arrived: 'وصل', seated: 'على الطاولة', done: 'غادر', noshow: 'لم يحضر', cancelled: 'ملغى' };
+const statusName: Record<ResStatus, string> = { booked: 'مؤكد', arrived: 'وصل', seated: 'على الطاولة', done: 'غادر', noshow: 'ما حضر', cancelled: 'ملغى' };
+type Tone = 'ok' | 'warn' | 'bad' | 'info';
 const statusTone: Record<ResStatus, Tone> = { booked: 'info', arrived: 'warn', seated: 'ok', done: 'info', noshow: 'bad', cancelled: 'bad' };
 
 const limitFor = (size: number) => (size <= 2 ? 75 : size <= 4 ? 90 : 120);
-const guests = (n: number) => arCount(n, 'ضيف واحد', 'ضيفان', 'ضيوف', 'ضيفاً');
-const minutes = (n: number) => arCount(n, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
-const phoneOk = (p: string) => /^05\d{8}$/.test(p.trim());
+const guests = (n: number) => arCount(n, 'شخص واحد', 'شخصين', 'أشخاص', 'شخص');
+const minutes = (n: number) => arCount(n, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
+const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+const cleanPhone = (p: string) => latin(p).replace(/[\s()-]/g, '').replace(/^(\+|00)?966/, '0').replace(/^5/, '05');
+const phoneOk = (p: string) => /^05\d{8}$/.test(cleanPhone(p));
+const norm = (v: string) => latin(v).trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+const nameError = (v: string) => (v.trim().length < 2 ? 'اكتب الاسم' : '');
+const phoneError = (v: string) => (!phoneOk(v) ? 'الجوال 10 أرقام يبدأ 05' : '');
+/** Keeps kunya and title prefixes with the name on narrow timeline blocks. */
+const shortName = (n: string) => n.split(' ').slice(0, /^(أبو|أم|م\.|د\.) /.test(n) ? 2 : 1).join(' ');
+/** A service night runs past midnight, so the date only rolls at 5 am. */
+const nightDate = () => {
+  const d = new Date(Date.now() - 5 * 3600_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const deviceClock = () => {
+  const d = new Date();
+  const m = d.getHours() * 60 + d.getMinutes();
+  return d.getHours() < 5 ? m + 24 * 60 : m;
+};
+const emptyNight = (): Night => ({ date: nightDate(), clock: deviceClock(), res: [], wait: [], sit: {}, own: true });
+const advance = (n: Night, by: number): Night => ({
+  ...n,
+  clock: n.clock + by,
+  sit: Object.fromEntries(Object.entries(n.sit).map(([k, v]) => [k, v.status === 'seated' && !v.paused ? { ...v, mins: v.mins + by } : v])),
+});
+/** Seeded rows carry made-up numbers, so their messages are copied rather than sent. */
+const isSample = (id: string) => /^[rw]\d{1,2}$/.test(id);
+/** True when another booking already needs that table around the same time. */
+const clashes = (night: Night, r: Res, tableId: string) =>
+  night.res.some((o) => o.id !== r.id && o.tableId === tableId && (pending(o) || o.status === 'seated') && Math.abs(o.time - r.time) < 90);
 
 const R = (id: string, name: string, phone: string, size: number, time: number, status: ResStatus, tableId: string, extra: Partial<Res> = {}): Res => ({
   id, name, phone, size, time, status, tableId, visits: 1, missed: 0, allergies: [], note: '', occasion: '', ...extra,
 });
 
 const seed = (): Night => ({
-  date: todayIso(),
-  clock: 20 * 60,
+  date: nightDate(),
+  clock: 20 * 60 + 12,
   res: [
-    R('r1', 'سلطان العتيبي', '0551204478', 4, 1125, 'done', 't3', { visits: 6 }),
-    R('r2', 'نورة القحطاني', '0504417732', 2, 1155, 'seated', 't1', { visits: 3, allergies: ['المكسرات'], note: 'تفضّل الجلوس قرب النافذة.' }),
-    R('r3', 'فهد الدوسري', '0569903145', 6, 1170, 'seated', 't6', { visits: 11, occasion: 'ذكرى زواج', note: 'يطلب إضاءة هادئة وقهوة بعد العشاء.' }),
-    R('r4', 'ريم الشهري', '0537782016', 4, 1185, 'booked', 't4', { missed: 1 }),
+    R('r1', 'العتيبي (طرف أبو فيصل)', '0551204478', 4, 1125, 'done', 't3', { visits: 6 }),
+    R('r2', 'أم تركي', '0504417732', 2, 1155, 'seated', 't1', { visits: 3, allergies: ['المكسرات'], note: 'تبي جنب الشباك' }),
+    R('r3', 'أبو ريان', '0569903145', 6, 1170, 'seated', 't6', { visits: 11, occasion: 'ذكرى زواج', note: 'قهوة سعودي بعد العشا، يخفف الإضاءة' }),
+    R('r4', 'Sarah K.', '0537782016', 4, 1185, 'booked', 't4', { missed: 1 }),
     R('r5', 'عبدالله المطيري', '0556610923', 2, 1200, 'arrived', 't2', { visits: 2, allergies: ['الغلوتين', 'الألبان'] }),
-    R('r6', 'هند الزهراني', '0591138870', 8, 1230, 'booked', 't9', { visits: 4, occasion: 'اجتماع عائلي', note: 'معهم طفلان، يلزم كرسيان للأطفال.' }),
-    R('r7', 'ماجد الحربي', '0548825501', 4, 1245, 'booked', 't12', { allergies: ['المأكولات البحرية'] }),
+    R('r6', 'د. هيفاء باعشن', '0591138870', 8, 1230, 'booked', 't9', { visits: 4, occasion: 'اجتماع عائلي', note: 'كرسيين أطفال' }),
+    R('r7', 'م. عبدالرحمن بن سعود آل الشيخ', '0548825501', 4, 1245, 'booked', 't12', { allergies: ['المأكولات البحرية'] }),
     R('r8', 'لمى السبيعي', '0502296614', 6, 1275, 'booked', 't14', { visits: 5, occasion: 'يوم ميلاد' }),
-    R('r9', 'تركي الغامدي', '0563347789', 2, 1290, 'booked', 't11'),
+    R('r9', 'أبو نواف', '', 2, 1290, 'booked', 't11'),
     R('r10', 'أمل العنزي', '0535501268', 4, 1320, 'booked', 't7', { visits: 8, allergies: ['السمسم'] }),
   ],
   wait: [
-    { id: 'w1', name: 'بدر الشمري', phone: '0557719034', size: 4, added: 1182, quoted: 25, notified: null, status: 'waiting', note: 'لا يمانع الجلسة الخارجية' },
+    { id: 'w1', name: 'بدر الشمري', phone: '0557719034', size: 4, added: 1182, quoted: 25, notified: null, status: 'waiting', note: 'عادي برا' },
     { id: 'w2', name: 'دانة الرشيد', phone: '0506628871', size: 2, added: 1190, quoted: 15, notified: null, status: 'waiting', note: '' },
   ],
   sit: {
-    t1: { status: 'seated', name: 'نورة القحطاني', size: 2, mins: 44, limit: 75, paused: false, resId: 'r2' },
-    t6: { status: 'seated', name: 'فهد الدوسري', size: 6, mins: 31, limit: 120, paused: false, resId: 'r3' },
-    t5: { status: 'seated', name: 'ضيف دون حجز', size: 3, mins: 82, limit: 90, paused: false, resId: '' },
-    t8: { status: 'seated', name: 'ضيف دون حجز', size: 5, mins: 58, limit: 120, paused: true, resId: '' },
-    t10: { status: 'seated', name: 'ضيف دون حجز', size: 4, mins: 96, limit: 90, paused: false, resId: '' },
+    t1: { status: 'seated', name: 'أم تركي', size: 2, mins: 44, limit: 75, paused: false, resId: 'r2' },
+    t6: { status: 'seated', name: 'أبو ريان', size: 6, mins: 31, limit: 120, paused: false, resId: 'r3' },
+    t5: { status: 'seated', name: 'بدون حجز', size: 3, mins: 82, limit: 90, paused: false, resId: '' },
+    t8: { status: 'seated', name: 'عائلة أبو سلمان', size: 5, mins: 58, limit: 120, paused: true, resId: '' },
+    t10: { status: 'seated', name: 'شباب ×4', size: 4, mins: 96, limit: 90, paused: false, resId: '' },
     t3: { status: 'dirty', name: '', size: 0, mins: 0, limit: 0, paused: false, resId: '' },
   },
 });
@@ -166,11 +197,11 @@ type Party = { kind: 'res' | 'wait' | 'move'; id: string; name: string; size: nu
 
 const pages = ['floor', 'book', 'wait', 'guest'] as const;
 type Page = (typeof pages)[number];
-const nav: { id: Page; label: string; icon: IconName }[] = [
-  { id: 'floor', label: 'الصالة', icon: 'map' },
-  { id: 'book', label: 'الحجوزات', icon: 'calendar' },
-  { id: 'wait', label: 'الانتظار', icon: 'clock' },
-  { id: 'guest', label: 'الضيوف', icon: 'users' },
+const nav: { id: Page; label: string }[] = [
+  { id: 'book', label: 'الحجوزات' },
+  { id: 'floor', label: 'الصالة' },
+  { id: 'wait', label: 'الانتظار' },
+  { id: 'guest', label: 'الضيوف' },
 ];
 const pageTitle: Record<Page, string> = { floor: 'مخطط الصالة', book: 'حجوزات الليلة', wait: 'قائمة الانتظار', guest: 'الضيوف' };
 
@@ -222,8 +253,8 @@ function TableShape({ t, night, selected, target, dim, onPick }: { t: TableDef; 
       {chairs.map(([cx, cy], i) => (
         <circle key={i} cx={cx} cy={cy} r={8} className={sit?.status === 'seated' && i < sit.size ? x.chairOn : x.chair} />
       ))}
-      {t.round ? <circle r={half} className={x.top} /> : <rect x={-half} y={-halfH} width={half * 2} height={halfH * 2} rx={10} className={x.top} />}
-      {state === 'dirty' && (t.round ? <circle r={half} fill="url(#tw-hatch)" /> : <rect x={-half} y={-halfH} width={half * 2} height={halfH * 2} rx={10} fill="url(#tw-hatch)" />)}
+      {t.round ? <circle r={half} className={x.top} /> : <rect x={-half} y={-halfH} width={half * 2} height={halfH * 2} rx={3} className={x.top} />}
+      {state === 'dirty' && (t.round ? <circle r={half} fill="url(#tw-hatch)" /> : <rect x={-half} y={-halfH} width={half * 2} height={halfH * 2} rx={3} fill="url(#tw-hatch)" />)}
       {ratio > 0 &&
         (t.round ? (
           <circle r={half - 4} className={x.ring} pathLength={100} strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90)" />
@@ -238,14 +269,11 @@ function TableShape({ t, night, selected, target, dim, onPick }: { t: TableDef; 
 
 function FloorPlan({ night, selected, party, onPick }: { night: Night; selected: string; party: Party | null; onPick: (id: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState({ over: false, end: false });
+  const [over, setOver] = useState(false);
   const measure = () => {
     const el = scroller.current;
     if (!el) return;
-    const rest = el.scrollWidth - el.clientWidth;
-    const over = rest > 4;
-    const end = rest - el.scrollLeft <= 4;
-    setEdge((e) => (e.over === over && e.end === end ? e : { over, end }));
+    setOver(el.scrollWidth - el.clientWidth > 4);
   };
   useEffect(() => {
     const observer = new ResizeObserver(measure);
@@ -255,19 +283,16 @@ function FloorPlan({ night, selected, party, onPick }: { night: Night; selected:
   return (
     <>
     <div className={x.planWrap}>
-    <div className={x.planScroll} ref={scroller} onScroll={measure}>
+    <div className={x.planScroll} ref={scroller}>
       <svg className={x.plan} viewBox="0 0 900 550" role="group" aria-label="مخطط الصالة الحي">
         <defs><pattern id="tw-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="9" className={x.hatch} /></pattern></defs>
-        <rect x={8} y={8} width={580} height={534} rx={18} className={x.floorHall} />
-        <rect x={16} y={360} width={564} height={174} rx={12} className={x.floorFamily} />
-        <rect x={604} y={8} width={288} height={534} rx={18} className={x.floorTerrace} />
+        <rect x={8} y={8} width={580} height={534} rx={0} className={x.floorHall} />
+        <rect x={16} y={360} width={564} height={174} rx={0} className={x.floorFamily} />
+        <rect x={604} y={8} width={288} height={534} rx={0} className={x.floorTerrace} />
         <path d="M16 352H250M330 352H580" className={x.partition} />
         <path d="M596 30V230M596 300V520" className={x.glass} />
-        <rect x={566} y={140} width={22} height={150} rx={6} className={x.pass} />
-        <text transform="translate(577 215) rotate(-90)" className={x.passText}>تمرير المطبخ</text>
-        {[40, 120, 200, 420, 500].map((py) => (
-          <circle key={py} cx={874} cy={py} r={11} className={x.plant} />
-        ))}
+        <rect x={566} y={140} width={22} height={150} rx={0} className={x.pass} />
+        <text transform="translate(577 215) rotate(-90)" className={x.passText}>شباك المطبخ</text>
         <text x={292} y={32} className={x.zoneText}>{zoneName.hall}</text>
         <text x={292} y={378} className={x.zoneText}>{zoneName.family}</text>
         <text x={748} y={32} className={x.zoneText}>{zoneName.terrace}</text>
@@ -279,9 +304,8 @@ function FloorPlan({ night, selected, party, onPick }: { night: Night; selected:
         })}
       </svg>
     </div>
-    {edge.over && !edge.end && <i className={x.planFade} aria-hidden="true" />}
     </div>
-    {edge.over && <p className={x.planHint}>اسحب المخطط لرؤية بقية الطاولات والجلسة الخارجية</p>}
+    {over && <p className={x.planHint}>اسحب للجلسة الخارجية</p>}
     </>
   );
 }
@@ -291,8 +315,21 @@ function Stepper({ label, value, min, max, step = 1, onChange }: { label: string
     <div className={x.stepper} role="group" aria-label={label}>
       <span>{label}</span>
       <button type="button" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label={`إنقاص ${label}`}><Icon name="minus" /></button>
-      <output className={s.num}>{value}</output>
+      <output className={x.num}>{value}</output>
       <button type="button" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label={`زيادة ${label}`}><Icon name="plus" /></button>
+    </div>
+  );
+}
+
+function Status({ t, children }: { t: Tone; children: string }) {
+  return <span className={`${x.status} ${x[`s_${t}`]}`}>{children}</span>;
+}
+
+function Empty({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className={x.empty}>
+      <p>{title}</p>
+      {action}
     </div>
   );
 }
@@ -312,52 +349,51 @@ function ResForm({ night, onClose, onSave }: { night: Night; onClose: () => void
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [size, setSize] = useState(2);
-  const [time, setTime] = useState(Math.min(CLOSE - 30, Math.ceil((night.clock + 30) / 15) * 15));
+  const [time, setTime] = useState(Math.max(OPEN, Math.min(CLOSE - 30, Math.ceil((night.clock + 30) / 15) * 15)));
   const [tableId, setTableId] = useState('');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
-  const [busy, run] = usePending();
   const free = tables.filter(
     (t) => t.seats >= size && !night.res.some((r) => r.tableId === t.id && (pending(r) || r.status === 'seated') && Math.abs(r.time - time) < 90),
   );
   const errors = {
-    name: name.trim().length < 3 ? 'اكتب اسم الضيف (3 أحرف على الأقل).' : '',
-    phone: !phoneOk(phone) ? 'رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام.' : '',
-    table: !free.some((t) => t.id === tableId) ? (free.length ? 'اختر طاولة متاحة في هذا الوقت.' : 'لا توجد طاولة متاحة، غيّر الوقت أو العدد.') : '',
+    name: nameError(name),
+    phone: phoneError(phone),
+    table: !free.some((t) => t.id === tableId) ? (free.length ? 'اختر طاولة' : 'ما فيه طاولة، غيّر الوقت أو العدد') : '',
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (errors.name || errors.phone || errors.table) return;
-    run(() => onSave(R(uid(), name.trim(), phone.trim(), size, time, 'booked', tableId, { note: note.trim() })));
+    onSave(R(uid(), name.trim(), cleanPhone(phone), size, time, 'booked', tableId, { note: note.trim() }));
   };
   const slots = Array.from({ length: (CLOSE - 30 - OPEN) / 15 + 1 }, (_, i) => OPEN + i * 15).filter((m) => m >= night.clock);
   return (
-    <Dialog title="حجز جديد الليلة" onClose={onClose}>
-      <form className={s.stack} onSubmit={submit} noValidate>
-        <label className={s.field}>
-          <span>اسم الضيف</span>
-          <input className={s.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!errors.name} />
+    <Dialog title="حجز جديد" onClose={onClose}>
+      <form className={x.stack} onSubmit={submit} noValidate>
+        <label className={x.field}>
+          <span>الاسم</span>
+          <input className={x.input} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={tried && !!errors.name} />
           {tried && errors.name && <em className={x.error}>{errors.name}</em>}
         </label>
-        <label className={s.field}>
+        <label className={x.field}>
           <span>رقم الجوال</span>
-          <input className={s.input} dir="ltr" inputMode="tel" placeholder="05XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={tried && !!errors.phone} />
+          <input className={x.input} dir="ltr" inputMode="tel" placeholder="05XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={tried && !!errors.phone} />
           {tried && errors.phone && <em className={x.error}>{errors.phone}</em>}
         </label>
-        <Stepper label="عدد الضيوف" value={size} min={1} max={8} onChange={setSize} />
-        <div className={s.formGrid}>
-          <label className={s.field}>
+        <Stepper label="عدد الأشخاص" value={size} min={1} max={8} onChange={setSize} />
+        <div className={x.formGrid}>
+          <label className={x.field}>
             <span>الوقت</span>
-            <select className={s.input} value={time} onChange={(e) => setTime(Number(e.target.value))}>
+            <select className={x.input} value={time} onChange={(e) => setTime(Number(e.target.value))}>
               {slots.map((m) => (
                 <option key={m} value={m}>{timeLabel(m)}</option>
               ))}
             </select>
           </label>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>الطاولة</span>
-            <select className={s.input} value={tableId} onChange={(e) => setTableId(e.target.value)} aria-invalid={tried && !!errors.table}>
+            <select className={x.input} value={tableId} onChange={(e) => setTableId(e.target.value)} aria-invalid={tried && !!errors.table}>
               <option value="">اختر طاولة</option>
               {free.map((t) => (
                 <option key={t.id} value={t.id}>طاولة {t.no}، {zoneName[t.zone]}</option>
@@ -366,10 +402,10 @@ function ResForm({ night, onClose, onSave }: { night: Night; onClose: () => void
           </label>
         </div>
         {tried && errors.table && <em className={x.error}>{errors.table}</em>}
-        <label className={s.field}><span>ملاحظة (اختياري)</span><input className={s.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-        <div className={s.row}>
-          <button type="submit" className={s.btnPrimary} disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تأكيد الحجز'}</button>
-          <button type="button" className={s.btn} onClick={onClose}>إلغاء</button>
+        <label className={x.field}><span>ملاحظة (اختياري)</span><input className={x.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <div className={x.row}>
+          <button type="submit" className={x.primary}>احجز</button>
+          <button type="button" className={x.btn} onClick={onClose}>رجوع</button>
         </div>
       </form>
     </Dialog>
@@ -396,12 +432,12 @@ function Timeline({ night, href, go }: { night: Night; href: (id: string) => str
             <span key={h} style={{ insetInlineStart: pct(h * 60) }}>{timeLabel(h * 60)}</span>
           ))}
         </div>
-        {tables.map((t) => (
-          <div key={t.id} className={x.tlRow}>
-            <b>ط <span className={s.num}>{t.no}</span></b>
+        {[...tables, ...(night.res.some((r) => !tableById(r.tableId) && r.status !== 'cancelled') ? [null] : [])].map((t) => (
+          <div key={t?.id ?? 'none'} className={x.tlRow}>
+            {t ? <b>ط <span className={x.num}>{t.no}</span></b> : <b className={x.noTable}>بدون طاولة</b>}
             <div className={x.track}>
               {night.res
-                .filter((r) => r.tableId === t.id && r.status !== 'cancelled')
+                .filter((r) => (t ? r.tableId === t.id : !tableById(r.tableId)) && r.status !== 'cancelled')
                 .map((r) => (
                   <Link
                     key={r.id}
@@ -410,11 +446,11 @@ function Timeline({ night, href, go }: { night: Night; href: (id: string) => str
                     className={`${x.block} ${x[`b_${isLate(r, night.clock) ? 'late' : r.status}`]}`}
                     style={{ insetInlineStart: pct(r.time), width: `${(Math.min(limitFor(r.size), CLOSE - r.time) / (CLOSE - OPEN)) * 100}%` }}
                   >
-                    <span>{r.name.split(' ')[0]} · {r.size}</span>
+                    <span>{shortName(r.name)} · {r.size}</span>
                     <span className={x.srOnly}>{timeLabel(r.time)}، {isLate(r, night.clock) ? 'متأخر' : statusName[r.status]}</span>
                   </Link>
                 ))}
-              {night.clock <= CLOSE && <i className={x.now} style={{ insetInlineStart: pct(night.clock) }} />}
+              {night.clock >= OPEN && night.clock <= CLOSE && <i className={x.now} style={{ insetInlineStart: pct(night.clock) }} />}
             </div>
           </div>
         ))}
@@ -428,13 +464,13 @@ const filters: [Filter, string][] = [
   ['all', 'الكل'],
   ['next', 'القادمة'],
   ['late', 'المتأخرة'],
-  ['noshow', 'لم يحضر'],
+  ['noshow', 'ما حضر'],
 ];
 type Confirm = { title: string; body: string; action: string; run: () => void };
 
 export default function Tawila() {
-  const { page, param, go, href } = useRoute('tawila', pages, 'floor');
-  const [night, setNight] = usePersisted<Night>('tawila:night', seed);
+  const { page, param, go, href } = useRoute('tawila', pages, 'book');
+  const [night, setNight] = usePersisted<Night>('tawila:night-v2', seed);
   const [running, setRunning] = useState(true);
   const [toast, show] = useToast();
   const [party, setParty] = useState<Party | null>(null);
@@ -448,24 +484,47 @@ export default function Tawila() {
   const [wSize, setWSize] = useState(2);
   const [wExtra, setWExtra] = useState(0);
   const [wTried, setWTried] = useState(false);
-  const [adder, runAdd] = usePending();
-  const [notifying, setNotifying] = useState('');
-  const [sender, runSend] = usePending();
 
-  useTitle(`${pageTitle[page]} — طاولة`);
+  useTitle(`${pageTitle[page]} | طاولة`);
 
+  // A night saved on an earlier day starts over.
+  useEffect(() => {
+    setNight((n) => (n.date === nightDate() ? n : n.own ? emptyNight() : seed()));
+  }, [setNight]);
+
+  const own = !!night.own;
   const open = night.clock < CLOSE + 60;
   useEffect(() => {
+    if (own) {
+      // Real nights follow the device clock, including time the tab was asleep.
+      const sync = () =>
+        setNight((n) => {
+          if (n.date !== nightDate()) return emptyNight();
+          const by = deviceClock() - n.clock;
+          return by > 0 ? advance(n, by) : n;
+        });
+      sync();
+      const id = setInterval(sync, 5000);
+      return () => clearInterval(id);
+    }
     if (!running || !open) return;
-    const id = setInterval(() => {
-      setNight((n) => ({
-        ...n,
-        clock: n.clock + 1,
-        sit: Object.fromEntries(Object.entries(n.sit).map(([k, v]) => [k, v.status === 'seated' && !v.paused ? { ...v, mins: v.mins + 1 } : v])),
-      }));
-    }, 3000);
+    const id = setInterval(() => setNight((n) => advance(n, 1)), 3000);
     return () => clearInterval(id);
-  }, [running, open, setNight]);
+  }, [own, running, open, setNight]);
+
+  // keeps what the visitor added and switches to their own night on the device clock
+  useStartBlank(() => {
+    setNight((n) => {
+      if (n.own) return n;
+      const seeded = seed().sit;
+      const sit = Object.entries(n.sit).filter(([id, v]) => (v.resId ? !isSample(v.resId) : v.status === 'seated' && seeded[id]?.name !== v.name));
+      return { ...emptyNight(), res: n.res.filter((r) => !isSample(r.id)), wait: n.wait.filter((w) => !isSample(w.id)), sit: Object.fromEntries(sit) };
+    });
+    setParty(null);
+    setConfirm(null);
+    setFilter('all');
+    setQuery('');
+  });
 
   const waiting = night.wait.filter((w) => w.status === 'waiting');
   const late = night.res.filter((r) => isLate(r, night.clock));
@@ -487,7 +546,10 @@ export default function Tawila() {
         sit[tableId] = from;
         res = res.map((r) => (r.id === from.resId ? { ...r, tableId } : r));
       } else {
-        sit[tableId] = { status: 'seated', name: p.name, size: p.size, mins: 0, limit: limitFor(p.size), paused: false, resId: p.kind === 'res' ? p.id : '' };
+        const queued = p.kind === 'wait' ? n.wait.find((w) => w.id === p.id) : undefined;
+        const record = queued ? R(uid(), queued.name, queued.phone, queued.size, n.clock, 'seated', tableId, { note: queued.note }) : undefined;
+        if (record) res = [...res, record];
+        sit[tableId] = { status: 'seated', name: p.name, size: p.size, mins: 0, limit: limitFor(p.size), paused: false, resId: p.kind === 'res' ? p.id : (record?.id ?? '') };
         if (p.kind === 'res') res = res.map((r) => (r.id === p.id ? { ...r, status: 'seated', tableId } : r));
       }
       const wait = p.kind === 'wait' ? n.wait.map((w) => (w.id === p.id ? { ...w, status: 'seated' as const } : w)) : n.wait;
@@ -495,7 +557,7 @@ export default function Tawila() {
     });
     setParty(null);
     go('floor', tableId);
-    show(p.kind === 'move' ? `انتقل ${p.name} إلى الطاولة ${no}.` : `جلس ${p.name} على الطاولة ${no}.`);
+    show(`${p.name} · ط ${no}`);
   };
 
   /** يؤكّد قبل استعمال طاولة محجوزة لضيف آخر. */
@@ -504,8 +566,8 @@ export default function Tawila() {
     if (hold && hold.id !== p.id) {
       setConfirm({
         title: 'الطاولة محجوزة',
-        body: `هذه الطاولة محجوزة لـ ${hold.name} الساعة ${timeLabel(hold.time)}. إن أجلست ${p.name} عليها فستحتاج إلى طاولة أخرى للحجز.`,
-        action: 'أجلس رغم ذلك',
+        body: `محجوزة لـ ${hold.name} الساعة ${timeLabel(hold.time)}، وبيصير حجزه بدون طاولة`,
+        action: 'أجلس',
         run: () => { patchRes(hold.id, { tableId: '' }); seat(tableId, p); },
       });
     } else seat(tableId, p);
@@ -516,7 +578,7 @@ export default function Tawila() {
     if (!t) return;
     if (party) {
       if (canSeat(night, t, party.size)) trySeat(tableId, party);
-      else show(`الطاولة ${t.no} غير مناسبة: ${night.sit[tableId] ? 'ليست فارغة' : 'مقاعدها أقل من العدد'}.`, 'err');
+      else show(`ط ${t.no} ${night.sit[tableId] ? 'مشغولة' : 'ما تكفي العدد'}`, 'err');
     } else go('floor', tableId);
   };
 
@@ -524,19 +586,73 @@ export default function Tawila() {
 
   const markNoShow = (r: Res) =>
     setConfirm({
-      title: 'تسجيل عدم الحضور',
-      body: `تأخر ${r.name} ${minutes(Math.max(0, night.clock - r.time))}. ستتحرر الطاولة ويُضاف الغياب إلى سجل الضيف، ويمكنك التراجع من صفحته.`,
-      action: 'سجّل عدم الحضور',
-      run: () => { setParty(null); patchRes(r.id, { status: 'noshow', missed: r.missed + 1 }); show(`سُجل عدم حضور ${r.name}.`); },
+      title: 'ما حضر',
+      body: `${r.name} متأخر ${minutes(Math.max(0, night.clock - r.time))}، وتفضى الطاولة`,
+      action: 'سجّل',
+      run: () => { setParty(null); patchRes(r.id, { status: 'noshow', missed: r.missed + 1 }); show(`${r.name} · ما حضر`); },
     });
 
+  const send = (id: string, phone: string, text: string) => {
+    if (phone && !isSample(id)) {
+      window.open(`https://wa.me/966${cleanPhone(phone).slice(1)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      return;
+    }
+    copy(text, 'انتسخت الرسالة');
+  };
+  const copy = (text: string, done: string) => {
+    const fail = () => show('ما انتسخ، اسمح للمتصفح بالنسخ', 'err');
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(text).then(() => show(done), fail);
+  };
+  const confirmText = (r: Res) => {
+    const no = tableById(r.tableId)?.no;
+    return `هلا ${r.name}، حجزك الليلة الساعة ${timeLabel(r.time)}، ${guests(r.size)}${no ? `، طاولة ${no}` : ''}`;
+  };
+
+  const sheetRows = () =>
+    night.res
+      .filter((r) => r.status !== 'cancelled')
+      .sort((a, b) => a.time - b.time)
+      .map((r) => [timeLabel(r.time), r.name, String(r.size), String(tableById(r.tableId)?.no ?? '-'), r.allergies.join(' + '), statusName[r.status]]);
+  const sheetTotals = () => {
+    const came = night.res.filter((r) => r.status !== 'cancelled' && r.status !== 'noshow');
+    return { covers: came.reduce((sum, r) => sum + r.size, 0), noshow: night.res.filter((r) => r.status === 'noshow').length };
+  };
+  const copySheet = () => {
+    const { covers, noshow } = sheetTotals();
+    const lines = sheetRows().map(([time, name, size, table, allergy, status]) =>
+      [time, name, guests(Number(size)), `ط ${table}`, allergy && `حساسية ${allergy}`, status === statusName.noshow && status].filter(Boolean).join(' · '),
+    );
+    copy([`كشف ${gDate(night.date)}`, ...lines, `الأشخاص ${covers} · ما حضر ${noshow}`].join('\n'), 'انتسخ الكشف');
+  };
+  const downloadCsv = () => {
+    const { covers, noshow } = sheetTotals();
+    // A leading = + - @ would run as a formula in spreadsheet apps.
+    const cell = (v: string) => `"${(/^[=+@]|^-./.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    const rows = [['الوقت', 'الاسم', 'الأشخاص', 'الطاولة', 'الحساسية', 'الحالة'], ...sheetRows(), ['مجموع الأشخاص', String(covers)], ['ما حضر', String(noshow)]];
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `tawila-${night.date}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+
+  const restore = (r: Res) => {
+    const taken = !!r.tableId && (clashes(night, r, r.tableId) || (!!night.sit[r.tableId] && r.time - night.clock <= HOLD));
+    patchRes(r.id, { status: 'booked', tableId: taken ? '' : r.tableId, missed: r.status === 'noshow' ? r.missed - 1 : r.missed });
+    show(taken ? 'رجع الحجز بدون طاولة، اختر طاولة' : 'رجع الحجز');
+  };
+
   const resActions = (r: Res) => (
-    <div className={s.row}>
-      {r.status === 'booked' && <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => patchRes(r.id, { status: 'arrived' })}><Icon name="check" /> وصل</button>}
+    <div className={x.row}>
+      {r.status === 'booked' && <button type="button" className={x.btn} onClick={() => patchRes(r.id, { status: 'arrived' })}><Icon name="check" /> وصل</button>}
+      {pending(r) && <button type="button" className={x.btn} onClick={() => send(r.id, r.phone, confirmText(r))}>تأكيد</button>}
       {pending(r) && (
         <button
           type="button"
-          className={`${s.btnPrimary} ${x.tap}`}
+          className={x.primary}
           onClick={() => {
             const t = tableById(r.tableId);
             const p: Party = { kind: 'res', id: r.id, name: r.name, size: r.size };
@@ -544,10 +660,10 @@ export default function Tawila() {
             else startSeating(p);
           }}
         >
-          {tableById(r.tableId) && !night.sit[r.tableId] ? `أجلس على طاولة ${tableById(r.tableId)?.no}` : 'اختر طاولة'}
+          {tableById(r.tableId) && !night.sit[r.tableId] ? `أجلس · ط ${tableById(r.tableId)?.no}` : 'اختر طاولة'}
         </button>
       )}
-      {isLate(r, night.clock) && <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={() => markNoShow(r)}>لم يحضر</button>}
+      {isLate(r, night.clock) && <button type="button" className={x.danger} onClick={() => markNoShow(r)}>ما حضر</button>}
     </div>
   );
 
@@ -555,11 +671,9 @@ export default function Tawila() {
   const missing = (title: string, back: Page) => (
     <div className={x.sheet}>
       <Empty
-        icon="search"
         title={title}
-        hint="ربما أعيدت بيانات النموذج أو تغيّر الرابط."
         action={
-          <Link to={href(back)} go={() => go(back)} className={s.btn}>العودة</Link>
+          <Link to={href(back)} go={() => go(back)} className={x.btn}>رجوع</Link>
         }
       />
     </div>
@@ -570,43 +684,43 @@ export default function Tawila() {
     if (party) {
       const options = tables.filter((t) => canSeat(night, t, party.size)).sort((a, b) => a.seats - b.seats);
       return (
-        <div className={s.stack}>
+        <div className={x.stack}>
           <h2>{party.kind === 'move' ? 'نقل' : 'إجلاس'} {party.name}</h2>
-          <p>{guests(party.size)}. اضغط طاولة مضيئة في المخطط أو اخترها من هنا.</p>
+          <p>{guests(party.size)}</p>
           {options.length ? (
             <div className={x.options}>
               {options.map((t) => (
-                <button type="button" key={t.id} className={s.btn} onClick={() => trySeat(t.id, party)}>
+                <button type="button" key={t.id} className={x.btn} onClick={() => trySeat(t.id, party)}>
                   طاولة {t.no}
                   <small>{t.seats} مقاعد، {zoneName[t.zone]}{holdFor(night, t.id) && holdFor(night, t.id).id !== party.id ? '، محجوزة' : ''}</small>
                 </button>
               ))}
             </div>
           ) : (
-            <p className={s.empty}>لا توجد طاولة فارغة تتسع لهذا العدد الآن. نظّف طاولة أو أنهِ جلسة.</p>
+            <p className={x.empty}>ما فيه طاولة تكفي. نظّف طاولة أو أنهِ جلسة</p>
           )}
-          <button type="button" className={s.btn} onClick={() => setParty(null)}>إلغاء</button>
+          <button type="button" className={x.btn} onClick={() => setParty(null)}>رجوع</button>
         </div>
       );
     }
     if (!sel) {
       const due = night.res.filter((r) => pending(r) && r.time - night.clock <= 45).sort((a, b) => a.time - b.time);
       return (
-        <div className={s.stack}>
+        <div className={x.stack}>
           <h2>الوصول القريب</h2>
-          {!due.length && <p className={s.empty}>لا حجوزات خلال الدقائق الخمس والأربعين القادمة.</p>}
+          {!due.length && <p className={x.empty}>{night.res.length ? 'ما فيه وصول خلال 45 دقيقة' : 'ما فيه حجوزات. أضف أول حجز'}</p>}
+          {!night.res.length && <button type="button" className={x.primary} onClick={() => setAdding(true)} disabled={night.clock > CLOSE - 30}>حجز جديد</button>}
           {due.map((r) => (
             <article key={r.id} className={x.due}>
-              <div className={s.spread}>
+              <div className={x.spread}>
                 <Link to={href('guest', r.id)} go={() => go('guest', r.id)} className={x.name}>{r.name}</Link>
-                {isLate(r, night.clock) ? <Tag t="bad">متأخر</Tag> : r.status === 'arrived' ? <Tag t="warn">ينتظر عند المدخل</Tag> : null}
+                {isLate(r, night.clock) ? <Status t="bad">متأخر</Status> : r.status === 'arrived' ? <Status t="warn">ينتظر عند المدخل</Status> : null}
               </div>
               <span className={x.meta}>{timeLabel(r.time)}، {guests(r.size)}</span>
               <Allergies list={r.allergies} />
               {resActions(r)}
             </article>
           ))}
-          <p className={x.meta}>اضغط أي طاولة لرؤية تفاصيلها.</p>
         </div>
       );
     }
@@ -616,51 +730,51 @@ export default function Tawila() {
     const guest = sit?.resId ? night.res.find((r) => r.id === sit.resId) : undefined;
     const next = night.res.filter((r) => r.tableId === sel.id && pending(r)).sort((a, b) => a.time - b.time)[0];
     return (
-      <div className={s.stack}>
-        <div className={s.spread}>
-          <h2>طاولة <span className={s.num}>{sel.no}</span></h2>
+      <div className={x.stack}>
+        <div className={x.spread}>
+          <h2>طاولة <span className={x.num}>{sel.no}</span></h2>
           <Link to={href('floor')} go={() => go('floor')} className={x.iconBtn}><Icon name="x" /><span className={x.srOnly}>إغلاق لوحة الطاولة</span></Link>
         </div>
         <p className={x.meta}>{zoneName[sel.zone]}، {sel.seats} مقاعد، {stateName[state]}</p>
         {sit?.status === 'seated' && (
           <>
             <div className={`${x.timer} ${state === 'over' ? x.timerOver : ''}`}>
-              <strong className={s.num}>{Math.floor(sit.mins / 60)}:{String(sit.mins % 60).padStart(2, '0')}</strong>
-              <span>{sit.paused ? 'المؤقت متوقف' : state === 'over' ? `تجاوزت بـ ${minutes(sit.mins - sit.limit)}` : `يتبقى ${minutes(sit.limit - sit.mins)}`}</span>
+              <strong className={x.num}>{Math.floor(Math.abs(sit.limit - sit.mins) / 60)}:{String(Math.abs(sit.limit - sit.mins) % 60).padStart(2, '0')}</strong>
+              <span>{state === 'over' ? 'زيادة عن الوقت' : 'باقي'}، جالسين من {minutes(sit.mins)}{sit.paused ? '، المؤقت متوقف' : ''}</span>
             </div>
             <p><b>{sit.name}</b>، {guests(sit.size)}</p>
             {guest && <Allergies list={guest.allergies} />}
             {guest?.note && <p className={x.note}>{guest.note}</p>}
             <div className={x.actions}>
-              <button type="button" className={s.btn} aria-pressed={sit.paused} onClick={() => patchSit(sel.id, { ...sit, paused: !sit.paused })}>
+              <button type="button" className={x.btn} aria-pressed={sit.paused} onClick={() => patchSit(sel.id, { ...sit, paused: !sit.paused })}>
                 <Icon name={sit.paused ? 'play' : 'pause'} /> {sit.paused ? 'استئناف المؤقت' : 'إيقاف المؤقت'}
               </button>
-              <button type="button" className={s.btn} onClick={() => patchSit(sel.id, { ...sit, limit: sit.limit + 15 })}><Icon name="plus" /> تمديد 15 دقيقة</button>
-              <button type="button" className={s.btn} onClick={() => setParty({ kind: 'move', id: sel.id, name: sit.name, size: sit.size })}><Icon name="swap" /> نقل إلى طاولة أخرى</button>
+              <button type="button" className={x.btn} onClick={() => patchSit(sel.id, { ...sit, limit: sit.limit + 15 })}><Icon name="plus" /> تمديد 15 دقيقة</button>
+              <button type="button" className={x.btn} onClick={() => setParty({ kind: 'move', id: sel.id, name: sit.name, size: sit.size })}><Icon name="swap" /> نقل إلى طاولة أخرى</button>
               <button
                 type="button"
-                className={s.btnPrimary}
+                className={x.primary}
                 onClick={() =>
                   setConfirm({
                     title: 'إنهاء الجلسة',
-                    body: `هل غادر ${sit.name} الطاولة ${sel.no}؟ ستنتقل إلى التنظيف.`,
-                    action: 'نعم، غادروا',
+                    body: `${sit.name} طلعوا من ط ${sel.no}؟`,
+                    action: 'طلعوا',
                     run: () => {
                       patchSit(sel.id, { ...sit, status: 'dirty', name: '', size: 0, mins: 0, paused: false, resId: '' });
                       if (sit.resId) patchRes(sit.resId, { status: 'done' });
-                      show(`انتهت جلسة الطاولة ${sel.no}.`);
+                      show(`ط ${sel.no} · تنظيف`);
                     },
                   })
                 }
               >
                 إنهاء الجلسة
               </button>
-              {guest && <Link to={href('guest', guest.id)} go={() => go('guest', guest.id)} className={s.btn}>ملف الضيف</Link>}
+              {guest && <Link to={href('guest', guest.id)} go={() => go('guest', guest.id)} className={x.btn}>ملف الضيف</Link>}
             </div>
           </>
         )}
         {(sit?.status === 'dirty' || sit?.status === 'blocked') && (
-          <button type="button" className={s.btnPrimary} onClick={() => { patchSit(sel.id, null); show(`الطاولة ${sel.no} جاهزة.`); }}>
+          <button type="button" className={x.primary} onClick={() => { patchSit(sel.id, null); show(`ط ${sel.no} جاهزة`); }}>
             <Icon name="check" /> {sit.status === 'dirty' ? 'نُظّفت وجاهزة' : 'رفع الحجب'}
           </button>
         )}
@@ -674,12 +788,12 @@ export default function Tawila() {
                 {resActions(hold)}
               </article>
             )}
-            {!hold && next && <p className={x.meta}>الحجز التالي: {next.name} الساعة {timeLabel(next.time)}.</p>}
-            <Stepper label="ضيوف دون حجز" value={Math.min(walk, sel.seats)} min={1} max={sel.seats} onChange={setWalk} />
-            <button type="button" className={hold ? s.btn : s.btnPrimary} onClick={() => trySeat(sel.id, { kind: 'wait', id: '', name: 'ضيف دون حجز', size: Math.min(walk, sel.seats) })}>
+            {!hold && next && <p className={x.meta}>بعده: {next.name} · {timeLabel(next.time)}</p>}
+            <Stepper label="بدون حجز" value={Math.min(walk, sel.seats)} min={1} max={sel.seats} onChange={setWalk} />
+            <button type="button" className={hold ? x.btn : x.primary} onClick={() => trySeat(sel.id, { kind: 'wait', id: '', name: 'بدون حجز', size: Math.min(walk, sel.seats) })}>
               أجلس الآن
             </button>
-            <button type="button" className={s.btn} onClick={() => patchSit(sel.id, { status: 'blocked', name: '', size: 0, mins: 0, limit: 0, paused: false, resId: '' })}>
+            <button type="button" className={x.btn} onClick={() => patchSit(sel.id, { status: 'blocked', name: '', size: 0, mins: 0, limit: 0, paused: false, resId: '' })}>
               <Icon name="lock" /> حجب الطاولة
             </button>
           </>
@@ -691,32 +805,34 @@ export default function Tawila() {
   /* ── الانتظار ── */
   const suggested = quoteFor(night, wSize);
   const quoted = Math.max(5, suggested + wExtra);
-  const wErr = { name: wName.trim().length < 3 ? 'اكتب اسم الضيف (3 أحرف على الأقل).' : '', phone: !phoneOk(wPhone) ? 'رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام.' : '' };
+  const wErr = { name: nameError(wName), phone: phoneError(wPhone) };
   const addWait = (e: FormEvent) => {
     e.preventDefault();
     setWTried(true);
     if (wErr.name || wErr.phone) return;
-    runAdd(() => {
-      setNight((n) => ({
-        ...n,
-        wait: [...n.wait, { id: uid(), name: wName.trim(), phone: wPhone.trim(), size: wSize, added: n.clock, quoted, notified: null, status: 'waiting', note: '' }],
-      }));
-      show(`أضيف ${wName.trim()} إلى الانتظار، المدة المعلنة ${minutes(quoted)}.`);
-      setWName('');
-      setWPhone('');
-      setWExtra(0);
-      setWTried(false);
-    });
+    setNight((n) => ({
+      ...n,
+      wait: [...n.wait, { id: uid(), name: wName.trim(), phone: cleanPhone(wPhone), size: wSize, added: n.clock, quoted, notified: null, status: 'waiting', note: '' }],
+    }));
+    show(`${wName.trim()} · ${minutes(quoted)}`);
+    setWName('');
+    setWPhone('');
+    setWExtra(0);
+    setWTried(false);
   };
   const notify = (w: Wait) => {
-    setNotifying(w.id);
-    runSend(() => { setNight((n) => ({ ...n, wait: n.wait.map((i) => (i.id === w.id ? { ...i, notified: n.clock } : i)) })); show(`محاكاة: رسالة إلى ${w.name} تفيد بأن طاولته جاهزة.`); });
+    const free = tables.filter((t) => canSeat(night, t, w.size) && !holdFor(night, t.id)).sort((a, b) => a.seats - b.seats)[0];
+    setNight((n) => ({ ...n, wait: n.wait.map((i) => (i.id === w.id ? { ...i, notified: n.clock } : i)) }));
+    send(w.id, w.phone, `هلا ${w.name}، طاولتكم جاهزة الحين، ${guests(w.size)}${free ? `، طاولة ${free.no}` : ''}، الساعة ${timeLabel(night.clock)}`);
   };
+  const gone = night.wait.filter((w) => w.status === 'left');
 
+  const matches = (r: Res) => !norm(query) || norm(r.name).includes(norm(query)) || r.phone.includes(latin(query).replace(/\s/g, '')) || r.phone.includes(cleanPhone(query));
   const listed = night.res
     .filter((r) => filter === 'all' || (filter === 'next' && pending(r)) || (filter === 'late' && isLate(r, night.clock)) || (filter === 'noshow' && r.status === 'noshow'))
-    .filter((r) => !query.trim() || r.name.includes(query.trim()) || r.phone.includes(query.trim()))
+    .filter(matches)
     .sort((a, b) => a.time - b.time);
+  const guestList = night.res.filter(matches).sort((a, b) => a.time - b.time);
 
   const search = (
     <label className={x.search}>
@@ -727,54 +843,128 @@ export default function Tawila() {
   );
   const noResults = (
     <Empty
-      icon="search"
-      title="لا نتائج مطابقة"
+      title="ما فيه نتيجة"
       action={
-        <button type="button" className={s.btn} onClick={() => { setQuery(''); setFilter('all'); }}>مسح البحث</button>
+        <button type="button" className={x.btn} onClick={() => { setQuery(''); setFilter('all'); }}>امسح البحث</button>
       }
     />
   );
+
+  /** The book page: each hour is written once, quiet hours keep a ruled line, and a rule marks the current time. */
+  const ledger = () => {
+    const full = filter === 'all' && !query.trim();
+    const hourOf = (m: number) => Math.floor(m / 60);
+    const items: { time: number; r?: Res }[] = listed.map((r) => ({ time: r.time, r }));
+    if (full && night.res.length)
+      for (let h = OPEN / 60; h < CLOSE / 60; h++) if (!listed.some((r) => hourOf(r.time) === h)) items.push({ time: h * 60 });
+    items.sort((a, b) => a.time - b.time);
+    if (!items.length || (!full && !listed.length)) return null;
+    const nowAt = night.clock >= OPEN && night.clock <= CLOSE ? items.findIndex((i) => i.time > night.clock) : -1;
+    const counted = listed.filter((r) => r.status !== 'cancelled' && r.status !== 'noshow');
+    return (
+      <table className={x.ledger}>
+        <thead>
+          <tr>
+            <th scope="col">الوقت</th>
+            <th scope="col">الضيف</th>
+            <th scope="col">العدد</th>
+            <th scope="col">الطاولة</th>
+            <th scope="col">الحساسية والملاحظات</th>
+            <th scope="col">الحالة</th>
+            <th scope="col"><span className={x.srOnly}>إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map(({ time, r }, i) => {
+            const first = !i || hourOf(items[i - 1].time) !== hourOf(time);
+            const table = r && tableById(r.tableId);
+            const gone = r && (r.status === 'done' || r.status === 'noshow' || r.status === 'cancelled');
+            const cell = (
+              <td className={x.time}>
+                <span className={x.num} aria-hidden="true">
+                  <span className={first ? undefined : x.sameHour}>{hourOf(time) % 12 || 12}</span>:{String(time % 60).padStart(2, '0')}
+                </span>
+                <span className={x.srOnly}>{timeLabel(time)}</span>
+              </td>
+            );
+            return (
+              <Fragment key={r?.id ?? `h${time}`}>
+                {i === nowAt && (
+                  <tr className={x.nowRow}>
+                    <td colSpan={7}><div className={x.nowLine}>الآن {timeLabel(night.clock)}</div></td>
+                  </tr>
+                )}
+                {r ? (
+                  <tr>
+                    {cell}
+                    <td className={x.cName}>
+                      <Link to={href('guest', r.id)} go={() => go('guest', r.id)} className={`${x.name} ${gone ? x.struck : ''}`}>{r.name}</Link>
+                    </td>
+                    <td><span className={x.phoneOnly}>العدد </span><span className={x.num}>{r.size}</span></td>
+                    <td><span className={x.phoneOnly}>{table ? 'ط ' : ''}</span>{table ? <span className={x.num}>{table.no}</span> : 'بدون طاولة'}</td>
+                    <td className={x.cNotes}>{(r.allergies.length > 0 || r.occasion || r.note) ? (
+                      <>
+                        <Allergies list={r.allergies} />
+                        {(r.occasion || r.note) && <span className={x.meta}>{[r.occasion, r.note].filter(Boolean).join('، ')}</span>}
+                      </>
+                    ) : null}</td>
+                    <td><Status t={isLate(r, night.clock) ? 'bad' : statusTone[r.status]}>{isLate(r, night.clock) ? 'متأخر' : statusName[r.status]}</Status></td>
+                    <td className={x.cActions}>{pending(r) ? resActions(r) : null}</td>
+                  </tr>
+                ) : (
+                  <tr className={x.blank}>
+                    {cell}
+                    <td className={x.cName} colSpan={6}><span className={x.srOnly}>لا حجوزات</span></td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={7}>الحجوزات <span className={x.num}>{counted.length}</span>، الأشخاص <span className={x.num}>{counted.reduce((a, r) => a + r.size, 0)}</span></td>
+          </tr>
+        </tfoot>
+      </table>
+    );
+  };
 
   const guest = page === 'guest' && param ? night.res.find((r) => r.id === param) : undefined;
 
   return (
     <div className={x.theme}>
       <header className={x.stand}>
-        <div className={x.brand}>
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="16" cy="16" r="9" /><circle cx="16" cy="3.5" r="3" /><circle cx="16" cy="28.5" r="3" /><circle cx="3.5" cy="16" r="3" />
-            <circle cx="28.5" cy="16" r="3" />
-          </svg>
-          طاولة
-        </div>
+        <div className={x.brand}>طاولة</div>
         <nav className={x.nav} aria-label="أقسام التطبيق">
           {nav.map((n) => (
             <Link key={n.id} to={href(n.id)} go={() => go(n.id)} current={page === n.id}>
-              <Icon name={n.icon} />
               <span>{n.label}</span>
-              {n.id === 'wait' && waiting.length > 0 && <b className={s.num}>{waiting.length}</b>}
-              {n.id === 'book' && late.length > 0 && <b className={s.num} title="حجوزات متأخرة">{late.length}</b>}
+              {n.id === 'wait' && waiting.length > 0 && <span className={x.num}>({waiting.length})</span>}
+              {n.id === 'book' && late.length > 0 && <span className={x.num} title="حجوزات متأخرة">({late.length})</span>}
             </Link>
           ))}
         </nav>
         <div className={x.clock}>
           <div><strong>{timeLabel(night.clock)}</strong><span>{gDate(night.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
-          <button type="button" onClick={() => setRunning((v) => !v)} aria-pressed={!running} aria-label={running ? 'إيقاف ساعة المحاكاة' : 'تشغيل ساعة المحاكاة'}>
-            <Icon name={running ? 'pause' : 'play'} />
-          </button>
+          {!own && (
+            <button type="button" onClick={() => setRunning((v) => !v)} aria-pressed={!running} aria-label={running ? 'إيقاف الساعة' : 'تشغيل الساعة'}>
+              <Icon name={running ? 'pause' : 'play'} />
+            </button>
+          )}
         </div>
       </header>
 
       <main key={page} className={x.main}>
         {page === 'floor' &&
           (param && !sel ? (
-            missing('لا توجد طاولة بهذا الرقم', 'floor')
+            missing('ما فيه طاولة بهذا الرقم', 'floor')
           ) : (
             <>
               <div className={x.head}>
                 <h1>الصالة الآن</h1>
                 <p>
-                  على الطاولات {guests(seatedGuests)}، الطاولات الفارغة <span className={s.num}>{freeCount}</span>، <span className={s.num}>{waiting.length}</span> في الانتظار
+                  على الطاولات {guests(seatedGuests)}، الطاولات الفارغة <span className={x.num}>{freeCount}</span>، <span className={x.num}>{waiting.length}</span> في الانتظار
                 </p>
               </div>
               <div className={x.floor}>
@@ -793,93 +983,97 @@ export default function Tawila() {
 
         {page === 'book' && (
           <>
-            <div className={x.head}>
-              <h1>حجوزات الليلة</h1>
-              <button type="button" className={s.btnPrimary} onClick={() => setAdding(true)} disabled={night.clock > CLOSE - 30}><Icon name="plus" /> حجز جديد</button>
+            <div className={x.book}>
+              <section className={`${x.sheet} ${x.printable}`}>
+                <div className={x.sheetHead}>
+                  <h1>كشف حجوزات الليلة</h1>
+                  <span>{gDate(night.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                </div>
+                {!night.res.length && <Empty title="ما فيه حجوزات. أضف أول حجز" />}
+                {!!night.res.length && !listed.length &&
+                  (query.trim() ? noResults : <Empty title="ما فيه شي هنا" action={<button type="button" className={x.btn} onClick={() => setFilter('all')}>الكل</button>} />)}
+                <div className={x.scroll}>{ledger()}</div>
+              </section>
+              <aside className={x.rail}>
+                <button type="button" className={x.primary} onClick={() => setAdding(true)} disabled={night.clock > CLOSE - 30}><Icon name="plus" /> حجز جديد</button>
+                {night.res.length > 0 && (
+                  <>
+                    <button type="button" className={x.btn} onClick={() => window.print()}>طباعة الكشف</button>
+                    <div className={x.nightSheet} role="group" aria-label="كشف الليلة">
+                      <button type="button" className={x.btn} onClick={copySheet}>نسخ</button>
+                      <button type="button" className={x.btn} onClick={downloadCsv}>CSV</button>
+                    </div>
+                  </>
+                )}
+                {search}
+                <div className={x.filters} role="group" aria-label="تصفية الحجوزات">
+                  {filters.map(([k, label]) => (
+                    <button type="button" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
+                  ))}
+                </div>
+              </aside>
             </div>
-            <Timeline night={night} href={(id) => href('guest', id)} go={(id) => go('guest', id)} />
-            <div className={x.toolbar}>
-              <div className={s.segmented} role="group" aria-label="تصفية الحجوزات">
-                {filters.map(([k, label]) => (
-                  <button type="button" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
-                ))}
-              </div>
-              {search}
-            </div>
-            {!listed.length &&
-              (query.trim() ? noResults : <Empty icon="calendar" title="لا حجوزات في هذه الفئة" action={<button type="button" className={s.btn} onClick={() => setFilter('all')}>عرض الكل</button>} />)}
-            <ol className={x.list}>
-              {listed.map((r) => (
-                <li key={r.id}>
-                  <time>{timeLabel(r.time)}</time>
-                  <div className={s.grow}>
-                    <Link to={href('guest', r.id)} go={() => go('guest', r.id)} className={x.name}>{r.name}</Link>
-                    <span className={x.meta}>{guests(r.size)}، {tableById(r.tableId) ? `طاولة ${tableById(r.tableId)?.no}` : 'دون طاولة'}{r.occasion ? `، ${r.occasion}` : ''}</span>
-                    <Allergies list={r.allergies} />
-                  </div>
-                  <Tag t={isLate(r, night.clock) ? 'bad' : statusTone[r.status]}>{isLate(r, night.clock) ? 'متأخر' : statusName[r.status]}</Tag>
-                  {pending(r) && resActions(r)}
-                </li>
-              ))}
-            </ol>
+            <section className={x.sheet}>
+              <div className={x.sheetHead}><h2>خط الليلة حسب الطاولة</h2></div>
+              <Timeline night={night} href={(id) => href('guest', id)} go={(id) => go('guest', id)} />
+            </section>
           </>
         )}
 
         {page === 'wait' && (
           <>
-            <div className={x.head}><h1>قائمة الانتظار</h1><p>{waiting.length ? `بانتظار طاولة: ${guests(waiting.reduce((a, w) => a + w.size, 0))}` : 'لا أحد ينتظر الآن'}</p></div>
+            <div className={x.head}><h1>قائمة الانتظار</h1><p>{waiting.length ? `ينتظرون: ${guests(waiting.reduce((a, w) => a + w.size, 0))}` : 'ما فيه أحد ينتظر'}</p></div>
             <div className={x.split}>
-              <form className={`${x.sheet} ${s.stack}`} onSubmit={addWait} noValidate>
+              <form className={x.stack} onSubmit={addWait} noValidate>
                 <h2>إضافة إلى الانتظار</h2>
-                <label className={s.field}>
-                  <span>اسم الضيف</span>
-                  <input className={s.input} value={wName} onChange={(e) => setWName(e.target.value)} aria-invalid={wTried && !!wErr.name} />
+                <label className={x.field}>
+                  <span>الاسم</span>
+                  <input className={x.input} value={wName} onChange={(e) => setWName(e.target.value)} aria-invalid={wTried && !!wErr.name} />
                   {wTried && wErr.name && <em className={x.error}>{wErr.name}</em>}
                 </label>
-                <label className={s.field}>
+                <label className={x.field}>
                   <span>رقم الجوال</span>
-                  <input className={s.input} dir="ltr" inputMode="tel" placeholder="05XXXXXXXX" value={wPhone} onChange={(e) => setWPhone(e.target.value)} aria-invalid={wTried && !!wErr.phone} />
+                  <input className={x.input} dir="ltr" inputMode="tel" placeholder="05XXXXXXXX" value={wPhone} onChange={(e) => setWPhone(e.target.value)} aria-invalid={wTried && !!wErr.phone} />
                   {wTried && wErr.phone && <em className={x.error}>{wErr.phone}</em>}
                 </label>
-                <Stepper label="عدد الضيوف" value={wSize} min={1} max={8} onChange={setWSize} />
-                <Stepper label="الانتظار المعلن (دقيقة)" value={quoted} min={5} max={180} step={5} onChange={(n) => setWExtra(n - suggested)} />
-                <p className={x.meta}>التقدير حسب الطاولات الحالية: {minutes(suggested)}.</p>
-                <button type="submit" className={s.btnPrimary} disabled={adder}>{adder ? 'جارٍ الإضافة…' : 'أضف إلى القائمة'}</button>
+                <Stepper label="عدد الأشخاص" value={wSize} min={1} max={8} onChange={setWSize} />
+                <Stepper label="قلنا له (دقيقة)" value={quoted} min={5} max={180} step={5} onChange={(n) => setWExtra(n - suggested)} />
+                <p className={x.meta}>التقدير {minutes(suggested)}</p>
+                <button type="submit" className={x.primary}>أضف</button>
               </form>
               <div>
-                {!waiting.length && <Empty icon="clock" title="القائمة فارغة" hint="أضف الضيوف الواقفين عند المدخل من النموذج." />}
+                {!waiting.length && <Empty title="ما فيه أحد ينتظر" />}
                 <ol className={x.queue}>
                   {waiting.map((w, i) => {
                     const spent = night.clock - w.added;
                     const ready = tables.some((t) => canSeat(night, t, w.size) && !holdFor(night, t.id));
                     return (
                       <li key={w.id} className={x.ticket}>
-                        <span className={`${x.pos} ${s.num}`}>{i + 1}</span>
-                        <div className={s.grow}>
-                          <div className={s.spread}><b>{w.name}</b>{ready && <Tag t="ok">توجد طاولة</Tag>}</div>
+                        <span className={`${x.pos} ${x.num}`}>{i + 1}</span>
+                        <div>
+                          <div className={x.spread}><b>{w.name}</b>{ready && <Status t="ok">توجد طاولة</Status>}</div>
                           <span className={x.meta}>
-                            {guests(w.size)}، <span className={s.num}>{w.phone}</span>
+                            {guests(w.size)}، <span className={x.num}>{w.phone || 'دون رقم'}</span>
                             {w.note ? `، ${w.note}` : ''}
                           </span>
-                          <div className={`${x.wbar} ${spent > w.quoted ? x.wover : ''}`} aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, spent / w.quoted)})` }} /></div>
-                          <span className={x.meta}>
+                          <span className={`${x.meta} ${spent > w.quoted ? x.over_wait : ''}`}>
                             انتظر {minutes(spent)} من {minutes(w.quoted)}
-                            {spent > w.quoted ? '، تجاوز المدة المعلنة' : ''}
+                            {spent > w.quoted ? '، طوّل' : ''}
                             {w.notified !== null ? `، نُبّه الساعة ${timeLabel(w.notified)}` : ''}
                           </span>
-                          <div className={s.row}>
-                            <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => notify(w)} disabled={sender}>
-                              <Icon name="bell" /> {sender && notifying === w.id ? 'جارٍ الإرسال…' : w.notified !== null ? 'تنبيه مجدداً' : 'نبّه'}
+                          <div className={x.row}>
+                            <button type="button" className={x.btn} onClick={() => notify(w)}>
+                              <Icon name="bell" /> {w.notified !== null ? 'نبّه مرة ثانية' : 'نبّه'}
                             </button>
-                            <button type="button" className={`${s.btnPrimary} ${x.tap}`} onClick={() => startSeating({ kind: 'wait', id: w.id, name: w.name, size: w.size })}>أجلس</button>
+                            <button type="button" className={x.primary} onClick={() => startSeating({ kind: 'wait', id: w.id, name: w.name, size: w.size })}>أجلس</button>
                             <button
                               type="button"
-                              className={`${s.btn} ${x.tap}`}
+                              className={x.btn}
                               onClick={() =>
                                 setConfirm({
-                                  title: 'إزالة من القائمة',
-                                  body: `ستزيل ${w.name} من قائمة الانتظار.`,
-                                  action: 'أزل',
+                                  title: 'غادر',
+                                  body: `تشيل ${w.name} من الانتظار؟`,
+                                  action: 'شيله',
                                   run: () => { setParty(null); setNight((n) => ({ ...n, wait: n.wait.map((it) => (it.id === w.id ? { ...it, status: 'left' } : it)) })); },
                                 })
                               }
@@ -892,6 +1086,16 @@ export default function Tawila() {
                     );
                   })}
                 </ol>
+                {gone.length > 0 && (
+                  <ul className={x.left} aria-label="غادروا">
+                    {gone.map((w) => (
+                      <li key={w.id}>
+                        <span>{w.name} · {guests(w.size)} · غادر</span>
+                        <button type="button" className={x.btn} onClick={() => setNight((n) => ({ ...n, wait: n.wait.map((i) => (i.id === w.id ? { ...i, status: 'waiting' } : i)) }))}>رجّع</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </>
@@ -900,34 +1104,46 @@ export default function Tawila() {
         {page === 'guest' && !param && (
           <>
             <div className={x.head}><h1>ضيوف الليلة</h1>{search}</div>
-            {!listed.length && noResults}
-            <ul className={x.cards}>
-              {listed.map((r) => (
-                <li key={r.id}>
-                  <Link to={href('guest', r.id)} go={() => go('guest', r.id)}>
-                    <b>{r.name}</b>
-                    <span className={x.meta}>{r.visits > 1 ? `ضيف متكرر، ${r.visits} زيارات` : 'زيارة أولى'}</span>
-                    <Allergies list={r.allergies} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {!night.res.length && <Empty title="ما فيه حجوزات. أضف أول حجز" />}
+            {!!night.res.length && !guestList.length && noResults}
+            {guestList.length > 0 && (
+              <section className={x.sheet}>
+                <div className={x.scroll}>
+                  <table className={x.guestTable}>
+                    <thead>
+                      <tr><th scope="col">الاسم</th><th scope="col">الجوال</th><th scope="col">الزيارات</th><th scope="col">الغياب</th><th scope="col">الحساسية</th></tr>
+                    </thead>
+                    <tbody>
+                      {guestList.map((r) => (
+                        <tr key={r.id}>
+                          <td><Link to={href('guest', r.id)} go={() => go('guest', r.id)} className={x.name}>{r.name}</Link></td>
+                          <td>{r.phone ? <span className={x.num}>{r.phone}</span> : 'دون رقم'}</td>
+                          <td className={x.num}>{r.visits}</td>
+                          <td className={x.num}>{r.missed}</td>
+                          <td><Allergies list={r.allergies} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
           </>
         )}
 
         {page === 'guest' &&
           param &&
           (!guest ? (
-            missing('لا يوجد ضيف بهذا الرابط', 'guest')
+            missing('ما فيه ملف بهذا الرابط', 'guest')
           ) : (
             <>
               <Link to={href('guest')} go={() => go('guest')} className={x.back}><Icon name="arrowR" /> كل الضيوف</Link>
               <div className={x.head}>
                 <h1>{guest.name}</h1>
-                <Tag t={isLate(guest, night.clock) ? 'bad' : statusTone[guest.status]}>{isLate(guest, night.clock) ? 'متأخر' : statusName[guest.status]}</Tag>
+                <Status t={isLate(guest, night.clock) ? 'bad' : statusTone[guest.status]}>{isLate(guest, night.clock) ? 'متأخر' : statusName[guest.status]}</Status>
               </div>
-              <div className={x.profile}>
-                <section className={`${x.sheet} ${s.stack}`}>
+              <div className={`${x.sheet} ${x.profile}`}>
+                <section className={x.section}>
                   <h2>حجز الليلة</h2>
                   <dl className={x.facts}>
                     <dt>الوقت</dt>
@@ -935,23 +1151,23 @@ export default function Tawila() {
                     <dt>العدد</dt>
                     <dd>{guests(guest.size)}</dd>
                     <dt>الجوال</dt>
-                    <dd className={s.num}>{guest.phone}</dd>
+                    <dd className={x.num}>{guest.phone || 'دون رقم'}</dd>
                     <dt>المناسبة</dt>
-                    <dd>{guest.occasion || 'لا توجد'}</dd>
+                    <dd>{guest.occasion || '-'}</dd>
                     <dt>الزيارات</dt>
-                    <dd className={s.num}>{guest.visits}</dd>
-                    <dt>مرات الغياب</dt>
-                    <dd className={s.num}>{guest.missed}</dd>
+                    <dd className={x.num}>{guest.visits}</dd>
+                    <dt>ما حضر</dt>
+                    <dd className={x.num}>{guest.missed}</dd>
                   </dl>
                   {pending(guest) && (
-                    <label className={s.field}>
+                    <label className={x.field}>
                       <span>الطاولة المخصصة</span>
-                      <select className={s.input} value={guest.tableId} onChange={(e) => patchRes(guest.id, { tableId: e.target.value })}>
-                        <option value="">دون طاولة</option>
+                      <select className={x.input} value={guest.tableId} onChange={(e) => patchRes(guest.id, { tableId: e.target.value })}>
+                        <option value="">بدون طاولة</option>
                         {tables
                           .filter((t) => t.seats >= guest.size)
                           .map((t) => (
-                            <option key={t.id} value={t.id} disabled={night.res.some((r) => r.id !== guest.id && r.tableId === t.id && pending(r) && Math.abs(r.time - guest.time) < 90)}>
+                            <option key={t.id} value={t.id} disabled={clashes(night, guest, t.id)}>
                               طاولة {t.no}، {zoneName[t.zone]}
                             </option>
                           ))}
@@ -962,9 +1178,9 @@ export default function Tawila() {
                   {pending(guest) && (
                     <button
                       type="button"
-                      className={s.btn}
+                      className={x.btn}
                       onClick={() =>
-                        setConfirm({ title: 'إلغاء الحجز', body: `سيُلغى حجز ${guest.name} وتتحرر الطاولة.`, action: 'ألغِ الحجز', run: () => { setParty(null); patchRes(guest.id, { status: 'cancelled' }); } })
+                        setConfirm({ title: 'إلغاء الحجز', body: `حجز ${guest.name} ينلغي وتفضى الطاولة`, action: 'ألغِ الحجز', run: () => { setParty(null); patchRes(guest.id, { status: 'cancelled' }); } })
                       }
                     >
                       إلغاء الحجز
@@ -973,30 +1189,30 @@ export default function Tawila() {
                   {(guest.status === 'noshow' || guest.status === 'cancelled') && (
                     <button
                       type="button"
-                      className={s.btn}
-                      onClick={() => { patchRes(guest.id, { status: 'booked', missed: guest.status === 'noshow' ? guest.missed - 1 : guest.missed }); show('أعيد الحجز إلى القائمة.'); }}
+                      className={x.btn}
+                      onClick={() => restore(guest)}
                     >
-                      <Icon name="refresh" /> تراجع وأعد الحجز
+                      <Icon name="refresh" /> رجّع الحجز
                     </button>
                   )}
                 </section>
-                <section className={`${x.sheet} ${s.stack}`}>
+                <section className={x.section}>
                   <h2>الحساسية</h2>
-                  <p className={x.meta}>تظهر للمضيف على المخطط وتُبلّغ للمطبخ قبل الطلب.</p>
-                  <div className={x.chips} role="group" aria-label="أنواع الحساسية">
+                  <fieldset className={x.checks}>
+                    <legend className={x.srOnly}>أنواع الحساسية</legend>
                     {allergyList.map((a) => {
                       const on = guest.allergies.includes(a);
                       return (
-                        <button type="button" key={a} aria-pressed={on} onClick={() => patchRes(guest.id, { allergies: on ? guest.allergies.filter((i) => i !== a) : [...guest.allergies, a] })}>
-                          {on && <Icon name="check" size={15} />}
+                        <label key={a}>
+                          <input type="checkbox" checked={on} onChange={() => patchRes(guest.id, { allergies: on ? guest.allergies.filter((i) => i !== a) : [...guest.allergies, a] })} />
                           {a}
-                        </button>
+                        </label>
                       );
                     })}
-                  </div>
-                  <label className={s.field}>
-                    <span>ملاحظات الضيف (تُحفظ أثناء الكتابة)</span>
-                    <textarea className={s.input} rows={4} value={guest.note} onChange={(e) => patchRes(guest.id, { note: e.target.value })} placeholder="مكان مفضل، كرسي أطفال، طلب خاص" />
+                  </fieldset>
+                  <label className={x.field}>
+                    <span>ملاحظات</span>
+                    <textarea className={x.input} rows={4} value={guest.note} onChange={(e) => patchRes(guest.id, { note: e.target.value })} placeholder="جنب الشباك، كرسي أطفال" />
                   </label>
                 </section>
               </div>
@@ -1008,18 +1224,18 @@ export default function Tawila() {
         <ResForm
           night={night}
           onClose={() => setAdding(false)}
-          onSave={(r) => { setNight((n) => ({ ...n, res: [...n.res, r] })); setAdding(false); show(`تأكد حجز ${r.name} الساعة ${timeLabel(r.time)}.`); }}
+          onSave={(r) => { setNight((n) => ({ ...n, res: [...n.res, r] })); setAdding(false); show(`${r.name} · ${timeLabel(r.time)}`); }}
         />
       )}
       {confirm && (
         <Dialog title={confirm.title} onClose={() => setConfirm(null)}>
-          <div className={s.stack}>
+          <div className={x.stack}>
             <p>{confirm.body}</p>
-            <div className={s.row}>
-              <button type="button" className={s.btnPrimary} onClick={() => { confirm.run(); setConfirm(null); }}>
+            <div className={x.row}>
+              <button type="button" className={x.primary} onClick={() => { confirm.run(); setConfirm(null); }}>
                 {confirm.action}
               </button>
-              <button type="button" className={s.btn} onClick={() => setConfirm(null)}>تراجع</button>
+              <button type="button" className={x.btn} onClick={() => setConfirm(null)}>رجوع</button>
             </div>
           </div>
         </Dialog>

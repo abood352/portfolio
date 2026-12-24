@@ -1,15 +1,15 @@
-import '@fontsource/baloo-bhaijaan-2/400.css';
-import '@fontsource/baloo-bhaijaan-2/600.css';
-import '@fontsource/baloo-bhaijaan-2/800.css';
-import '@fontsource/lalezar/400.css';
-import { useEffect, useState, type FormEvent } from 'react';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/noto-kufi-arabic/700.css';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import x from './ghaseel.module.css';
-import { Empty, PhoneStage, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { PhoneStage, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon } from '../icons';
-import { addDays, todayIso, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, usePersisted, useRoute, useTitle, useToast, useStartBlank } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
-const PAGES = ['home', 'new', 'schedule', 'orders', 'order', 'care'] as const;
+const PAGES = ['home', 'new', 'schedule', 'orders', 'order', 'care', 'settings'] as const;
 type Page = (typeof PAGES)[number];
 type Go = (p: Page, param?: string) => void;
 type Href = (p: Page, param?: string) => string;
@@ -17,12 +17,10 @@ type Notify = (text: string, tone?: 'ok' | 'err') => void;
 
 /* ───────── catalog ───────── */
 type Service = 'wash' | 'iron' | 'dry';
-type Shape = 'thobe' | 'shirt' | 'pants' | 'abaya' | 'scarf' | 'jacket' | 'sheet' | 'duvet';
 
 interface Garment {
   id: string;
   name: string;
-  shape: Shape;
   /** price per piece; missing service means we do not offer it */
   price: Partial<Record<Service, number>>;
 }
@@ -34,23 +32,43 @@ const SERVICES: { id: Service; label: string; hint: string }[] = [
 ];
 
 const GARMENTS: Garment[] = [
-  { id: 'thobe', name: 'ثوب', shape: 'thobe', price: { wash: 9, iron: 5, dry: 16 } },
-  { id: 'shmagh', name: 'شماغ أو غترة', shape: 'scarf', price: { wash: 6, iron: 3, dry: 10 } },
-  { id: 'shirt', name: 'قميص', shape: 'shirt', price: { wash: 7, iron: 4, dry: 13 } },
-  { id: 'pants', name: 'بنطال', shape: 'pants', price: { wash: 8, iron: 4, dry: 14 } },
-  { id: 'abaya', name: 'عباءة', shape: 'abaya', price: { wash: 14, iron: 8, dry: 22 } },
-  { id: 'jacket', name: 'سترة أو جاكيت', shape: 'jacket', price: { iron: 9, dry: 26 } },
-  { id: 'sheet', name: 'ملاءة سرير', shape: 'sheet', price: { wash: 12, iron: 7 } },
-  { id: 'duvet', name: 'لحاف', shape: 'duvet', price: { wash: 34, dry: 45 } },
+  { id: 'thobe', name: 'ثوب', price: { wash: 8, iron: 4, dry: 17.25 } },
+  { id: 'thobekid', name: 'ثوب ولادي', price: { wash: 5, iron: 3, dry: 11 } },
+  { id: 'shmagh', name: 'شماغ أو غترة', price: { wash: 5, iron: 2.5, dry: 9 } },
+  { id: 'bisht', name: 'بشت', price: { dry: 57.5 } },
+  { id: 'shirt', name: 'قميص', price: { wash: 6.5, iron: 3.5, dry: 12 } },
+  { id: 'pants', name: 'بنطال', price: { wash: 7, iron: 3.5, dry: 12 } },
+  { id: 'abaya', name: 'عباءة', price: { wash: 15, iron: 8.5, dry: 24 } },
+  { id: 'jacket', name: 'جاكيت', price: { iron: 9.5, dry: 27 } },
+  { id: 'sheet', name: 'ملاءة سرير', price: { wash: 11, iron: 6.5 } },
+  { id: 'duvet', name: 'لحاف', price: { wash: 38, dry: 52 } },
 ];
 
 const BY_ID = new Map(GARMENTS.map((g) => [g.id, g]));
 const MAX_QTY = 30;
-const MIN_ORDER = 30;
 const FREE_DELIVERY = 80;
-const DELIVERY_FEE = 12;
 const EXPRESS_RATE = 0.5;
 const VAT = 0.15;
+
+/** prices are VAT inclusive; orders keep a copy so later price edits do not change old invoices */
+interface Rates {
+  prices: Record<string, Partial<Record<Service, number>>>;
+  fee: number;
+}
+
+interface Shop extends Rates {
+  name: string;
+  whatsapp: string;
+  minimum: number;
+}
+
+const DEFAULT_SHOP: Shop = {
+  name: 'مغسلة غسيل',
+  whatsapp: '',
+  minimum: 30,
+  fee: 12,
+  prices: Object.fromEntries(GARMENTS.map((g) => [g.id, g.price])),
+};
 
 /** basket keys are `garment.service` */
 type Basket = Record<string, number>;
@@ -95,52 +113,80 @@ interface Order {
   delivery: Slot;
   address: string;
   phone: string;
-  /** simulation clock, seconds */
-  tick: number;
-  paused: boolean;
+  rates: Rates;
   cancelled: boolean;
+  sample?: boolean;
+}
+
+/** what the customer typed before, offered again next time */
+interface Profile {
+  addresses: string[];
+  phone: string;
 }
 
 const WINDOWS = [8 * 60, 11 * 60, 16 * 60, 20 * 60];
 const WINDOW_LENGTH = 120;
 
 const STAGES = [
-  { title: 'الموعد محجوز', note: 'سيتصل المندوب قبل وصوله', at: 0 },
-  { title: 'استلمنا الملابس', note: 'عددنا القطع ووضعنا عليها بطاقة طلبك', at: 6 },
-  { title: 'داخل الغسالة', note: 'الغسيل حسب تفضيلاتك', at: 12 },
-  { title: 'الكي والتجهيز', note: 'كي ثم طي أو تعليق', at: 30 },
-  { title: 'في الطريق إليك', note: 'المندوب متجه إلى عنوانك', at: 40 },
-  { title: 'تم التسليم', note: 'نتمنى أن تكون راضيا', at: 50 },
+  { title: 'الموعد محجوز', note: 'يتصل المندوب قبل وصوله' },
+  { title: 'استلمنا الملابس', note: 'عددنا القطع وعلقنا عليها رقم الطلب' },
+  { title: 'داخل الغسالة', note: 'الغسيل حسب تفضيلاتك' },
+  { title: 'الكي والتجهيز', note: 'كي ثم طي أو تعليق' },
+  { title: 'في الطريق إليك', note: 'المندوب متجه إلى عنوانك' },
+  { title: 'تم التسليم', note: 'سلّمها المندوب' },
 ];
-const END = STAGES[STAGES.length - 1].at;
+const DONE = STAGES.length - 1;
 
-const ADDRESSES = ['حي الياسمين، شارع الندى، مبنى 14، الرياض', 'حي الملقا، برج المكتب، الدور 3، الرياض'];
+const ADDRESSES = ['البيت: حي الياسمين، شارع القمرية، فيلا 27، الدور العلوي', 'الدوام: حي الملقا، طريق أنس بن مالك، مبنى 3910، مكتب 212، عند الاستقبال'];
+const SAMPLE_PROFILE: Profile = { addresses: ADDRESSES, phone: '0551284730' };
 
 /* ───────── derived ───────── */
-const money = (n: number) => sar(n, Number.isInteger(n) ? 0 : 2);
+const money = (n: number) => sar(n, 2);
+/** bare amount for table cells whose column header already names the currency */
+const amount = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const round = (n: number) => Math.round(n * 100) / 100;
 const pieces = (b: Basket) => Object.values(b).reduce((a, n) => a + n, 0);
 const piecesLabel = (n: number) => arCount(n, 'قطعة واحدة', 'قطعتان', 'قطع', 'قطعة');
+const serviceLabel = (id: Service) => SERVICES.find((v) => v.id === id)?.label ?? '';
+/** local calendar day: the UTC date is wrong between midnight and 3 am in Riyadh */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
-function lines(basket: Basket) {
+function lines(rates: Rates, basket: Basket) {
   return Object.entries(basket).flatMap(([key, qty]) => {
     const [gid, service] = key.split('.') as [string, Service];
     const garment = BY_ID.get(gid);
-    const price = garment?.price[service];
+    const price = rates.prices[gid]?.[service];
     if (!garment || price === undefined || qty <= 0) return [];
-    return [{ key, garment, service, qty, total: price * qty }];
+    return [{ key, garment, service, qty, total: round(price * qty) }];
   });
 }
 
-function priceOf(basket: Basket, express: boolean) {
-  const items = lines(basket).reduce((a, l) => a + l.total, 0);
-  const rush = express ? items * EXPRESS_RATE : 0;
-  const delivery = items === 0 || items + rush >= FREE_DELIVERY ? 0 : DELIVERY_FEE;
-  const vat = Math.round((items + rush + delivery) * VAT * 100) / 100;
-  return { items, rush, delivery, vat, total: items + rush + delivery + vat };
+function priceOf(rates: Rates, basket: Basket, express: boolean) {
+  const items = round(lines(rates, basket).reduce((a, l) => a + l.total, 0));
+  const rush = express ? round(items * EXPRESS_RATE) : 0;
+  const delivery = items === 0 || items + rush >= FREE_DELIVERY ? 0 : rates.fee;
+  const total = round(items + rush + delivery);
+  return { items, rush, delivery, total, vat: round((total * VAT) / (1 + VAT)) };
 }
 
-const stageOf = (tick: number) => STAGES.reduce((found, st, i) => (tick >= st.at ? i : found), 0);
-const isLive = (o: Order) => !o.cancelled && o.tick < END;
+const timeOf = (day: string, minutes: number) => new Date(`${day}T00:00:00`).getTime() + minutes * 60_000;
+
+/** the status follows the booked pickup and delivery windows */
+function stageOf(o: Order) {
+  const now = Date.now();
+  const picked = timeOf(o.pickup.day, o.pickup.from + WINDOW_LENGTH);
+  const out = timeOf(o.delivery.day, o.delivery.from);
+  if (now >= timeOf(o.delivery.day, o.delivery.from + WINDOW_LENGTH)) return DONE;
+  if (now >= out) return 4;
+  if (now >= (picked + out) / 2) return 3;
+  if (now >= picked + 3 * 3_600_000) return 2;
+  return now >= picked ? 1 : 0;
+}
+
+const isLive = (o: Order) => !o.cancelled && stageOf(o) < DONE;
 const slotLabel = (slot: Slot) => `${gDate(slot.day, { weekday: 'long', day: 'numeric', month: 'long' })}، ${timeLabel(slot.from)} إلى ${timeLabel(slot.from + WINDOW_LENGTH)}`;
 /** minutes from today 00:00, used to compare slots */
 const slotMinutes = (slot: Slot) => Math.round((Date.parse(slot.day) - Date.parse(todayIso())) / 60_000) + slot.from;
@@ -150,213 +196,244 @@ function slotPassed(slot: Slot) {
   return slot.day === todayIso() && slot.from <= now.getHours() * 60 + now.getMinutes();
 }
 
+const pickupDays = () => [0, 1, 2, 3].map((n) => addDays(todayIso(), n));
+const deliveryDays = () => [1, 2, 3, 4, 5, 6].map((n) => addDays(todayIso(), n));
+
+/** keeps the chosen windows while they are still valid, otherwise takes the nearest ones */
+function resolveSlots(express: boolean, pickupChoice: Slot | null, deliveryChoice: Slot | null) {
+  const all = (days: string[]) => days.flatMap((day) => WINDOWS.map((from) => ({ day, from })));
+  const pickup = pickupChoice && pickupDays().includes(pickupChoice.day) && !slotPassed(pickupChoice) ? pickupChoice : (all(pickupDays()).find((v) => !slotPassed(v)) ?? { day: pickupDays()[1], from: WINDOWS[0] });
+  const tooSoon = (v: Slot) => slotMinutes(v) - slotMinutes(pickup) < minGap(express);
+  const delivery = deliveryChoice && deliveryDays().includes(deliveryChoice.day) && !tooSoon(deliveryChoice) ? deliveryChoice : (all(deliveryDays()).find((v) => !tooSoon(v)) ?? { day: deliveryDays()[5], from: WINDOWS[3] });
+  return { pickup, delivery, tooSoon };
+}
+
 function seedOrders(): Order[] {
-  const base = { address: ADDRESSES[0], phone: '0551284730', paused: false, cancelled: false };
+  const day = (n: number) => addDays(todayIso(), n);
+  const base = { address: ADDRESSES[0], phone: SAMPLE_PROFILE.phone, rates: { prices: DEFAULT_SHOP.prices, fee: DEFAULT_SHOP.fee }, cancelled: false, sample: true };
+  const care: Care = { starch: 'light', finish: 'hang', scent: 'lavender', note: '' };
+  const past = (id: string, ago: number, basket: Basket, express: boolean): Order => ({
+    ...base,
+    id,
+    basket,
+    express,
+    care,
+    pickup: { day: day(-ago), from: WINDOWS[0] },
+    delivery: { day: day(-ago + (express ? 1 : 2)), from: WINDOWS[2] },
+  });
   return [
     {
       ...base,
-      id: 'GH-4821',
+      id: 'G-10427',
       basket: { 'thobe.wash': 4, 'shmagh.wash': 2, 'abaya.dry': 1 },
       express: false,
-      care: { starch: 'light', finish: 'hang', scent: 'lavender', note: '' },
-      pickup: { day: addDays(todayIso(), -1), from: WINDOWS[2] },
-      delivery: { day: addDays(todayIso(), 1), from: WINDOWS[2] },
-      tick: 17,
+      care: { ...care, note: 'بقعة زيت على صدر الثوب الأبيض، وزر الكم اليسار مفكوك لا ينكوي عليه' },
+      pickup: { day: day(-1), from: WINDOWS[2] },
+      delivery: { day: day(1), from: WINDOWS[2] },
     },
-    {
-      ...base,
-      id: 'GH-4610',
-      basket: { 'shirt.iron': 6, 'pants.wash': 3, 'duvet.wash': 1 },
-      express: false,
-      care: { starch: 'none', finish: 'fold', scent: 'plain', note: '' },
-      pickup: { day: addDays(todayIso(), -12), from: WINDOWS[0] },
-      delivery: { day: addDays(todayIso(), -10), from: WINDOWS[1] },
-      tick: END,
-    },
+    past('G-10301', 9, { 'shirt.iron': 6, 'pants.wash': 3, 'duvet.wash': 1 }, false),
+    { ...past('G-10240', 16, { 'bisht.dry': 1, 'thobe.iron': 3 }, true), address: ADDRESSES[1], cancelled: true },
+    past('G-10188', 23, { 'thobe.iron': 7, 'shmagh.iron': 4, 'thobekid.wash': 3 }, true),
+    past('G-10119', 32, { 'shirt.wash': 5, 'pants.iron': 2 }, false),
+    past('G-10035', 41, { 'sheet.wash': 4, 'jacket.dry': 1, 'thobe.wash': 5 }, false),
   ];
 }
 
-/* ───────── drawings ───────── */
-const SHAPES: Record<Shape, string> = {
-  thobe: 'M9 3h6l5 4-2 4-2-1 1 11H7L8 10 6 11 4 7z',
-  shirt: 'M8 3l4 3 4-3 5 4-2 4-3-1v10H8V10l-3 1-2-4z',
-  pants: 'M7 3h10l2 18h-5l-2-11-2 11H5z',
-  abaya: 'M10 3h4l3 3 4 8-3 2-2-4 3 9H5l3-9-2 4-3-2 4-8z',
-  scarf: 'M3 5h18l-9 15zM3 5l4 12M21 5l-4 12',
-  jacket: 'M8 3l4 7 4-7 5 4v13h-4v-8 8H7v-8 8H3V7z',
-  sheet: 'M3 6h18v13H3zM3 10h18M7 6v4',
-  duvet: 'M4 4h16v16H4zM4 12h16M12 4v16',
-};
-
-function GarmentArt({ shape }: { shape: Shape }) {
-  return (
-    <svg className={x.art} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={SHAPES[shape]} />
-    </svg>
-  );
+/** wa.me wants the country code without a plus or a leading zero */
+function waNumber(raw: string) {
+  const d = raw.replace(/\D/g, '').replace(/^00/, '');
+  return d.startsWith('05') ? `966${d.slice(1)}` : d;
 }
 
-/** washing machine door: water level is the progress, clothes tumble while running */
-function Drum({ progress, running, label }: { progress: number; running: boolean; label: string }) {
-  const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-  const level = 172 - pct * 1.4;
+function orderText(shop: Shop, o: Order) {
+  const p = priceOf(o.rates, o.basket, o.express);
+  return [
+    `${shop.name}، طلب ${o.id}${o.cancelled ? ' (ملغى)' : ''}`,
+    ...lines(o.rates, o.basket).map((l) => `${l.qty} × ${l.garment.name}، ${serviceLabel(l.service)}: ${money(l.total)}`),
+    ...(o.express ? [`مستعجل: ${money(p.rush)}`] : []),
+    `التوصيل: ${money(p.delivery)}`,
+    `الإجمالي: ${money(p.total)} شامل الضريبة`,
+    `الاستلام: ${slotLabel(o.pickup)}`,
+    `التسليم: ${slotLabel(o.delivery)}`,
+    `العنوان: ${o.address}`,
+    `الجوال: ${o.phone}`,
+    `العناية: ${STARCH.find((v) => v.id === o.care.starch)?.label}، ${FINISH.find((v) => v.id === o.care.finish)?.label}، ${SCENT.find((v) => v.id === o.care.scent)?.label}`,
+    ...(o.care.note ? [`ملاحظة: ${o.care.note}`] : []),
+  ].join('\n');
+}
+
+/* ───────── shared markup ───────── */
+function Choices<T extends string>({ legend, options, value, onChange }: { legend: string; options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const name = useId();
   return (
-    <div className={`${x.drum} ${running ? x.running : ''}`} role="img" aria-label={`${label}، اكتمل ${pct} بالمئة`}>
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        <defs>
-          <clipPath id="ghaseel-glass">
-            <circle cx="100" cy="100" r="74" />
-          </clipPath>
-        </defs>
-        <circle cx="100" cy="100" r="96" className={x.door} />
-        <circle cx="100" cy="100" r="80" className={x.gasket} />
-        <circle cx="100" cy="100" r="74" className={x.glass} />
-        <g clipPath="url(#ghaseel-glass)">
-          <g style={{ transform: `translateY(${level}px)` }} className={x.level}>
-            <path className={x.waveBack} d="M-120 6q30-14 60 0t60 0t60 0t60 0t60 0t60 0V220H-120z" />
-            <path className={x.waveFront} d="M-120 10q30 14 60 0t60 0t60 0t60 0t60 0t60 0V220H-120z" />
-          </g>
-          <g className={x.tumble}>
-            <path className={x.clothA} d="M70 52l12-6 12 6-5 9-4-2v22H79V59l-4 2z" />
-            <path className={x.clothB} d="M128 112c14-6 28 6 20 16s-10 2-22 8-20-4-12-12 6-9 14-12z" />
-            <path className={x.clothC} d="M56 118h20l4 30H68l-4-18-4 18H48z" />
-          </g>
-          <circle cx="62" cy="96" r="5" className={x.bubble} />
-          <circle cx="136" cy="70" r="8" className={x.bubble} />
-          <circle cx="118" cy="148" r="4" className={x.bubble} />
-        </g>
-        <path d="M48 78a58 58 0 0 1 34-36" className={x.shine} />
-        <rect x="182" y="86" width="12" height="28" rx="6" className={x.handle} />
-      </svg>
-      <strong className={x.pct}>
-        <span className={s.num}>{pct}</span>%
-      </strong>
+    <div className={x.choiceRow} role="radiogroup" aria-label={legend}>
+      <span>{legend}</span>
+      <div>
+        {options.map((o) => (
+          <label key={o.id} className={x.radio}>
+            <input type="radio" name={name} checked={value === o.id} onChange={() => onChange(o.id)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
     </div>
   );
 }
 
-function Choices<T extends string>({ legend, options, value, onChange }: { legend: string; options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <fieldset className={x.choices}>
-      <legend>{legend}</legend>
-      <div>
-        {options.map((o) => (
-          <button key={o.id} type="button" className={x.chip} aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
-            {value === o.id && <Icon name="check" size={14} />}
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function Header({ title, sub, back }: { title: string; sub?: string; back?: { to: string; go: () => void; label: string } }) {
+function Header({ title, back }: { title: string; back?: { to: string; go: () => void; label: string } }) {
   return (
     <header className={x.header}>
       {back && (
         <Link to={back.to} go={back.go} className={x.back}>
-          <Icon name="arrowR" size={18} />
+          <Icon name="arrowR" size={16} />
           {back.label}
         </Link>
       )}
       <h1>{title}</h1>
-      {sub && <p>{sub}</p>}
     </header>
   );
 }
 
-function Receipt({ basket, express }: Draft) {
-  const p = priceOf(basket, express);
-  const rows: [string, number][] = [['الغسيل والكي', p.items]];
-  if (express) rows.push(['الخدمة المستعجلة', p.rush]);
-  rows.push(['التوصيل', p.delivery], ['ضريبة القيمة المضافة 15%', p.vat]);
+function Nothing({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.nothing}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+function Receipt({ rates, basket, express }: Draft & { rates: Rates }) {
+  const p = priceOf(rates, basket, express);
+  const rows: [string, string][] = [['الغسيل والكي', money(p.items)]];
+  if (express) rows.push(['مستعجل', money(p.rush)]);
+  rows.push(['التوصيل', p.delivery === 0 ? 'مجانًا' : money(p.delivery)]);
   return (
     <dl className={x.receipt}>
       {rows.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd>{name === 'التوصيل' && value === 0 ? 'مجانا' : money(value)}</dd>
+          <dd>{value}</dd>
         </div>
       ))}
       <div className={x.total}>
-        <dt>الإجمالي التقديري</dt>
+        <dt>الإجمالي شامل الضريبة</dt>
         <dd>{money(p.total)}</dd>
+      </div>
+      <div>
+        <dt>منها ضريبة القيمة المضافة 15%</dt>
+        <dd>{money(p.vat)}</dd>
       </div>
     </dl>
   );
 }
 
 /* ───────── pages ───────── */
-function Home({ orders, href, go, reorder }: { orders: Order[]; href: Href; go: Go; reorder: (o: Order) => void }) {
+function Home({ shop, orders, href, go, reorder }: { shop: Shop; orders: Order[]; href: Href; go: Go; reorder: (o: Order) => void }) {
   const live = orders.find(isLive);
   const last = orders.find((o) => !isLive(o) && !o.cancelled);
   return (
     <div className={x.page}>
-      <Header title="غسيلك علينا" sub="نستلم من بابك ونعيده نظيفا ومكويا" />
+      <Header title={`${shop.name}، الرياض`} />
       {live ? (
-        <section className={x.hero}>
-          <Drum progress={live.tick / END} running={!live.paused} label={STAGES[stageOf(live.tick)].title} />
-          <h2>{STAGES[stageOf(live.tick)].title}</h2>
-          <p>
-            الطلب <span className={s.num}>{live.id}</span>، {piecesLabel(pieces(live.basket))}
-          </p>
-          <p>التسليم {slotLabel(live.delivery)}</p>
-          <Link to={href('order', live.id)} go={() => go('order', live.id)} className={x.primary}>
-            تتبع الطلب
-            <Icon name="chevL" size={16} />
-          </Link>
+        <section className={x.card}>
+          <h2>الطلب الحالي</h2>
+          <div className={x.body}>
+            <dl className={x.details}>
+              <dt>رقم الطلب</dt>
+              <dd className={x.num}>{live.id}</dd>
+              <dt>المرحلة</dt>
+              <dd>
+                <strong>{STAGES[stageOf(live)].title}</strong>، {piecesLabel(pieces(live.basket))}
+              </dd>
+              <dt>التسليم</dt>
+              <dd>{slotLabel(live.delivery)}</dd>
+            </dl>
+            <Link to={href('order', live.id)} go={() => go('order', live.id)} className={x.primary}>
+              تتبع الطلب
+            </Link>
+          </div>
         </section>
       ) : (
-        <section className={x.hero}>
-          <Drum progress={0} running={false} label="الغسالة فارغة" />
-          <h2>الغسالة فارغة</h2>
-          <p>لا يوجد طلب قيد التنفيذ</p>
-          <Link to={href('new')} go={() => go('new')} className={x.primary}>
-            ابدأ طلبا جديدا
-          </Link>
-        </section>
-      )}
-      {last && (
         <section className={x.card}>
-          <h2>كرر طلبك السابق</h2>
-          <ul className={x.plain}>
-            {lines(last.basket).map((l) => (
-              <li key={l.key}>
-                <span>
-                  {l.garment.name} <small>{SERVICES.find((v) => v.id === l.service)?.label}</small>
-                </span>
-                <b className={s.num}>{l.qty}</b>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className={x.ghost} onClick={() => reorder(last)}>
-            <Icon name="refresh" size={18} />
-            أضف نفس القطع
-          </button>
+          <h2>الطلب الحالي</h2>
+          <div className={x.body}>
+            <p>ما عندك طلب مفتوح.</p>
+            <Link to={href('new')} go={() => go('new')} className={x.primary}>
+              طلب جديد
+            </Link>
+          </div>
         </section>
       )}
       <section className={x.card}>
-        <h2>أسعار القطعة قبل الضريبة</h2>
-        <ul className={x.plain}>
-          {GARMENTS.slice(0, 5).map((g) => (
-            <li key={g.id}>
-              <span>{g.name}</span>
-              <span>من {money(Math.min(...Object.values(g.price)))}</span>
-            </li>
-          ))}
-        </ul>
-        <p className={x.muted}>التوصيل مجاني للطلبات من {money(FREE_DELIVERY)} فأكثر.</p>
+        <h2>سعر القطعة بالريال، شامل الضريبة</h2>
+        <div className={x.scrollX}>
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th scope="col">القطعة</th>
+                {SERVICES.map((v) => (
+                  <th key={v.id} scope="col">
+                    {v.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {GARMENTS.map((g) => (
+                <tr key={g.id}>
+                  <th scope="row">{g.name}</th>
+                  {SERVICES.map((v) => {
+                    const p = shop.prices[g.id]?.[v.id];
+                    return (
+                      <td key={v.id} className={p === undefined ? x.none : x.num}>
+                        {p === undefined ? 'لا يوجد' : amount(p)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className={x.body}>
+          <p className={x.muted}>
+            {shop.fee ? `التوصيل ${money(shop.fee)}، ومجاني من ${money(FREE_DELIVERY)}.` : 'التوصيل مجاني.'}
+          </p>
+          <Link to={href('settings')} go={() => go('settings')} className={x.inline}>
+            أسعار وإعدادات المغسلة
+          </Link>
+        </div>
       </section>
+      {last && (
+        <section className={x.card}>
+          <h2>آخر طلب</h2>
+          <div className={x.body}>
+            <ul className={x.plain}>
+              {lines(last.rates, last.basket).map((l) => (
+                <li key={l.key}>
+                  <span>
+                    {l.garment.name} <small>{serviceLabel(l.service)}</small>
+                  </span>
+                  <b className={x.num}>{l.qty}</b>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className={x.ghost} onClick={() => reorder(last)}>
+              أضف نفس القطع
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
-function NewOrder({ draft, setDraft, href, go }: { draft: Draft; setDraft: (f: (d: Draft) => Draft) => void; href: Href; go: Go }) {
+function NewOrder({ shop, draft, setDraft, clear, href, go }: { shop: Shop; draft: Draft; setDraft: (f: (d: Draft) => Draft) => void; clear: () => void; href: Href; go: Go }) {
   const [service, setService] = useState<Service>('wash');
   const [error, setError] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
-  const price = priceOf(draft.basket, draft.express);
+  const price = priceOf(shop, draft.basket, draft.express);
   const count = pieces(draft.basket);
 
   const change = (key: string, delta: number) => {
@@ -371,87 +448,100 @@ function NewOrder({ draft, setDraft, href, go }: { draft: Draft; setDraft: (f: (
   };
 
   const next = () => {
-    if (count === 0) setError('أضف قطعة واحدة على الأقل قبل اختيار الموعد.');
-    else if (price.items < MIN_ORDER) setError(`الحد الأدنى للطلب ${money(MIN_ORDER)} قبل التوصيل والضريبة.`);
+    if (count === 0) setError('أضف قطعة واحدة على الأقل.');
+    else if (price.items < shop.minimum) setError(`الحد الأدنى للطلب ${money(shop.minimum)} بدون التوصيل.`);
     else go('schedule');
   };
 
-  const shown = GARMENTS.filter((g) => g.price[service] !== undefined);
+  const shown = GARMENTS.filter((g) => shop.prices[g.id]?.[service] !== undefined);
 
   return (
     <div className={x.page}>
-      <Header title="طلب جديد" sub="اختر الخدمة ثم عد القطع. يمكنك الجمع بين أكثر من خدمة." />
+      <Header title="طلب جديد" />
       <div className={x.tabs3} role="group" aria-label="نوع الخدمة">
         {SERVICES.map((v) => {
-          const n = lines(draft.basket).reduce((a, l) => (l.service === v.id ? a + l.qty : a), 0);
+          const n = lines(shop, draft.basket).reduce((a, l) => (l.service === v.id ? a + l.qty : a), 0);
           return (
-            <button key={v.id} type="button" aria-pressed={service === v.id} onClick={() => setService(v.id)}>
-              <span>{v.label}</span>
-              <small>{n ? piecesLabel(n) : v.hint}</small>
+            <button key={v.id} type="button" aria-pressed={service === v.id} title={v.hint} onClick={() => setService(v.id)}>
+              {v.label}
+              {n > 0 && <span className={x.num}> ({n})</span>}
             </button>
           );
         })}
       </div>
-      <ul className={x.items}>
-        {shown.map((g) => {
-          const key = `${g.id}.${service}`;
-          const qty = draft.basket[key] ?? 0;
-          return (
-            <li key={key} className={qty ? x.picked : undefined}>
-              <GarmentArt shape={g.shape} />
-              <div>
-                <strong>{g.name}</strong>
-                <small>{money(g.price[service] ?? 0)} للقطعة</small>
-              </div>
-              <div className={x.stepper}>
-                <button type="button" aria-label={`أنقص ${g.name}`} disabled={!qty} onClick={() => change(key, -1)}>
-                  <Icon name="minus" size={18} />
-                </button>
-                <output className={s.num} aria-live="polite">
-                  {qty}
-                </output>
-                <button type="button" aria-label={`أضف ${g.name}`} disabled={qty >= MAX_QTY} onClick={() => change(key, 1)}>
-                  <Icon name="plus" size={18} />
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className={x.express} aria-pressed={draft.express} onClick={() => setDraft((d) => ({ ...d, express: !d.express }))}>
-        <Icon name="zap" size={22} />
+      <div className={`${x.scrollX} ${x.sheet}`}>
+        <table className={`${x.table} ${x.items}`}>
+          <thead>
+            <tr>
+              <th scope="col">القطعة</th>
+              <th scope="col">السعر</th>
+              <th scope="col">العدد</th>
+              <th scope="col">المجموع</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((g) => {
+              const key = `${g.id}.${service}`;
+              const qty = draft.basket[key] ?? 0;
+              const unit = shop.prices[g.id]?.[service] ?? 0;
+              return (
+                <tr key={key} className={qty ? x.picked : undefined}>
+                  <th scope="row">{g.name}</th>
+                  <td className={x.num}>{amount(unit)}</td>
+                  <td>
+                    <div className={x.stepper}>
+                      <button type="button" aria-label={`أنقص ${g.name}`} disabled={!qty} onClick={() => change(key, -1)}>
+                        <Icon name="minus" size={16} />
+                      </button>
+                      <output className={x.num} aria-live="polite">
+                        {qty}
+                      </output>
+                      <button type="button" aria-label={`أضف ${g.name}`} disabled={qty >= MAX_QTY} onClick={() => change(key, 1)}>
+                        <Icon name="plus" size={16} />
+                      </button>
+                    </div>
+                  </td>
+                  <td className={x.num}>{qty ? amount(round(unit * qty)) : ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <label className={x.express}>
+        <input type="checkbox" checked={draft.express} onChange={() => setDraft((d) => ({ ...d, express: !d.express }))} />
         <span>
-          <strong>خدمة مستعجلة خلال 24 ساعة</strong>
-          <small>تضيف 50% على سعر القطع. العادية خلال 48 ساعة.</small>
+          <strong>مستعجل: تسليم بعد 24 ساعة</strong>
+          <small>يضاف 50% على سعر القطع. العادي 48 ساعة.</small>
         </span>
-        <b>{draft.express ? 'مفعلة' : 'غير مفعلة'}</b>
-      </button>
+      </label>
       {count > 0 ? (
         <section className={x.card}>
-          <h2>تقدير السعر</h2>
-          <ul className={x.plain}>
-            {lines(draft.basket).map((l) => (
-              <li key={l.key}>
-                <span>
-                  <b className={s.num}>{l.qty}</b> × {l.garment.name} <small>{SERVICES.find((v) => v.id === l.service)?.label}</small>
-                </span>
-                <span>{money(l.total)}</span>
-              </li>
-            ))}
-          </ul>
-          <Receipt basket={draft.basket} express={draft.express} />
-          <p className={x.muted}>
-            <Link to={href('care')} go={() => go('care')} className={x.inline}>
-              عدل تفضيلات العناية
-            </Link>
-          </p>
-          <button type="button" className={x.ghost} onClick={() => setConfirmClear(true)}>
-            <Icon name="trash" size={18} />
-            أفرغ السلة
-          </button>
+          <h2>الفاتورة</h2>
+          <div className={x.body}>
+            <ul className={x.plain}>
+              {lines(shop, draft.basket).map((l) => (
+                <li key={l.key}>
+                  <span>
+                    <b className={x.num}>{l.qty}</b> × {l.garment.name} <small>{serviceLabel(l.service)}</small>
+                  </span>
+                  <span>{money(l.total)}</span>
+                </li>
+              ))}
+            </ul>
+            <Receipt rates={shop} basket={draft.basket} express={draft.express} />
+            <div className={x.actions}>
+              <Link to={href('care', 'basket')} go={() => go('care', 'basket')} className={x.inline}>
+                عدّل تفضيلات العناية
+              </Link>
+              <button type="button" className={x.textLink} onClick={clear}>
+                أفرغ السلة
+              </button>
+            </div>
+          </div>
         </section>
       ) : (
-        <Empty icon="bag" title="السلة فارغة" hint="اضغط زر الإضافة بجانب أي قطعة ليظهر السعر التقديري." />
+        <Nothing title="السلة فارغة" hint="أضف قطعة لتظهر الفاتورة." />
       )}
       {error && (
         <p className={x.error} role="alert">
@@ -465,76 +555,79 @@ function NewOrder({ draft, setDraft, href, go }: { draft: Draft; setDraft: (f: (
         </div>
         <button type="button" className={x.primary} onClick={next}>
           اختر الموعد
-          <Icon name="chevL" size={16} />
         </button>
       </div>
-      {confirmClear && (
-        <Dialog title="إفراغ السلة؟" onClose={() => setConfirmClear(false)}>
-          <p>ستحذف كل القطع التي عددتها.</p>
-          <div className={x.actions}>
-            <button
-              type="button"
-              className={`${s.btn} ${s.btnDanger}`}
-              onClick={() => {
-                setDraft(() => ({ basket: {}, express: false }));
-                setConfirmClear(false);
-              }}
-            >
-              أفرغ السلة
-            </button>
-            <button type="button" className={s.btn} onClick={() => setConfirmClear(false)}>
-              تراجع
-            </button>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }
 
 function SlotPicker({ legend, days, value, onChange, blocked }: { legend: string; days: string[]; value: Slot; onChange: (v: Slot) => void; blocked: (v: Slot) => boolean }) {
+  const name = useId();
   return (
     <fieldset className={x.slots}>
       <legend>{legend}</legend>
-      <div className={x.days}>
-        {days.map((day) => (
-          <button key={day} type="button" aria-pressed={value.day === day} disabled={WINDOWS.every((from) => blocked({ day, from }))} onClick={() => onChange({ day, from: WINDOWS.find((from) => !blocked({ day, from })) ?? value.from })}>
-            <small>{day === todayIso() ? 'اليوم' : gDate(day, { weekday: 'long' })}</small>
-            <b>{gDate(day, { day: 'numeric', month: 'short' })}</b>
-          </button>
-        ))}
-      </div>
-      <div className={x.windows}>
-        {WINDOWS.map((from) => (
-          <button key={from} type="button" aria-pressed={value.from === from && !blocked(value)} disabled={blocked({ day: value.day, from })} onClick={() => onChange({ day: value.day, from })}>
-            {timeLabel(from)} إلى {timeLabel(from + WINDOW_LENGTH)}
-          </button>
-        ))}
+      <div className={x.scrollX}>
+        <table className={`${x.table} ${x.grid}`}>
+          <thead>
+            <tr>
+              <th scope="col">اليوم</th>
+              {WINDOWS.map((from) => (
+                <th key={from} scope="col">
+                  {timeLabel(from)}
+                  <small>إلى {timeLabel(from + WINDOW_LENGTH)}</small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => {
+              const dayName = day === todayIso() ? 'اليوم' : gDate(day, { weekday: 'long' });
+              const date = gDate(day, { day: 'numeric', month: 'short' });
+              return (
+                <tr key={day}>
+                  <th scope="row">
+                    {dayName}
+                    <small>{date}</small>
+                  </th>
+                  {WINDOWS.map((from) => (
+                    <td key={from}>
+                      {blocked({ day, from }) ? (
+                        <span className={x.blocked}>غير متاح</span>
+                      ) : (
+                        <label className={x.cell}>
+                          <input type="radio" name={name} aria-label={`${dayName} ${date}، ${timeLabel(from)}`} checked={value.day === day && value.from === from} onChange={() => onChange({ day, from })} />
+                        </label>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </fieldset>
   );
 }
 
-function Schedule({ draft, care, href, go, place }: { draft: Draft; care: Care; href: Href; go: Go; place: (o: Omit<Order, 'id' | 'tick' | 'paused' | 'cancelled'>) => void }) {
+type NewOrderData = Omit<Order, 'id' | 'cancelled' | 'sample'>;
+
+function Schedule({ shop, profile, draft, care, href, go, place }: { shop: Shop; profile: Profile; draft: Draft; care: Care; href: Href; go: Go; place: (o: NewOrderData) => void }) {
   const [pending, run] = usePending();
-  const pickupDays = [0, 1, 2, 3].map((n) => addDays(todayIso(), n));
-  const deliveryDays = [1, 2, 3, 4, 5, 6].map((n) => addDays(todayIso(), n));
-  const allSlots = (days: string[]) => days.flatMap((day) => WINDOWS.map((from) => ({ day, from })));
   const [pickupChoice, setPickup] = useState<Slot | null>(null);
   const [deliveryChoice, setDelivery] = useState<Slot | null>(null);
-  const [address, setAddress] = useState(ADDRESSES[0]);
+  const [address, setAddress] = useState(profile.addresses[0] ?? 'other');
   const [custom, setCustom] = useState('');
-  const [phone, setPhone] = useState('0551284730');
+  const [phone, setPhone] = useState(profile.phone);
   const [tried, setTried] = useState(false);
 
-  if (priceOf(draft.basket, draft.express).items < MIN_ORDER) {
+  if (priceOf(shop, draft.basket, draft.express).items < shop.minimum) {
     return (
       <div className={x.page}>
         <Header title="الموعد" />
-        <Empty
-          icon="bag"
-          title={pieces(draft.basket) ? "الطلب أقل من الحد الأدنى" : "لا توجد قطع لجدولتها"}
-          hint={`أضف قطعا بقيمة ${money(MIN_ORDER)} على الأقل ثم عد لاختيار الموعد.`}
+        <Nothing
+          title={pieces(draft.basket) ? 'الطلب أقل من الحد الأدنى' : 'السلة فارغة'}
+          hint={`الحد الأدنى ${money(shop.minimum)}.`}
           action={
             <Link to={href('new')} go={() => go('new')} className={x.primary}>
               أضف القطع
@@ -545,10 +638,7 @@ function Schedule({ draft, care, href, go, place }: { draft: Draft; care: Care; 
     );
   }
 
-  const pickup = pickupChoice && !slotPassed(pickupChoice) ? pickupChoice : (allSlots(pickupDays).find((v) => !slotPassed(v)) ?? { day: pickupDays[1], from: WINDOWS[0] });
-  const tooSoon = (v: Slot) => slotMinutes(v) - slotMinutes(pickup) < minGap(draft.express);
-  const delivery = deliveryChoice && !tooSoon(deliveryChoice) ? deliveryChoice : (allSlots(deliveryDays).find((v) => !tooSoon(v)) ?? { day: deliveryDays[5], from: WINDOWS[3] });
-
+  const { pickup, delivery, tooSoon } = resolveSlots(draft.express, pickupChoice, deliveryChoice);
   const finalAddress = address === 'other' ? custom.trim() : address;
   const addressError = finalAddress.length < 10 ? 'اكتب الحي والشارع ورقم المبنى.' : '';
   const phoneError = /^05\d{8}$/.test(phone) ? '' : 'رقم الجوال 10 أرقام ويبدأ بـ 05.';
@@ -557,46 +647,53 @@ function Schedule({ draft, care, href, go, place }: { draft: Draft; care: Care; 
     e.preventDefault();
     setTried(true);
     if (addressError || phoneError) return;
-    run(() => place({ basket: draft.basket, express: draft.express, care, pickup, delivery, address: finalAddress, phone }));
+    run(() => place({ basket: draft.basket, express: draft.express, care, pickup, delivery, address: finalAddress, phone, rates: { prices: shop.prices, fee: shop.fee } }));
   };
 
   return (
     <form className={x.page} onSubmit={submit} noValidate>
-      <Header title="متى نمر عليك؟" back={{ to: href('new'), go: () => go('new'), label: 'القطع' }} />
-      <SlotPicker legend="موعد الاستلام" days={pickupDays} value={pickup} onChange={setPickup} blocked={slotPassed} />
-      <SlotPicker legend="موعد التسليم" days={deliveryDays} value={delivery} onChange={setDelivery} blocked={tooSoon} />
+      <Header title="الموعد والعنوان" back={{ to: href('new'), go: () => go('new'), label: 'القطع' }} />
+      <SlotPicker legend="موعد الاستلام" days={pickupDays()} value={pickup} onChange={setPickup} blocked={slotPassed} />
+      <SlotPicker legend="موعد التسليم" days={deliveryDays()} value={delivery} onChange={setDelivery} blocked={tooSoon} />
       <p className={x.muted}>أقرب تسليم بعد {draft.express ? '24' : '48'} ساعة من الاستلام.</p>
       <section className={x.card}>
-        <label className={s.field}>
-          <span>العنوان</span>
-          <select className={s.input} value={address} onChange={(e) => setAddress(e.target.value)}>
-            {ADDRESSES.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-            <option value="other">عنوان آخر</option>
-          </select>
-        </label>
+        <h2>العنوان والجوال</h2>
+        <div className={x.body}>
+        {profile.addresses.length > 0 && (
+          <label className={x.field}>
+            <span>العنوان</span>
+            <select className={x.input} value={address} onChange={(e) => setAddress(e.target.value)}>
+              {profile.addresses.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+              <option value="other">عنوان آخر</option>
+            </select>
+          </label>
+        )}
         {address === 'other' && (
-          <label className={s.field}>
+          <label className={x.field}>
             <span>العنوان الجديد</span>
-            <input className={s.input} value={custom} maxLength={90} onChange={(e) => setCustom(e.target.value)} aria-invalid={tried && !!addressError} />
+            <input className={x.input} value={custom} maxLength={120} autoComplete="street-address" onChange={(e) => setCustom(e.target.value)} aria-invalid={tried && !!addressError} />
           </label>
         )}
         {tried && addressError && <p className={x.error}>{addressError}</p>}
-        <label className={s.field}>
+        <label className={x.field}>
           <span>رقم الجوال</span>
-          <input className={`${s.input} ${x.ltr}`} inputMode="numeric" autoComplete="off" value={phone} maxLength={10} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} aria-invalid={tried && !!phoneError} />
+          <input className={`${x.input} ${x.ltr}`} inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} aria-invalid={tried && !!phoneError} />
         </label>
         {tried && phoneError && <p className={x.error}>{phoneError}</p>}
+        </div>
       </section>
       <section className={x.card}>
         <h2>الملخص</h2>
+        <div className={x.body}>
         <p className={x.muted}>
           {piecesLabel(pieces(draft.basket))}، {STARCH.find((v) => v.id === care.starch)?.label}، {FINISH.find((v) => v.id === care.finish)?.label}. الدفع نقدا أو بالبطاقة عند التسليم.
         </p>
-        <Receipt basket={draft.basket} express={draft.express} />
+        <Receipt rates={shop} basket={draft.basket} express={draft.express} />
+        </div>
       </section>
       <button type="submit" className={`${x.primary} ${x.wide}`} disabled={pending}>
         {pending ? 'جار تأكيد الطلب' : 'أكد الطلب'}
@@ -608,19 +705,20 @@ function Schedule({ draft, care, href, go, place }: { draft: Draft; care: Care; 
 function Orders({ orders, href, go, reorder }: { orders: Order[]; href: Href; go: Go; reorder: (o: Order) => void }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const found = orders.filter((o) => !q || o.id.toLowerCase().includes(q) || lines(o.basket).some((l) => l.garment.name.includes(q)));
+  const found = orders.filter((o) => !q || o.id.toLowerCase().includes(q) || lines(o.rates, o.basket).some((l) => l.garment.name.includes(q)));
   return (
     <div className={x.page}>
       <Header title="طلباتي" />
-      <label className={s.field}>
-        <span>ابحث برقم الطلب أو اسم القطعة</span>
-        <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
+      {orders.length > 0 && (
+        <label className={x.field}>
+          <span>ابحث برقم الطلب أو اسم القطعة</span>
+          <input className={x.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+      )}
       {found.length === 0 ? (
-        <Empty
-          icon="search"
-          title={orders.length ? 'لا توجد نتائج' : 'لا توجد طلبات بعد'}
-          hint={orders.length ? 'جرب كلمة أخرى مثل ثوب أو عباءة.' : 'طلبك الأول يظهر هنا.'}
+        <Nothing
+          title={orders.length ? 'لا توجد نتائج' : 'ما عندك طلبات'}
+          hint={orders.length ? 'جرب: ثوب، عباءة، G-10427.' : undefined}
           action={
             orders.length ? (
               <button type="button" className={x.ghost} onClick={() => setQuery('')}>
@@ -628,61 +726,69 @@ function Orders({ orders, href, go, reorder }: { orders: Order[]; href: Href; go
               </button>
             ) : (
               <Link to={href('new')} go={() => go('new')} className={x.primary}>
-                طلب جديد
+                احجز استلام
               </Link>
             )
           }
         />
       ) : (
-        <ul className={x.orders}>
-          {found.map((o) => (
-            <li key={o.id} className={x.tagCard}>
-              <Link to={href('order', o.id)} go={() => go('order', o.id)} className={x.orderLink}>
-                <strong className={s.num}>{o.id}</strong>
-                <span className={`${x.status} ${o.cancelled ? x.stOff : isLive(o) ? x.stLive : x.stDone}`}>
-                  <Icon name={o.cancelled ? 'x' : isLive(o) ? 'clock' : 'check'} size={14} />
-                  {o.cancelled ? 'ملغى' : STAGES[stageOf(o.tick)].title}
-                </span>
-                <small>
-                  {gDate(o.pickup.day)}، {piecesLabel(pieces(o.basket))}، {money(priceOf(o.basket, o.express).total)}
-                </small>
-              </Link>
-              <button type="button" className={x.ghost} onClick={() => reorder(o)}>
-                <Icon name="refresh" size={16} />
-                أعد الطلب
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className={`${x.scrollX} ${x.sheet}`}>
+          <table className={`${x.table} ${x.orders}`}>
+            <thead>
+              <tr>
+                <th scope="col">الرقم</th>
+                <th scope="col" className={x.wideOnly}>الاستلام</th>
+                <th scope="col" className={x.wideOnly}>القطع</th>
+                <th scope="col">الإجمالي (ر.س)</th>
+                <th scope="col">الحالة</th>
+                <th scope="col">
+                  <span className={x.hidden}>إعادة الطلب</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {found.map((o) => (
+                <tr key={o.id}>
+                  <th scope="row">
+                    <Link to={href('order', o.id)} go={() => go('order', o.id)} className={`${x.inline} ${x.num}`}>
+                      {o.id}
+                    </Link>
+                  </th>
+                  <td className={x.wideOnly}>{gDate(o.pickup.day)}</td>
+                  <td className={`${x.wideOnly} ${x.num}`}>{pieces(o.basket)}</td>
+                  <td className={x.num}>{amount(priceOf(o.rates, o.basket, o.express).total)}</td>
+                  <td className={o.cancelled ? x.stOff : isLive(o) ? x.stLive : x.stDone}>{o.cancelled ? 'ملغى' : STAGES[stageOf(o)].title}</td>
+                  <td>
+                    <button type="button" className={x.textLink} aria-label={`أعد الطلب ${o.id}`} onClick={() => reorder(o)}>
+                      أعد الطلب
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-function OrderPage({ order, update, href, go, reorder, notify }: { order: Order | undefined; update: (id: string, f: (o: Order) => Order) => void; href: Href; go: Go; reorder: (o: Order) => void; notify: Notify }) {
+function OrderPage({ shop, order, update, href, go, reorder, notify }: { shop: Shop; order: Order | undefined; update: (id: string, f: (o: Order) => Order) => void; href: Href; go: Go; reorder: (o: Order) => void; notify: Notify }) {
   const [asking, setAsking] = useState(false);
-  const running = !!order && isLive(order) && !order.paused;
-  const id = order?.id;
-
-  useEffect(() => {
-    if (!running || !id) return;
-    const timer = setInterval(() => update(id, (o) => ({ ...o, tick: Math.min(END, o.tick + 1) })), 1000);
-    return () => clearInterval(timer);
-  }, [running, id, update]);
-
+  const [editing, setEditing] = useState(false);
+  const [pickupChoice, setPickup] = useState<Slot | null>(null);
+  const [deliveryChoice, setDelivery] = useState<Slot | null>(null);
   const back = { to: href('orders'), go: () => go('orders'), label: 'طلباتي' };
 
   if (!order) {
     return (
       <div className={x.page}>
         <Header title="الطلب غير موجود" back={back} />
-        <Empty
-          icon="search"
-          title="لم نعثر على هذا الطلب"
-          hint="ربما تغير الرابط أو أعيدت البيانات."
+        <Nothing
+          title="ما لقينا هذا الطلب"
           action={
             <Link to={href('orders')} go={() => go('orders')} className={x.primary}>
-              عرض كل الطلبات
+              كل الطلبات
             </Link>
           }
         />
@@ -690,96 +796,172 @@ function OrderPage({ order, update, href, go, reorder, notify }: { order: Order 
     );
   }
 
-  const stage = stageOf(order.tick);
+  const stage = stageOf(order);
+  const changeable = !order.cancelled && stage === 0;
+  const slots = resolveSlots(order.express, pickupChoice ?? order.pickup, deliveryChoice ?? order.delivery);
+  const text = orderText(shop, order);
+  const total = pieces(order.basket);
+  // every piece gets a running tag number, so each line owns a range of tags
+  let tagged = 0;
+  const tagLines = lines(order.rates, order.basket).map((l) => {
+    const first = tagged + 1;
+    tagged += l.qty;
+    return { ...l, tags: l.qty > 1 ? `${first}-${tagged}` : `${first}` };
+  });
+  const copy = () => {
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(
+        () => notify('نسخنا الطلب'),
+        () => notify('تعذر النسخ من هذا المتصفح', 'err'),
+      );
+  };
+
   return (
     <div className={x.page}>
       <Header title={`الطلب ${order.id}`} back={back} />
-      {order.cancelled ? (
-        <section className={x.card}>
-          <h2>ألغي هذا الطلب</h2>
-          <p className={x.muted}>لم يحتسب عليك أي مبلغ.</p>
-        </section>
-      ) : (
-        <section className={x.hero}>
-          <Drum progress={order.tick / END} running={running} label={STAGES[stage].title} />
-          <h2 aria-live="polite">{STAGES[stage].title}</h2>
-          <p>{STAGES[stage].note}</p>
-          {isLive(order) && (
-            <>
-              <button type="button" className={x.ghost} onClick={() => update(order.id, (o) => ({ ...o, paused: !o.paused }))}>
-                <Icon name={order.paused ? 'play' : 'pause'} size={16} />
-                {order.paused ? 'استأنف المحاكاة' : 'أوقف المحاكاة مؤقتا'}
-              </button>
-              <p className={x.muted}>المراحل هنا محاكاة سريعة للتجربة.</p>
-            </>
-          )}
-        </section>
-      )}
+      <section className={x.ticket} aria-label={`تذكرة الطلب ${order.id}`}>
+        <div className={x.stub}>
+          <span>رقم الطلب</span>
+          <strong className={x.num}>{order.id}</strong>
+          <span>{piecesLabel(total)}</span>
+        </div>
+        <div className={x.slip}>
+          <p className={x.state} aria-live="polite">
+            <strong className={order.cancelled ? x.stOff : stage === DONE ? x.stDone : x.stLive}>{order.cancelled ? 'ألغي هذا الطلب' : STAGES[stage].title}</strong>
+            <span>{order.cancelled ? 'ما انحسب عليك أي مبلغ.' : STAGES[stage].note}</span>
+          </p>
+          <table className={x.table}>
+            <thead>
+              <tr>
+                <th scope="col">القطعة</th>
+                <th scope="col">أرقام العلامات</th>
+                <th scope="col">ر.س</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tagLines.map((l) => (
+                <tr key={l.key}>
+                  <th scope="row">
+                    {l.garment.name}
+                    <small>{serviceLabel(l.service)}</small>
+                  </th>
+                  <td>
+                    <bdi dir="ltr">{l.tags}</bdi> من <bdi>{total}</bdi>
+                  </td>
+                  <td className={x.num}>{amount(l.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Receipt rates={order.rates} basket={order.basket} express={order.express} />
+        </div>
+      </section>
+      <div className={x.share}>
+        <a className={x.primary} href={`https://wa.me/${waNumber(shop.whatsapp)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          أرسل بالواتساب
+        </a>
+        <button type="button" className={x.ghost} onClick={copy}>
+          انسخ الطلب
+        </button>
+      </div>
       {!order.cancelled && (
-        <ol className={x.timeline}>
-          {STAGES.map((st, i) => (
-            <li key={st.title} className={i < stage || order.tick >= END ? x.done : i === stage ? x.now : undefined} aria-current={i === stage ? 'step' : undefined}>
-              <span className={x.dot}>{i < stage || order.tick >= END ? <Icon name="check" size={14} /> : <b className={s.num}>{i + 1}</b>}</span>
-              <div>
-                <strong>{st.title}</strong>
-                <small>{i < stage || order.tick >= END ? 'اكتملت' : i === stage ? 'المرحلة الحالية' : 'قادمة'}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <section className={x.card}>
+          <h2>مراحل الطلب</h2>
+          <table className={`${x.table} ${x.timeline}`}>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">المرحلة</th>
+                <th scope="col">الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {STAGES.map((st, i) => {
+                const done = i < stage || stage === DONE;
+                return (
+                  <tr key={st.title} className={!done && i === stage ? x.now : undefined} aria-current={i === stage ? 'step' : undefined}>
+                    <td className={x.num}>{i + 1}</td>
+                    <th scope="row">{st.title}</th>
+                    <td className={done ? x.stDone : i === stage ? x.stLive : x.none}>{done ? 'اكتملت' : i === stage ? 'الحالية' : 'قادمة'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
       )}
       <section className={x.card}>
         <h2>تفاصيل الطلب</h2>
-        <dl className={x.details}>
-          <dt>الاستلام</dt>
-          <dd>{slotLabel(order.pickup)}</dd>
-          <dt>التسليم</dt>
-          <dd>{slotLabel(order.delivery)}</dd>
-          <dt>العنوان</dt>
-          <dd>{order.address}</dd>
-          <dt>العناية</dt>
-          <dd>
-            {STARCH.find((v) => v.id === order.care.starch)?.label}، {FINISH.find((v) => v.id === order.care.finish)?.label}، {SCENT.find((v) => v.id === order.care.scent)?.label}
-            {order.care.note && <span className={x.noteLine}>{order.care.note}</span>}
-          </dd>
-        </dl>
-        <ul className={x.plain}>
-          {lines(order.basket).map((l) => (
-            <li key={l.key}>
-              <span>
-                <b className={s.num}>{l.qty}</b> × {l.garment.name} <small>{SERVICES.find((v) => v.id === l.service)?.label}</small>
-              </span>
-              <span>{money(l.total)}</span>
-            </li>
-          ))}
-        </ul>
-        <Receipt basket={order.basket} express={order.express} />
+        <div className={x.body}>
+          <dl className={x.details}>
+            <dt>الاستلام</dt>
+            <dd>{slotLabel(order.pickup)}</dd>
+            <dt>التسليم</dt>
+            <dd>{slotLabel(order.delivery)}</dd>
+            <dt>العنوان</dt>
+            <dd>{order.address}</dd>
+            <dt>الجوال</dt>
+            <dd className={x.num}>{order.phone}</dd>
+            <dt>العناية</dt>
+            <dd>
+              {STARCH.find((v) => v.id === order.care.starch)?.label}، {FINISH.find((v) => v.id === order.care.finish)?.label}، {SCENT.find((v) => v.id === order.care.scent)?.label}
+              {order.care.note && <span className={x.noteLine}>{order.care.note}</span>}
+            </dd>
+          </dl>
+        </div>
       </section>
       <button type="button" className={`${x.ghost} ${x.wide}`} onClick={() => reorder(order)}>
-        <Icon name="refresh" size={18} />
-        اطلب نفس القطع مجددا
+        أضف نفس القطع
       </button>
-      {isLive(order) && stage === 0 && (
-        <button type="button" className={`${s.btn} ${s.btnDanger} ${x.wide}`} onClick={() => setAsking(true)}>
-          ألغ الطلب
+      {changeable && !editing && (
+        <button type="button" className={`${x.ghost} ${x.wide}`} onClick={() => setEditing(true)}>
+          غيّر الموعد
+        </button>
+      )}
+      {changeable && editing && (
+        <section className={x.reschedule}>
+          <SlotPicker legend="موعد الاستلام" days={pickupDays()} value={slots.pickup} onChange={setPickup} blocked={slotPassed} />
+          <SlotPicker legend="موعد التسليم" days={deliveryDays()} value={slots.delivery} onChange={setDelivery} blocked={slots.tooSoon} />
+          <div className={x.actions}>
+            <button
+              type="button"
+              className={x.primary}
+              onClick={() => {
+                update(order.id, (o) => ({ ...o, pickup: slots.pickup, delivery: slots.delivery }));
+                setEditing(false);
+                notify('تغيّر الموعد');
+              }}
+            >
+              احفظ الموعد
+            </button>
+            <button type="button" className={x.ghost} onClick={() => setEditing(false)}>
+              تراجع
+            </button>
+          </div>
+        </section>
+      )}
+      {changeable && (
+        <button type="button" className={`${x.danger} ${x.wide}`} onClick={() => setAsking(true)}>
+          ألغِ الطلب
         </button>
       )}
       {asking && (
         <Dialog title="إلغاء الطلب؟" onClose={() => setAsking(false)}>
-          <p>سيلغى موعد الاستلام المحجوز.</p>
+          <p>ينلغي موعد الاستلام المحجوز.</p>
           <div className={x.actions}>
             <button
               type="button"
-              className={`${s.btn} ${s.btnDanger}`}
+              className={x.danger}
               onClick={() => {
                 update(order.id, (o) => ({ ...o, cancelled: true }));
                 setAsking(false);
                 notify('ألغي الطلب');
               }}
             >
-              ألغ الطلب
+              ألغِ الطلب
             </button>
-            <button type="button" className={s.btn} onClick={() => setAsking(false)}>
+            <button type="button" className={x.ghost} onClick={() => setAsking(false)}>
               أبق الطلب
             </button>
           </div>
@@ -789,7 +971,7 @@ function OrderPage({ order, update, href, go, reorder, notify }: { order: Order 
   );
 }
 
-function CarePage({ care, save }: { care: Care; save: (c: Care) => void }) {
+function CarePage({ care, save, back }: { care: Care; save: (c: Care) => void; back?: { to: string; go: () => void; label: string } }) {
   const [form, setForm] = useState<Care>(care);
   const [pending, run] = usePending();
   const noteError = form.note.length > 120 ? 'اختصر الملاحظة إلى 120 حرفا.' : /\d{8,}/.test(form.note) ? 'لا تكتب أرقام جوال أو بطاقات في الملاحظة.' : '';
@@ -800,15 +982,15 @@ function CarePage({ care, save }: { care: Care; save: (c: Care) => void }) {
   };
   return (
     <form className={x.page} onSubmit={submit}>
-      <Header title="تفضيلات العناية" sub="تطبق على كل طلب جديد تؤكده." />
+      <Header title="تفضيلات العناية" back={back} />
       <Choices legend="نشا الثوب والشماغ" options={STARCH} value={form.starch} onChange={(starch) => setForm({ ...form, starch })} />
       <Choices legend="طريقة التسليم" options={FINISH} value={form.finish} onChange={(finish) => setForm({ ...form, finish })} />
       <Choices legend="العطر" options={SCENT} value={form.scent} onChange={(scent) => setForm({ ...form, scent })} />
-      <label className={s.field}>
+      <label className={x.field}>
         <span>ملاحظة للمغسلة</span>
-        <textarea className={s.input} rows={3} value={form.note} placeholder="مثال: بقعة قهوة على كم القميص الأبيض" onChange={(e) => setForm({ ...form, note: e.target.value })} aria-invalid={!!noteError} />
+        <textarea className={x.input} rows={3} value={form.note} placeholder="مثال: بقعة قهوة على كم القميص الأبيض" onChange={(e) => setForm({ ...form, note: e.target.value })} aria-invalid={!!noteError} />
         <small className={x.muted}>
-          <span className={s.num}>{form.note.length}</span> من 120 حرفا
+          <span className={x.num}>{form.note.length}</span> من 120 حرفا
         </small>
       </label>
       {noteError && (
@@ -823,74 +1005,217 @@ function CarePage({ care, save }: { care: Care; save: (c: Care) => void }) {
   );
 }
 
-const TITLES: Record<Page, string> = { home: 'الرئيسية', new: 'طلب جديد', schedule: 'الموعد', orders: 'طلباتي', order: 'تتبع الطلب', care: 'العناية' };
+function SettingsPage({ shop, save, href, go }: { shop: Shop; save: (s: Shop) => void; href: Href; go: Go }) {
+  const toText = (from: Shop) => ({
+    name: from.name,
+    whatsapp: from.whatsapp,
+    minimum: String(from.minimum),
+    fee: String(from.fee),
+    prices: Object.fromEntries(GARMENTS.flatMap((g) => SERVICES.map((v) => [`${g.id}.${v.id}`, String(from.prices[g.id]?.[v.id] ?? '')]))),
+  });
+  const [form, setForm] = useState(() => toText(shop));
+  const [error, setError] = useState('');
+  const bad = (v: string) => v.trim() === '' || !(Number(v) >= 0 && Number(v) <= 1000);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const wa = form.whatsapp.trim();
+    if (!form.name.trim()) return setError('اكتب اسم المغسلة.');
+    if (wa && !/^\d{10,15}$/.test(waNumber(wa))) return setError('رقم الواتساب مثل 05xxxxxxxx أو مع رمز الدولة.');
+    if (bad(form.minimum) || bad(form.fee)) return setError('الحد الأدنى ورسوم التوصيل أرقام من 0 إلى 1000.');
+    if (Object.values(form.prices).some((v) => v !== '' && (bad(v) || Number(v) === 0))) return setError('السعر أكبر من 0 ولا يزيد عن 1000. اترك الخانة فارغة إذا ما تقدم الخدمة.');
+    if (Object.values(form.prices).every((v) => v === '')) return setError('أضف سعرا واحدا على الأقل.');
+    const prices = Object.fromEntries(
+      GARMENTS.map((g) => [g.id, Object.fromEntries(SERVICES.flatMap((v) => (form.prices[`${g.id}.${v.id}`] ? [[v.id, round(Number(form.prices[`${g.id}.${v.id}`]))]] : [])))]),
+    );
+    setError('');
+    save({ name: form.name.trim(), whatsapp: wa, minimum: Number(form.minimum), fee: Number(form.fee), prices });
+  };
+
+  const field = (label: string, key: 'name' | 'whatsapp' | 'minimum' | 'fee', mode: 'text' | 'tel' | 'decimal') => (
+    <label className={x.field}>
+      <span>{label}</span>
+      <input className={x.input} inputMode={mode} maxLength={40} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+    </label>
+  );
+
+  return (
+    <form className={x.page} onSubmit={submit} noValidate>
+      <Header title="أسعار وإعدادات المغسلة" back={{ to: href('home'), go: () => go('home'), label: 'الرئيسية' }} />
+      <section className={x.card}>
+        <h2>المغسلة</h2>
+        <div className={x.body}>
+        {field('اسم المغسلة', 'name', 'text')}
+        {field('رقم واتساب المغسلة', 'whatsapp', 'tel')}
+        {field('الحد الأدنى للطلب (ر.س)', 'minimum', 'decimal')}
+        {field('رسوم التوصيل (ر.س)', 'fee', 'decimal')}
+        </div>
+      </section>
+      <section className={x.card}>
+        <h2>سعر القطعة شامل الضريبة (ر.س)</h2>
+        <div className={x.body}>
+        {GARMENTS.map((g) => (
+          <fieldset key={g.id} className={x.priceRow}>
+            <legend>{g.name}</legend>
+            {SERVICES.map((v) => (
+              <label key={v.id}>
+                <span>{v.label}</span>
+                <input className={x.input} inputMode="decimal" value={form.prices[`${g.id}.${v.id}`]} onChange={(e) => setForm({ ...form, prices: { ...form.prices, [`${g.id}.${v.id}`]: e.target.value } })} />
+              </label>
+            ))}
+          </fieldset>
+        ))}
+        </div>
+      </section>
+      {error && (
+        <p className={x.error} role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className={`${x.primary} ${x.wide}`}>
+        احفظ الإعدادات
+      </button>
+      <button type="button" className={`${x.ghost} ${x.wide}`} onClick={() => setForm({ ...toText(DEFAULT_SHOP), name: form.name, whatsapp: form.whatsapp })}>
+        استرجع الأسعار الأصلية
+      </button>
+    </form>
+  );
+}
+
+const TITLES: Record<Page, string> = { home: 'الرئيسية', new: 'طلب جديد', schedule: 'الموعد', orders: 'طلباتي', order: 'تتبع الطلب', care: 'العناية', settings: 'الإعدادات' };
 
 export default function Ghaseel() {
   const { page, param, go, href } = useRoute('ghaseel', PAGES, PAGES[0]);
-  const [orders, setOrders] = usePersisted<Order[]>('ghaseel:orders', seedOrders);
+  const [orders, setOrders] = usePersisted<Order[]>('ghaseel:orders:v3', seedOrders);
   const [draft, setDraft] = usePersisted<Draft>('ghaseel:draft', { basket: {}, express: false });
   const [care, setCare] = usePersisted<Care>('ghaseel:care', { starch: 'light', finish: 'hang', scent: 'lavender', note: '' });
+  const [shop, setShop] = usePersisted<Shop>('ghaseel:shop', DEFAULT_SHOP);
+  const [profile, setProfile] = usePersisted<Profile>('ghaseel:profile', SAMPLE_PROFILE);
+  const [undo, setUndo] = useState<{ text: string; draft: Draft } | null>(null);
+  const [, setClock] = useState(0);
   const [toast, notify] = useToast();
-  useTitle(`${TITLES[page]} — غسيل`);
+  useTitle(`${TITLES[page]} | غسيل`);
 
-  const [update] = useState(() => (id: string, f: (o: Order) => Order) => setOrders((all) => all.map((o) => (o.id === id ? f(o) : o))));
+  // order status is read from the clock, so redraw as time passes
+  useEffect(() => {
+    const timer = setInterval(() => setClock((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  const update = (id: string, f: (o: Order) => Order) => setOrders((all) => all.map((o) => (o.id === id ? f(o) : o)));
 
   const reorder = (o: Order) => {
-    setDraft({ basket: { ...o.basket }, express: o.express });
-    notify('أضفنا قطع الطلب إلى السلة');
+    const basket = Object.fromEntries(lines(shop, o.basket).map((l) => [l.key, l.qty]));
+    if (pieces(draft.basket)) setUndo({ text: 'استبدلنا قطع السلة', draft });
+    else notify('أضفنا القطع إلى السلة');
+    setDraft({ basket, express: o.express });
     go('new');
   };
 
-  const place = (data: Omit<Order, 'id' | 'tick' | 'paused' | 'cancelled'>) => {
-    const id = `GH-${Math.max(4800, ...orders.map((o) => Number(o.id.slice(3)))) + 1}`;
-    setOrders((all) => [{ ...data, id, tick: 0, paused: false, cancelled: false }, ...all]);
+  const clear = () => {
+    setUndo({ text: 'أفرغنا السلة', draft });
     setDraft({ basket: {}, express: false });
-    notify('تم تأكيد طلبك');
+  };
+
+  const place = (data: NewOrderData) => {
+    const id = `G-${Math.max(10000, ...orders.map((o) => Number(o.id.slice(2)))) + 1}`;
+    setOrders((all) => [{ ...data, id, cancelled: false }, ...all]);
+    setProfile((p) => ({ ...p, phone: data.phone, addresses: [data.address, ...p.addresses.filter((a) => a !== data.address)].slice(0, 5) }));
+    setDraft({ basket: {}, express: false });
+    setUndo(null);
+    notify('تأكد الطلب');
     go('order', id);
   };
 
-  const current: Page = page === 'order' ? 'orders' : page === 'schedule' ? 'new' : page;
+  // drop the seeded orders, addresses and phone; anything the visitor entered stays
+  useStartBlank(() => {
+    setOrders((all) => all.filter((o) => !o.sample));
+    setProfile((p) => ({ phone: p.phone === SAMPLE_PROFILE.phone ? '' : p.phone, addresses: p.addresses.filter((a) => !ADDRESSES.includes(a)) }));
+    setUndo(null);
+  });
+
+  const current: Page = page === 'order' ? 'orders' : page === 'schedule' ? 'new' : page === 'settings' ? 'home' : page;
 
   return (
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}>
+      tabs={
+        <div className={x.topbar}>
           <p className={x.brand}>غسيل</p>
-          <p>مغسلة عند الطلب: عد قطعك، حدد موعدين، وتابع دوران الغسالة حتى يصلك كل شيء إلى الباب.</p>
-          <p>تجربة واجهة ببيانات خيالية.</p>
+          <nav aria-label="أقسام التطبيق">
+            {(
+              [
+                ['home', 'الرئيسية', 0],
+                ['new', 'طلب جديد', pieces(draft.basket)],
+                ['orders', 'طلباتي', orders.filter(isLive).length],
+                ['care', 'العناية', 0],
+              ] as const
+            ).map(([id, label, n]) => (
+              <Link key={id} to={href(id)} go={() => go(id)} current={current === id}>
+                {label}
+                {n > 0 && <span className={x.num}> ({n})</span>}
+              </Link>
+            ))}
+          </nav>
         </div>
       }
-      tabs={
-        <TabBar<Page>
-          current={current}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'home', label: 'الرئيسية', icon: 'home' },
-            { id: 'new', label: 'طلب جديد', icon: 'plus', count: pieces(draft.basket) },
-            { id: 'orders', label: 'طلباتي', icon: 'receipt', count: orders.filter(isLive).length },
-            { id: 'care', label: 'العناية', icon: 'sliders' },
-          ]}
-        />
+      overlay={
+        <>
+          <Toast toast={toast} />
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(undo.draft);
+                  setUndo(null);
+                }}
+              >
+                تراجع
+              </button>
+            </div>
+          )}
+        </>
       }
-      overlay={<Toast toast={toast} />}
     >
-      {page === 'home' && <Home orders={orders} href={href} go={go} reorder={reorder} />}
-      {page === 'new' && <NewOrder draft={draft} setDraft={setDraft} href={href} go={go} />}
-      {page === 'schedule' && <Schedule draft={draft} care={care} href={href} go={go} place={place} />}
+      {page === 'home' && <Home shop={shop} orders={orders} href={href} go={go} reorder={reorder} />}
+      {page === 'new' && <NewOrder shop={shop} draft={draft} setDraft={setDraft} clear={clear} href={href} go={go} />}
+      {page === 'schedule' && <Schedule shop={shop} profile={profile} draft={draft} care={care} href={href} go={go} place={place} />}
       {page === 'orders' && <Orders orders={orders} href={href} go={go} reorder={reorder} />}
-      {page === 'order' && <OrderPage order={orders.find((o) => o.id === param)} update={update} href={href} go={go} reorder={reorder} notify={notify} />}
+      {page === 'order' && <OrderPage key={param} shop={shop} order={orders.find((o) => o.id === param)} update={update} href={href} go={go} reorder={reorder} notify={notify} />}
       {page === 'care' && (
         <CarePage
           care={care}
+          back={param === 'basket' ? { to: href('new'), go: () => go('new'), label: 'السلة' } : undefined}
           save={(c) => {
             setCare(c);
-            notify('حفظت تفضيلاتك');
+            notify('حفظنا تفضيلاتك');
           }}
         />
       )}
+      {page === 'settings' && (
+        <SettingsPage
+          shop={shop}
+          href={href}
+          go={go}
+          save={(next) => {
+            setShop(next);
+            setDraft((d) => ({ ...d, basket: Object.fromEntries(lines(next, d.basket).map((l) => [l.key, l.qty])) }));
+            setUndo(null);
+            notify('حفظنا الإعدادات');
+          }}
+        />
+      )}
+      <footer className={x.foot}>
+        استلام يومي 8 ص إلى 10 م. الحد الأدنى {money(shop.minimum)}.
+      </footer>
     </PhoneStage>
   );
 }

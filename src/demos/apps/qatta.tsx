@@ -1,15 +1,15 @@
 import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/700.css';
-import '@fontsource/reem-kufi/700.css';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import '@fontsource/noto-kufi-arabic/800.css';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import x from './qatta.module.css';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, sar } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Dialog, Link, Toast, s } from '../ui';
+import { addDays, uid, usePersisted, useRoute, useStartBlank, useTitle, useToast } from '../kit';
+import { Dialog, Link, Toast } from '../ui';
 
-const PAGES = ['home', 'group', 'expense', 'add', 'activity'] as const;
+const PAGES = ['home', 'group', 'expense', 'add', 'edit', 'activity'] as const;
 type Page = (typeof PAGES)[number];
 type Href = (p: Page, param?: string) => string;
 type Go = (p: Page, param?: string) => void;
@@ -24,7 +24,6 @@ const ME = 'me';
 interface Person {
   id: string;
   name: string;
-  color: string;
   female?: boolean;
 }
 type Kind = 'trip' | 'flat' | 'gather';
@@ -70,27 +69,21 @@ interface Transfer {
   amount: number;
 }
 
-const KINDS: Record<Kind, { label: string; icon: IconName }> = {
-  trip: { label: 'رحلة', icon: 'car' },
-  flat: { label: 'سكن', icon: 'home' },
-  gather: { label: 'استراحة', icon: 'sparkle' },
-};
-const CATS: Record<Cat, { label: string; icon: IconName }> = {
-  food: { label: 'أكل وقهوة', icon: 'bag' },
-  stay: { label: 'إقامة', icon: 'bed' },
-  road: { label: 'مواصلات', icon: 'fuel' },
-  home: { label: 'فواتير البيت', icon: 'bulb' },
-  fun: { label: 'ترفيه', icon: 'star' },
-};
+const KINDS: Record<Kind, string> = { trip: 'رحلة', flat: 'سكن', gather: 'استراحة' };
+const CATS: Record<Cat, string> = { food: 'أكل وقهوة', stay: 'إقامة', road: 'مواصلات', home: 'فواتير البيت', fun: 'ترفيه' };
 const MODES: { id: Mode; label: string }[] = [
   { id: 'equal', label: 'بالتساوي' },
   { id: 'exact', label: 'مبالغ محددة' },
   { id: 'percent', label: 'بالنسبة' },
 ];
 const METHODS = ['تحويل بنكي', 'نقداً', 'محفظة رقمية'];
-const COLORS = ['#00695c', '#8a3b12', '#3b4a9c', '#7b2d6e', '#2f6b2a', '#9c2f45', '#245a78', '#5d4a1f'];
+const WOMEN = ['reem', 'noura'];
 
-const WOMEN = ['reem', 'noura', 'lama'];
+/** calendar date on the visitor's clock (an ISO/UTC date is still yesterday before 3am in Riyadh) */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const equalShares = (amount: number, ids: string[]): Record<string, number> => {
   const base = Math.floor(amount / ids.length);
@@ -99,40 +92,47 @@ const equalShares = (amount: number, ids: string[]): Record<string, number> => {
 };
 
 function seed(): Data {
-  const t = todayIso();
-  const names = ['أنت', 'فيصل الحربي', 'ريم القحطاني', 'سلطان العتيبي', 'نورة الدوسري', 'ماجد الشهري', 'لمى الزهراني'];
-  const ids = [ME, 'faisal', 'reem', 'sultan', 'noura', 'majed', 'lama'];
-  const people = ids.map((id, i) => ({ id, name: names[i], color: COLORS[i], female: WOMEN.includes(id) }));
+  const t = localToday();
+  const names = ['أنت', 'فيصل الحربي', 'أم ريان', 'سلطان', 'نورة الدوسري', 'أبو تركي', 'عبدالرحمن بن فهد آل مقرن'];
+  const ids = [ME, 'faisal', 'reem', 'sultan', 'noura', 'turki', 'abdulrahman'];
+  const people = ids.map((id, i) => ({ id, name: names[i], female: WOMEN.includes(id) }));
   const groups: Group[] = [
-    { id: 'abha', name: 'طلعة أبها', kind: 'trip', members: [ME, 'faisal', 'sultan', 'majed', 'reem'] },
+    { id: 'abha', name: 'طلعة أبها', kind: 'trip', members: [ME, 'faisal', 'sultan', 'turki', 'reem'] },
     { id: 'flat', name: 'شقة الملقا', kind: 'flat', members: [ME, 'faisal', 'sultan'] },
-    { id: 'isti', name: 'استراحة الخميس', kind: 'gather', members: [ME, 'noura', 'lama', 'reem'] },
+    { id: 'isti', name: 'استراحة الخميس', kind: 'gather', members: [ME, 'noura', 'reem', 'abdulrahman'] },
   ];
   let n = 0;
-  const ex = (group: string, title: string, cat: Cat, riyals: number, payer: string, ago: number): Expense => {
+  // `split` is either exact halalas per member or the list of members left out
+  const ex = (group: string, title: string, cat: Cat, halalas: number, payer: string, ago: number, split: Record<string, number> | string[] = [], mode: Mode = 'equal'): Expense => {
     const g = groups.find((v) => v.id === group)!;
     n += 1;
-    return { id: `x${n}`, group, title, cat, amount: riyals * 100, payer, mode: 'equal', shares: equalShares(riyals * 100, g.members), date: addDays(t, -ago), at: 1000 - ago * 20 + n };
+    const shares = Array.isArray(split) ? equalShares(halalas, g.members.filter((m) => !split.includes(m))) : split;
+    return { id: `x${n}`, group, title, cat, amount: halalas, payer, mode, shares, date: addDays(t, -ago), at: 1000 - ago * 20 + n };
   };
   const expenses = [
-    ex('abha', 'شاليه ليلتين', 'stay', 1850, ME, 9),
-    ex('abha', 'بنزين الطريق', 'road', 320, 'faisal', 9),
-    ex('abha', 'عشاء مندي', 'food', 415, 'sultan', 8),
-    ex('abha', 'تلفريك وتذاكر', 'fun', 500, 'majed', 8),
-    ex('abha', 'فطور وقهوة', 'food', 185, 'reem', 7),
-    ex('flat', 'فاتورة الكهرباء', 'home', 438, 'faisal', 6),
-    ex('flat', 'اشتراك الإنترنت', 'home', 345, ME, 4),
-    ex('flat', 'مقاضي الأسبوع', 'food', 267, 'sultan', 2),
-    ex('isti', 'إيجار الاستراحة', 'stay', 900, 'noura', 3),
-    ex('isti', 'ذبيحة وعشاء', 'food', 1240, ME, 3),
-    ex('isti', 'حلا ومشروبات', 'food', 156, 'lama', 1),
+    ex('abha', 'شاليه السودة ليلتين', 'stay', 178450, ME, 12),
+    ex('abha', 'بنزين، محطتين', 'road', 28736, 'faisal', 12),
+    ex('abha', 'مندي', 'food', 41200, 'sultan', 11, { [ME]: 9500, faisal: 9500, sultan: 8200, turki: 9500, reem: 4500 }, 'exact'),
+    ex('abha', 'تذاكر التلفريك ×5', 'fun', 37500, 'turki', 11),
+    ex('abha', 'قهوة وتميس', 'food', 9375, 'reem', 10, ['turki']),
+    ex('flat', 'كهرباء، حساب 3014', 'home', 43865, 'faisal', 38),
+    ex('flat', 'فاتورة نت البيت', 'home', 40250, ME, 15),
+    ex('flat', `إيجار ${gDate(addDays(t, 8), { month: 'long' })}`, 'home', 425000, ME, 6, { [ME]: 170000, faisal: 127500, sultan: 127500 }, 'percent'),
+    ex('flat', 'مقاضي التموينات', 'food', 26340, 'sultan', 2),
+    ex('isti', 'عربون الاستراحة', 'stay', 85000, 'noura', 9),
+    ex('isti', 'ذبيحة وطبخ', 'food', 131500, ME, 3),
+    ex('isti', 'ثلج وفحم', 'food', 8725, 'abdulrahman', 3),
   ];
-  const payments: Payment[] = [{ id: 'p1', group: 'abha', from: 'reem', to: ME, amount: 20000, method: 'تحويل بنكي', date: addDays(t, -5), at: 905 }];
+  const payments: Payment[] = [
+    { id: 'p1', group: 'abha', from: 'reem', to: ME, amount: 16350, method: 'نقداً', date: addDays(t, -7), at: 905 },
+    { id: 'p2', group: 'abha', from: 'faisal', to: ME, amount: 30000, method: 'تحويل بنكي', date: addDays(t, -4), at: 930 },
+  ];
   return { people, groups, expenses, payments };
 }
 
 /* ───────── math ───────── */
-const money = (h: number) => sar(h / 100, h % 100 ? 2 : 0);
+const money = (h: number) => sar(h / 100, 2);
+const members = (n: number) => arCount(n, 'عضو واحد', 'عضوين', 'أعضاء', 'عضو');
 
 function netOf(data: Data, group: Group): Record<string, number> {
   const net: Record<string, number> = Object.fromEntries(group.members.map((m) => [m, 0]));
@@ -165,47 +165,80 @@ function simplify(net: Record<string, number>): Transfer[] {
   }
 }
 
-const personOf = (data: Data, id: string): Person => data.people.find((p) => p.id === id) ?? { id, name: 'عضو', color: COLORS[0] };
-const first = (p: Person) => p.name.split(' ')[0];
+const personOf = (data: Data, id: string): Person => data.people.find((p) => p.id === id) ?? { id, name: 'عضو' };
+/** first name, keeping the two-word forms (أبو تركي، أم ريان) whole */
+const first = (p: Person) => {
+  const [a, b] = p.name.split(' ');
+  return b && (a === 'أبو' || a === 'أم') ? `${a} ${b}` : a;
+};
+const initial = (p: Person) => first(p).split(' ').pop()![0];
 // data persisted before the gender field existed falls back to the seed ids
 const isFemale = (p: Person) => p.female ?? WOMEN.includes(p.id);
-const paysVerb = (p: Person) => (isFemale(p) ? 'تدفع' : 'يدفع');
+const paid = (p: Person) => (p.id !== ME && isFemale(p) ? 'دفعت' : 'دفع');
+const paidBy = (p: Person, name: string) => (p.id === ME ? 'دفعت أنت' : `${paid(p)} ${name}`);
+/** prefix the preposition «ل», merging it with a leading «ال» */
+const toName = (name: string) => (name.startsWith('ال') ? `لل${name.slice(2)}` : `ل${name}`);
 const sentence = (data: Data, t: Transfer) =>
   t.from === ME
-    ? `أنت تدفع إلى ${first(personOf(data, t.to))}`
+    ? `عليك ${toName(first(personOf(data, t.to)))}`
     : t.to === ME
-      ? `${first(personOf(data, t.from))} ${paysVerb(personOf(data, t.from))} لك`
-      : `${first(personOf(data, t.from))} ${paysVerb(personOf(data, t.from))} إلى ${first(personOf(data, t.to))}`;
+      ? `على ${first(personOf(data, t.from))} لك`
+      : `على ${first(personOf(data, t.from))} ${toName(first(personOf(data, t.to)))}`;
 
+/** riyals typed by hand (Latin or Arabic digits, optional thousands separators) to halalas */
 const toHalalas = (v: string) => {
-  const n = Number(v.trim().replace(',', '.'));
-  return v.trim() && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
+  let t = v
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, '.')
+    .replace(/[٬،]/g, ',');
+  t = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  const n = Number(t);
+  return t && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
 };
 
 /* ───────── small pieces ───────── */
-function Face({ person, size = 36 }: { person: Person; size?: number }) {
+function Face({ person }: { person: Person }) {
   return (
-    <span className={x.face} style={{ background: person.color, width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{person.name.trim()[0]}</span>
-  );
-}
-
-function Faces({ data, ids }: { data: Data; ids: string[] }) {
-  return (
-    <span className={x.faces} role="img" aria-label={ids.map((id) => personOf(data, id).name).join('، ')}>
-      {ids.map((id) => (
-        <Face key={id} person={personOf(data, id)} size={28} />
-      ))}
+    <span className={x.face} aria-hidden="true">
+      {initial(person)}
     </span>
   );
 }
 
-function Balance({ value }: { value: number }) {
+/** the bill as one bar, cut in proportion to each share; the rows next to it carry names and amounts */
+function CutBar({ data, shares, payer, rest = 0 }: { data: Data; shares: Record<string, number>; payer: string; rest?: number }) {
+  const cuts = Object.entries(shares).filter(([, v]) => v > 0);
+  return (
+    <div className={x.cut} aria-hidden="true">
+      {cuts.map(([id, v]) => (
+        <span key={id} className={id === payer ? x.cutPaid : undefined} style={{ flexGrow: v }}>
+          {initial(personOf(data, id))}
+        </span>
+      ))}
+      {(rest > 0 || !cuts.length) && <span className={x.cutRest} style={{ flexGrow: rest || 1 }} />}
+    </div>
+  );
+}
+
+function Balance({ value, mine = true, female = false }: { value: number; mine?: boolean; female?: boolean }) {
   if (value === 0) return <span className={`${x.bal} ${x.zero}`}>خالص</span>;
   return (
     <span className={`${x.bal} ${value > 0 ? x.plus : x.minus}`}>
-      <small>{value > 0 ? 'لك' : 'عليك'}</small>
+      <small>{mine ? (value > 0 ? 'لك' : 'عليك') : value > 0 ? (female ? 'لها' : 'له') : female ? 'عليها' : 'عليه'}</small>
       <b className={x.money}>{money(Math.abs(value))}</b>
     </span>
+  );
+}
+
+function Nothing({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.nothing}>
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
   );
 }
 
@@ -223,172 +256,98 @@ function TopBar({ title, sub, back, backLabel }: { title: string; sub?: string; 
 }
 
 function Missing({ what, nav }: { what: string; nav: Nav }) {
-  useTitle(`غير موجود — قَطّة`);
+  useTitle('غير موجود | قَطّة');
   return (
     <>
       <TopBar title="غير موجود" back={{ to: nav.href('home'), go: () => nav.go('home') }} backLabel="المجموعات" />
-      <Empty icon="search" title={`لم نجد ${what}`} hint="ربما حُذف أو أن الرابط غير صحيح." />
+      <Nothing title={`ما لقينا ${what}`} hint="انحذف أو الرابط غلط." />
     </>
-  );
-}
-
-/* ───────── signature: the debt map ───────── */
-const VB = 320;
-const R = 112;
-const NODE = 30;
-
-function DebtMap({ data, group, transfers, focus, onFocus }: { data: Data; group: Group; transfers: Transfer[]; focus: string; onFocus: (id: string) => void }) {
-  const count = group.members.length;
-  const pos = new Map(
-    group.members.map((id, i) => {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / count;
-      return [id, { x: VB / 2 + R * Math.cos(a), y: VB / 2 + R * Math.sin(a) }];
-    }),
-  );
-  const arrows = transfers.map((t) => {
-    const a = pos.get(t.from)!;
-    const b = pos.get(t.to)!;
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    // bend every arrow to one side of its chord, so labels rarely collide
-    const cx = mx - ((b.y - a.y) / len) * 34;
-    const cy = my + ((b.x - a.x) / len) * 34;
-    const trim = (p: { x: number; y: number }, gap: number) => {
-      const d = Math.hypot(cx - p.x, cy - p.y);
-      return { x: p.x + ((cx - p.x) / d) * gap, y: p.y + ((cy - p.y) / d) * gap };
-    };
-    const start = trim(a, NODE);
-    const end = trim(b, NODE + 2);
-    const angle = (Math.atan2(end.y - cy, end.x - cx) * 180) / Math.PI;
-    return {
-      ...t,
-      key: `${t.from}-${t.to}`,
-      d: `M ${start.x} ${start.y} Q ${cx} ${cy} ${end.x} ${end.y}`,
-      end,
-      angle,
-      label: { x: 0.25 * a.x + 0.5 * cx + 0.25 * b.x, y: 0.25 * a.y + 0.5 * cy + 0.25 * b.y },
-      dim: focus !== '' && t.from !== focus && t.to !== focus,
-    };
-  });
-  const describe = transfers.length ? transfers.map((t) => `${sentence(data, t)} ${money(t.amount)}`).join('، ') : 'الكل خالص';
-  return (
-    <div className={x.map}>
-      <svg viewBox={`0 0 ${VB} ${VB}`} role="img" aria-label={`خريطة الديون: ${describe}`}>
-        <circle cx={VB / 2} cy={VB / 2} r={R} className={x.ring} />
-        {arrows.map((a) => (
-          <g key={a.key} className={a.dim ? x.dim : x.arrow}>
-            <path d={a.d} className={x.track} />
-            <path d={a.d} className={x.flow} />
-            <path d="M 2 0 L -10 -7 L -10 7 Z" className={x.head} transform={`translate(${a.end.x} ${a.end.y}) rotate(${a.angle})`} />
-          </g>
-        ))}
-        {arrows.map((a) => (
-          <g key={a.key} className={a.dim ? x.dim : undefined} transform={`translate(${a.label.x} ${a.label.y})`}>
-            <rect x={-28} y={-11} width={56} height={22} rx={11} className={x.pill} />
-            <text y={4.5} textAnchor="middle" className={x.pillText}>
-              {Math.round(a.amount / 100).toLocaleString('en-US')}
-            </text>
-          </g>
-        ))}
-      </svg>
-      {group.members.map((id) => {
-        const p = pos.get(id)!;
-        const person = personOf(data, id);
-        return (
-          <button
-            key={id}
-            type="button"
-            className={x.node}
-            style={{ insetInlineStart: `${(p.x / VB) * 100}%`, top: `${(p.y / VB) * 100}%` }}
-            aria-pressed={focus === id}
-            aria-label={`إبراز تحويلات ${person.name}`}
-            onClick={() => onFocus(focus === id ? '' : id)}
-          >
-            <Face person={person} size={44} />
-            <span>{first(person)}</span>
-          </button>
-        );
-      })}
-      {!transfers.length && (
-        <div className={x.allClear}>
-          <Icon name="check" size={28} />
-          <strong>الكل خالص</strong>
-        </div>
-      )}
-    </div>
   );
 }
 
 /* ───────── home ───────── */
 function Home({ data, nav, onNew }: { data: Data; nav: Nav; onNew: () => void }) {
   const [q, setQ] = useState('');
-  useTitle('المجموعات — قَطّة');
+  useTitle('المجموعات | قَطّة');
   const mine = data.groups.map((g) => ({ g, net: netOf(data, g)[ME] ?? 0 }));
   const owedToMe = mine.reduce((a, m) => a + Math.max(0, m.net), 0);
   const iOwe = mine.reduce((a, m) => a + Math.max(0, -m.net), 0);
   const shown = mine.filter((m) => m.g.name.includes(q.trim()));
+  const net = owedToMe - iOwe;
   return (
     <>
-      <header className={x.hero}>
-        <p className={x.brandName}>قَطّة</p>
-        <h1>
-          {owedToMe - iOwe >= 0 ? 'صافي اللي لك' : 'صافي اللي عليك'}
-          <strong className={x.money}>{money(Math.abs(owedToMe - iOwe))}</strong>
-        </h1>
-        <dl className={x.split}>
-          <div>
-            <dt>لك عند الربع</dt>
-            <dd className={x.money}>{money(owedToMe)}</dd>
-          </div>
-          <div>
-            <dt>عليك لهم</dt>
-            <dd className={x.money}>{money(iOwe)}</dd>
-          </div>
-        </dl>
+      <header className={x.appbar}>
+        <h1 className={x.wordmark}>قَطّة</h1>
+        <button type="button" className={x.ghost} onClick={onNew}>
+          <Icon name="plus" size={16} />
+          مجموعة جديدة
+        </button>
       </header>
-      <section className={x.section} aria-labelledby="q-groups">
-        <div className={x.sectionHead}>
-          <h2 id="q-groups">مجموعاتك</h2>
-          <button type="button" className={x.ghost} onClick={onNew}>
-            <Icon name="plus" size={16} />
-            مجموعة جديدة
-          </button>
-        </div>
+      <section className={x.section} aria-label="مجموعاتك">
         {data.groups.length > 0 && (
           <label className={x.search}>
             <Icon name="search" size={18} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث باسم المجموعة" aria-label="ابحث في المجموعات" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر باسم المجموعة" aria-label="ابحث في المجموعات" />
           </label>
         )}
-        {!data.groups.length && <Empty icon="users" title="ما عندك مجموعات بعد" hint="أنشئ مجموعة لرحلة أو سكن أو استراحة." />}
+        {!data.groups.length && <NoGroups onNew={onNew} />}
         {data.groups.length > 0 && !shown.length && (
-          <Empty
-            icon="search"
-            title="لا توجد مجموعة بهذا الاسم"
+          <Nothing
+            title="ما فيه مجموعة بهذا الاسم"
             action={
-              <button type="button" className={x.ghost} onClick={() => setQ('')}>مسح البحث</button>
+              <button type="button" className={x.ghost} onClick={() => setQ('')}>امسح البحث</button>
             }
           />
         )}
-        <ul className={x.cards}>
-          {shown.map(({ g, net }) => (
-            <li key={g.id}>
-              <Link to={nav.href('group', g.id)} go={() => nav.go('group', g.id)} className={x.card}>
-                <span className={x.kindIcon}>
-                  <Icon name={KINDS[g.kind].icon} size={22} />
-                </span>
-                <span className={x.cardMain}>
-                  <strong>{g.name}</strong>
-                  <Faces data={data} ids={g.members} />
-                </span>
-                <Balance value={net} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {shown.length > 0 && (
+          <ul className={x.list}>
+            {shown.map(({ g, net }) => (
+              <li key={g.id}>
+                <Link to={nav.href('group', g.id)} go={() => nav.go('group', g.id)} className={x.row}>
+                  <span className={x.rowMain}>
+                    <strong>{g.name}</strong>
+                    <small>
+                      {KINDS[g.kind]}، {members(g.members.length)}
+                    </small>
+                  </span>
+                  <Balance value={net} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {data.groups.length > 0 && (
+          <dl className={x.totals}>
+            <div>
+              <dt>لك</dt>
+              <dd className={x.money}>{money(owedToMe)}</dd>
+            </div>
+            <div>
+              <dt>عليك</dt>
+              <dd className={x.money}>{money(iOwe)}</dd>
+            </div>
+            <div className={x.totalNet}>
+              <dt>{net < 0 ? 'الصافي عليك' : 'الصافي لك'}</dt>
+              <dd className={`${x.money} ${net > 0 ? x.plus : net < 0 ? x.minus : ''}`}>{money(Math.abs(net))}</dd>
+            </div>
+          </dl>
+        )}
       </section>
     </>
+  );
+}
+
+function NoGroups({ onNew }: { onNew: () => void }) {
+  return (
+    <Nothing
+      title="سوّ مجموعة أول"
+      action={
+        <button type="button" className={x.ghost} onClick={onNew}>
+          <Icon name="plus" size={16} />
+          مجموعة جديدة
+        </button>
+      }
+    />
   );
 }
 
@@ -397,13 +356,10 @@ function ExpenseRow({ data, e, nav }: { data: Data; e: Expense; nav: Nav }) {
   return (
     <li>
       <Link to={nav.href('expense', e.id)} go={() => nav.go('expense', e.id)} className={x.row}>
-        <span className={x.catIcon}>
-          <Icon name={CATS[e.cat].icon} size={20} />
-        </span>
         <span className={x.rowMain}>
           <strong>{e.title}</strong>
           <small>
-            {e.payer === ME || isFemale(personOf(data, e.payer)) ? 'دفعتها' : 'دفعها'} {e.payer === ME ? 'أنت' : first(personOf(data, e.payer))} في {gDate(e.date)}
+            {paidBy(personOf(data, e.payer), first(personOf(data, e.payer)))}، {gDate(e.date)}
           </small>
         </span>
         <b className={x.money}>{money(e.amount)}</b>
@@ -412,53 +368,80 @@ function ExpenseRow({ data, e, nav }: { data: Data; e: Expense; nav: Nav }) {
   );
 }
 
-function GroupPage({ data, group, nav, onSettle }: { data: Data; group: Group; nav: Nav; onSettle: (t: Transfer) => void }) {
+function GroupPage({ data, group, nav, onSettle, say, onDelete }: { data: Data; group: Group; nav: Nav; onSettle: (t: Transfer) => void; say: (text: string) => void; onDelete: () => void }) {
+  const [copyText, setCopyText] = useState('');
   const [focus, setFocus] = useState('');
-  useTitle(`${group.name} — قَطّة`);
+  useTitle(`${group.name} | قَطّة`);
   const net = netOf(data, group);
   const transfers = simplify(net);
-  const expenses = data.expenses.filter((e) => e.group === group.id).sort((a, b) => b.at - a.at);
+  const expenses = data.expenses.filter((e) => e.group === group.id).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
   const total = expenses.reduce((a, e) => a + e.amount, 0);
   const shown = transfers.filter((t) => !focus || t.from === focus || t.to === focus);
+  const copy = async () => {
+    const full = (id: string) => (id === ME && personOf(data, id).name === 'أنت' ? 'أنا' : personOf(data, id).name);
+    const text = [
+      `قَطّة: ${group.name}`,
+      `المجموع: ${money(total)}`,
+      gDate(localToday(), { day: 'numeric', month: 'long', year: 'numeric' }),
+      '',
+      ...transfers.map((t) => `من ${full(t.from)} إلى ${full(t.to)}: ${money(t.amount)}`),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyText('');
+      say('انتسخ');
+    } catch {
+      setCopyText(text);
+    }
+  };
   return (
     <>
-      <div className={x.board}>
-        <TopBar title={group.name} sub={`${KINDS[group.kind].label}، مجموع المصاريف ${money(total)}`} back={{ to: nav.href('home'), go: () => nav.go('home') }} backLabel="المجموعات" />
-        <DebtMap data={data} group={group} transfers={transfers} focus={focus} onFocus={setFocus} />
-        <p className={x.hint}>السهم يطلع من اللي عليه ويوصل للي له. اضغط على أي اسم لإبراز تحويلاته.</p>
-      </div>
+      <TopBar title={group.name} sub={`${KINDS[group.kind]}، ${members(group.members.length)}`} back={{ to: nav.href('home'), go: () => nav.go('home') }} backLabel="المجموعات" />
       <section className={x.section} aria-labelledby="q-who">
         <div className={x.sectionHead}>
           <h2 id="q-who">مين يدفع لمين</h2>
           {focus && (
-            <button type="button" className={x.ghost} onClick={() => setFocus('')}>عرض الكل</button>
+            <button type="button" className={x.ghost} onClick={() => setFocus('')}>اعرض الكل</button>
+          )}
+          {transfers.length > 0 && (
+            <button type="button" className={x.ghost} onClick={copy}>نسخ للواتساب</button>
           )}
         </div>
-        {!transfers.length && <p className={x.note}>ما فيه تحويلات مطلوبة. أضف مصروفاً لتظهر الحسابات.</p>}
-        {transfers.length > 0 && !shown.length && <p className={x.note}>هذا العضو خالص، ما له ولا عليه.</p>}
-        <ul className={x.list}>
-          {shown.map((t) => (
-            <li key={`${t.from}-${t.to}`} className={x.transfer}>
-              <Face person={personOf(data, t.from)} />
-              <span className={x.rowMain}>
-                <span>{sentence(data, t)}</span>
-                <b className={x.money}>{money(t.amount)}</b>
-              </span>
-              <button type="button" className={x.settle} onClick={() => onSettle(t)}>تسوية</button>
-            </li>
-          ))}
-        </ul>
+        {!transfers.length && <p className={x.note}>{expenses.length ? 'الكل خالص.' : 'ما فيه تحويلات. سجّل مصروف عشان يطلع الحساب.'}</p>}
+        {transfers.length > 0 && !shown.length && <p className={x.note}>{focus !== ME && isFemale(personOf(data, focus)) ? 'خالصة، ما لها ولا عليها.' : 'خالص، ما له ولا عليه.'}</p>}
+        {copyText && (
+          <label className={x.copyBox}>
+            <span>ما قدرنا ننسخ. حدد النص وانسخه.</span>
+            <textarea readOnly rows={7} value={copyText} onFocus={(ev) => ev.currentTarget.select()} />
+          </label>
+        )}
+        {shown.length > 0 && (
+          <ul className={x.list}>
+            {shown.map((t) => (
+              <li key={`${t.from}-${t.to}`} className={x.row}>
+                <span className={x.rowMain}>
+                  <span className={x.srOnly}>{sentence(data, t)}</span>
+                  <strong aria-hidden="true">
+                    {first(personOf(data, t.from))} ← {first(personOf(data, t.to))}
+                  </strong>
+                  <b className={x.money}>{money(t.amount)}</b>
+                </span>
+                <button type="button" className={x.settle} onClick={() => onSettle(t)}>تسوية</button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className={x.section} aria-labelledby="q-bal">
         <h2 id="q-bal">أرصدة الأعضاء</h2>
-        <ul className={x.balances}>
+        <ul className={x.list}>
           {group.members.map((m) => (
             <li key={m}>
-              <Face person={personOf(data, m)} size={32} />
-              <span>{personOf(data, m).name}</span>
-              <span className={`${x.signed} ${net[m] > 0 ? x.plus : net[m] < 0 ? x.minus : x.zero}`}>
-                {net[m] === 0 ? 'خالص' : `${net[m] > 0 ? 'له' : 'عليه'} ${money(Math.abs(net[m]))}`}
-              </span>
+              <button type="button" className={x.person} aria-pressed={focus === m} onClick={() => setFocus(focus === m ? '' : m)}>
+                <Face person={personOf(data, m)} />
+                <span className={x.rowMain}>{personOf(data, m).name}</span>
+                <Balance value={net[m]} mine={m === ME} female={isFemale(personOf(data, m))} />
+              </button>
             </li>
           ))}
         </ul>
@@ -468,15 +451,27 @@ function GroupPage({ data, group, nav, onSettle }: { data: Data; group: Group; n
           <h2 id="q-exp">المصاريف</h2>
           <Link to={nav.href('add', group.id)} go={() => nav.go('add', group.id)} className={x.cta}>
             <Icon name="plus" size={16} />
-            أضف مصروف
+            سجّل مصروف
           </Link>
         </div>
-        {!expenses.length && <Empty icon="receipt" title="ما انضافت مصاريف" hint="أول مصروف تضيفه يظهر هنا ويتحدث الرسم." />}
-        <ul className={x.list}>
-          {expenses.map((e) => (
-            <ExpenseRow key={e.id} data={data} e={e} nav={nav} />
-          ))}
-        </ul>
+        {!expenses.length && <Nothing title="ما فيه مصاريف" hint="سجّل أول مصروف." />}
+        {expenses.length > 0 && (
+          <>
+            <ul className={x.list}>
+              {expenses.map((e) => (
+                <ExpenseRow key={e.id} data={data} e={e} nav={nav} />
+              ))}
+            </ul>
+            <p className={x.foot}>
+              <span>المجموع</span>
+              <b className={x.money}>{money(total)}</b>
+            </p>
+          </>
+        )}
+        <button type="button" className={x.remove} onClick={onDelete}>
+          <Icon name="trash" size={18} />
+          احذف المجموعة
+        </button>
       </section>
     </>
   );
@@ -484,31 +479,33 @@ function GroupPage({ data, group, nav, onSettle }: { data: Data; group: Group; n
 
 /* ───────── expense detail ───────── */
 function ExpensePage({ data, e, group, nav, onDelete }: { data: Data; e: Expense; group: Group; nav: Nav; onDelete: () => void }) {
-  useTitle(`${e.title} — قَطّة`);
+  useTitle(`${e.title} | قَطّة`);
   return (
     <>
-      <TopBar title={e.title} sub={`${CATS[e.cat].label}، ${gDate(e.date, { day: 'numeric', month: 'long', year: 'numeric' })}`} back={{ to: nav.href('group', group.id), go: () => nav.go('group', group.id) }} backLabel={group.name} />
-      <div className={x.receipt}>
-        <p>{e.payer === ME || isFemale(personOf(data, e.payer)) ? 'دفعتها' : 'دفعها'} {e.payer === ME ? 'أنت' : personOf(data, e.payer).name}</p>
-        <strong className={x.money}>{money(e.amount)}</strong>
-        <p>التقسيم {MODES.find((m) => m.id === e.mode)?.label}</p>
-        <ul>
+      <TopBar title={e.title} sub={`${CATS[e.cat]}، ${gDate(e.date, { day: 'numeric', month: 'long', year: 'numeric' })}`} back={{ to: nav.href('group', group.id), go: () => nav.go('group', group.id) }} backLabel={group.name} />
+      <div className={x.section}>
+        <strong className={`${x.total} ${x.money}`}>{money(e.amount)}</strong>
+        <p className={x.note}>
+          {paidBy(personOf(data, e.payer), personOf(data, e.payer).name)}، التقسيم {MODES.find((m) => m.id === e.mode)?.label}
+        </p>
+        <CutBar data={data} shares={e.shares} payer={e.payer} />
+        <ul className={x.list}>
           {Object.entries(e.shares).map(([id, v]) => (
-            <li key={id}>
-              <Face person={personOf(data, id)} size={30} />
-              <span>{personOf(data, id).name}</span>
-              <span className={x.shareBar}>
-                <i style={{ transform: `scaleX(${e.amount ? v / e.amount : 0})` }} />
-              </span>
+            <li key={id} className={x.row}>
+              <Face person={personOf(data, id)} />
+              <span className={x.rowMain}>{personOf(data, id).name}</span>
               <b className={x.money}>{money(v)}</b>
             </li>
           ))}
         </ul>
       </div>
       <div className={x.section}>
+        <Link to={nav.href('edit', e.id)} go={() => nav.go('edit', e.id)} className={x.ghost}>
+          تعديل
+        </Link>
         <button type="button" className={x.remove} onClick={onDelete}>
           <Icon name="trash" size={18} />
-          حذف المصروف
+          احذف المصروف
         </button>
       </div>
     </>
@@ -516,20 +513,32 @@ function ExpensePage({ data, e, group, nav, onDelete }: { data: Data; e: Expense
 }
 
 /* ───────── add expense ───────── */
-function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; nav: Nav; onSave: (e: Omit<Expense, 'id' | 'at'>) => void }) {
-  useTitle('مصروف جديد — قَطّة');
+/** stored halalas back to the percentages that were typed (they always add up to 100) */
+function percentValues(e: Expense): Record<string, string> {
+  const parts = Object.entries(e.shares).map(([id, v]) => [id, Math.round((v / e.amount) * 10000)] as [string, number]);
+  const top = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  top[1] += 10000 - parts.reduce((a, p) => a + p[1], 0);
+  return Object.fromEntries(parts.map(([id, v]) => [id, String(v / 100)]));
+}
+
+function AddPage({ data, initial, editing, nav, onSave }: { data: Data; initial: Group; editing?: Expense; nav: Nav; onSave: (e: Omit<Expense, 'id' | 'at'>) => void }) {
+  const heading = editing ? 'تعديل المصروف' : 'مصروف جديد';
+  useTitle(`${heading} | قَطّة`);
   const [groupId, setGroupId] = useState(initial.id);
   const group = data.groups.find((g) => g.id === groupId) ?? initial;
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [cat, setCat] = useState<Cat>('food');
-  const [payer, setPayer] = useState(ME);
-  const [date, setDate] = useState(todayIso);
-  const [mode, setMode] = useState<Mode>('equal');
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [amount, setAmount] = useState(editing ? String(editing.amount / 100) : '');
+  const [cat, setCat] = useState<Cat>(editing?.cat ?? 'food');
+  const [payer, setPayer] = useState(editing?.payer ?? ME);
+  const [date, setDate] = useState(editing?.date ?? localToday);
+  const [mode, setMode] = useState<Mode>(editing?.mode ?? 'equal');
+  const [skipped, setSkipped] = useState<string[]>(() => (editing ? initial.members.filter((m) => !(m in editing.shares)) : []));
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    if (!editing || editing.mode === 'equal') return {};
+    if (editing.mode === 'percent') return percentValues(editing);
+    return Object.fromEntries(Object.entries(editing.shares).map(([id, v]) => [id, String(v / 100)]));
+  });
   const [tried, setTried] = useState(false);
-  const [pending, run] = usePending();
 
   const total = toHalalas(amount);
   const validTotal = Number.isFinite(total) && total > 0;
@@ -557,28 +566,28 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
   }
 
   const splitError = !who.length
-    ? 'اختر عضواً واحداً على الأقل.'
+    ? 'اختر واحد على الأقل.'
     : mode === 'exact' && validTotal && sum !== total
       ? Number.isNaN(sum)
-        ? 'اكتب أرقاماً صحيحة فقط.'
+        ? 'اكتب أرقام بس.'
         : sum < total
-          ? `باقي ${money(total - sum)} لم يتوزع.`
-          : `المبالغ تزيد ${money(sum - total)} عن الإجمالي.`
+          ? `باقي ${money(total - sum)} ما توزعت.`
+          : `زايد ${money(sum - total)} عن المبلغ.`
       : mode === 'percent' && sum !== 10000
         ? Number.isNaN(sum)
-          ? 'اكتب أرقاماً صحيحة فقط.'
+          ? 'اكتب أرقام بس.'
           : sum < 10000
-            ? `باقي ${(10000 - sum) / 100}% حتى تكمل 100%.`
-            : `النسب تزيد ${(sum - 10000) / 100}% عن 100%.`
+            ? `باقي ${(10000 - sum) / 100}% ما توزعت.`
+            : `زايد ${(sum - 10000) / 100}% عن 100%.`
         : '';
-  const titleError = !title.trim() ? 'اكتب وصفاً للمصروف.' : '';
-  const amountError = !validTotal ? 'اكتب مبلغاً أكبر من صفر.' : '';
+  const titleError = !title.trim() ? 'اكتب وش المصروف.' : '';
+  const amountError = !validTotal ? 'اكتب مبلغ أكبر من صفر.' : '';
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     setTried(true);
     if (titleError || amountError || splitError || !date) return;
-    run(() => onSave({ group: group.id, title: title.trim(), cat, amount: total, payer, mode, shares, date }));
+    onSave({ group: group.id, title: title.trim(), cat, amount: total, payer, mode, shares, date });
   };
   const changeGroup = (id: string) => {
     setGroupId(id);
@@ -589,51 +598,55 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
 
   return (
     <>
-      <TopBar title="مصروف جديد" back={{ to: nav.href('group', group.id), go: () => nav.go('group', group.id) }} backLabel={group.name} />
+      <TopBar
+        title={heading}
+        back={editing ? { to: nav.href('expense', editing.id), go: () => nav.go('expense', editing.id) } : { to: nav.href('group', group.id), go: () => nav.go('group', group.id) }}
+        backLabel={editing ? editing.title : group.name}
+      />
       <form className={x.form} onSubmit={submit} noValidate>
         <label className={x.amountBox}>
           <span>المبلغ بالريال</span>
           <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" aria-invalid={tried && !!amountError} />
         </label>
         {tried && amountError && <p className={x.error} role="alert">{amountError}</p>}
-        <label className={s.field}>
+        <label className={x.field}>
           <span>وصف المصروف</span>
-          <input className={s.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: غداء في الطريق" maxLength={40} aria-invalid={tried && !!titleError} />
+          <input className={x.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: غداء في الطريق" maxLength={40} aria-invalid={tried && !!titleError} />
         </label>
         {tried && titleError && <p className={x.error} role="alert">{titleError}</p>}
         <div className={x.two}>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>المجموعة</span>
-            <select className={s.input} value={group.id} onChange={(e) => changeGroup(e.target.value)}>
+            <select className={x.input} value={group.id} onChange={(e) => changeGroup(e.target.value)}>
               {data.groups.map((g) => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </select>
           </label>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>مين دفع</span>
-            <select className={s.input} value={payer} onChange={(e) => setPayer(e.target.value)}>
+            <select className={x.input} value={payer} onChange={(e) => setPayer(e.target.value)}>
               {group.members.map((m) => (
                 <option key={m} value={m}>{personOf(data, m).name}</option>
               ))}
             </select>
           </label>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>التصنيف</span>
-            <select className={s.input} value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
+            <select className={x.input} value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
               {(Object.keys(CATS) as Cat[]).map((c) => (
-                <option key={c} value={c}>{CATS[c].label}</option>
+                <option key={c} value={c}>{CATS[c]}</option>
               ))}
             </select>
           </label>
-          <label className={s.field}>
+          <label className={x.field}>
             <span>التاريخ</span>
             <span className={x.dateBox}>
-              <span className={`${s.input} ${x.dateShow}`} aria-hidden="true">
+              <span className={`${x.input} ${x.dateShow}`} aria-hidden="true">
                 {date ? gDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'اختر التاريخ'}
                 <Icon name="calendar" size={18} />
               </span>
-              <input className={x.dateNative} type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} />
+              <input className={x.dateNative} type="date" value={date} max={localToday()} onChange={(e) => setDate(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} />
             </span>
           </label>
         </div>
@@ -646,6 +659,7 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
               <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => { setMode(m.id); setValues({}); }}>{m.label}</button>
             ))}
           </div>
+          <CutBar data={data} shares={shares} payer={payer} rest={validTotal ? total - Object.values(shares).reduce((a, v) => a + v, 0) : 0} />
           <ul>
             {group.members.map((m) => {
               const person = personOf(data, m);
@@ -654,7 +668,7 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
                 <li key={m} className={on ? undefined : x.off}>
                   <label className={x.who}>
                     <input type="checkbox" checked={on} onChange={() => setSkipped((v) => (on ? [...v, m] : v.filter((i) => i !== m)))} />
-                    <Face person={person} size={30} />
+                    <Face person={person} />
                     <span>{first(person)}</span>
                   </label>
                   {on && mode !== 'equal' && (
@@ -674,10 +688,10 @@ function AddPage({ data, initial, nav, onSave }: { data: Data; initial: Group; n
           </ul>
           <p className={splitError ? x.splitWarn : x.splitOk} aria-live="polite">
             <Icon name={splitError ? 'alert' : 'check'} size={16} />
-            {splitError || (validTotal ? `التقسيم مكتمل على ${arCount(who.length, 'شخص واحد', 'شخصين', 'أشخاص', 'شخصاً')}.` : 'اكتب المبلغ لتشوف حصة كل واحد.')}
+            {splitError || (validTotal ? `توزع على ${arCount(who.length, 'شخص واحد', 'شخصين', 'أشخاص', 'شخص')}.` : 'اكتب المبلغ عشان تطلع حصة كل واحد.')}
           </p>
         </fieldset>
-        <button type="submit" className={x.save} disabled={pending}>{pending ? 'جارٍ الحفظ…' : 'حفظ المصروف'}</button>
+        <button type="submit" className={x.save}>{editing ? 'احفظ التعديل' : 'سجّل المصروف'}</button>
       </form>
     </>
   );
@@ -688,13 +702,13 @@ type Filter = 'all' | 'expense' | 'payment';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'الكل' },
   { id: 'expense', label: 'المصاريف' },
-  { id: 'payment', label: 'التسويات' },
+  { id: 'payment', label: 'التحويلات' },
 ];
 
 function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Payment) => void }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
-  useTitle('النشاط — قَطّة');
+  useTitle('النشاط | قَطّة');
   const groupName = (id: string) => data.groups.find((g) => g.id === id)?.name ?? '';
   const items = [
     ...data.expenses.map((e) => ({
@@ -702,10 +716,9 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
       type: 'expense' as const,
       at: e.at,
       date: e.date,
-      text: `${e.payer === ME ? 'دفعت' : `${first(personOf(data, e.payer))} ${isFemale(personOf(data, e.payer)) ? 'دفعت' : 'دفع'}`} ${e.title}`,
+      text: `${e.payer === ME ? 'دفعت' : `${first(personOf(data, e.payer))} ${paid(personOf(data, e.payer))}`} ${e.title}`,
       group: groupName(e.group),
       amount: e.amount,
-      who: e.payer,
       payment: undefined as Payment | undefined,
     })),
     ...data.payments.map((p) => ({
@@ -716,7 +729,6 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
       text: `تسوية من ${p.from === ME ? 'حسابك' : first(personOf(data, p.from))} إلى ${p.to === ME ? 'حسابك' : first(personOf(data, p.to))}`,
       group: groupName(p.group),
       amount: p.amount,
-      who: p.from,
       payment: p as Payment | undefined,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
@@ -726,12 +738,11 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
     <>
       <header className={x.topbar}>
         <h1>النشاط</h1>
-        <p>كل ما صار في مجموعاتك، الأحدث أولاً.</p>
       </header>
       <div className={x.section}>
         <label className={x.search}>
           <Icon name="search" size={18} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في النشاط" aria-label="ابحث في النشاط" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر في النشاط" aria-label="دوّر في النشاط" />
         </label>
         <div className={x.modes}>
           {FILTERS.map((f) => (
@@ -739,12 +750,11 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
           ))}
         </div>
         {!shown.length && (
-          <Empty
-            icon="activity"
-            title={items.length ? 'لا توجد نتائج' : 'ما صار شي بعد'}
+          <Nothing
+            title={items.length ? 'ما فيه نتائج' : 'ما صار شي'}
             action={
               items.length ? (
-                <button type="button" className={x.ghost} onClick={() => { setQ(''); setFilter('all'); }}>مسح البحث والتصفية</button>
+                <button type="button" className={x.ghost} onClick={() => { setQ(''); setFilter('all'); }}>امسح البحث والتصفية</button>
               ) : undefined
             }
           />
@@ -755,26 +765,34 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
             <ul className={x.list}>
               {shown
                 .filter((i) => i.date === day)
-                .map((i) => (
-                  <li key={i.id} className={`${x.feed} ${i.type === 'payment' ? x.feedPay : ''}`}>
-                    <Face person={personOf(data, i.who)} />
-                    <span className={x.rowMain}>
-                      <strong>{i.text}</strong>
-                      <small>
-                        {i.group}
-                        {i.payment ? `، ${i.payment.method}` : ''}
-                      </small>
+                .map((i) => {
+                  const body = (
+                    <>
+                      <span className={x.rowMain}>
+                        <strong>{i.text}</strong>
+                        <small>
+                          {i.group}
+                          {i.payment ? `، ${i.payment.method}` : ''}
+                        </small>
+                      </span>
                       <b className={x.money}>{money(i.amount)}</b>
-                    </span>
-                    {i.payment ? (
-                      <button type="button" className={x.ghost} onClick={() => onUndo(i.payment!)}>إلغاء</button>
-                    ) : (
-                      <Link to={nav.href('expense', i.id)} go={() => nav.go('expense', i.id)} className={x.ghost}>
-                        التفاصيل
-                      </Link>
-                    )}
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={i.id}>
+                      {i.payment ? (
+                        <div className={x.row}>
+                          {body}
+                          <button type="button" className={x.ghost} onClick={() => onUndo(i.payment!)}>إلغاء</button>
+                        </div>
+                      ) : (
+                        <Link to={nav.href('expense', i.id)} go={() => nav.go('expense', i.id)} className={x.row}>
+                          {body}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
             </ul>
           </div>
         ))}
@@ -787,39 +805,33 @@ function Activity({ data, nav, onUndo }: { data: Data; nav: Nav; onUndo: (p: Pay
 function SettleForm({ data, transfer, onPay }: { data: Data; transfer: Transfer; onPay: (amount: number, method: string) => void }) {
   const [value, setValue] = useState(String(transfer.amount / 100));
   const [method, setMethod] = useState(METHODS[0]);
-  const [pending, run] = usePending();
   const amount = toHalalas(value);
-  const error = !(amount > 0) ? 'اكتب مبلغاً أكبر من صفر.' : amount > transfer.amount ? `المبلغ أكبر من المطلوب ${money(transfer.amount)}.` : '';
+  const error = !(amount > 0) ? 'اكتب مبلغ أكبر من صفر.' : amount > transfer.amount ? `زايد ${money(amount - transfer.amount)} عن المطلوب.` : '';
   return (
     <form
       className={x.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!error) run(() => onPay(amount, method));
+        if (!error) onPay(amount, method);
       }}
       noValidate
     >
-      <div className={x.pair}>
-        <Face person={personOf(data, transfer.from)} size={52} />
-        <span className={x.beam} aria-hidden="true" />
-        <Face person={personOf(data, transfer.to)} size={52} />
-      </div>
       <p className={x.center}>{sentence(data, transfer)}</p>
-      <label className={s.field}>
-        <span>المبلغ المدفوع، ويمكن أن يكون جزءاً منه</span>
-        <input className={s.input} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} />
+      <label className={x.field}>
+        <span>المبلغ، كامل أو جزء منه</span>
+        <input className={x.input} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} />
       </label>
       {error && <p className={x.error} role="alert">{error}</p>}
-      <label className={s.field}>
+      <label className={x.field}>
         <span>طريقة الدفع</span>
-        <select className={s.input} value={method} onChange={(e) => setMethod(e.target.value)}>
+        <select className={x.input} value={method} onChange={(e) => setMethod(e.target.value)}>
           {METHODS.map((m) => (
             <option key={m}>{m}</option>
           ))}
         </select>
       </label>
-      <p className={x.note}>هذا تسجيل للدفعة فقط، ولا ينقل أي مبلغ.</p>
-      <button type="submit" className={x.save} disabled={pending || !!error}>{pending ? 'جارٍ التسجيل…' : 'تسجيل التسوية'}</button>
+      <p className={x.note}>هذا تسجيل بس، ما ينقل فلوس.</p>
+      <button type="submit" className={x.save} disabled={!!error}>سجّل التحويل</button>
     </form>
   );
 }
@@ -831,69 +843,107 @@ function GroupForm({ data, onCreate }: { data: Data; onCreate: (name: string, ki
   const [added, setAdded] = useState<Person[]>([]);
   const [friend, setFriend] = useState('');
   const [friendError, setFriendError] = useState('');
+  const [female, setFemale] = useState(false);
   const [tried, setTried] = useState(false);
-  const [pending, run] = usePending();
   const everyone = [...data.people.filter((p) => p.id !== ME), ...added];
+  const newFriend = (n: string): Person => ({ id: uid(), name: n, female });
+  // a name still sitting in the input counts as picked
+  const typed = friend.trim();
+  const known = everyone.find((p) => p.name === typed);
+  const count = picked.length + (typed && !(known && picked.includes(known.id)) ? 1 : 0);
   const addFriend = () => {
     const n = friend.trim();
-    if (!n) return setFriendError('اكتب اسم الصديق.');
-    if (everyone.some((p) => p.name === n)) return setFriendError('هذا الاسم موجود في القائمة.');
-    const person = { id: uid(), name: n, color: COLORS[(data.people.length + added.length) % COLORS.length] };
+    if (!n) return setFriendError('اكتب الاسم.');
+    if (everyone.some((p) => p.name === n)) return setFriendError('الاسم موجود في القائمة.');
+    const person = newFriend(n);
     setAdded((v) => [...v, person]);
     setPicked((v) => [...v, person.id]);
     setFriend('');
+    setFemale(false);
     setFriendError('');
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!name.trim() || !picked.length || picked.length > 7) return;
-    run(() => onCreate(name.trim(), kind, [ME, ...picked], added.filter((p) => picked.includes(p.id))));
+    const extra = typed && !known ? newFriend(typed) : undefined;
+    const typedId = known?.id ?? extra?.id;
+    const ids = typedId && !picked.includes(typedId) ? [...picked, typedId] : picked;
+    if (!name.trim() || !ids.length || ids.length > 7) return;
+    onCreate(name.trim(), kind, [ME, ...ids], [...added, ...(extra ? [extra] : [])].filter((p) => ids.includes(p.id)));
   };
   return (
     <form className={x.form} onSubmit={submit} noValidate>
-      <label className={s.field}>
+      <label className={x.field}>
         <span>اسم المجموعة</span>
-        <input className={s.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="مثال: كشتة الثمامة" />
+        <input className={x.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="مثال: كشتة الثمامة" />
       </label>
-      {tried && !name.trim() && <p className={x.error} role="alert">اكتب اسماً للمجموعة.</p>}
+      {tried && !name.trim() && <p className={x.error} role="alert">اكتب اسم المجموعة.</p>}
       <div className={x.modes}>
         {(Object.keys(KINDS) as Kind[]).map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k].label}</button>
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k]}</button>
         ))}
       </div>
-      <div className={x.chips}>
+      <fieldset className={x.picks}>
+        <legend>مين معك</legend>
         {everyone.map((p) => {
           const on = picked.includes(p.id);
           return (
-            <button key={p.id} type="button" aria-pressed={on} style={{ '--chip': p.color } as CSSProperties} onClick={() => setPicked((v) => (on ? v.filter((i) => i !== p.id) : [...v, p.id]))}>
-              {on && <Icon name="check" size={14} />}
-              {p.name}
-            </button>
+            <label key={p.id} className={x.pick}>
+              <input type="checkbox" checked={on} onChange={() => setPicked((v) => (on ? v.filter((i) => i !== p.id) : [...v, p.id]))} />
+              <span>{p.name}</span>
+            </label>
           );
         })}
-      </div>
+      </fieldset>
       <div className={x.inline}>
-        <input className={s.input} value={friend} maxLength={30} onChange={(e) => setFriend(e.target.value)} placeholder="اسم صديق جديد" aria-label="اسم صديق جديد" />
-        <button type="button" className={x.ghost} onClick={addFriend}>إضافة</button>
+        <input className={x.input} value={friend} maxLength={30} onChange={(e) => setFriend(e.target.value)} placeholder="اسم خويّك" aria-label="اسم خويّك" />
+        <button type="button" className={x.ghost} onClick={addFriend}>أضف</button>
       </div>
+      <label className={x.femaleBox}>
+        <input type="checkbox" checked={female} onChange={(e) => setFemale(e.target.checked)} />
+        الاسم لبنت
+      </label>
       {friendError && <p className={x.error} role="alert">{friendError}</p>}
-      {tried && !picked.length && <p className={x.error} role="alert">اختر صديقاً واحداً على الأقل.</p>}
-      {picked.length > 7 && <p className={x.error} role="alert">الحد الأقصى 7 أصدقاء معك.</p>}
-      <button type="submit" className={x.save} disabled={pending}>{pending ? 'جارٍ الإنشاء…' : 'إنشاء المجموعة'}</button>
+      {tried && !count && <p className={x.error} role="alert">اختر واحد على الأقل غيرك.</p>}
+      {count > 7 && <p className={x.error} role="alert">أكثر شي 7 معك.</p>}
+      <button type="submit" className={x.save}>سوّ المجموعة</button>
     </form>
   );
 }
 
 /* ───────── app ───────── */
+const TABS: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'المجموعات', icon: 'users' },
+  { id: 'add', label: 'مصروف جديد', icon: 'plus' },
+  { id: 'activity', label: 'النشاط', icon: 'activity' },
+];
+
 export default function Qatta() {
   const { page, param, go, href } = useRoute('qatta', PAGES, PAGES[0]);
   const nav: Nav = { go, href };
-  const [data, setData] = usePersisted<Data>('qatta:data', seed);
+  const [data, setData] = usePersisted<Data>('qatta:data:v2', seed);
   const [toast, say] = useToast();
   const [settle, setSettle] = useState<{ group: string; t: Transfer } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [confirm, setConfirm] = useState<{ type: 'expense'; e: Expense } | { type: 'payment'; p: Payment } | null>(null);
+  const [confirm, setConfirm] = useState<{ type: 'expense'; e: Expense } | { type: 'payment'; p: Payment } | { type: 'group'; g: Group } | null>(null);
+
+  // removes the seeded records; groups and entries made here stay
+  useStartBlank(() => {
+    const sample = seed();
+    const seededGroups = new Set(sample.groups.map((g) => g.id));
+    const seededEntries = new Set([...sample.expenses, ...sample.payments].map((v) => v.id));
+    setData((d) => {
+      const expenses = d.expenses.filter((e) => !seededEntries.has(e.id));
+      const payments = d.payments.filter((p) => !seededEntries.has(p.id));
+      const used = new Set([...expenses, ...payments].map((v) => v.group));
+      const groups = d.groups.filter((g) => !seededGroups.has(g.id) || used.has(g.id));
+      const members = new Set([ME, ...groups.flatMap((g) => g.members)]);
+      return { people: d.people.filter((p) => members.has(p.id)), groups, expenses, payments };
+    });
+    setSettle(null);
+    setConfirm(null);
+    go('home');
+  });
 
   const group = data.groups.find((g) => g.id === param);
   const expense = data.expenses.find((e) => e.id === param);
@@ -901,21 +951,25 @@ export default function Qatta() {
 
   const pay = (amount: number, method: string) => {
     if (!settle) return;
-    const payment: Payment = { id: uid(), group: settle.group, from: settle.t.from, to: settle.t.to, amount, method, date: todayIso(), at: Date.now() };
+    const payment: Payment = { id: uid(), group: settle.group, from: settle.t.from, to: settle.t.to, amount, method, date: localToday(), at: Date.now() };
     setData((d) => ({ ...d, payments: [...d.payments, payment] }));
     setSettle(null);
-    say('تم تسجيل التسوية وتحديث الأرصدة');
+    say('تسجّل التحويل');
   };
-  const save = (e: Omit<Expense, 'id' | 'at'>) => {
-    setData((d) => ({ ...d, expenses: [...d.expenses, { ...e, id: uid(), at: Date.now() }] }));
-    say('تم حفظ المصروف');
-    go('group', e.group);
+  const save = (e: Omit<Expense, 'id' | 'at'>, id?: string) => {
+    setData((d) => ({
+      ...d,
+      expenses: id ? d.expenses.map((i) => (i.id === id ? { ...e, id, at: i.at } : i)) : [...d.expenses, { ...e, id: uid(), at: Date.now() }],
+    }));
+    say(id ? 'انحفظ التعديل' : 'تسجّل المصروف');
+    if (id) go('expense', id);
+    else go('group', e.group);
   };
   const create = (name: string, kind: Kind, members: string[], added: Person[]) => {
     const id = uid();
     setData((d) => ({ ...d, people: [...d.people, ...added], groups: [{ id, name, kind, members }, ...d.groups] }));
     setCreating(false);
-    say('تم إنشاء المجموعة');
+    say('انسوت المجموعة');
     go('group', id);
   };
   const remove = () => {
@@ -924,11 +978,16 @@ export default function Qatta() {
       const { e } = confirm;
       go('group', e.group);
       setData((d) => ({ ...d, expenses: d.expenses.filter((i) => i.id !== e.id) }));
-      say('تم حذف المصروف');
+      say('انحذف المصروف');
+    } else if (confirm.type === 'group') {
+      const { id } = confirm.g;
+      go('home');
+      setData((d) => ({ ...d, groups: d.groups.filter((i) => i.id !== id), expenses: d.expenses.filter((i) => i.group !== id), payments: d.payments.filter((i) => i.group !== id) }));
+      say('انحذفت المجموعة');
     } else {
       const { p } = confirm;
       setData((d) => ({ ...d, payments: d.payments.filter((i) => i.id !== p.id) }));
-      say('تم إلغاء التسوية');
+      say('انلغى التحويل');
     }
     setConfirm(null);
   };
@@ -937,9 +996,19 @@ export default function Qatta() {
   if (page === 'home') view = <Home data={data} nav={nav} onNew={() => setCreating(true)} />;
   else if (page === 'activity') view = <Activity data={data} nav={nav} onUndo={(p) => setConfirm({ type: 'payment', p })} />;
   else if (page === 'group')
-    view = group ? <GroupPage key={group.id} data={data} group={group} nav={nav} onSettle={(t) => setSettle({ group: group.id, t })} /> : <Missing what="المجموعة" nav={nav} />;
+    view = group ? <GroupPage key={group.id} data={data} group={group} nav={nav} onSettle={(t) => setSettle({ group: group.id, t })} say={say} onDelete={() => setConfirm({ type: 'group', g: group })} /> : <Missing what="المجموعة" nav={nav} />;
+  else if (page === 'add' && !data.groups.length)
+    view = (
+      <>
+        <TopBar title="مصروف جديد" back={{ to: href('home'), go: () => go('home') }} backLabel="المجموعات" />
+        <NoGroups onNew={() => setCreating(true)} />
+      </>
+    );
   else if (page === 'add') view = addTarget ? <AddPage key={addTarget.id} data={data} initial={addTarget} nav={nav} onSave={save} /> : <Missing what="المجموعة" nav={nav} />;
-  else {
+  else if (page === 'edit') {
+    const owner = data.groups.find((g) => g.id === expense?.group);
+    view = expense && owner ? <AddPage key={`edit-${expense.id}`} data={data} initial={owner} editing={expense} nav={nav} onSave={(e) => save(e, expense.id)} /> : <Missing what="المصروف" nav={nav} />;
+  } else {
     const owner = data.groups.find((g) => g.id === expense?.group);
     view = expense && owner ? <ExpensePage data={data} e={expense} group={owner} nav={nav} onDelete={() => setConfirm({ type: 'expense', e: expense })} /> : <Missing what="المصروف" nav={nav} />;
   }
@@ -950,28 +1019,20 @@ export default function Qatta() {
     <PhoneStage
       className={x.theme}
       scrollKey={`${page}/${param}`}
-      aside={
-        <div className={x.aside}>
-          <p className={x.wordmark}>قَطّة</p>
-          <p>قسّم مصاريف الرحلة والسكن والاستراحة، واعرف مين يدفع لمين بأقل عدد من التحويلات.</p>
-        </div>
-      }
       tabs={
-        <TabBar<Page>
-          current={tab}
-          href={(p) => href(p)}
-          go={(p) => go(p)}
-          items={[
-            { id: 'home', label: 'المجموعات', icon: 'users' },
-            { id: 'add', label: 'مصروف جديد', icon: 'plus' },
-            { id: 'activity', label: 'النشاط', icon: 'activity' },
-          ]}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {TABS.map((item) => (
+            <Link key={item.id} to={href(item.id)} go={() => go(item.id)} current={tab === item.id} className={x.tab}>
+              <Icon name={item.icon} size={20} />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
           {settle && (
-            <Sheet title="تسوية" onClose={() => setSettle(null)}>
+            <Sheet title="تسجيل تحويل" onClose={() => setSettle(null)}>
               <SettleForm data={data} transfer={settle.t} onPay={pay} />
             </Sheet>
           )}
@@ -981,13 +1042,17 @@ export default function Qatta() {
             </Sheet>
           )}
           {confirm && (
-            <Dialog title={confirm.type === 'expense' ? 'حذف المصروف؟' : 'إلغاء التسوية؟'} onClose={() => setConfirm(null)}>
+            <Dialog title={confirm.type === 'expense' ? 'حذف المصروف؟' : confirm.type === 'group' ? 'حذف المجموعة؟' : 'إلغاء التحويل؟'} onClose={() => setConfirm(null)}>
               <p className={x.dialogText}>
-                {confirm.type === 'expense' ? `سيُحذف «${confirm.e.title}» وتُعاد حسابات المجموعة.` : `سيرجع مبلغ ${money(confirm.p.amount)} إلى الديون المفتوحة.`}
+                {confirm.type === 'expense'
+                  ? `ينحذف «${confirm.e.title}» ويتغير حساب المجموعة.`
+                  : confirm.type === 'group'
+                    ? `تنحذف «${confirm.g.name}» بكل مصاريفها وتحويلاتها.`
+                    : `يرجع ${money(confirm.p.amount)} على صاحبه.`}
               </p>
-              <div className={s.row}>
-                <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={remove}>{confirm.type === 'expense' ? 'نعم، احذف' : 'نعم، ألغِ التسوية'}</button>
-                <button type="button" className={s.btn} onClick={() => setConfirm(null)}>تراجع</button>
+              <div className={x.actions}>
+                <button type="button" className={x.danger} onClick={remove}>{confirm.type === 'payment' ? 'ألغِ التحويل' : 'احذف'}</button>
+                <button type="button" className={x.ghost} onClick={() => setConfirm(null)}>تراجع</button>
               </div>
             </Dialog>
           )}

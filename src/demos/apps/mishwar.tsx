@@ -1,14 +1,15 @@
-import '@fontsource/noto-kufi-arabic/400.css';
-import '@fontsource/noto-kufi-arabic/600.css';
-import '@fontsource/noto-kufi-arabic/800.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
+import '@fontsource/lalezar/400.css';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Empty, PhoneStage, Sheet, TabBar, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
+import { PhoneStage, Sheet, arCount, gDate, sar, timeLabel, usePending } from '../gulf';
 import { Icon, type IconName } from '../icons';
-import { addDays, todayIso, uid, usePersisted, useRoute, useTitle, useToast } from '../kit';
-import { Avatar, Dialog, Link, s, Tag, Toast } from '../ui';
+import { addDays, uid, usePersisted, useRoute, useTitle, useToast, useStartBlank } from '../kit';
+import { Link, s, Toast } from '../ui';
 import x from './mishwar.module.css';
 
-/* ───────── البيانات التجريبية ───────── */
+/* ───────── seed data ───────── */
 interface Pt {
   x: number;
   y: number;
@@ -21,16 +22,16 @@ interface Spot extends Pt {
 
 /* كل المواقع على تقاطعات شبكة الخريطة */
 const spots: Spot[] = [
-  { id: 'olaya', name: 'شارع العليا العام', area: 'حي العليا', x: 200, y: 290 },
+  { id: 'olaya', name: 'طريق العليا، مقابل برج المملكة', area: 'حي العليا', x: 200, y: 290 },
   { id: 'malqa', name: 'شارع وادي هجر', area: 'حي الملقا', x: 40, y: 50 },
-  { id: 'sahafa', name: 'المجمع التجاري الشمالي', area: 'حي الصحافة', x: 120, y: 130 },
+  { id: 'sahafa', name: 'الرياض بارك، بوابة 3', area: 'حي العقيق', x: 120, y: 130 },
   { id: 'yasmin', name: 'شارع القادسية', area: 'حي الياسمين', x: 280, y: 50 },
-  { id: 'airport', name: 'مطار الرياض، الصالة 5', area: 'طريق المطار', x: 360, y: 50 },
+  { id: 'airport', name: 'مطار الملك خالد، الصالة 5', area: 'طريق المطار', x: 360, y: 50 },
   { id: 'garden', name: 'حديقة الورود', area: 'حي الورود', x: 200, y: 130 },
   { id: 'nakheel', name: 'ممشى النخيل', area: 'حي النخيل', x: 120, y: 210 },
   { id: 'rawdah', name: 'شارع خالد بن الوليد', area: 'حي الروضة', x: 360, y: 210 },
-  { id: 'sulaimania', name: 'أبراج الأعمال', area: 'حي السليمانية', x: 280, y: 290 },
-  { id: 'hospital', name: 'المجمع الطبي', area: 'حي أم الحمام', x: 40, y: 290 },
+  { id: 'sulaimania', name: 'شارع الأمير ممدوح', area: 'حي السليمانية', x: 280, y: 290 },
+  { id: 'hospital', name: 'مستشفى الملك خالد للعيون', area: 'حي أم الحمام', x: 40, y: 290 },
   { id: 'station', name: 'محطة القطار', area: 'حي الملز', x: 360, y: 370 },
   { id: 'souq', name: 'سوق الزل', area: 'وسط المدينة', x: 120, y: 450 },
   { id: 'diplomatic', name: 'ساحة الكندي', area: 'الحي الدبلوماسي', x: 40, y: 450 },
@@ -39,25 +40,25 @@ const spotById = (id: string) => spots.find((p) => p.id === id) ?? spots[0];
 const suggested = ['airport', 'station', 'souq', 'sahafa', 'hospital', 'garden'];
 
 const classes = [
-  { id: 'eco', name: 'اقتصادي', note: 'سيارة صغيرة، 4 مقاعد', base: 8, perKm: 1.9, eta: 4 },
-  { id: 'comfort', name: 'مريح', note: 'سيدان حديثة بمساحة أوسع', base: 12, perKm: 2.6, eta: 6 },
+  { id: 'eco', name: 'اقتصادي', note: 'يارس، أكسنت', base: 8, perKm: 1.9, eta: 4 },
+  { id: 'comfort', name: 'مريح', note: 'كامري، سوناتا', base: 12, perKm: 2.6, eta: 6 },
   { id: 'family', name: 'عائلي', note: 'حتى 6 ركاب وحقائب', base: 16, perKm: 3.2, eta: 8 },
-  { id: 'premium', name: 'فاخر', note: 'سيارة راقية وسائق مميز', base: 24, perKm: 4.4, eta: 9 },
+  { id: 'premium', name: 'فاخر', note: 'سيدان كبيرة، 4 مقاعد', base: 24, perKm: 4.4, eta: 9 },
 ] as const;
 type ClassId = (typeof classes)[number]['id'];
 const classById = (id: ClassId) => classes.find((c) => c.id === id) ?? classes[0];
 
 const drivers = [
-  { name: 'سلطان العتيبي', car: 'سيدان بيضاء 2025', plate: 'ح ك ل 4821', score: '4.9', mobile: '0551234870' },
-  { name: 'ماجد القحطاني', car: 'سيدان رمادية 2024', plate: 'ن ق ر 1936', score: '4.8', mobile: '0509871244' },
-  { name: 'فيصل الدوسري', car: 'عائلية سوداء 2025', plate: 'د س ط 7205', score: '4.9', mobile: '0563340918' },
+  { name: 'سلطان العتيبي', car: 'تويوتا كامري 2022، أبيض لؤلؤي', plate: 'ح ك ل 4821', score: '4.87', rides: 3417, mobile: '0551234870' },
+  { name: 'ماجد القحطاني', car: 'هيونداي إلنترا 2021، رمادي', plate: 'ن ق ر 1936', score: '4.62', rides: 1286, mobile: '0509871244' },
+  { name: 'عبدالرحمن بن محمد آل مطرف الشهراني', car: 'جي إم سي يوكن 2020، أسود', plate: 'د س ط 7205', score: '4.71', rides: 5092, mobile: '0563340918' },
 ];
 
 type Pay = 'wallet' | 'card' | 'cash';
 const payments: { id: Pay; label: string; note: string; icon: IconName }[] = [
   { id: 'wallet', label: 'المحفظة', note: 'يُخصم من رصيدك عند الوصول', icon: 'wallet' },
-  { id: 'card', label: 'بطاقة تنتهي بـ 3318', note: 'بطاقة تجريبية', icon: 'card' },
-  { id: 'cash', label: 'نقداً', note: 'تدفع للسائق', icon: 'money' },
+  { id: 'card', label: 'مدى •••• 3318', note: 'تُخصم الأجرة من البطاقة', icon: 'card' },
+  { id: 'cash', label: 'نقداً', note: 'تُدفع للسائق', icon: 'money' },
 ];
 const payLabel = (p: Pay) => payments.find((m) => m.id === p)?.label ?? '';
 
@@ -103,25 +104,6 @@ interface Saved {
   spot: string;
 }
 
-const t0 = todayIso();
-const seedTrips: Trip[] = [
-  { id: 'msh-4107', date: addDays(t0, -1), minutes: 1095, from: 'sulaimania', to: 'malqa', classId: 'comfort', fare: 41, pay: 'wallet', driver: 0, status: 'done', fee: 0, rating: 5, tip: 5, tags: ['قيادة هادئة'] },
-  { id: 'msh-4066', date: addDays(t0, -3), minutes: 455, from: 'malqa', to: 'sulaimania', classId: 'eco', fare: 29, pay: 'wallet', driver: 1, status: 'done', fee: 0, rating: 0, tip: 0, tags: [] },
-  { id: 'msh-3981', date: addDays(t0, -6), minutes: 1270, from: 'sahafa', to: 'olaya', classId: 'eco', fare: 22, pay: 'card', driver: 2, status: 'cancelled', fee: 5, rating: 0, tip: 0, tags: [] },
-  { id: 'msh-3902', date: addDays(t0, -12), minutes: 340, from: 'malqa', to: 'airport', classId: 'family', fare: 45, pay: 'cash', driver: 2, status: 'done', fee: 0, rating: 4, tip: 0, tags: ['سيارة نظيفة'] },
-];
-const seedMoney: Money[] = [
-  { id: 'm4', title: 'إكرامية السائق', amount: -5, date: addDays(t0, -1) },
-  { id: 'm3', title: 'رحلة إلى حي الملقا', amount: -41, date: addDays(t0, -1) },
-  { id: 'm2', title: 'رحلة إلى حي السليمانية', amount: -29, date: addDays(t0, -3) },
-  { id: 'm0', title: 'رسوم إلغاء رحلة', amount: -5, date: addDays(t0, -6) },
-  { id: 'm1', title: 'شحن المحفظة', amount: 200, date: addDays(t0, -9) },
-];
-const seedSaved: Saved[] = [
-  { id: 'home', kind: 'home', name: 'المنزل', spot: 'malqa' },
-  { id: 'work', kind: 'work', name: 'العمل', spot: 'sulaimania' },
-  { id: 'parents', kind: 'other', name: 'بيت الوالدين', spot: 'rawdah' },
-];
 const kindIcon: Record<Saved['kind'], IconName> = { home: 'home', work: 'briefcase', other: 'pin' };
 
 /* ───────── هندسة الطريق ───────── */
@@ -135,9 +117,69 @@ const pathLength = (pts: Pt[]) => pts.slice(1).reduce((sum, p, i) => sum + span(
 const kmOf = (from: string, to: string) => Math.max(1, pathLength(route(spotById(from), spotById(to))) * 0.028);
 const fareOf = (classId: ClassId, from: string, to: string) => {
   const c = classById(classId);
-  return Math.max(12, Math.round(c.base + c.perKm * kmOf(from, to)));
+  return Math.max(12, Math.round((c.base + c.perKm * kmOf(from, to)) * 100) / 100);
 };
 const tripMinutes = (from: string, to: string) => Math.round(kmOf(from, to) * 1.6 + 3);
+/* Local calendar date (toISOString would give yesterday between 00:00 and 03:00 in Riyadh) */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const money2 = (n: number) => sar(n, 2);
+const vatOf = (n: number) => (n * 15) / 115;
+
+const t0 = today();
+const seedTrip = (no: number, ago: number, minutes: number, from: string, to: string, classId: ClassId, pay: Pay, driver: number, rating: number, tip = 0, tags: string[] = []): Trip => ({
+  id: `MS-${no}`,
+  date: addDays(t0, -ago),
+  minutes,
+  from,
+  to,
+  classId,
+  fare: fareOf(classId, from, to),
+  pay,
+  driver,
+  status: 'done',
+  fee: 0,
+  rating,
+  tip,
+  tags,
+});
+const cancelled = (trip: Trip, fee: number): Trip => ({ ...trip, status: 'cancelled', fee });
+const seedTrips: Trip[] = [
+  seedTrip(584213, 1, 1097, 'sulaimania', 'malqa', 'comfort', 'wallet', 0, 5, 5, ['قيادة هادئة']),
+  seedTrip(584106, 3, 452, 'malqa', 'sulaimania', 'eco', 'wallet', 1, 0),
+  cancelled(seedTrip(583981, 6, 1273, 'sahafa', 'olaya', 'eco', 'card', 2, 0), 5),
+  seedTrip(583907, 9, 838, 'olaya', 'hospital', 'eco', 'wallet', 1, 4),
+  seedTrip(583744, 13, 338, 'malqa', 'airport', 'family', 'cash', 2, 4, 0, ['سيارة نظيفة']),
+  cancelled(seedTrip(583612, 18, 1001, 'olaya', 'garden', 'eco', 'card', 0, 0), 0),
+  seedTrip(583390, 24, 1345, 'diplomatic', 'yasmin', 'premium', 'card', 0, 5, 10, ['تعامل محترم']),
+  seedTrip(583151, 30, 517, 'malqa', 'sulaimania', 'comfort', 'card', 1, 5),
+  seedTrip(582876, 37, 1159, 'station', 'sahafa', 'eco', 'card', 2, 3),
+  seedTrip(582540, 46, 724, 'rawdah', 'souq', 'eco', 'wallet', 0, 5),
+  seedTrip(582217, 52, 1014, 'yasmin', 'garden', 'eco', 'cash', 1, 4),
+  seedTrip(581964, 61, 397, 'station', 'sulaimania', 'comfort', 'card', 2, 5),
+];
+/* wallet rows are derived from the trips, plus two top-ups and one fare refund */
+const seedMoney: Money[] = [
+  ...seedTrips.flatMap((v) => [
+    ...(v.tip && v.pay === 'wallet' ? [{ id: `tip-${v.id}`, title: `إكرامية ${v.id}`, amount: -v.tip, date: v.date }] : []),
+    ...(v.status === 'done' && v.pay === 'wallet' ? [{ id: `pay-${v.id}`, title: `أجرة الرحلة ${v.id}`, amount: -v.fare, date: v.date }] : []),
+    ...(v.fee ? [{ id: `fee-${v.id}`, title: `رسوم إلغاء ${v.id}`, amount: -v.fee, date: v.date }] : []),
+  ]),
+  { id: 'refund-MS-583907', title: 'فرق أجرة MS-583907', amount: 6.5, date: addDays(t0, -8) },
+  { id: 'top-2', title: 'شحن المحفظة', amount: 75, date: addDays(t0, -16) },
+  { id: 'top-1', title: 'شحن المحفظة', amount: 150, date: addDays(t0, -47) },
+].sort((a, b) => b.date.localeCompare(a.date));
+
+const seedSaved: Saved[] = [
+  { id: 'home', kind: 'home', name: 'المنزل', spot: 'malqa' },
+  { id: 'work', kind: 'work', name: 'العمل', spot: 'sulaimania' },
+  { id: 'parents', kind: 'other', name: 'بيت الوالدين', spot: 'rawdah' },
+  { id: 'dentist', kind: 'other', name: 'عيادة أسنان د. هند', spot: 'garden' },
+  { id: 'rest', kind: 'other', name: 'استراحة أبو فهد', spot: 'nakheel' },
+];
+
 /** A count with its noun in the right Arabic form; 1 and 2 are words, so they carry no digit. */
 const counted = (n: number, one: string, two: string, few: string, many: string) =>
   n === 1 || n === 2 ? arCount(n, one, two, few, many) : <><span className={s.num}>{n}</span> {n % 100 >= 3 && n % 100 <= 10 ? few : many}</>;
@@ -165,6 +207,65 @@ const nowMinutes = () => {
   const d = new Date();
   return d.getHours() * 60 + d.getMinutes();
 };
+
+const copyText = (text: string, report: (message: string) => void) => {
+  const fail = () => report('تعذر النسخ، حدّد النص وانسخه يدوياً');
+  if (!navigator.clipboard) return fail();
+  navigator.clipboard.writeText(text).then(() => report('نُسخ النص'), fail);
+};
+
+/* ───────── كشف المصاريف ───────── */
+const billed = (v: Trip) => (v.status === 'done' ? v.fare : v.fee);
+const monthLabel = (m: string) => gDate(`${m}-01`, { month: 'long', year: 'numeric' });
+
+function downloadCsv(month: string, rows: Trip[]) {
+  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const lines = [
+    ['التاريخ', 'رقم الرحلة', 'من', 'إلى', 'كم', 'الأجرة (ر.س)', 'ضريبة القيمة المضافة (ر.س)', 'الدفع'],
+    ...rows.map((v) => [v.date, v.id, spotById(v.from).name, spotById(v.to).name, v.status === 'done' ? kmOf(v.from, v.to).toFixed(1) : '0', billed(v).toFixed(2), vatOf(billed(v)).toFixed(2), v.status === 'done' ? payLabel(v.pay) : 'المحفظة (رسوم إلغاء)']),
+  ];
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mishwar-${month}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Statement({ trips }: { trips: Trip[] }) {
+  const months = [...new Set(trips.filter(billed).map((v) => v.date.slice(0, 7)))].sort().reverse();
+  const [picked, setPicked] = useState('');
+  const month = months.includes(picked) ? picked : months[0];
+  if (!month) return null;
+  const rows = trips.filter((v) => v.date.startsWith(month) && billed(v));
+  const total = rows.reduce((a, v) => a + billed(v), 0);
+  return (
+    <section className={x.statement} aria-label="كشف المصاريف">
+      <h2 className={x.label}>كشف المصاريف</h2>
+      <div className={x.chips} role="group" aria-label="الشهر">
+        {months.map((m) => (
+          <button key={m} type="button" className={x.chip} aria-pressed={m === month} onClick={() => setPicked(m)}>
+            {monthLabel(m)}
+          </button>
+        ))}
+      </div>
+      <dl className={x.receipt}>
+        <div className={x.total}>
+          <dt>الأجرة ورسوم الإلغاء</dt>
+          <dd>{money2(total)}</dd>
+        </div>
+        <div className={x.fine}>
+          <dt>منها ضريبة القيمة المضافة 15%</dt>
+          <dd>{money2(vatOf(total))}</dd>
+        </div>
+      </dl>
+      <button type="button" className={`${x.btn} ${x.tap}`} onClick={() => downloadCsv(month, rows)}>
+        <Icon name="receipt" />
+        صدّر CSV
+      </button>
+    </section>
+  );
+}
 
 /* ───────── الخريطة ───────── */
 const gridIndex = Array.from({ length: 17 }, (_, i) => i - 6);
@@ -204,7 +305,6 @@ const city = (
 function Car({ at }: { at: { x: number; y: number; angle: number } }) {
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${at.angle})`}>
-      <circle r={19} className={x.carHalo} />
       <rect x={-13} y={-8} width={26} height={16} rx={5} className={x.carBody} />
       <rect x={1} y={-6} width={6} height={12} rx={2} className={x.carGlass} />
       <rect x={-9} y={-6} width={4} height={12} rx={1.5} className={x.carGlass} />
@@ -225,7 +325,6 @@ function CityMap({ from, to, path, car, label }: { from: Spot; to?: Spot; path?:
       {city}
       {path && <polyline points={path.map((p) => `${p.x},${p.y}`).join(' ')} className={x.route} />}
       <g transform={`translate(${from.x} ${from.y})`}>
-        <circle r={13} className={x.fromRing} />
         <circle r={6} className={x.fromDot} />
       </g>
       {to && (
@@ -240,6 +339,62 @@ function CityMap({ from, to, path, car, label }: { from: Spot; to?: Spot; path?:
 }
 
 /* ───────── أجزاء مشتركة ───────── */
+function Blank({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className={x.blank}>
+      <b>{title}</b>
+      {hint && <p>{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+type Cell = [label: string, value: string, unit?: string];
+
+/* Taximeter strip; with `progress` it doubles as the trip progress bar */
+function Meter({ cells, progress }: { cells: Cell[]; progress?: number }) {
+  return (
+    <dl
+      className={x.meter}
+      {...(progress === undefined
+        ? {}
+        : { role: 'progressbar', 'aria-label': 'تقدم الرحلة', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(progress * 100), 'aria-valuetext': cells.map((c) => c.join(' ')).join('، ') })}
+    >
+      {cells.map(([label, value, unit]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <strong>{value}</strong>
+            {unit && <span>{unit}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const quoteCells = (classId: ClassId, from: string, to: string, fare: number): Cell[] => [
+  ['أجرة البداية', Math.min(classById(classId).base, fare).toFixed(2), 'ر.س'],
+  ['المسافة', kmOf(from, to).toFixed(1), 'كم'],
+  ['الأجرة', fare.toFixed(2), 'ر.س'],
+];
+
+function PayKeys({ value, onChange }: { value: Pay; onChange: (p: Pay) => void }) {
+  return (
+    <div>
+      <div className={x.keys3} role="group" aria-label="طريقة الدفع">
+        {payments.map((m) => (
+          <button key={m.id} type="button" className={x.key} aria-pressed={value === m.id} onClick={() => onChange(m.id)}>
+            <Icon name={m.icon} size={18} />
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
+      <p className={x.muted}>{payments.find((m) => m.id === value)?.note}</p>
+    </div>
+  );
+}
+
 function Stops({ from, to }: { from: string; to: string }) {
   return (
     <ul className={x.stops}>
@@ -257,7 +412,7 @@ function Stops({ from, to }: { from: string; to: string }) {
   );
 }
 
-const rateTags = ['قيادة هادئة', 'سيارة نظيفة', 'التزام بالموعد', 'تعامل راقٍ'];
+const rateTags = ['قيادة هادئة', 'سيارة نظيفة', 'التزام بالموعد', 'تعامل محترم'];
 const tips = [0, 5, 10, 15];
 
 function RatingForm({ driver, balance, onSubmit }: { driver: string; balance: number; onSubmit: (rating: number, tags: string[], tip: number) => void }) {
@@ -310,13 +465,13 @@ function RatingForm({ driver, balance, onSubmit }: { driver: string; balance: nu
         <div className={x.chips} role="group" aria-label="إكرامية من المحفظة">
           {tips.map((t) => (
             <button key={t} type="button" className={x.chip} aria-pressed={tip === t} disabled={t > 0 && t > balance} onClick={() => setTip(t)}>
-              {t ? sar(t) : 'بدون'}
+              {t ? money2(t) : 'بدون'}
             </button>
           ))}
         </div>
       </div>
-      <button type="submit" className={`${s.btnPrimary} ${x.cta}`} disabled={pending}>
-        {pending ? 'جارٍ الإرسال…' : 'إرسال التقييم'}
+      <button type="submit" className={`${x.btnPrimary} ${x.cta}`} disabled={pending}>
+        {pending ? 'جارٍ الإرسال…' : 'أرسل التقييم'}
       </button>
     </form>
   );
@@ -338,22 +493,17 @@ function SpotPicker({ title, saved, exclude, onPick, onClose }: { title: string;
         {mine.map((v) => (
           <li key={v.id}>
             <button type="button" className={x.rowBtn} onClick={() => onPick(v.spot)}>
-              <span className={x.badgeIcon}>
-                <Icon name={kindIcon[v.kind]} />
-              </span>
               <span className={s.grow}>
                 <b>{v.name}</b>
                 <small>{spotById(v.spot).area}</small>
               </span>
+              <Icon name={kindIcon[v.kind]} />
             </button>
           </li>
         ))}
         {ordered.map((p) => (
           <li key={p.id}>
             <button type="button" className={x.rowBtn} onClick={() => onPick(p.id)}>
-              <span className={x.badgeIcon}>
-                <Icon name="pin" />
-              </span>
               <span className={s.grow}>
                 <b>{p.name}</b>
                 <small>{p.area}</small>
@@ -363,12 +513,11 @@ function SpotPicker({ title, saved, exclude, onPick, onClose }: { title: string;
         ))}
       </ul>
       {!found.length && (
-        <Empty
-          icon="search"
+        <Blank
           title="لا توجد نتائج"
-          hint="جرّب اسم حي آخر"
+          hint="ابحث باسم حي آخر"
           action={
-            <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setQ('')}>
+            <button type="button" className={`${x.btn} ${x.tap}`} onClick={() => setQ('')}>
               مسح البحث
             </button>
           }
@@ -419,7 +568,7 @@ function PlaceForm({ slot, saved, onSave, onClose }: { slot: Saved['kind']; save
             <CityMap from={spotById(spot)} label={`موقع ${spotById(spot).name} على الخريطة`} />
           </div>
         )}
-        <button type="submit" className={`${s.btnPrimary} ${x.cta}`} disabled={pending}>
+        <button type="submit" className={`${x.btnPrimary} ${x.cta}`} disabled={pending}>
           {pending ? 'جارٍ الحفظ…' : 'حفظ المكان'}
         </button>
       </form>
@@ -427,37 +576,36 @@ function PlaceForm({ slot, saved, onSave, onClose }: { slot: Saved['kind']; save
   );
 }
 
-function ShareSheet({ ride, onClose }: { ride: Ride; onClose: () => void }) {
-  const [sent, setSent] = useState<string[]>([]);
-  const [copied, setCopied] = useState('');
+const tripText = (ride: Ride) => {
   const d = drivers[ride.driver];
-  const text = `رحلتي في مشوار إلى ${spotById(ride.to).area}. السائق ${d.name}، ${d.car}، اللوحة ${d.plate}. رقم الرحلة ${ride.id.toUpperCase()}`;
-  const copy = () => {
-    const done = () => setCopied('نُسخت تفاصيل الرحلة');
-    const fail = () => setCopied('تعذر النسخ، حدّد النص وانسخه يدوياً');
-    if (!navigator.clipboard) return fail();
-    navigator.clipboard.writeText(text).then(done, fail);
-  };
+  const left = ride.phase === 'trip' ? (1 - ride.p) * tripMinutes(ride.from, ride.to) : tripMinutes(ride.from, ride.to) + (ride.phase === 'coming' ? (1 - ride.p) * classById(ride.classId).eta : 0);
+  return `رحلة مشوار ${ride.id}
+السائق: ${d.name}
+السيارة: ${d.car}، اللوحة ${d.plate}
+من: ${spotById(ride.from).name}، ${spotById(ride.from).area}
+إلى: ${spotById(ride.to).name}، ${spotById(ride.to).area}
+الوصول المتوقع: ${timeLabel(nowMinutes() + Math.ceil(left))}`;
+};
+
+function ShareSheet({ title, text: initial, onClose }: { title: string; text: string; onClose: () => void }) {
+  const [text] = useState(initial);
+  const [copied, setCopied] = useState('');
+  const copy = () => copyText(text, setCopied);
   return (
-    <Sheet title="مشاركة الرحلة" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <p className={x.shareText}>{text}</p>
-      <ul className={x.list}>
-        {['أم عبدالله', 'نورة السبيعي', 'خالد الشهري'].map((n) => (
-          <li key={n} className={x.line}>
-            <Avatar name={n} />
-            <b className={s.grow}>{n}</b>
-            <button type="button" className={`${s.btn} ${x.tap}`} disabled={sent.includes(n)} onClick={() => setSent((all) => [...all, n])}>
-              {sent.includes(n) ? 'أُرسلت' : 'إرسال'}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className={`${s.btn} ${x.cta}`} onClick={copy}>
-        <Icon name="copy" />
-        نسخ التفاصيل
-      </button>
+      <div className={x.actions}>
+        <a className={`${x.btnPrimary} ${x.tap}`} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          <Icon name="share" />
+          إرسال واتساب
+        </a>
+        <button type="button" className={`${x.btn} ${x.tap}`} onClick={copy}>
+          <Icon name="copy" />
+          نسخ
+        </button>
+      </div>
       <p className={x.muted} role="status">
-        {copied || 'الإرسال محاكاة داخل النموذج ولا تصل أي رسالة.'}
+        {copied}
       </p>
     </Sheet>
   );
@@ -478,16 +626,16 @@ function Screen({ title, sub, children }: { title: string; sub?: ReactNode; chil
 const pages = ['home', 'ride', 'trips', 'places', 'wallet'] as const;
 type Page = (typeof pages)[number];
 const pageTitle: Record<Page, string> = { home: 'الخريطة', ride: 'رحلتك', trips: 'رحلاتي', places: 'أماكني', wallet: 'المحفظة' };
-type Overlay = null | { k: 'pick'; end: 'from' | 'to' } | { k: 'place'; slot: Saved['kind'] } | { k: 'delete'; place: Saved } | { k: 'cancel' } | { k: 'share' };
+type Overlay = null | { k: 'pick'; end: 'from' | 'to' } | { k: 'place'; slot: Saved['kind'] } | { k: 'cancel' } | { k: 'share'; title: string; text: string };
 
 export default function Mishwar() {
   const { page, param, go, href } = useRoute('mishwar', pages, 'home');
-  const [draft, setDraft] = usePersisted<{ from: string; to: string }>('mishwar:draft', { from: 'olaya', to: '' });
-  const [ride, setRide] = usePersisted<Ride | null>('mishwar:ride', null);
-  const [trips, setTrips] = usePersisted<Trip[]>('mishwar:trips', seedTrips);
-  const [money, setMoney] = usePersisted<Money[]>('mishwar:money', seedMoney);
-  const [saved, setSaved] = usePersisted<Saved[]>('mishwar:saved', seedSaved);
-  const [pay, setPay] = usePersisted<Pay>('mishwar:pay', 'wallet');
+  const [draft, setDraft] = usePersisted<{ from: string; to: string }>('mishwar:draft:v2', { from: 'olaya', to: '' });
+  const [ride, setRide] = usePersisted<Ride | null>('mishwar:ride:v2', null);
+  const [trips, setTrips] = usePersisted<Trip[]>('mishwar:trips:v3', seedTrips);
+  const [money, setMoney] = usePersisted<Money[]>('mishwar:money:v3', seedMoney);
+  const [saved, setSaved] = usePersisted<Saved[]>('mishwar:saved:v2', seedSaved);
+  const [pay, setPay] = usePersisted<Pay>('mishwar:pay:v2', 'wallet');
   const [classId, setClassId] = useState<ClassId>('eco');
   const [filter, setFilter] = useState<'all' | Trip['status']>('all');
   const [amount, setAmount] = useState('100');
@@ -497,9 +645,15 @@ export default function Mishwar() {
   const [requesting, runRequest] = usePending();
   const [topping, runTopup] = usePending();
   const [toast, show] = useToast();
-  useTitle(`${pageTitle[page]} — مشوار`);
+  const [undo, setUndo] = useState<{ text: string; restore: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  useTitle(`${pageTitle[page]} | مشوار`);
 
-  const balance = money.reduce((a, m) => a + m.amount, 0);
+  const balance = Math.round(money.reduce((a, m) => a + m.amount, 0) * 100) / 100;
   const phase = ride?.phase;
   const canCancel = phase === 'searching' || phase === 'coming' || phase === 'arrived';
   const close = () => setOverlay(null);
@@ -525,10 +679,10 @@ export default function Mishwar() {
     else if (ride.phase === 'coming') setRide({ ...ride, phase: 'arrived', p: 0 });
     else if (ride.phase === 'trip') {
       const { id, from, to, classId: cls, fare, driver } = ride;
-      const trip: Trip = { id, date: todayIso(), minutes: nowMinutes(), from, to, classId: cls, fare, pay: ride.pay, driver, status: 'done', fee: 0, rating: 0, tip: 0, tags: [] };
+      const trip: Trip = { id, date: today(), minutes: nowMinutes(), from, to, classId: cls, fare, pay: ride.pay, driver, status: 'done', fee: 0, rating: 0, tip: 0, tags: [] };
       setTrips((all) => (all.some((v) => v.id === id) ? all : [trip, ...all]));
       if (ride.pay === 'wallet') {
-        const entry = { id: `pay-${id}`, title: `رحلة إلى ${spotById(to).area}`, amount: -fare, date: todayIso() };
+        const entry = { id: `pay-${id}`, title: `أجرة الرحلة ${id}`, amount: -fare, date: today() };
         setMoney((all) => (all.some((v) => v.id === entry.id) ? all : [entry, ...all]));
       }
       setRide({ ...ride, phase: 'rating', p: 0 });
@@ -548,7 +702,7 @@ export default function Mishwar() {
   const request = () => {
     if (!draft.to) return;
     runRequest(() => {
-      const id = `msh-${uid()}`;
+      const id = `MS-${Math.floor(600_000 + Math.random() * 400_000)}`;
       const h = hashOf(id);
       setPaused(false);
       setRide({ id, from: draft.from, to: draft.to, classId, fare: fareOf(classId, draft.from, draft.to), pay, driver: h % drivers.length, pin: String(1000 + (h % 9000)), phase: 'searching', p: 0 });
@@ -560,19 +714,19 @@ export default function Mishwar() {
     const fee = cancelFee(ride);
     if (ride.phase !== 'searching') {
       const { id, from, to, classId: cls, fare, driver } = ride;
-      setTrips((all) => [{ id, date: todayIso(), minutes: nowMinutes(), from, to, classId: cls, fare, pay: ride.pay, driver, status: 'cancelled', fee, rating: 0, tip: 0, tags: [] }, ...all]);
+      setTrips((all) => [{ id, date: today(), minutes: nowMinutes(), from, to, classId: cls, fare, pay: ride.pay, driver, status: 'cancelled', fee, rating: 0, tip: 0, tags: [] }, ...all]);
     }
-    if (fee) setMoney((all) => [{ id: `fee-${ride.id}`, title: 'رسوم إلغاء رحلة', amount: -fee, date: todayIso() }, ...all]);
+    if (fee) setMoney((all) => [{ id: `fee-${ride.id}`, title: `رسوم إلغاء ${ride.id}`, amount: -fee, date: today() }, ...all]);
     setRide(null);
     close();
     go('home');
-    show(fee ? `أُلغيت الرحلة وخُصم ${sar(fee)} من المحفظة` : 'أُلغيت الرحلة دون رسوم');
+    show(fee ? `أُلغيت الرحلة وخُصم ${money2(fee)} من المحفظة` : 'أُلغيت الرحلة دون رسوم');
   };
 
   const rate = (id: string, rating: number, tags: string[], tip: number) => {
     setTrips((all) => all.map((v) => (v.id === id ? { ...v, rating, tags, tip } : v)));
-    if (tip) setMoney((all) => [{ id: `tip-${id}`, title: 'إكرامية السائق', amount: -tip, date: todayIso() }, ...all]);
-    show('شكراً، وصل تقييمك');
+    if (tip) setMoney((all) => [{ id: `tip-${id}`, title: `إكرامية ${id}`, amount: -tip, date: today() }, ...all]);
+    show('حُفظ التقييم');
   };
   const finish = () => {
     if (!ride) return;
@@ -587,8 +741,8 @@ export default function Mishwar() {
     if (!Number.isInteger(value) || value < 10 || value > 500) return setAmountError('أدخل مبلغاً صحيحاً بين 10 و500 ريال');
     setAmountError('');
     runTopup(() => {
-      setMoney((all) => [{ id: uid(), title: 'شحن المحفظة', amount: value, date: todayIso() }, ...all]);
-      show(`أُضيف ${sar(value)} إلى رصيدك`);
+      setMoney((all) => [{ id: uid(), title: 'شحن المحفظة', amount: value, date: today() }, ...all]);
+      show(`أُضيف ${money2(value)} إلى رصيدك`);
     }, 900);
   };
 
@@ -597,6 +751,24 @@ export default function Mishwar() {
     close();
     show(`حُفظ ${v.name}`);
   };
+
+  const removePlace = (place: Saved) => {
+    setSaved((all) => all.filter((v) => v.id !== place.id));
+    setUndo({ text: `حُذف ${place.name}`, restore: () => setSaved((all) => (all.some((v) => v.id === place.id) ? all : [...all, place])) });
+  };
+  // banner action: drop the seeded history, keep what the visitor recorded
+  useStartBlank(() => {
+    const seededTrips = new Set(seedTrips.map((v) => v.id));
+    const seededMoney = new Set(seedMoney.map((v) => v.id));
+    setTrips((all) => all.filter((v) => !seededTrips.has(v.id)));
+    setMoney((all) => {
+      const own = all.filter((v) => !seededMoney.has(v.id) && !seededTrips.has(v.id.replace(/^(pay|tip|fee)-/, '')));
+      // without the seeded top-ups the visitor's own charges must not leave a debt
+      return own.reduce((a, v) => a + v.amount, 0) < 0 ? own.filter((v) => v.amount > 0) : own;
+    });
+    setSaved((all) => all.filter((v) => !seedSaved.some((o) => o.id === v.id && o.name === v.name && o.spot === v.spot)));
+    setUndo(null);
+  });
 
   /* ───── خريطة الرحلة الحالية ───── */
   const pickup = spotById(ride?.from ?? draft.from);
@@ -612,7 +784,7 @@ export default function Mishwar() {
   const statusText: Record<Phase, string> = {
     searching: 'نبحث عن أقرب سائق',
     coming: 'السائق في الطريق إليك',
-    arrived: 'وصل السائق إلى نقطة الانطلاق',
+    arrived: 'وصل السائق إلى نقطة الالتقاط',
     trip: `في الطريق إلى ${dest?.area ?? ''}`,
     rating: 'وصلت إلى وجهتك',
   };
@@ -632,34 +804,37 @@ export default function Mishwar() {
     const quick = saved.filter((v) => v.kind !== 'other').sort((a) => (a.kind === 'home' ? -1 : 1));
     body = (
       <div className={x.mapScreen}>
+        <header className={x.bar}>
+          <span className={x.brand}>مشوار</span>
+          <Link to={href('wallet')} go={() => go('wallet')} className={x.barLink}>
+            <span>الرصيد</span>
+            <b>{money2(balance)}</b>
+          </Link>
+        </header>
         <div className={x.mapWrap}>
           <CityMap from={pickup} label={`خريطة المدينة، موقعك في ${pickup.area}`} />
-          <span className={x.brandPill}>مشوار</span>
-          <Link to={href('wallet')} go={() => go('wallet')} className={x.balancePill}>
-            <Icon name="wallet" size={16} />
-            <span>{sar(balance)}</span>
-          </Link>
         </div>
         <section className={x.panel}>
           <h1>إلى أين؟</h1>
           {ride ? (
             <>
               <p className={x.muted}>{statusText[ride.phase]}</p>
-              <Link to={href('ride')} go={() => go('ride')} className={`${s.btnPrimary} ${x.cta}`}>
+              <Link to={href('ride')} go={() => go('ride')} className={`${x.btnPrimary} ${x.cta}`}>
                 متابعة رحلتك الجارية
               </Link>
             </>
           ) : (
             <>
+              <div className={x.fields}>
               <button type="button" className={x.field} onClick={() => setOverlay({ k: 'pick', end: 'from' })}>
                 <span className={x.dotFrom} />
                 <span className={s.grow}>
-                  <small>الانطلاق من</small>
+                  <small>نقطة الالتقاط</small>
                   <b>{pickup.name}</b>
                 </span>
                 <Icon name="chevL" />
               </button>
-              <button type="button" className={`${x.field} ${x.fieldTo}`} onClick={() => setOverlay({ k: 'pick', end: 'to' })}>
+              <button type="button" className={x.field} onClick={() => setOverlay({ k: 'pick', end: 'to' })}>
                 <span className={x.dotTo} />
                 <span className={s.grow}>
                   <small>الوجهة</small>
@@ -667,15 +842,16 @@ export default function Mishwar() {
                 </span>
                 <Icon name="search" />
               </button>
-              <div className={x.chips}>
+              </div>
+              <div className={x.quick}>
                 {quick.map((v) => (
-                  <button key={v.id} type="button" className={x.chip} onClick={() => quickTo(v.spot)}>
+                  <button key={v.id} type="button" className={x.key} onClick={() => quickTo(v.spot)}>
                     <Icon name={kindIcon[v.kind]} size={16} />
                     {v.name}
                   </button>
                 ))}
                 {draft.to && (
-                  <Link to={href('ride')} go={() => go('ride')} className={x.chip}>
+                  <Link to={href('ride')} go={() => go('ride')} className={x.key}>
                     عرض الأسعار
                   </Link>
                 )}
@@ -688,14 +864,11 @@ export default function Mishwar() {
                   .map((id) => (
                     <li key={id}>
                       <button type="button" className={x.rowBtn} onClick={() => quickTo(id)}>
-                        <span className={x.badgeIcon}>
-                          <Icon name="clock" />
-                        </span>
                         <span className={s.grow}>
                           <b>{spotById(id).name}</b>
                           <small>{spotById(id).area}</small>
                         </span>
-                        <span className={x.muted}>{sar(fareOf('eco', draft.from, id))}</span>
+                        <strong>{money2(fareOf('eco', draft.from, id))}</strong>
                       </button>
                     </li>
                   ))}
@@ -708,12 +881,11 @@ export default function Mishwar() {
   } else if (page === 'ride' && !ride && !draft.to) {
     body = (
       <Screen title="رحلتك">
-        <Empty
-          icon="car"
+        <Blank
           title="لا توجد رحلة جارية"
           hint="اختر وجهتك من الخريطة لتظهر الأسعار"
           action={
-            <Link to={href('home')} go={() => go('home')} className={`${s.btnPrimary} ${x.cta}`}>
+            <Link to={href('home')} go={() => go('home')} className={`${x.btnPrimary} ${x.cta}`}>
               اختيار وجهة
             </Link>
           }
@@ -730,43 +902,27 @@ export default function Mishwar() {
             <span className={x.hidden}>العودة إلى الخريطة</span>
           </Link>
           {ride && durations[ride.phase] && pauseButton}
-          {ride?.phase === 'searching' && <span className={x.radar} aria-hidden="true" />}
         </div>
         <section className={x.panel}>
           {!ride ? (
             <>
               <h1>اختر فئة الرحلة</h1>
               <Stops from={draft.from} to={draft.to} />
-              <p className={x.muted}>
-                <span className={s.num}>{kmOf(draft.from, draft.to).toFixed(1)}</span> كم، حوالي {counted(tripMinutes(draft.from, draft.to), 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}
-              </p>
               <div className={x.classList} role="group" aria-label="فئة الرحلة">
                 {classes.map((c) => (
-                  <button key={c.id} type="button" className={x.classRow} aria-pressed={classId === c.id} onClick={() => setClassId(c.id)}>
-                    <span className={x.badgeIcon}>
-                      <Icon name={c.id === 'family' ? 'users' : c.id === 'premium' ? 'award' : 'car'} size={22} />
-                    </span>
-                    <span className={s.grow}>
-                      <b>{c.name}</b>
-                      <small>
-                        {c.note}، يصل خلال {counted(c.eta, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}
-                      </small>
-                    </span>
-                    <strong>{sar(fareOf(c.id, draft.from, draft.to))}</strong>
-                    {classId === c.id && <Icon name="check" />}
+                  <button key={c.id} type="button" className={x.classKey} aria-pressed={classId === c.id} onClick={() => setClassId(c.id)}>
+                    <b>{c.name}</b>
+                    <strong>{money2(fareOf(c.id, draft.from, draft.to))}</strong>
+                    <small>يصل خلال {counted(c.eta, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}</small>
                   </button>
                 ))}
               </div>
-              <label className={s.field}>
-                <span>طريقة الدفع</span>
-                <select className={`${s.input} ${x.input}`} value={pay} onChange={(e) => setPay(e.target.value as Pay)}>
-                  {payments.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id === 'wallet' ? `${m.label} (الرصيد ${sar(balance)})` : m.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <p className={x.muted}>
+                {classById(classId).note}. مدة الطريق حوالي {counted(tripMinutes(draft.from, draft.to), 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}
+              </p>
+              <Meter cells={quoteCells(classId, draft.from, draft.to, fareOf(classId, draft.from, draft.to))} />
+              <PayKeys value={pay} onChange={setPay} />
+              {pay === 'wallet' && <p className={x.muted}>رصيد المحفظة {money2(balance)}</p>}
               {short && (
                 <p className={x.error} role="alert">
                   رصيد المحفظة لا يكفي. اشحنها أو اختر طريقة دفع أخرى.{' '}
@@ -775,40 +931,51 @@ export default function Mishwar() {
                   </Link>
                 </p>
               )}
-              <button type="button" className={`${s.btnPrimary} ${x.cta}`} disabled={short || requesting} onClick={request}>
-                {requesting ? 'جارٍ إرسال الطلب…' : `اطلب ${classById(classId).name}، ${sar(fareOf(classId, draft.from, draft.to))}`}
+              <button type="button" className={`${x.btnPrimary} ${x.cta}`} disabled={short || requesting} onClick={request}>
+                {requesting ? 'جارٍ إرسال الطلب…' : `اطلب ${classById(classId).name}، ${money2(fareOf(classId, draft.from, draft.to))}`}
               </button>
-              <p className={x.fine}>السعر يشمل ضريبة القيمة المضافة 15%</p>
+              <p className={x.fine}>الأجرة تشمل ضريبة القيمة المضافة 15%</p>
+              <button
+                type="button"
+                className={`${x.btn} ${x.tap}`}
+                onClick={() => setOverlay({ k: 'share', title: 'إرسال السعر', text: `مشوار، أجرة ${classById(classId).name}: ${money2(fareOf(classId, draft.from, draft.to))}\nمن: ${spotById(draft.from).name}، ${spotById(draft.from).area}\nإلى: ${spotById(draft.to).name}، ${spotById(draft.to).area}\nالمسافة: ${kmOf(draft.from, draft.to).toFixed(1)} كم` })}
+              >
+                <Icon name="share" />
+                أرسل السعر
+              </button>
             </>
           ) : (
             <>
-              <div className={x.status}>
-                <h1 aria-live="polite">{statusText[ride.phase]}</h1>
-                {(ride.phase === 'coming' || ride.phase === 'trip') && (
-                  <p className={x.eta}>
-                    {minutesLeft !== 2 && <strong className={s.num}>{minutesLeft}</strong>}
-                    <span>{minutesLeft % 100 >= 3 && minutesLeft % 100 <= 10 ? 'دقائق' : minutesLeft === 2 ? 'دقيقتان' : 'دقيقة'}</span>
-                  </p>
-                )}
-              </div>
-              {ride.phase !== 'rating' && ride.phase !== 'arrived' && (
-                <div className={x.progress} role="progressbar" aria-label="تقدم الرحلة" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ride.p * 100)}>
-                  <i style={{ transform: `scaleX(${ride.p})` }} />
-                </div>
+              <h1 aria-live="polite">{statusText[ride.phase]}</h1>
+              {ride.phase === 'trip' ? (
+                <Meter
+                  progress={ride.p}
+                  cells={[
+                    ['قُطع', (kmOf(ride.from, ride.to) * ride.p).toFixed(1), 'كم'],
+                    ['بقي', (kmOf(ride.from, ride.to) * (1 - ride.p)).toFixed(1), 'كم'],
+                    ['الأجرة', ride.fare.toFixed(2), 'ر.س'],
+                  ]}
+                />
+              ) : ride.phase === 'rating' ? (
+                <Meter cells={quoteCells(ride.classId, ride.from, ride.to, ride.fare)} />
+              ) : (
+                <Meter
+                  progress={ride.phase === 'arrived' ? undefined : ride.p}
+                  cells={[
+                    ride.phase === 'arrived' ? ['السائق', 'وصل'] : ['يصل خلال', String(ride.phase === 'coming' ? minutesLeft : classById(ride.classId).eta), 'د'],
+                    ['الفئة', classById(ride.classId).name],
+                    ['الأجرة', ride.fare.toFixed(2), 'ر.س'],
+                  ]}
+                />
               )}
               {ride.phase === 'searching' && <p className={x.muted}>نرسل طلبك إلى السائقين القريبين من {pickup.area}.</p>}
-              {ride.phase === 'trip' && (
-                <p className={x.muted}>
-                  بقي <span className={s.num}>{(kmOf(ride.from, ride.to) * (1 - ride.p)).toFixed(1)}</span> كم
-                </p>
-              )}
               {ride.phase !== 'searching' && (
                 <div className={x.driver}>
-                  <Avatar name={driver.name} />
+                  <span className={x.avatar} aria-hidden="true">{driver.name[0]}</span>
                   <span className={s.grow}>
                     <b>{driver.name}</b>
                     <small>
-                      {driver.car}، تقييم <span className={s.num}>{driver.score}</span>
+                      {driver.car}، تقييم <span className={s.num}>{driver.score}</span>، <span className={s.num}>{driver.rides.toLocaleString('en-US')}</span> رحلة
                     </small>
                   </span>
                   <span className={x.plate}>{driver.plate}</span>
@@ -820,41 +987,36 @@ export default function Mishwar() {
                     <b>رمز الرحلة</b>
                     <small>أعطه للسائق عند الركوب</small>
                   </span>
-                  <span className={x.digits} aria-label={`رمز الرحلة ${ride.pin.split('').join(' ')}`}>
-                    {ride.pin.split('').map((d, i) => (
-                      <i key={i}>{d}</i>
-                    ))}
+                  <span className={x.digits} dir="ltr">
+                    {ride.pin}
                   </span>
                 </div>
               )}
               {ride.phase === 'arrived' && (
-                <button type="button" className={`${s.btnPrimary} ${x.cta}`} onClick={() => setRide({ ...ride, phase: 'trip', p: 0 })}>
+                <button type="button" className={`${x.btnPrimary} ${x.cta}`} onClick={() => setRide({ ...ride, phase: 'trip', p: 0 })}>
                   ركبت السيارة، ابدأ الرحلة
                 </button>
               )}
               {ride.phase !== 'searching' && ride.phase !== 'rating' && (
                 <div className={x.actions}>
-                  <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => setOverlay({ k: 'share' })}>
+                  <button type="button" className={`${x.btn} ${x.tap}`} onClick={() => setOverlay({ k: 'share', title: 'إرسال تفاصيل الرحلة', text: tripText(ride) })}>
                     <Icon name="share" />
-                    مشاركة الرحلة
+                    أرسل تفاصيل الرحلة
                   </button>
-                  <button type="button" className={`${s.btn} ${x.tap}`} onClick={() => show(`محاكاة اتصال بالرقم ${driver.mobile}`)}>
+                  <a className={`${x.btn} ${x.tap}`} href={`tel:${driver.mobile}`}>
                     <Icon name="phone" />
-                    اتصال
-                  </button>
+                    اتصل <span className={s.num} dir="ltr">{driver.mobile}</span>
+                  </a>
                 </div>
               )}
               {canCancel && (
-                <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={() => setOverlay({ k: 'cancel' })}>
-                  إلغاء الرحلة
+                <button type="button" className={`${x.btnDanger} ${x.tap}`} onClick={() => setOverlay({ k: 'cancel' })}>
+                  ألغِ الرحلة
                 </button>
               )}
               {ride.phase === 'rating' && (
                 <>
-                  <p className={x.fare}>
-                    <strong>{sar(ride.fare)}</strong>
-                    <span>{ride.pay === 'cash' ? 'ادفع للسائق نقداً' : `دُفع عبر ${payLabel(ride.pay)}`}</span>
-                  </p>
+                  <p className={x.muted}>{ride.pay === 'cash' ? 'ادفع للسائق نقداً' : `دُفع عبر ${payLabel(ride.pay)}`}</p>
                   <h2 className={x.label}>كيف كانت رحلتك مع {driver.name}؟</h2>
                   <RatingForm
                     driver={driver.name}
@@ -864,7 +1026,7 @@ export default function Mishwar() {
                       finish();
                     }}
                   />
-                  <button type="button" className={`${s.btn} ${x.tap}`} onClick={finish}>
+                  <button type="button" className={`${x.btn} ${x.tap}`} onClick={finish}>
                     تخطي التقييم
                   </button>
                 </>
@@ -879,12 +1041,11 @@ export default function Mishwar() {
     if (!trip) {
       body = (
         <Screen title="الإيصال">
-          <Empty
-            icon="receipt"
+          <Blank
             title="لم نجد هذه الرحلة"
-            hint="ربما أُعيدت بيانات النموذج"
+            hint="رقم الرحلة غير موجود في سجلك"
             action={
-              <Link to={href('trips')} go={() => go('trips')} className={`${s.btn} ${x.tap}`}>
+              <Link to={href('trips')} go={() => go('trips')} className={`${x.btn} ${x.tap}`}>
                 العودة إلى رحلاتي
               </Link>
             }
@@ -898,8 +1059,8 @@ export default function Mishwar() {
       const total = done ? trip.fare + trip.tip : trip.fee;
       const lines: [string, number][] = done
         ? [
-            ['أجرة البداية', base],
-            ['المسافة والوقت', trip.fare - base],
+            ['فتح العداد', base],
+            [`المسافة ${kmOf(trip.from, trip.to).toFixed(1)} كم`, trip.fare - base],
             ...(trip.tip ? ([['إكرامية', trip.tip]] as [string, number][]) : []),
           ]
         : [['رسوم الإلغاء', trip.fee]];
@@ -909,24 +1070,27 @@ export default function Mishwar() {
             <Icon name="arrowR" size={16} />
             كل الرحلات
           </Link>
+          <div className={x.printArea}>
+          <h2 className={x.printOnly}>إيصال مشوار، {gDate(trip.date, { day: 'numeric', month: 'long', year: 'numeric' })}، {timeLabel(trip.minutes)}</h2>
           <div className={x.miniMap}>
             <CityMap from={spotById(trip.from)} to={spotById(trip.to)} path={route(spotById(trip.from), spotById(trip.to))} label={`مسار الرحلة من ${spotById(trip.from).area} إلى ${spotById(trip.to).area}`} />
           </div>
           <Stops from={trip.from} to={trip.to} />
+          {done && <Meter cells={quoteCells(trip.classId, trip.from, trip.to, trip.fare)} />}
           <dl className={x.receipt}>
             {lines.map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
-                <dd>{sar(v)}</dd>
+                <dd>{money2(v)}</dd>
               </div>
             ))}
             <div className={x.total}>
               <dt>الإجمالي</dt>
-              <dd>{sar(total)}</dd>
+              <dd>{money2(total)}</dd>
             </div>
             <div className={x.fine}>
               <dt>منها ضريبة القيمة المضافة 15%</dt>
-              <dd>{sar(((done ? trip.fare : trip.fee) * 15) / 115, 2)}</dd>
+              <dd>{money2(vatOf(billed(trip)))}</dd>
             </div>
             <div>
               <dt>الدفع</dt>
@@ -938,16 +1102,36 @@ export default function Mishwar() {
             </div>
             <div>
               <dt>رقم الرحلة</dt>
-              <dd className={s.num}>{trip.id.toUpperCase()}</dd>
+              <dd className={s.num}>{trip.id}</dd>
             </div>
           </dl>
           <div className={x.driver}>
-            <Avatar name={d.name} />
+            <span className={x.avatar} aria-hidden="true">{d.name[0]}</span>
             <span className={s.grow}>
               <b>{d.name}</b>
               <small>{d.car}</small>
             </span>
             <span className={x.plate}>{d.plate}</span>
+          </div>
+          </div>
+          <div className={x.actions}>
+            <button type="button" className={`${x.btn} ${x.tap}`} onClick={() => window.print()}>
+              <Icon name="receipt" />
+              طباعة
+            </button>
+            <button
+              type="button"
+              className={`${x.btn} ${x.tap}`}
+              onClick={() =>
+                copyText(
+                  [`إيصال مشوار ${trip.id}`, `${trip.date}، ${timeLabel(trip.minutes)}`, `من: ${spotById(trip.from).name}`, `إلى: ${spotById(trip.to).name}`, ...lines.map(([k, v]) => `${k}: ${money2(v)}`), `الإجمالي: ${money2(total)}`, `منها ضريبة القيمة المضافة 15%: ${money2(vatOf(billed(trip)))}`, `السائق: ${d.name}، اللوحة ${d.plate}`].join('\n'),
+                  show,
+                )
+              }
+            >
+              <Icon name="copy" />
+              نسخ الإيصال
+            </button>
           </div>
           {done && trip.rating > 0 && (
             <p className={x.muted}>
@@ -969,7 +1153,7 @@ export default function Mishwar() {
               />
             </section>
           )}
-          <button type="button" className={`${s.btn} ${x.cta}`} disabled={!!ride} onClick={() => quickTo(trip.to)}>
+          <button type="button" className={`${x.btn} ${x.cta}`} disabled={!!ride} onClick={() => quickTo(trip.to)}>
             <Icon name="refresh" />
             {ride ? 'أنهِ رحلتك الحالية أولاً' : 'اطلب إلى الوجهة نفسها'}
           </button>
@@ -979,8 +1163,9 @@ export default function Mishwar() {
   } else if (page === 'trips') {
     const list = trips.filter((v) => filter === 'all' || v.status === filter);
     body = (
-      <Screen title="رحلاتي" sub={`الرحلات المكتملة: ${trips.filter((v) => v.status === 'done').length}`}>
-        <div className={`${s.segmented} ${x.segments}`} role="group" aria-label="تصفية الرحلات">
+      <Screen title="رحلاتي">
+        <Statement trips={trips} />
+        <div className={x.keys3} role="group" aria-label="تصفية الرحلات">
           {(
             [
               ['all', 'الكل'],
@@ -988,46 +1173,49 @@ export default function Mishwar() {
               ['cancelled', 'ملغاة'],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            <button key={id} type="button" className={x.key} aria-pressed={filter === id} onClick={() => setFilter(id)}>
               {label}
             </button>
           ))}
         </div>
-        {!list.length && <Empty icon="receipt" title="لا توجد رحلات هنا" hint="رحلاتك تظهر بعد إنهائها أو إلغائها" />}
-        <ul className={x.cards}>
-          {list.map((v) => (
-            <li key={v.id}>
-              <Link to={href('trips', v.id)} go={() => go('trips', v.id)} className={x.tripCard}>
-                <span className={s.spread}>
-                  <b>{spotById(v.to).name}</b>
-                  <strong>{sar(v.status === 'done' ? v.fare + v.tip : v.fee)}</strong>
-                </span>
-                <small>
-                  من {spotById(v.from).area}، {gDate(v.date)}، {timeLabel(v.minutes)}
-                </small>
-                <span className={s.row}>
-                  <Tag t={v.status === 'done' ? 'ok' : 'bad'}>{v.status === 'done' ? 'مكتملة' : 'ملغاة'}</Tag>
-                  {v.status === 'done' && !v.rating && <Tag t="warn">بانتظار تقييمك</Tag>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {!list.length && <Blank title="لا توجد رحلات هنا" hint="رحلاتك تظهر بعد إنهائها أو إلغائها" />}
+        {list.length > 0 && (
+          <div>
+            <ul className={x.rows}>
+              {list.map((v) => (
+                <li key={v.id}>
+                  <Link to={href('trips', v.id)} go={() => go('trips', v.id)} className={x.tripRow}>
+                    <span className={s.grow}>
+                      <b>{spotById(v.to).name}</b>
+                      <small>
+                        من {spotById(v.from).area}، {gDate(v.date)}، {timeLabel(v.minutes)}
+                      </small>
+                      {v.status === 'cancelled' && <em className={x.tagBad}>ملغاة</em>}
+                      {v.status === 'done' && !v.rating && <em className={x.tagWarn}>بانتظار تقييمك</em>}
+                    </span>
+                    <strong>{money2(v.status === 'done' ? v.fare + v.tip : v.fee)}</strong>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className={x.sum}>
+              <span>{counted(list.length, 'رحلة واحدة', 'رحلتان', 'رحلات', 'رحلة')}</span>
+              <span>المدفوع {money2(list.reduce((a, v) => a + (v.status === 'done' ? v.fare + v.tip : v.fee), 0))}</span>
+            </p>
+          </div>
+        )}
       </Screen>
     );
   } else if (page === 'places') {
     const others = saved.filter((v) => v.kind === 'other');
     body = (
-      <Screen title="أماكني" sub="عناوين تختارها بضغطة واحدة">
-        <ul className={x.cards}>
+      <Screen title="أماكني">
+        <ul className={x.rows}>
           {(['home', 'work'] as const).map((kind) => {
             const v = saved.find((o) => o.kind === kind);
             const label = kind === 'home' ? 'المنزل' : 'العمل';
             return (
-              <li key={kind} className={x.placeCard}>
-                <span className={x.badgeIcon}>
-                  <Icon name={kindIcon[kind]} />
-                </span>
+              <li key={kind} className={x.placeRow}>
                 <span className={s.grow}>
                   <b>{label}</b>
                   <small>{v ? `${spotById(v.spot).area}، ${spotById(v.spot).name}` : 'لم يُحدد بعد'}</small>
@@ -1040,18 +1228,20 @@ export default function Mishwar() {
                 <button type="button" className={x.iconBtn} onClick={() => setOverlay({ k: 'place', slot: kind })} aria-label={v ? `تعديل عنوان ${label}` : `تحديد عنوان ${label}`}>
                   <Icon name={v ? 'edit' : 'plus'} />
                 </button>
+                {v && (
+                  <button type="button" className={x.iconBtn} onClick={() => removePlace(v)} aria-label={`حذف عنوان ${label}`}>
+                    <Icon name="trash" />
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
         <h2 className={x.label}>أماكن أخرى</h2>
-        {!others.length && <Empty icon="pin" title="لا توجد أماكن إضافية" hint="احفظ النادي أو بيت صديق لتصل إليه أسرع" />}
-        <ul className={x.cards}>
+        {!others.length && <Blank title="لا توجد أماكن إضافية" hint="احفظ النادي أو بيت صديق لتصل إليه أسرع" />}
+        <ul className={x.rows}>
           {others.map((v) => (
-            <li key={v.id} className={x.placeCard}>
-              <span className={x.badgeIcon}>
-                <Icon name="pin" />
-              </span>
+            <li key={v.id} className={x.placeRow}>
               <span className={s.grow}>
                 <b>{v.name}</b>
                 <small>
@@ -1061,13 +1251,13 @@ export default function Mishwar() {
               <button type="button" className={x.iconBtn} disabled={!!ride} onClick={() => quickTo(v.spot)} aria-label={`اطلب رحلة إلى ${v.name}`}>
                 <Icon name="car" />
               </button>
-              <button type="button" className={x.iconBtn} onClick={() => setOverlay({ k: 'delete', place: v })} aria-label={`حذف ${v.name}`}>
+              <button type="button" className={x.iconBtn} onClick={() => removePlace(v)} aria-label={`حذف ${v.name}`}>
                 <Icon name="trash" />
               </button>
             </li>
           ))}
         </ul>
-        <button type="button" className={`${s.btnPrimary} ${x.cta}`} onClick={() => setOverlay({ k: 'place', slot: 'other' })}>
+        <button type="button" className={`${x.btnPrimary} ${x.cta}`} onClick={() => setOverlay({ k: 'place', slot: 'other' })}>
           <Icon name="plus" />
           إضافة مكان
         </button>
@@ -1076,19 +1266,21 @@ export default function Mishwar() {
   } else {
     body = (
       <Screen title="المحفظة">
-        <div className={x.balance}>
-          <span>رصيدك الحالي</span>
-          <strong>{sar(balance)}</strong>
-          {balance < 0 && <small>عليك مبلغ مستحق، اشحن المحفظة لتسديده</small>}
+        <div>
+          <p className={x.balance}>
+            <span>رصيدك الحالي</span>
+            <strong>{money2(balance)}</strong>
+          </p>
+          {balance < 0 && <p className={x.error}>عليك مبلغ مستحق، اشحن المحفظة لتسديده</p>}
         </div>
         <form className={s.stack} onSubmit={topup} noValidate>
           <h2 className={x.label}>شحن الرصيد</h2>
-          <div className={x.chips} role="group" aria-label="مبالغ جاهزة">
+          <div className={x.keys3} role="group" aria-label="مبالغ جاهزة">
             {[50, 100, 200].map((n) => (
               <button
                 key={n}
                 type="button"
-                className={x.chip}
+                className={x.key}
                 aria-pressed={amount === String(n)}
                 onClick={() => {
                   setAmount(String(n));
@@ -1108,41 +1300,29 @@ export default function Mishwar() {
               </em>
             )}
           </label>
-          <button type="submit" className={`${s.btnPrimary} ${x.cta}`} disabled={topping}>
+          <button type="submit" className={`${x.btnPrimary} ${x.cta}`} disabled={topping}>
             {topping ? 'جارٍ الشحن…' : 'شحن المحفظة'}
           </button>
-          <p className={x.fine}>عملية تجريبية، لا يُسحب أي مبلغ حقيقي.</p>
+          <p className={x.fine}>الدفع محاكى: لا يُسحب أي مبلغ.</p>
         </form>
         <h2 className={x.label}>طريقة الدفع الافتراضية</h2>
-        <div className={x.classList} role="group" aria-label="طريقة الدفع الافتراضية">
-          {payments.map((m) => (
-            <button key={m.id} type="button" className={x.classRow} aria-pressed={pay === m.id} onClick={() => setPay(m.id)}>
-              <span className={x.badgeIcon}>
-                <Icon name={m.icon} />
-              </span>
-              <span className={s.grow}>
-                <b>{m.label}</b>
-                <small>{m.note}</small>
-              </span>
-              {pay === m.id && <Icon name="check" />}
-            </button>
-          ))}
-        </div>
+        <PayKeys value={pay} onChange={setPay} />
         <h2 className={x.label}>سجل العمليات</h2>
-        {!money.length && <Empty icon="wallet" title="لا توجد عمليات بعد" />}
+        {!money.length && <Blank title="لا توجد عمليات بعد" />}
         <ul className={x.list}>
           {money.map((m) => (
             <li key={m.id} className={x.line}>
-              <span className={x.badgeIcon}>
-                <Icon name={m.amount > 0 ? 'plus' : 'minus'} />
-              </span>
               <span className={s.grow}>
                 <b>{m.title}</b>
                 <small>{gDate(m.date)}</small>
               </span>
               <strong className={m.amount > 0 ? x.plus : undefined}>
-                {m.amount > 0 ? 'إضافة ' : 'خصم '}
-                {sar(Math.abs(m.amount))}
+                <span className={x.hidden}>{m.amount > 0 ? 'إضافة ' : 'خصم '}</span>
+                <span className={s.num}>
+                  {m.amount > 0 ? '+' : '−'}
+                  {Math.abs(m.amount).toFixed(2)}
+                </span>{' '}
+                ر.س
               </strong>
             </li>
           ))}
@@ -1161,72 +1341,67 @@ export default function Mishwar() {
       aside={
         <div className={x.aside}>
           <p className={x.wordmark}>مشوار</p>
-          <p className={x.tagline}>حدد وجهتك، اعرف السعر قبل أن تطلب، وتابع سيارتك على الخريطة حتى تصل.</p>
-          <svg viewBox="0 0 320 70" className={x.asideRoad} aria-hidden="true">
-            <path d="M304 14 H200 Q188 14 188 26 V44 Q188 56 176 56 H18" />
-            <circle cx={304} cy={14} r={8} />
-            <rect x={10} y={48} width={16} height={16} rx={4} />
-          </svg>
-          <p className={x.muted}>{ride ? `رحلتك الآن: ${statusText[ride.phase]}` : 'جرّب: اطلب رحلة، تابعها حتى الوصول، ثم قيّم السائق وافتح الإيصال.'}</p>
+          {ride && <p className={x.muted}>رحلتك الآن: {statusText[ride.phase]}</p>}
         </div>
       }
       tabs={
-        <TabBar<Page>
-          items={[
-            { id: 'home', label: 'الخريطة', icon: 'map', count: ride ? 1 : 0 },
-            { id: 'trips', label: 'رحلاتي', icon: 'receipt' },
-            { id: 'places', label: 'أماكني', icon: 'pin' },
-            { id: 'wallet', label: 'المحفظة', icon: 'wallet' },
-          ]}
-          current={tab}
-          href={(id) => href(id)}
-          go={(id) => go(id)}
-        />
+        <nav className={x.tabs} aria-label="أقسام التطبيق">
+          {(
+            [
+              ['home', 'الخريطة', 'map'],
+              ['trips', 'رحلاتي', 'receipt'],
+              ['places', 'أماكني', 'pin'],
+              ['wallet', 'المحفظة', 'wallet'],
+            ] as const
+          ).map(([id, label, icon]) => (
+            <Link key={id} to={href(id)} go={() => go(id)} current={tab === id} className={x.tab}>
+              <Icon name={icon} size={20} />
+              <span>{label}</span>
+              {id === 'home' && ride && <span className={x.live}>رحلة جارية</span>}
+            </Link>
+          ))}
+        </nav>
       }
       overlay={
         <>
           {overlay?.k === 'pick' && (
-            <SpotPicker title={overlay.end === 'to' ? 'اختر الوجهة' : 'اختر نقطة الانطلاق'} saved={saved} exclude={overlay.end === 'to' ? draft.from : null} onPick={(spot) => pickSpot(overlay.end, spot)} onClose={close} />
+            <SpotPicker title={overlay.end === 'to' ? 'اختر الوجهة' : 'اختر نقطة الالتقاط'} saved={saved} exclude={overlay.end === 'to' ? draft.from : null} onPick={(spot) => pickSpot(overlay.end, spot)} onClose={close} />
           )}
           {overlay?.k === 'place' && <PlaceForm slot={overlay.slot} saved={saved} onSave={savePlace} onClose={close} />}
-          {overlay?.k === 'share' && ride && <ShareSheet ride={ride} onClose={close} />}
+          {overlay?.k === 'share' && <ShareSheet title={overlay.title} text={overlay.text} onClose={close} />}
           {overlay?.k === 'cancel' && ride && canCancel && (
-            <Dialog title="إلغاء الرحلة؟" onClose={close}>
+            <Sheet title="إلغاء الرحلة؟" onClose={close}>
+              <div className={s.stack}>
               <p>{fee ? 'تحرك السائق نحوك، لذلك تُطبق رسوم إلغاء تُخصم من المحفظة.' : 'يمكنك الإلغاء الآن دون أي رسوم.'}</p>
               <p className={x.fare}>
                 <span>رسوم الإلغاء</span>
-                <strong>{sar(fee)}</strong>
+                <strong>{money2(fee)}</strong>
               </p>
+              {fee > balance && <p className={x.error}>رصيدك {money2(balance)}، ويبقى {money2(fee - balance)} مستحقاً على المحفظة.</p>}
               <div className={x.actions}>
-                <button type="button" className={`${s.btn} ${x.tap}`} onClick={close}>
+                <button type="button" className={`${x.btn} ${x.tap}`} onClick={close}>
                   أكمل الرحلة
                 </button>
-                <button type="button" className={`${s.btnDanger} ${x.tap}`} onClick={cancel}>
-                  تأكيد الإلغاء
+                <button type="button" className={`${x.btnDanger} ${x.tap}`} onClick={cancel}>
+                  ألغِ الرحلة
                 </button>
               </div>
-            </Dialog>
+              </div>
+            </Sheet>
           )}
-          {overlay?.k === 'delete' && (
-            <Dialog title={`حذف ${overlay.place.name}؟`} onClose={close}>
-              <p>سيُزال من أماكنك المحفوظة.</p>
-              <div className={x.actions}>
-                <button type="button" className={`${s.btn} ${x.tap}`} onClick={close}>
-                  تراجع
-                </button>
-                <button
-                  type="button"
-                  className={`${s.btnDanger} ${x.tap}`}
-                  onClick={() => {
-                    setSaved((all) => all.filter((v) => v.id !== overlay.place.id));
-                    close();
-                    show('حُذف المكان');
-                  }}
-                >
-                  حذف
-                </button>
-              </div>
-            </Dialog>
+          {undo && (
+            <div className={x.undo} role="status">
+              <span>{undo.text}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  undo.restore();
+                  setUndo(null);
+                }}
+              >
+                تراجع
+              </button>
+            </div>
           )}
           <Toast toast={toast} />
         </>

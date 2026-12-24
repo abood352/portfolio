@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { findProject } from '../data/projects';
-import { clearDemo } from './kit';
+import { clearDemo, useBlankStart } from './kit';
 import { closeDemo, demoIds, type DemoId } from './registry';
 import s from './demo.module.css';
 
@@ -51,6 +51,7 @@ export function DemoShell({ id }: { id: DemoId }) {
   const App = apps[id];
   const [run, setRun] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const startBlank = useBlankStart();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -72,20 +73,35 @@ export function DemoShell({ id }: { id: DemoId }) {
     setRun((n) => n + 1);
   };
 
+  const blank = () => {
+    if (!startBlank) return;
+    if (!confirm('تبدأ بتطبيق فارغ تدخل فيه بياناتك؟ تُمسح البيانات التجريبية، وتستعيدها متى شئت من «إعادة البيانات».')) return;
+    startBlank();
+  };
+
   return (
-    <div className={s.root} role="dialog" aria-modal="true" aria-label={`${name} — نموذج تفاعلي`}>
+    <div className={s.root} role="dialog" aria-modal="true" aria-label={`${name}، نموذج تفاعلي`}>
       <div className={s.banner}>
         <i className={s.bannerDot} aria-hidden="true" />
         <span>
           <b>{name}</b>
-          <span className={s.bannerText}> — نموذج تفاعلي من معرض الأعمال. البيانات تجريبية وتُحفظ في متصفحك فقط.</span>
+          <span className={s.bannerText}> نموذج تفاعلي من معرض الأعمال. البيانات تجريبية وتُحفظ في متصفحك فقط.</span>
         </span>
         <div className={s.bannerActions}>
-          <button onClick={reset} title="إعادة البيانات التجريبية">
-            ↺ <span className={s.hideSm}>إعادة البيانات</span>
+          {startBlank && (
+            <button onClick={blank} title="امسح البيانات التجريبية وأدخل بياناتك" aria-label="ابدأ ببياناتك">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4z" /><path d="M9 2.5v3h3" /></svg>
+              <span className={s.hideSm}>ابدأ ببياناتك</span>
+              <span className={s.showSm}>بياناتك</span>
+            </button>
+          )}
+          <button onClick={reset} title="إعادة البيانات التجريبية" aria-label="إعادة البيانات">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7" /><path d="M3 2.8v2.4h2.4" /></svg>
+            <span className={s.hideSm}>إعادة البيانات</span>
           </button>
           <button ref={closeRef} onClick={closeDemo}>
-            العودة إلى المعرض ✕
+            العودة إلى المعرض
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
         </div>
       </div>
