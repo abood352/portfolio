@@ -104,7 +104,7 @@ export const shots = {
     } },
     { name: 'step-accept', keep: true, capture: false, hash: '#/partner', run: async (page) => {
       await sleep(1500);
-      await page.evaluate(() => [...document.querySelectorAll('article button')].find((b) => b.innerText.includes('قبول'))?.click());
+      await page.evaluate(() => [...document.querySelectorAll('article button')].find((b) => b.innerText.includes('اقبل'))?.click());
       await sleep(2000);
       await page.evaluate(() => [...document.querySelectorAll('article button')].find((b) => b.innerText.includes('جاهز'))?.click());
       await sleep(1500);
@@ -148,15 +148,15 @@ export const shots = {
     { name: 'book', keep: true, hash: '#/search?purpose=rent&city=jeddah', run: async (page) => {
       await sleep(4000);
       await darOpenFirst(page);
-      await clickText('احجز معاينة')(page);
+      await clickText('احجز')(page);
       await page.evaluate(() => [...document.querySelectorAll('dialog [role=radio]')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[2]?.click());
       await sleep(600);
     } },
     { name: 'step-send', keep: true, capture: false, hash: '#/search?purpose=rent&city=jeddah', run: async (page) => {
       await darOpenFirst(page);
-      await clickText('احجز معاينة')(page);
+      await clickText('احجز')(page);
       await page.evaluate(() => [...document.querySelectorAll('dialog [role=radio]')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[2]?.click());
-      await clickText('أرسل الطلب')(page);
+      await clickText('أرسل')(page);
     } },
     { name: 'viewings', keep: true, hash: '#/viewings' },
     { name: 'step-agent', keep: true, capture: false, hash: '#/agent', run: async (page) => {
@@ -229,11 +229,7 @@ export const shots = {
       await page.evaluate(() => document.querySelector('main a[href*="/tickets/"]')?.click());
       await sleep(2200);
     } },
-    { name: 'queue', keep: true, hash: '#/events/nabd-al-ufuq-2026/queue', run: async (page) => {
-      await sleep(900);
-      await clickText('انضم')(page);
-      await sleep(1800);
-    } },
+    { name: 'queue', keep: true, hash: '#/events/nabd-al-ufuq-2026/queue', wait: 2700 },
     { name: 'step-organizer', capture: false, hash: '#/login?as=organizer', run: async (page) => {
       await page.evaluate(() => { localStorage.clear(); localStorage.setItem('sada-theme', 'light'); localStorage.setItem('sada-lang', 'ar'); });
       await page.reload({ waitUntil: 'networkidle0' });
@@ -247,8 +243,8 @@ export const shots = {
       await sleep(2500);
     } },
     { name: 'scanner', keep: true, hash: '#/organizer/scanner', run: async (page) => {
-      await sleep(900);
-      await page.evaluate(() => [...document.querySelectorAll('main button')].find((b) => /محاكاة|تجربة/.test(b.innerText))?.click());
+      await sleep(1800);
+      await clickText('تذكرة صحيحة')(page);
       await sleep(1200);
     } },
     { name: 'seats-dark-en', hash: '#/events/ufuq-nakheel-r14', storage: { 'sada-lang': 'en', 'sada-theme': 'dark' } },
@@ -272,13 +268,9 @@ export const shots = {
     { name: 'checkout-card', keep: true, hash: '#/pay/s2-p1', run: async (page) => {
       await sleep(800);
       await page.evaluate(() => [...document.querySelectorAll('main input[type=radio]')].find((r) => (r.closest('label') ?? r.parentElement)?.innerText.includes('بطاقة جديدة'))?.click());
-      await sleep(500);
-      const inputs = await page.$('main input:not([type=checkbox]):not([type=radio])');
-      if (inputs.length >= 3) {
-        await inputs[inputs.length - 3].type('4000000000000002');
-        await inputs[inputs.length - 2].type('1229');
-        await inputs[inputs.length - 1].type('123');
-      }
+      await page.waitForSelector('main input[autocomplete="cc-number"]');
+      await page.type('main input[autocomplete="cc-number"]', '4000000000000002');
+      await page.type('main input[autocomplete="cc-exp"]', '1229');
       await sleep(400);
     } },
     { name: 'plans', keep: true, hash: '#/plans', wait: 2200 },
@@ -291,7 +283,7 @@ export const shots = {
     { name: 'wallet', keep: true, hash: '#/wallet' },
     { name: 'verify', keep: true, hash: '#/verify' },
     { name: 'step-merchant', capture: false, hash: '#/login?as=merchant', run: async (page) => {
-      await page.evaluate(() => { localStorage.clear(); localStorage.setItem('qist-theme', 'light'); localStorage.setItem('qist-lang', 'ar'); });
+      await page.evaluate(() => { localStorage.clear(); localStorage.setItem('qist-lang', 'ar'); });
       await page.reload({ waitUntil: 'networkidle0' });
       await sleep(600);
       await clickText('مجوهرات')(page);
@@ -303,7 +295,7 @@ export const shots = {
       await sleep(1000);
     } },
     { name: 'merchant-settlements', keep: true, hash: '#/merchant/settlements' },
-    { name: 'home-dark-en', hash: '#/', storage: { 'qist-lang': 'en', 'qist-theme': 'dark' } },
+    { name: 'home-dark-en', hash: '#/', storage: { 'qist-lang': 'en' } },
     { name: 'm-home', device: 'mobile', hash: '#/' },
     { name: 'm-store', device: 'mobile', hash: '#/stores/s1' },
   ],
@@ -319,7 +311,7 @@ export const shots = {
       await mawidOpenFirst(page);
       await page.evaluate(() => [...document.querySelectorAll('main button')].filter((x) => /\d:\d\d/.test(x.innerText) && !x.disabled)[1]?.click());
       await sleep(400);
-      await clickText('متابعة الحجز')(page);
+      await clickText('احجز')(page);
       await sleep(900);
       await page.evaluate(() => [...document.querySelectorAll('main [role=radio]')][1]?.click());
       await clickText('التالي')(page);

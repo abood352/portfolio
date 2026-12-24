@@ -18,26 +18,26 @@ const LOADING = 'جارٍ تحميل النموذج';
 const desktop = (page, ...colors) => ({ phone: false, pages: [page], colors });
 const phone = (first, second, ...colors) => ({ phone: true, pages: [first, second], colors });
 const covers = {
-  nuqta: desktop('tables', '#e5482d', '#231815'),
-  mizan: desktop('invoice/inv-1010', '#12355b', '#1fa97a'),
-  safqa: desktop('deal/d-108', '#5b2a6e', '#ff7a59'),
-  jard: desktop('count', '#ffc700', '#1b1b1b'),
-  amlak: desktop('buildings', '#a6512f', '#3f5a3c'),
-  injaz: desktop('board', '#2152ff', '#ffd23f'),
-  sanad: desktop('inbox', '#0d7c86', '#f0a500'),
-  rasd: desktop('content', '#ff3d81', '#29d3e8'),
-  diyafa: desktop('chart', '#6d1a36', '#b8924a'),
-  mahara: desktop('service/identity', '#3a2f8f', '#ff8fab'),
-  mishwar: phone('home', 'trips', '#101418', '#2be080'),
-  azm: phone('today', 'workout', '#d7ff3e', '#121212'),
-  miftah: phone('browse', 'car/nasim', '#22303c', '#ff6b00'),
-  rihla: phone('search', 'results', '#1b3a8a', '#ff8a5c'),
-  baqala: phone('shop', 'product/banana', '#2e9e4f', '#ffe066'),
-  fasli: phone('day', 'homework', '#7357d8', '#ffc94d'),
-  usta: phone('services', 'history/h-2041', '#27496d', '#f28c28'),
-  nama: phone('portfolio', 'stock/NKHL', '#2fd08a', '#d8b465'),
-  bayti: phone('home', 'climate', '#1d2433', '#ffb454'),
-  ataa: phone('causes', 'cause/salal', '#6b7a3a', '#c2334d'),
+  nuqta: desktop('tables', '#b4470f', '#702c09'),
+  mizan: desktop('invoice/inv-1010', '#0f47af', '#092c6d'),
+  safqa: desktop('deal/d-108', '#62a878', '#3d684a'),
+  jard: desktop('count', '#0b5a6e', '#073844'),
+  amlak: desktop('buildings', '#ab440a', '#6a2a06'),
+  injaz: desktop('board', '#b5452f', '#702b1d'),
+  sanad: desktop('inbox', '#842339', '#521623'),
+  rasd: desktop('content', '#b4232a', '#70161a'),
+  diyafa: desktop('chart', '#9c3b22', '#612515'),
+  mahara: desktop('service/identity', '#7a1f35', '#4c1321'),
+  mishwar: phone('home', 'trips', '#f28c1e', '#965713'),
+  azm: phone('today', 'workout', '#14586b', '#0c3742'),
+  miftah: phone('browse', 'car/nasim', '#12110f', '#0b0b09'),
+  rihla: phone('search', 'results', '#a3432a', '#652a1a'),
+  baqala: phone('shop', 'product/banana', '#b3261e', '#6f1813'),
+  fasli: phone('day', 'homework', '#a8460f', '#682b09'),
+  usta: phone('services', 'history/h-2041', '#36434d', '#212a30'),
+  nama: phone('portfolio', 'stock/NKHL', '#8c2f1b', '#571d11'),
+  bayti: phone('home', 'climate', '#9c4326', '#612a18'),
+  ataa: phone('causes', 'cause/salal', '#2f5fd0', '#1d3b81'),
 };
 // demos added in bulk keep their cover settings in covers.more.json: { id: { phone, pages, colors } }
 const more = fileURLToPath(new URL('./covers.more.json', import.meta.url));
@@ -100,10 +100,9 @@ async function shoot(browser, id, entry, isPhone, options) {
   }
 }
 
-/** HTML of a phone cover: two framed screenshots, tilted and overlapping, on the brand gradient. */
-function composition([first, second], [from, to], index) {
+/** HTML of a phone cover: two framed screenshots standing side by side on the flat brand colour. */
+function composition([first, second], [from], index) {
   const flip = index % 2 ? -1 : 1;
-  const tilt = 3 + (index % 3) * 2;
   const lift = 12 + (index % 4) * 8;
   const shift = ((index % 5) - 2) * 24;
   const device = (src, x, y, angle, z) =>
@@ -115,13 +114,13 @@ function composition([first, second], [from, to], index) {
   return `<!doctype html><meta charset="utf-8"><style>
     * { margin: 0; box-sizing: border-box; }
     body { width: ${COVER.width}px; height: ${COVER.height}px; overflow: hidden; position: relative;
-      background: linear-gradient(${flip > 0 ? 135 : 225}deg, ${from}, ${to}); }
+      background: ${from}; }
     .device { position: absolute; width: 296px; height: 634px; padding: 9px; border-radius: 36px;
-      background: #0d0d10; box-shadow: 0 30px 60px rgb(0 0 0 / 0.38), 0 8px 20px rgb(0 0 0 / 0.28), inset 0 0 0 1px #3a3a42; }
+      background: #0d0d10; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3), inset 0 0 0 1px #3a3a42; }
     img { display: block; width: 278px; height: 616px; border-radius: 28px; object-fit: cover; object-position: top; }
   </style>
-  ${device(second, back, 43 - lift, -flip * tilt, 1)}
-  ${device(first, front, 43 + lift, flip * (tilt - 1), 2)}`;
+  ${device(second, back, 43 - lift, 0, 1)}
+  ${device(first, front, 43 + lift, 0, 2)}`;
 }
 
 async function render(browser, id, quality) {
