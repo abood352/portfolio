@@ -219,15 +219,18 @@ The mock keeps the same shape in localStorage (`pf-db:sada`, `src/mock/seed.ts`,
 | `venues`/`sections`/`seat_rows`/`seats` | **Not stored**: generated deterministically by `src/api/venues.ts`, shared by the UI and the server. A seat's `idx` is its bit position |
 | `event_seats` with `state = 'sold'` | `inv[eventId].sold[sectionId]`: **one hex bitset per section** (`src/api/bits.ts`; seat `i` is bit `i & 3` of hex digit `i >> 2`), so 6,000 seats are about 1.5 KB. Standing zones are a count in `inv[eventId].ga[sectionId]` |
 | `event_seats` with `state = 'held'`, `holds`, `hold_seats` | `holds[]` (`seats` as refs, `ga`, `group`, `expiresAt`). Held seats are **derived on every read** from non-lapsed holds (a `held` state is never stored, never written to the bitsets); lapsed holds are swept on writes. A fan has at most one hold per event, and at most 12 seats per event across non-refunded orders plus the new hold (no schema column; a service check in `POST /holds`) |
-| `events`, `price_tiers` | `events[]` (`EventRecord`: `prices` is the four class prices; the status is stored and `statusOf` derives `sold_out` / `on_sale`) |
+| `events`, `price_tiers` | `events[]` (`EventRecord`: `prices` is the four class prices; `palette` is stored but the current poster art does not use it; the status is stored and `statusOf` derives `sold_out` / `on_sale`) |
 | `orders`, `order_items`, `tickets` | `orders[]` (`ticketIds`, `lines`, totals in SAR, `refund: { amount, at, reason? }`) and `tickets[]` (`seat` ref, `ownerId`, `code`, `status`: only `valid` / `used` / `refunded`). Sales go through `recordSale` in `seed.ts`, which throws if a seat is already sold |
 | `ticket_transfers` | `transfers[]` |
 | `qr_secrets` | None: the QR signature is a small hash of `ticketId | code | window`, so changing `tickets.code` on a transfer rotates it |
-| `scans` | `scans[]` capped at 400, plus `checkinBase[eventId][gate]` for check-ins that happened "before" the demo |
+| `scans` | `scans[]` capped at 400, plus `checkinBase[eventId][gate]` for check-ins that happened "before" the demo (both seeded histories count only after the doors open) |
 | `queue_entries` | `queue[]` (`ticket`, `joinedAt`, `startPos`; the position is computed from elapsed time) |
 | `users`, OTP | `users[]`, `otps[]` (code is always `1234`) |
 | `promo_codes`, `refunds`, `payments`, `audit_log`, `organizers` | Constants in `pricing.ts` and `ORGANIZERS` in `seed.ts`; the refund is a `refund: { amount, at }` field on the order; there is no ledger or audit trail |
-| `orders.code` sequence | `seq` counter (`SO-10401…`) |
+| Organizer guest list (no table in this schema) | A separate localStorage key, `sada-guests`, written by the page itself (`src/pages/organizer/Guests.tsx`), outside the mock server |
+| `orders.code` sequence | `seq` counter (`SO-<10400 + seq>`; the seed starts it high and skips numbers between demo orders) |
+
+Payments, refunds, the one-time code, QR verification and the queue are all simulated by this mock.
 
 `refreshDemo()` rebuilds the events, demo accounts and their orders when the Riyadh day changes and re-applies visitors' sold seats onto the fresh bitsets,
 which is the mock's version of a migration. One difference to keep in mind: the mock's single bitset write is atomic by construction; the schema above

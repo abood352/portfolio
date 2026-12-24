@@ -8,10 +8,10 @@
 | Shared core | `@pf/core`: service layer with `VITE_USE_MOCK`, query cache with **polling** (`refetchMs`), optimistic updates, i18n, theme, lazy pages, mock server with **cross-tab sync** | Same plumbing as Raff, extended for realtime |
 | Realtime (demo) | Mock DB in localStorage + `storage` event → every other tab refetches; live screens also poll | A restaurant tab and a customer tab see each other instantly, with no server |
 | Two sessions in one browser | Tabs opened on `#/partner` use their own token key | Be the customer and the restaurant side by side |
-| Maps | Hand-drawn SVG district map, street-routed paths, courier marker eased with `requestAnimationFrame` | No map SDK or API key; ~2 KB; themed |
-| Imagery | 14 procedural SVG dishes tinted by restaurant brand colour | No photos to load |
-| Motion | CSS + View Transitions + Web Animations (fly-to-cart, pin drop, courier pulse, cooking progress bar); WebAudio chime on the partner board | Zero animation libraries; reduced-motion respected |
-| Perf | Prerendered + hydrated first screen, first-route chunk preloaded, fonts subset to Arabic + Latin, 2 weights each | Fast first paint on mid-range phones |
+| Maps | Schematic SVG district map (not real geography), street-routed paths, simulated courier marker eased with `requestAnimationFrame` | No map SDK or API key; themed |
+| Imagery | No photos or illustrations: restaurants and menus are typeset like a printed listing, with price leaders | Nothing to load; readable on small screens |
+| Motion | Short CSS transitions + View Transitions; WebAudio chime on the partner board | Zero animation libraries; reduced-motion respected |
+| Perf | Prerendered + hydrated first screen, first-route and mock-server chunks preloaded, Noto Naskh Arabic 700 and IBM Plex Sans Arabic 400/600, Arabic + Latin subsets | Fast first paint on mid-range phones |
 
 ## Backend (to build) — recommended stack
 

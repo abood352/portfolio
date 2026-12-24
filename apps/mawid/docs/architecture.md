@@ -11,11 +11,12 @@
 | Booking | A 4-step wizard (who → time → pay → review) at `/book?step=n`; the draft (`mawid-booking`: specialty, doctor, date, time, visit type, member) persists in localStorage and survives reloads; steps that aren't reachable yet redirect back | Pick once, never lose progress; the server re-validates everything |
 | Slots | Day strip + slot grid; prayer, taken, closed and past slots are shown disabled with the reason | Patients understand why a time is missing |
 | Family | Book for yourself, a child, a parent or a spouse; one place to manage members | Saudi households book for others constantly |
-| Appointment page | Status, check-in and queue position (polls every 5 s while checked in), reschedule, cancel (blocked inside 2 h), review, `.ics` export | The day-of experience in one screen |
-| Reception | `/clinic` timeline per doctor with a now-line (refreshed each minute) and 10 s polling; actions check in / start / complete / no-show; `/clinic/schedule` for time-off blocks (with a conflict count); `/clinic/stats` for the week and no-show rate | One screen to run the clinic |
-| Imagery | Procedural monograms: initials on a gradient from the clinic palette with a faint cross, never photos or silhouettes | Zero image bytes, reads the same for every doctor |
-| Type | Cairo (700 headings, 400 text) in Arabic + Latin subsets, served as files | One family that suits Arabic and Latin, clean at small sizes on phones |
-| Perf | Prerendered + hydrated home, route chunks preloaded | Fast first paint on mid-range phones |
+| Appointment page | Status, check-in and queue position (polls every 5 s while checked in), reschedule, cancel (blocked inside 2 h), review, copy details, `.ics` export; check-in and queue shown as a paper-style slip; video visits state that the call link is not enabled in the demo | The day-of experience in one screen |
+| Reception | `/clinic` timeline per doctor with a now-line (refreshed each minute) and 10 s polling; actions check in / start / complete / no-show; `/clinic/schedule` for time-off blocks (with a conflict count); `/clinic/stats` for a one-line summary and a 7-day table with the no-show rate; phone / walk-in booking (optionally checked in at once), CSV export, a printable day sheet, and a WhatsApp reminder link with a prepared message (opens WhatsApp; the app sends nothing) | One screen to run the clinic |
+| Imagery | Plain monograms: the doctor's initials on a neutral square, never photos or silhouettes | Zero image bytes, reads the same for every doctor |
+| Type | Noto Kufi Arabic (600) headings, IBM Plex Sans Arabic (400/500/600) text, Arabic + Latin subsets, served as files | Both cover Arabic and Latin and stay clear at small sizes on phones |
+| Visual style | White (or dark grey) surfaces, grey rules, one blue accent, status colours for status only; small radii (`src/styles/tokens.css`) | Reads like a reception desk tool |
+| Perf | The Arabic home screen is prerendered and hydrated; its page chunk, the mock chunk and the two Arabic fonts it paints with are preloaded | The first screen is in the HTML before any data arrives |
 
 ## Backend (to build) — recommended stack
 
@@ -47,6 +48,9 @@ Why for clinic booking:
 
 Alternative: **Laravel 11 + MySQL 8** with the same contract if the client team is PHP (the exclusion constraint then
 becomes a locked check inside the booking transaction).
+
+The diagrams below describe this proposed backend, not the running demo, which has no server: booking, payment,
+insurance approval and queue updates are simulated in the browser.
 
 ## System diagram
 
@@ -111,7 +115,7 @@ sequenceDiagram
   A-->>R: appointment with queueNumber
   loop every 5 s
     U->>A: GET /appointments/:id/queue
-    A-->>U: position, waitMinutes, nowServing
+    A-->>U: position, waitMinutes, nowServing (for the same doctor)
   end
   R->>A: POST /clinic/appointments/:id/start
   A-->>U: status in_progress (next poll or push)
@@ -132,5 +136,6 @@ and leave events that complete them.
 4. Replace the mock OTP (`1234`) with a real SMS provider and drop `devCode` from the response.
 5. Add real insurance eligibility (NPHIES), payment capture and the reminder jobs; the UI already shows
    approval numbers and the copay/VAT breakdown.
+   Add a real video-call link (the video card only states that none is enabled).
 6. Decide how video visits are completed (the mock offers no path from `booked` to `completed` for a video visit, only
    `no_show` or cancellation) and how status changes without reception are handled.

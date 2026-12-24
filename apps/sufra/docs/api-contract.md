@@ -1,7 +1,8 @@
 # Sufra — API contract (v1)
 
 Every endpoint the frontend calls, exactly as the in-browser mock implements it
-(`src/mock/server.ts`). Switch the frontend to the real API with:
+(`src/mock/server.ts`). Payments, SMS codes, couriers, tracking positions and map coordinates are
+simulated there. Switch the frontend to the real API with:
 
 ```bash
 # apps/sufra/.env.local
@@ -40,8 +41,8 @@ CartLine = { key, itemId, qty /* 1..20 */, selections: Record<groupId, optionId[
 QuoteLine = CartLine & { name: L, art, unitPrice, lineTotal, optionNames: L[], available }
 Address = { id, label, district, street, details, location: Point }
 OrderStatus = 'placed'|'accepted'|'preparing'|'ready'|'picked_up'|'delivered'|'cancelled'|'rejected'
-Courier = { name, vehicle: L, plate, rating, phone }
-Order = { id, number /* SF-48210 */, userId, restaurant: { id, slug, name, colors, art, location },
+Courier = { name, vehicle: L, plate, rating: number|null /* none yet */, phone }
+Order = { id, number /* SF-48210 */, userId, customer?: { name, phone? }, restaurant: { id, slug, name, colors, art, location },
   address, lines: QuoteLine[], totals: { subtotal, deliveryFee, serviceFee, discount, tip, total, vat },
   payment: { method: 'card'|'applepay'|'cash', status: 'paid'|'pending'|'refunded' },
   status, timeline: Partial<Record<OrderStatus, isoTime>>, etaAt, prepMinutes, courier: Courier|null,
@@ -56,12 +57,12 @@ Order = { id, number /* SF-48210 */, userId, restaurant: { id, slug, name, color
 
 | Endpoint | Body | Response / errors |
 | --- | --- | --- |
-| `POST /auth/otp` | `{ phone }` (05XXXXXXXX or +9665XXXXXXXX) | `{ requestId, expiresIn: 300, isNew }` (+ `devCode` in the mock only). `422 VALIDATION {phone}`, `429 RATE_LIMITED` (3 codes / 5 min / number). |
+| `POST /auth/otp` | `{ phone }` (05XXXXXXXX or +9665XXXXXXXX) | `{ requestId, expiresIn: 300, isNew }` (+ `devCode` in the mock only). `422 VALIDATION {phone}`, `429 RATE_LIMITED` (3 codes / min / number). |
 | `POST /auth/verify` | `{ requestId, code, name? }` (`name` required when `isNew`) | `{ token, user }`. `401 OTP_INVALID`, `410 OTP_EXPIRED`, `429 OTP_LOCKED` (5 attempts), `404 OTP_NOT_FOUND`, `422 VALIDATION {name}`. |
 | `GET /auth/me` · auth | — | `User` |
 | `POST /auth/logout` · auth | — | `204` |
 
-SMS through a Saudi-registered sender ID (Unifonic / Taqnyat / Msegat). Codes are 4 digits, hashed at rest.
+Codes are 4 digits. The mock sends no SMS (the code is always `1234` and returned as `devCode`). Production: SMS through a Saudi-registered sender ID (Unifonic / Taqnyat / Msegat), codes hashed at rest.
 
 ## Discovery (public, location-aware)
 
@@ -85,7 +86,7 @@ Production computes route length with a routing engine (OSRM / Mapbox Directions
 | `PUT /me/favorites/:restaurantId` | — | `string[]` (idempotent) |
 | `DELETE /me/favorites/:restaurantId` | — | `string[]` |
 | `GET /me/addresses` | — | `Address[]` |
-| `POST /me/addresses` | `{ label, district, street, details, location }` | `201 Address` · `422 {location: OUT_OF_ZONE}` when outside the delivery polygon |
+| `POST /me/addresses` | `{ label, district, street, details, location }` | `201 Address` · `422 VALIDATION {label, district: REQUIRED; location: OUT_OF_ZONE}` (mock: outside the map bounds; production: outside the delivery polygon) |
 | `DELETE /me/addresses/:id` | — | `204` |
 
 ## Cart & orders
@@ -97,16 +98,18 @@ Body `{ restaurantId, items: CartLine[], addressId?, coupon?, tip?, payment? }` 
 Rules (enforced again on `POST /orders`):
 - Option groups: selections must satisfy each group's `min`/`max`; prices add per option.
 - `serviceFee = 2`; minimum order by price level: 15 / 25 / 40 SAR.
-- Coupons: `SUFRA20` = 20% of subtotal up to 25 SAR, min subtotal 40 (`COUPON_MIN_SUBTOTAL`); `FREEDEL` = free delivery; unknown → `COUPON_INVALID`. Errors come back in `couponError`, not as HTTP errors. A restaurant may waive delivery on a customer's first order with it.
+- Coupons: `SUFRA20` = 20% of subtotal up to 25 SAR, min subtotal 40 (`COUPON_MIN_SUBTOTAL`); `FREEDEL` = free delivery; unknown → `COUPON_INVALID`. Errors come back in `couponError`, not as HTTP errors.
+- Restaurant offers apply without a code, on top of one: 15% off the mandi item at Hatab Mandi; the cheapest wrap free at Qalaa Shawarma when the subtotal is over 50; free delivery on the customer's first order from Hala Al-Dar.
 - `tip` 0–50 SAR goes 100% to the courier and is **outside VAT**: `vat = round2(taxable − taxable/1.15)` where `taxable = total − tip`.
 
 ### `POST /orders` · auth
 Body `Quote request & { addressId, payment: 'card'|'applepay'|'cash' }` → `201 Order` (status `placed`).
-Errors: `422 VALIDATION {addressId}`, `422 CART_EMPTY`, `409 RESTAURANT_CLOSED`, `409 ITEMS_CHANGED` (details `{ lineKey: code }`), `422 BELOW_MINIMUM`, `422 COUPON_*`.
+Errors: `422 VALIDATION {addressId}`, `422 CART_EMPTY`, `409 RESTAURANT_CLOSED`, `409 ITEMS_CHANGED` (details `{ lineKey: code }`), `422 BELOW_MINIMUM`, `422 COUPON_*`, `422 VALIDATION {payment}`.
+The mock charges nothing: it marks card and Apple Pay orders `paid` and cash orders `pending`.
 Production: card and Apple Pay are **authorised** at placement (Moyasar/Tap/Checkout.com) and **captured** on `delivered`; voided on `rejected`/`cancelled`. Cash orders are marked paid by the courier app. Require an `Idempotency-Key` header.
 
 ### `GET /orders?page=` · auth → `Page<Order>` (newest first, 10)
-### `GET /orders/:id` · auth → `Order` (customer: own orders; partner: own restaurant's orders)
+### `GET /orders/:id` · auth → `Order` (customer: own orders; partner: own restaurant's orders). `:id` may also be the order number.
 ### `POST /orders/:id/cancel` · auth
 Only while `placed` → `Order` (`cancelled`, payment `refunded`). Otherwise `409 NOT_CANCELLABLE`.
 ### `POST /orders/:id/rate` · auth
@@ -124,6 +127,7 @@ placed ──accept(prepMinutes)──▶ preparing ──ready──▶ ready �
 - If the restaurant does not answer within its auto-accept window (mock: 60 s for the demo restaurant,
   15 s for others), the tablet accepts automatically with the default prep time. Production: configurable
   per restaurant, with escalation to an ops agent instead of silent auto-accept for high-value orders.
+- Seeded orders on the partner board stay where they are until the restaurant accepts them or marks them ready.
 - `accepted` and `preparing` share a timestamp (accepting starts the kitchen timer).
 - A courier is assigned at acceptance; pickup ≈ `ready + 3 min`; `etaAt` is re-projected on every change.
 
@@ -139,6 +143,8 @@ placed ──accept(prepMinutes)──▶ preparing ──ready──▶ ready �
 | `PATCH /partner/restaurant` | `{ paused: boolean }` | `RestaurantSummary` — paused restaurants show as closed |
 | `GET /partner/menu` | — | `MenuItem[]` |
 | `PATCH /partner/menu/:itemId` | `{ available?, price? }` | `MenuItem` · `422 {price: RANGE}` |
+| `POST /partner/menu/import` | `{ name, items: { name, price, category }[] }` | `RestaurantSummary` · `422 {items: REQUIRED}`. Replaces the menu (and the restaurant name, if given) and removes that restaurant's orders; rows with no name or a price outside 0–1000 are skipped |
+| `POST /partner/menu/restore` | — | `RestaurantSummary`. Restores the seeded restaurant, menu and orders |
 | `GET /partner/stats` | — | `{ today: { revenue, orders, avgPrep, rating }, hourly: { hour, orders }[24], top: { itemId, name, art, qty }[5] }` |
 
 ## Realtime channel (production)

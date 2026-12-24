@@ -14,9 +14,9 @@ Endpoint paths live only in `src/api/services.ts`; wire types in `src/api/types.
 companions), `src/api/pricing.ts` (fee, VAT, promo codes, limits), `src/api/qr.ts` (rotating QR), `src/api/catalog.ts`
 (price classes, order lines) and `src/api/bits.ts` (sold-seat bitsets), all shared by the UI and the mock server.
 
-> **Everything below is a DEMO model.** The events, venues, fees and promo codes are fictional, there is no real
-> payment, and the QR signature is a small deterministic hash, not a cryptographic one (see `architecture.md` for
-> what production needs).
+> **Everything below is a DEMO model.** The events, venues, fees and promo codes are fictional, payments and refunds
+> move no money, no SMS is sent, the virtual queue is simulated, and the QR signature is a small deterministic hash,
+> not a cryptographic one (see `architecture.md` for what production needs).
 
 ## Conventions
 
@@ -103,7 +103,8 @@ VenueRef = { id, name: L, city, kind }
 EventSummary = {
   id, slug, title: L, category, city, venue: VenueRef,
   startsAt, doorsAt, durationMin, performers: L[], ageRule,
-  status /* effective */, ended?: boolean /* startsAt + durationMin has passed */, onSaleAt, hot: boolean, palette: [a, b],
+  status /* effective */, ended?: boolean /* startsAt + durationMin has passed */, onSaleAt, hot: boolean,
+  palette: [a, b] /* per-event colours; the current poster art uses fixed colours instead */,
   minPrice /* cheapest ticket, SAR; 0 when nothing is priced */,
   freeShare /* 0..1, share of capacity still free */
 }
@@ -140,7 +141,7 @@ Ticket = {
 }
 TicketWithQr = Ticket & { qr: { payload, windowSeconds: 30, secondsLeft, expiresAt /* epoch ms */ } }
 Order = {
-  id, code /* SO-10401… */, event: EventSummary, createdAt, status: 'paid'|'refunded', group, payment, promo: string|null,
+  id, code /* SO-<10400 + n> */, event: EventSummary, createdAt, status: 'paid'|'refunded', group, payment, promo: string|null,
   contactPhone, lines: HoldLine[], subtotal, fee, feeVat, discount, total, vatIncluded,
   tickets: Ticket[], refund: { amount, at, reason?: 'event_cancelled' }|null, refundable: boolean, refundUntil /* ISO */
 }
@@ -314,7 +315,7 @@ The seat status string shows `m` instead of `h` to the fan who holds the seat. O
 | `POST /quote` | fan | Price a hold with an optional promo code |
 | `POST /orders` | fan | Pay the hold: creates the order and one named ticket per seat |
 | `GET /orders` | fan | Your orders, newest first |
-| `GET /orders/:id` | fan | One order, by id or by code (`SO-10401`) |
+| `GET /orders/:id` | fan | One order, by id or by code (`SO-…`) |
 | `POST /orders/:id/refund` | fan | Refund an order |
 
 **Pricing** (`src/api/pricing.ts`)
@@ -432,7 +433,7 @@ There is no `pending` or `transferred` ticket status: only `valid`, `used` and `
 
 ## Virtual queue
 
-For `hot` events (the demo's `e2`, Nabd Al-Ufuq tour, on sale from 12 minutes ago). Holds on a hot event require a `ready` entry.
+For `hot` events (the demo's `e2`, Nabd Al-Ufuq Winter Tour, on sale from 12 minutes ago). Holds on a hot event require a `ready` entry.
 
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
@@ -465,7 +466,7 @@ All routes need role `organizer`. An event of another organizer company answers 
 - **Status.** `422 VALIDATION { status: INVALID }`, `409 EVENT_PAST`, `409 INVALID_STATUS` (stored status other than `on_sale` / `paused`). A paused event answers `409 NOT_ON_SALE` to holds.
 - **Seat map.** Per seated section the seat status string with `f h s` and `u` for a sold seat whose ticket was scanned; the organizer's own view never shows `m`.
   Standing zones have an empty string and appear in `ga`.
-- **Checkins.** `byGate` = the demo's earlier check-ins (a baseline) + valid scans of this event per gate (every gate of the venue is listed); `total` sums them, `sold` is tickets sold,
+- **Checkins.** `byGate` = the demo's earlier check-ins (a baseline; it and the seeded scan log count only once the event's `doorsAt` has passed) + valid scans of this event per gate (every gate of the venue is listed); `total` sums them, `sold` is tickets sold,
   `last` the 20 latest scans, newest first.
 
 ### Gate scan
@@ -488,7 +489,8 @@ Result precedence (first match wins):
 
 ## Demo accounts and data
 
-- Fan **ريان الشهراني** `0551234567`, organizer **شركة موجة للفعاليات** (Mawja Events) `0500004444`; code `1234`. A few more fans (`0555550001`, `0555550002`) are seeded as senders.
+- Fan **ريان الشهراني** `0553817246`, organizer **شركة موجة للفعاليات** (Mawja Events) `0504726183`; code `1234`. Two more fans (`0556203974`, `0539148260`) are seeded as senders.
 - 15 events across the 4 venues (one past, one cancelled, one sold out, one coming soon, one hot), pre-sold 35–85% (the fixed seats of the demo accounts' orders are excluded from the pre-sold seats, so they never collide); promo codes `SADA10` and `FAN25`.
+- Tonight's concert also has one already-used and one refunded ticket held by the other seeded fans, so each of those scanner results has a real ticket. Seeded order numbers skip ahead, so they are not consecutive.
 - **Daily refresh** (`refreshDemo()` in `src/mock/server.ts`): when the Riyadh day changes the mock re-seeds the events, the demo accounts and their orders relative to the new
   day (so there is always an event tonight and a ticket for it) and **keeps** visitor-created accounts, their orders and tickets, pending transfers and their still-valid holds and queue entries.

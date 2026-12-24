@@ -1,7 +1,7 @@
 # Nuzul — API contract (v1)
 
 Every endpoint the frontend calls, exactly as the in-browser mock implements it
-(`src/mock/server.ts`). Switch the frontend to the real API with:
+(`src/mock/server.ts`). Payments, the SMS code and the door code are simulated there. Switch the frontend to the real API with:
 
 ```bash
 # apps/nuzul/.env.local
@@ -22,7 +22,7 @@ Endpoint paths live only in `src/api/services.ts`; wire types in `src/api/types.
 | Localised text | `L = { ar, en }` |
 | Auth | `Authorization: Bearer <JWT>` with claims `sub`, `role` (`guest` \| `host`), `name`, `exp`. A host account owns one or more units. |
 | Pagination | `page`, `limit` → `{ items, page, limit, total, pages }` |
-| Errors | `{ "error": { "code", "message", "details"? } }`. `details` maps a field to a code (`REQUIRED`, `RANGE`, `INVALID`, `MIN_NIGHTS`, `BELOW_WEEKDAY`, `TOO_SHORT`, `PAST`); the UI translates codes. `401` clears the session, `403` = wrong role. |
+| Errors | `{ "error": { "code", "message", "details"? } }`. `details` maps a field to a code (`REQUIRED`, `RANGE`, `INVALID`, `MIN_NIGHTS`, `BELOW_WEEKDAY`, `TOO_SHORT`, `PAST`, `phone`); the UI translates codes. `401` clears the session, `403` = wrong role. |
 
 ### Shared shapes
 
@@ -45,7 +45,8 @@ Quote = { unitId, checkIn, checkOut, guests, nights: { date, price, weekend }[],
 Booking = { id, code /* NZ-52010 */, unit: { id, slug, title, category, cityName, area, palette, checkInTime, checkOutTime, policy, hostName },
   guest: { id, name, phone }, checkIn, checkOut, guests, quote: Quote, payment: 'mada'|'applepay'|'tabby', note,
   status: 'pending'|'confirmed'|'declined'|'cancelled'|'completed', accessCode: string|null, accessFrom /* checkIn 12:00 */,
-  refund: number|null, review: { rating, text, at } | null, createdAt }
+  refund: number|null, review: { rating, text, at } | null, createdAt,
+  external? /* entered by the host */, paid? /* deposit (عربون) already received */ }
 ```
 
 ### Pricing rules (`src/api/stay.ts`)
@@ -77,8 +78,10 @@ Booking = { id, code /* NZ-52010 */, unit: { id, slug, title, category, cityName
 | `POST /quote` | `{ unitId, checkIn, checkOut, guests, coupon? }` | `Quote` · 409 `DATES_TAKEN` · 422 `{checkOut: MIN_NIGHTS}` · 422 `{guests: RANGE}` · 422 `COUPON_INVALID` |
 
 - With dates, `/units` returns only places free for **every** night and meeting their minimum stay, and
-  fills `stayTotal`; `maxPrice` then compares the average nightly price.
-- `sort`: `recommended` (rating weighted by review count) · `price_asc` · `price_desc` · `rating`.
+  fills `stayTotal`; `maxPrice` then compares `stayTotal` divided by the number of nights.
+- `sort`: `recommended` (rating weighted by review count) · `price_asc` · `price_desc` (by `stayTotal`,
+  else `fromPrice`) · `rating` (pulled toward 4.5 when there are few reviews).
+- A review may be stars only (empty `text`); a place without reviews has `rating: 0`.
 - `audience=families` hides groups-only places; `audience=singles` hides families-only places.
 
 ## Account
@@ -128,10 +131,15 @@ stateDiagram-v2
 | `PATCH /host/units/:id` | `{ weekday?, weekend?, cleaningFee?, instantBook? }` | `UnitSummary` | 422 `{weekday|weekend|cleaningFee: RANGE}` · 422 `{weekend: BELOW_WEEKDAY}` · 404 |
 | `GET /host/calendar/:unitId` | `from, to` | `{ days: CalendarDay[] /* with bookingId */, bookings: { id, code, guest, checkIn, checkOut, status, total }[] }` | |
 | `POST /host/calendar/:unitId` | `{ dates: string[] (1–92), action: 'block'|'unblock'|'price'|'reset', price? (100–50,000) }` | `CalendarDay[]` for the edited span | 409 `HAS_BOOKINGS` (block) · 422 `{dates: PAST}` |
-| `GET /host/bookings` | `status=pending|upcoming|completed|…, page` (10) | `Page<Booking>` | |
+| `GET /host/bookings` | `status=pending|upcoming|completed|cancelled` (includes declined; omit for all), `page` (10) | `Page<Booking>` | |
+| `POST /host/external` | `{ unitId, checkIn, checkOut, name, phone? (05…), total /* VAT included */, paid }` | `Booking` (`confirmed`, `external`, no access code) | 409 `DATES_TAKEN` · 422 `{name: REQUIRED, phone, total|paid: RANGE}` · 404 `UNIT_NOT_FOUND` |
+| `DELETE /host/external/:id` | — | the removed `Booking` | 404 `BOOKING_NOT_FOUND` |
+| `PUT /host/external/:id` | the removed `Booking` (undo) | `Booking` | 409 `DATES_TAKEN` · 404 `UNIT_NOT_FOUND` |
 | `POST /host/bookings/:id/:action` | `accept` · `decline` | `Booking` | 409 `INVALID_TRANSITION` |
 
-Revenue counts confirmed and completed bookings by check-in month, excluding VAT.
+Revenue counts confirmed and completed bookings by check-in month, excluding VAT. The CSV export on the
+bookings page is built in the browser from `GET /host/bookings`. The dashboard shows the hours left of a
+request's 24; the mock does not expire requests.
 
 ## Realtime
 

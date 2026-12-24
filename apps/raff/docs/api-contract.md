@@ -61,7 +61,7 @@ catalogue can add `images: { url, alt: L }[]` alongside it; the frontend falls b
 ## Auth
 
 ### `POST /auth/register`
-Body `{ name, email, phone?, password }` — password ≥ 8 chars, phone normalised to `+9665…`.
+Body `{ name, email, phone?, password }` — password ≥ 8 chars. The client sends `phone` as `+9665…` or `""`; the mock stores it as sent.
 → `201 { token, user }`. Errors: `422 VALIDATION`, `409 EMAIL_TAKEN`.
 
 ### `POST /auth/login`
@@ -100,7 +100,7 @@ Body `{ email, password }` → `200 { token, user }`. Errors: `401 INVALID_CREDE
 
 ### `GET /products/:slug/reviews?page=`
 → `200 Page<Review> & { breakdown: { star; count }[]; rating; reviewCount }`. Default limit 4, newest first.
-`Review = { id; productId; author; city; rating 1-5; body; verified; createdAt }`.
+`Review = { id; productId; author; city; rating 1-5; body; verified; createdAt }`. `body` is `""` for a rating-only review; `Product.rating` and `reviewCount` are computed from the reviews (both `0` when there are none).
 
 ### `POST /products/:slug/reviews` · auth
 Body `{ rating: 1..5, body: string ≥ 4 }` → `201 Review`. `verified` is `true` when the user has a **delivered** order containing the product.
@@ -133,8 +133,8 @@ gateway's hosted fields (Moyasar / Tap); the backend receives a gateway token in
 → `201 { order: Order; nextAction: { type: '3ds'; paymentId } | null }`
 
 - `mada` / `card` → order `pending_payment`, payment `requires_action`, `nextAction` returned.
-- `applepay` → `paid` immediately (Apple Pay token verified with the gateway).
-- `installments` → `paid`; `payment.installments` holds 4 equal parts every 30 days, first paid. Requires total ≥ 100 SAR (`422 INSTALLMENTS_MIN`).
+- `applepay` → `paid` immediately (simulated in the mock; in production the Apple Pay token is verified with the gateway).
+- `installments` → `paid`; `payment.installments` holds 4 equal parts every 30 days, first marked paid (simulated: nothing is charged). Requires total ≥ 100 SAR (`422 INSTALLMENTS_MIN`).
 - `cod` → order `processing`, payment `cod`.
 - **Stock is reserved** (decremented) when the order is created and released if payment fails or the order is cancelled. Do this in one DB transaction with `SELECT … FOR UPDATE` on the variant rows.
 
@@ -142,7 +142,7 @@ Errors: `422 VALIDATION` (field details), `422 CART_EMPTY`, `409 STOCK_CHANGED` 
 
 ### `POST /payments/:paymentId/confirm`
 Body `{ otp }` (mock only — in production this is the gateway's 3-D Secure redirect/callback, see architecture.md).
-→ `200 Order` (now `paid`). Wrong code → `402 PAYMENT_DECLINED`; the order becomes `cancelled`, payment `failed`, stock released.
+→ `200 Order` (now `paid`). The mock accepts the code `1234`; no OTP is sent. Unknown id → `404 PAYMENT_NOT_FOUND`. Wrong code → `402 PAYMENT_DECLINED`; the order becomes `cancelled`, payment `failed`, stock released.
 
 ## Orders
 
@@ -202,7 +202,7 @@ Each transition should emit an event (email/SMS to the customer, webhook).
 | Method & path | Body | Response |
 | --- | --- | --- |
 | `GET /admin/products?q=&category=&stock=low&page=` | — | `Page<Product & { sold }>`, limit 10, includes drafts |
-| `POST /admin/products` | `ProductInput` | `201 Product`; slug generated from `name.en` (`409 SLUG_TAKEN`) |
+| `POST /admin/products` | `ProductInput` | `201 Product`; slug generated from `name.en`, or the new id when it has no Latin letters (`409 SLUG_TAKEN`); tagged `new` |
 | `PATCH /admin/products/:id` | `Partial<ProductInput>` | `Product`. `compareAt ≤ price` is cleared; `sale` tag follows `compareAt` |
 | `DELETE /admin/products/:id` | — | `204` — **soft delete** (`deletedAt`), order history keeps referencing it |
 | `POST /admin/products/:id/restore` | — | `Product` — undo for the delete toast |
@@ -214,10 +214,18 @@ Each transition should emit an event (email/SMS to the customer, webhook).
 | --- | --- | --- |
 | `GET /admin/coupons` | — | `Coupon[]` |
 | `POST /admin/coupons` | `Coupon` without `id`, `uses` | `201 Coupon`. Code `^[A-Z0-9]{3,20}$`, unique (`409 CODE_TAKEN`). Percent 1-90. |
-| `PATCH /admin/coupons/:id` | `{ active?, maxUses?, expiresAt? }` | `Coupon` |
+| `PATCH /admin/coupons/:id` | `Partial<Coupon>` | `Coupon`. `id`, `code` and `uses` are ignored; `maxUses: null` removes the limit. Percent 1-90, fixed > 0 (`422 VALIDATION`) |
+| `DELETE /admin/coupons/:id` | — | `204` |
 
 ### `GET /admin/customers?q=&sort=spent|recent&page=`
-→ `Page<User & { orders; spent; lastOrderAt; city }>`, limit 12.
+→ `Page<User & { orders; spent; lastOrderAt; city }>`, limit 12. `q` matches name, email, phone; `lastOrderAt` and `city` are `null` without orders.
+
+### Sample data
+| Method & path | Body | Response |
+| --- | --- | --- |
+| `DELETE /admin/sample-data` | — | `204` |
+
+A demo facility: deletes all products, reviews, orders, payments and wishlists, and the seeded customers who have no password. Coupons, categories, addresses and accounts that can sign in stay. A production API should not offer it.
 
 ---
 

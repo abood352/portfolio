@@ -24,6 +24,7 @@ erDiagram
   orders ||--o{ payments : "paid by"
   orders ||--o| ratings : "rated"
   coupons ||--o{ orders : "applied to"
+  restaurants ||--o{ restaurant_offers : runs
   delivery_zones ||--o{ restaurants : "serves"
 ```
 
@@ -32,7 +33,7 @@ erDiagram
 | Table | Key columns | Notes / indexes |
 | --- | --- | --- |
 | `users` | `id, name, phone (unique, E.164), role ('customer'\|'partner'\|'courier'\|'ops'), created_at` | Phone is the identity. |
-| `otp_requests` | `id, phone, code_hash, expires_at, attempts, created_at, ip` | Index `(phone, created_at desc)` for the 3-per-5-min limit; purge after 24 h. |
+| `otp_requests` | `id, phone, code_hash, expires_at, attempts, created_at, ip` | Index `(phone, created_at desc)` for the 3-per-minute limit; purge after 24 h. |
 | `addresses` | `id, user_id, label, district, street, details, location geography(Point), short_code` | GiST on `location`. |
 | `restaurants` | `id, slug unique, name_ar/en, tagline_ar/en, cuisine_id, price_level, prep_minutes, location geography(Point), hours jsonb, paused bool, auto_accept_sec, brand_bg, brand_fg, rating_avg, rating_count, tags text[]` | GiST on `location`; `hours` = per-weekday open/close incl. past-midnight. |
 | `delivery_zones` | `id, restaurant_id, area geography(Polygon), min_order, base_fee, per_km_fee` | `ST_Contains(area, address.location)` decides deliverability (`OUT_OF_ZONE`). |
@@ -43,13 +44,14 @@ erDiagram
 | `option_groups` | `id, restaurant_id, name_ar/en, min_select, max_select` | |
 | `options` | `id, group_id, name_ar/en, price, available, sort` | |
 | `item_option_groups` | `item_id, group_id, sort` | PK `(item_id, group_id)`. |
+| `restaurant_offers` | `id, restaurant_id, kind ('item_percent'\|'free_item'\|'free_first_delivery'), item_id, value, min_subtotal, label_ar/en, active` | Offers applied without a code; in the mock the three rules are hard-coded in `src/mock/server.ts`. |
 | `favorites` | `user_id, restaurant_id, created_at` | PK `(user_id, restaurant_id)`. |
 | `coupons` | `id, code citext unique, kind ('percent'\|'fixed'\|'free_delivery'), value, max_discount, min_subtotal, starts_at, ends_at, per_user_limit, total_limit, uses, restaurant_id null` | |
 | `orders` | `id, number unique ('SF-'+seq), user_id, restaurant_id, address snapshot (jsonb), status, subtotal, delivery_fee, service_fee, discount, tip, total, vat, coupon_id, prep_minutes, eta_at, reject_reason, created_at, updated_at` | Indexes `(restaurant_id, status, created_at desc)` for the board, `(user_id, created_at desc)`. Partial index `WHERE status IN ('placed','preparing','ready','picked_up')`. |
 | `order_items` | `id, order_id, item_id, name_ar/en, unit_price, qty, line_total, note` | Snapshot of names/prices at order time. |
 | `order_item_options` | `order_item_id, option_id, name_ar/en, price` | Snapshot. |
 | `order_events` | `id bigserial, order_id, status, actor_id, at, meta jsonb` | The `timeline`; feeds analytics (prep time, acceptance time). |
-| `couriers` | `id (= users.id), vehicle, plate, rating_avg, status ('offline'\|'idle'\|'busy')` | Live position lives in **Redis GEO**, not Postgres. |
+| `couriers` | `id (= users.id), vehicle, plate, rating_avg null, status ('offline'\|'idle'\|'busy')` | Live position lives in **Redis GEO**, not Postgres. |
 | `deliveries` | `id, order_id unique, courier_id, assigned_at, picked_up_at, delivered_at, route geography(LineString), distance_m` | |
 | `payments` | `id, order_id, provider, method, status ('authorised'\|'captured'\|'voided'\|'refunded'\|'cash_pending'\|'cash_collected'), amount, provider_ref unique, created_at` | Capture on `delivered`, void on reject/cancel. |
 | `ratings` | `order_id PK, restaurant_score, courier_score, comment, created_at` | Trigger updates `restaurants.rating_avg/count`. |
@@ -64,4 +66,5 @@ erDiagram
 ## Seeding
 
 `apps/sufra/src/mock/data/cuisines.json` (menus, option groups) and `restaurants.json` (12 restaurants)
-are the seed source; `src/mock/seed.ts` shows how order history is generated for staging.
+are the seed source; `src/mock/seed.ts` shows how order history and the live board orders are generated
+for staging.

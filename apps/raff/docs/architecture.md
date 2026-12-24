@@ -5,14 +5,14 @@
 | Concern | Choice | Why |
 | --- | --- | --- |
 | Framework | React 19 + TypeScript, Vite 7 | Small runtime, fast builds, same stack as the portfolio |
-| Routing | Hash router from `@pf/core` (~1 KB) | Static hosting under `/projects/raff/` with no rewrite rules; deep links and back/forward work |
-| Data | `@pf/core` query cache (stale-while-revalidate, invalidation, optimistic updates) | The 20% of TanStack Query this app needs, ~2 KB |
+| Routing | Hash router from `@pf/core` | Static hosting under `/projects/raff/` with no rewrite rules; deep links and back/forward work |
+| Data | `@pf/core` query cache (stale-while-revalidate, invalidation, optimistic updates) | The part of TanStack Query this app needs |
 | Service layer | `src/api/services.ts` → `@pf/core/http` | One place for every endpoint; `VITE_USE_MOCK` switches mock ↔ real API |
 | Mock backend | `src/mock/server.ts` + JSON seed, localStorage persistence | Same routes, rules and error codes as the contract; artificial latency and failure injection |
 | Styling | CSS Modules + design tokens, logical properties | RTL/LTR from one stylesheet; light/dark via `data-theme` |
-| Motion | CSS, View Transitions API, scroll-driven animations, Web Animations | Zero animation library weight; all disabled under `prefers-reduced-motion` |
-| Imagery | Procedural SVG illustrations | Hundreds of bytes per product, recolourable per variant |
-| Fonts | Reem Kufi (display) + IBM Plex Sans Arabic, Arabic + Latin subsets only | Correct Arabic shaping; unicode-range means each visitor downloads only the scripts on screen |
+| Motion | Short CSS transitions, View Transitions API | No animation library; disabled under `prefers-reduced-motion` |
+| Imagery | Procedural SVG illustrations | No photo downloads, sharp at any size, recolourable per variant |
+| Fonts | Baloo Bhaijaan 2 (display) + Almarai (body), Arabic + Latin subsets only | Correct Arabic shaping; unicode-range means each visitor downloads only the scripts on screen |
 
 ## Backend (to build) — recommended stack
 
@@ -95,12 +95,15 @@ sequenceDiagram
 ```
 
 In the mock, the OTP dialog stands in for the bank page and `POST /payments/:id/confirm`
-stands in for the webhook; the order states and stock behaviour are the same.
+stands in for the webhook; the order states and stock behaviour are the same. Everything external is
+simulated in the mock: no card is charged, Apple Pay is a confirmation dialog, the instalment schedule is
+only recorded on the order, no SMS or OTP is sent, and tracking codes are generated locally.
 
 ## Moving from mock to real
 
 1. Build the API to `docs/api-contract.md`; seed it from `src/mock/data/*.json`.
-2. Replace the mock card form with the gateway's hosted fields (`CardForm` in `src/pages/Checkout.tsx`) and send the token instead of `card.last4`.
-3. Replace the OTP dialog with a redirect to the 3-D Secure URL from `nextAction`.
+2. Replace the mock card form with the gateway's hosted fields (`CardForm` in `src/pages/Checkout.tsx`) and send the token instead of `card.last4`; remove the demo test-card note on the payment step.
+3. Replace the OTP dialog with a redirect to the 3-D Secure URL from `nextAction`, and the Apple Pay dialog with the gateway's Apple Pay session.
 4. Set `VITE_USE_MOCK=false` and `VITE_API_URL`, add the API origin to `connect-src` in the site's `_headers` CSP, rebuild.
-5. The demo-login buttons and the dev panel disappear automatically when the mock is off.
+5. The demo-login buttons and the dev panel disappear automatically when the mock is off. The "Clear sample data" action on the dashboard's products page does not; remove it or guard `DELETE /admin/sample-data`.
+6. The storefront, account and dashboard also import `src/mock/data/{artisans,categories,cities,colors}.json` directly (makers list, category links, city and colour names). Serve these from the API or keep the files in sync.

@@ -35,7 +35,7 @@ erDiagram
 | `templates` | `id` text pk, `category`, `icon`, `name_ar/en`, `description_ar/en`, `fields jsonb`, `prompt_ar text`, `active bool`, `sort int` | `fields` holds the `TemplateField[]` schema (type, label, required, options, max, default); the prompt is built server-side from `values`. The demo ships its templates in code (`src/api/templates.ts`) |
 | `documents` | `id`, `user_id`, `title` (≤80), `content text` (≤60,000), `created_at`, `updated_at`, `deleted_at` null | Markdown. `words` is computed, not stored. `CHECK (char_length(content) <= 60000)` |
 | `document_versions` | `id`, `document_id`, `source` (`autosave`/`manual`/`ai`/`restore`), `label` (≤60), `content text`, `created_at` | Full snapshots (documents are small). Kept to **50 per document** by the pruning rule below |
-| `usage_daily` | `owner_user_id` null, `owner_guest_id` null, `day date` (Riyadh), `kind` (`chat`/`regenerate`/`edit`/`template`/`action`/`doc-ai`), `messages int`, `prompt_tokens bigint`, `completion_tokens bigint` | One row per owner, day and kind, upserted with `INSERT … ON CONFLICT (owner, day, kind) DO UPDATE SET messages = messages + 1`. `used` today = `SUM(messages)` for today; the 7-day chart is the last 7 `day`s. The mock stores one row per message instead and groups on read |
+| `usage_daily` | `owner_user_id` null, `owner_guest_id` null, `day date` (Riyadh), `kind` (`chat`/`regenerate`/`edit`/`template`/`action`/`doc-ai`), `messages int`, `prompt_tokens bigint`, `completion_tokens bigint` | One row per owner, day and kind, upserted with `INSERT … ON CONFLICT (owner, day, kind) DO UPDATE SET messages = messages + 1`. `used` today = `SUM(messages)` for today; the 7-day table is the last 7 `day`s. The mock stores one row per message instead and groups on read |
 
 ```sql
 CREATE TABLE messages (
@@ -100,9 +100,12 @@ For a hot path store `depth int` on `messages` instead of recursing, and sort by
 
 ## How the mock mirrors it
 
-`src/mock/seed.ts` defines the same data as one object: `users`, `otps`, `conversations`, `messages` (with `parentId`, `variant`,
+`src/mock/seed.ts` defines the same data as one object (stored under the localStorage key `pf-db:midad`): `users`, `otps`, `conversations`, `messages` (with `parentId`, `variant`,
 `status`, `feedback` inline and a server-only `full` holding the complete answer while it streams), `docs`, `versions`, `usage`
 (one row `{ ownerId, ts, kind, tokens }` per message), `settings` (by user id) and `guests` (guest id → count, plus
 `merged:<id>` keys). Differences from the real schema: feedback and settings are inline, usage is per message rather than a
 daily counter, there is no `plans` table (`LIMITS` constant), owners are plain strings (`g-…` means guest), and the seeded demo
-users have ids starting `u-demo`. The mock keeps the last 8 days of usage.
+users have ids starting `u-demo`. The mock keeps the last 8 days of usage. The seed holds two demo users (free and pro), six
+conversations (five for the free user, one for the pro user), eleven documents for the free user with their versions, and
+usage rows for today and the six days before it. The "my details" fields used to prefill templates (`midad-profile`) stay in
+the browser and are not part of this data.

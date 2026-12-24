@@ -104,7 +104,7 @@ UpcomingItem = { planId, code, store: StoreRef, n, of, dueDate, amount /* instal
 Upcoming = { overdue: UpcomingItem[], groups: { date, total, items: UpcomingItem[] }[], total }
 MerchantOrder = Plan minus { paymentMethodId, autopay, nextDue }
   & { customer /* first name + initial */, fee, net, settleDate, settled }
-MerchantStats = { store: StoreRef, sales, salesToday, orders, ordersToday, avgOrderValue, conversionUplift /* demo figure, %, not measured */,
+MerchantStats = { store: StoreRef, sales, salesToday, orders, ordersToday, avgOrderValue,
   pendingSettlement, nextSettlement: date|null, series: { date, sales }[30], planMix: { plan, orders }[4] }
 Settlement = { date, status: 'paid'|'pending', orders, gross, fee, net }
 Settlements = { pending, paid, nextDate: date|null, batches: Settlement[] }
@@ -200,6 +200,8 @@ stateDiagram-v2
 
 ## Identity (phone + one-time code)
 
+No SMS is sent: the mock issues a fixed code and returns it in the response.
+
 | Method & path | Body | Response | Errors |
 | --- | --- | --- | --- |
 | `POST /auth/otp` | `{ phone }` Saudi mobile (`05…`, `+9665…`, `9665…`, `009665…`; spaces/dashes ignored) | `{ requestId, expiresIn: 300, isNew, devCode? /* mock only, 1234 */ }` | 422 `VALIDATION {phone: INVALID}` · 429 `RATE_LIMITED` |
@@ -234,7 +236,8 @@ State errors are checked before field validation. A declined shopper can re-appl
 | `POST /quote` | `{ total }` (> 0 and <= 20,000; rounded to 2 decimals) | `Quote`: for every plan whether it is eligible, why not, the limit left, the first payment due today and the full schedule | 422 `VALIDATION {total: INVALID}` · 401 · 403 |
 
 Available to any signed-in shopper, including not-yet-approved ones (every option then has `reason: NOT_APPROVED`).
-The UI uses the same `src/api/plans.ts` functions for instant previews before it asks the server.
+The UI also uses the same `src/api/plans.ts` functions where no server call is needed (home calculator, first Pay in 4 payment in a
+store's product list, merchant counter quote).
 
 ## Checkout (role `shopper`)
 
@@ -242,7 +245,7 @@ The UI uses the same `src/api/plans.ts` functions for instant previews before it
 | --- | --- | --- | --- |
 | `POST /checkout` | `{ storeId, items: [{ productId, qty }] (1–10 lines, qty integer 1–10, products of that store), planType, paymentMethodId /* saved card id or "applepay" */ }` | `Plan` with the first payment already `paid` (not for `later30`); `autopay` is on for cards | 404 `STORE_NOT_FOUND` · 422 `VALIDATION` `{items: REQUIRED\|INVALID\|TOO_LARGE, planType: INVALID, paymentMethodId: REQUIRED}` · 403 `NOT_APPROVED` · 409 `LIMIT_EXCEEDED` · 422 `PLAN_NOT_ALLOWED` · 404 `CARD_NOT_FOUND` · 422 `CARD_EXPIRED` · 402 `CARD_DECLINED` |
 
-Prices come from the catalogue, never from the client. The charge method is resolved last, so a declined card leaves
+The charge is simulated; no money moves. Prices come from the catalogue, never from the client. The charge method is resolved last, so a declined card leaves
 nothing stored. In the demo any saved card ending in `0002` is declined.
 
 ## Plans and payments (role `shopper`)
@@ -286,11 +289,12 @@ All routes answer `403 FORBIDDEN` to shoppers and to a merchant account without 
 | `POST /merchant/orders/:id/refund` | `{ amount }` (partial or full, 2 decimals) | `MerchantOrder` after the refund | 404 `ORDER_NOT_FOUND` · 409 `ALREADY_REFUNDED` · 422 `VALIDATION {amount: INVALID\|EXCEEDS_REMAINING}` |
 | `GET /merchant/settlements` | — | `Settlements`: batches by settlement date (newest first), fully refunded orders excluded; `pending`/`paid` are sums of `net`; `nextDate` is the earliest pending date | |
 
-`MerchantStats.conversionUplift` is a made-up demo figure (`18 + orders % 9`), not a measurement. `pendingSettlement` and
-`nextSettlement` cover orders whose settlement date is still in the future.
+`pendingSettlement` and `nextSettlement` cover orders whose settlement date is still in the future. The UI's CSV export has no
+endpoint of its own: it reads every page of `GET /merchant/orders` for the current filter.
 
 ## Demo behaviour that the real API replaces
 
+- Payments, card charges, refunds, settlements, credit limits, scoring and identity verification are simulated.
 - The mock database is re-seeded when the calendar day changes, so the demo shopper always has a plan due in 3 days and a plan
   one instalment 2 days late.
 - The OTP is always `1234` and is returned as `devCode`.

@@ -34,13 +34,14 @@ erDiagram
 | `unit_media` | `id`, `unit_id`, `kind` (`photo`/`video`), `url`, `sort`, `alt_ar/en` | R2 / Images |
 | `unit_prices` | `unit_id`, `night date`, `price` | pk (`unit_id`, `night`); host overrides |
 | `unit_blocks` | `unit_id`, `night date`, `reason` | pk (`unit_id`, `night`) |
-| `bookings` | `id`, `code unique` (`NZ-…`), `unit_id`, `guest_id`, `check_in date`, `check_out date`, `guests`, `status`, `subtotal`, `discount`, `coupon_code`, `coupon_amount`, `cleaning`, `vat`, `total`, `deposit`, `payment_method`, `note`, `access_code` (encrypted), `refund`, `expires_at` (pending requests: +24 h), `created_at` | `CHECK (check_out > check_in)` |
+| `bookings` | `id`, `code unique` (`NZ-…`), `unit_id`, `guest_id` (null for external), `external bool`, `guest_name`, `guest_phone`, `paid`, `check_in date`, `check_out date`, `guests`, `status`, `subtotal`, `discount`, `coupon_code`, `coupon_amount`, `cleaning`, `vat`, `total`, `deposit`, `payment_method`, `note`, `access_code` (encrypted), `refund`, `expires_at` (pending requests: +24 h), `created_at` | `CHECK (check_out > check_in)` |
 | `booking_nights` | `booking_id`, `unit_id`, `night date`, `price`, `weekend bool`, `active bool` | **Unique (`unit_id`, `night`) WHERE `active`** — the database itself refuses a double booking; `active` turns false on cancel/decline |
 | `payments` | `id`, `booking_id`, `provider` (`moyasar`/`tabby`/`applepay`), `provider_ref`, `kind` (`authorize`/`capture`/`refund`/`void`), `amount`, `status`, `created_at` | Idempotent on `provider_ref` |
 | `booking_events` | `id`, `booking_id`, `from_status`, `to_status`, `actor_id`, `at` | Audit + notifications |
-| `reviews` | `id`, `booking_id unique`, `unit_id`, `rating smallint`, `cleanliness/accuracy/location/value smallint`, `text`, `created_at` | One per completed booking |
+| `reviews` | `id`, `booking_id unique`, `unit_id`, `rating smallint`, `cleanliness/accuracy/location/value smallint`, `text` (nullable), `created_at` | One per completed booking; may be stars only |
 | `favorites` | `user_id`, `unit_id`, `created_at` | pk (`user_id`, `unit_id`) |
 | `coupons` | `code pk`, `kind` (`fixed`/`percent`), `value`, `cap`, `valid_from`, `valid_to`, `max_uses`, `used` | |
+| `peak_dates` | `night date pk` | National Day, Founding Day, Eid windows |
 
 ## Key queries
 
@@ -66,5 +67,7 @@ WHERE u.id = $1;
 Booking creation inserts the `booking_nights` rows in the same transaction as the booking: if any night
 is taken the unique index fails and the API answers `409 DATES_TAKEN`.
 
-The mock keeps the same shape in localStorage (`src/mock/seed.ts`, `Db` interface): `units` (with
-`custom` prices and `blocked` nights), `hosts`, `users`, `bookings`, `reviews`, `favorites`, `otps`.
+The mock keeps a simpler shape in localStorage (`src/mock/seed.ts`, `Db` interface): `units` (with
+`custom` prices and `blocked` nights), `hosts`, `users`, `bookings`, `reviews`, `favorites`, `otps`, `seq`.
+Destinations, coupons (`NUZUL50`, `SUMMER10`) and peak dates are constants in code; there are no payment,
+media or location records.

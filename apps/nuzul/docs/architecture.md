@@ -9,9 +9,13 @@
 | Stay maths | `src/api/stay.ts` — weekend nights, peak dates, weekly discount, VAT, refunds — imported by the UI and the mock | The preview a guest sees and the server's quote can't disagree |
 | Calendar | One `RangeCalendar` for search, the place page (nightly prices, booked nights, min stay) and the host (any range for bulk edits); Hijri months, roving-focus keyboard | One mental model across the product |
 | Trip state | Dates + guests remembered (`nuzul-trip`) and carried in the URL from search to place to checkout | Pick dates once |
-| Imagery | Procedural SVG scenes per type (chalet + pool, rest house with a bait al-sha'ar tent and pitch, AlUla camp with rocks and fire, farm with palms, mountain or sea apartment) plus pool, majlis and bedroom views | Zero image bytes; the sky follows light/dark |
-| Motion | CSS only: card stagger, calendar pop, door-code digits flipping in, key turning, confetti on booking, tab bob | Reduced-motion respected |
-| Perf | Prerendered + hydrated home, route chunks preloaded, Arabic + Latin font subsets | Fast first paint on mid-range phones |
+| Imagery | Procedural flat-colour SVG scenes per type (chalet + pool, rest house with a bait al-sha'ar tent and pitch, AlUla camp with rocks and fire, farm with palms, mountain or sea apartment) plus pool, majlis and bedroom views | Zero image bytes; the sky follows light/dark |
+| Visual design | A classifieds board: paper background, olive accent, blue listing titles, flat surfaces, square corners; Tajawal text with Noto Kufi Arabic headings; `NightStrip` shows the rate for each day of the week | Places are easy to compare |
+| Motion | CSS only: short colour transitions and a loading spinner | Reduced-motion respected |
+| Perf | Prerendered + hydrated home, the home and mock-server chunks and two Arabic font files preloaded, other pages loaded on demand | Fast first paint on mid-range phones |
+
+Everything behind the service layer is simulated in this build: the OTP (no SMS), mada / Apple Pay /
+Tabby payments, the self check-in code and the data itself. The stack below is a proposal and is not built.
 
 ## Backend (to build) — recommended stack
 

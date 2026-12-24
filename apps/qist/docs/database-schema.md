@@ -163,4 +163,5 @@ eligibility outcome inline and the base limit, no national ID), `cards` (brand, 
 codes. There is no ledger, mandate, settlement or late-fee table: `due`, `late`, late fees, the plan status, the limit in use,
 fees, net and settlement batches are all **derived on read** from today's date by `src/api/plans.ts`. The seeded
 `seededOn` date makes the mock wipe and re-seed itself when the day changes, so the demo accounts always have an instalment
-due soon and one late. One difference: the mock shrinks `amount` of unpaid instalments on a refund (and records `refunded`), while the schema keeps `amount` immutable and derives the owed amount.
+due soon and one late. Card charges, payouts and identity checks are simulated: nothing is sent to a payment provider or bureau.
+One difference: the mock shrinks `amount` of unpaid instalments on a refund (and records `refunded`), while the schema keeps `amount` immutable and derives the owed amount.

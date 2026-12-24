@@ -5,24 +5,24 @@
 | Concern | Choice | Why |
 | --- | --- | --- |
 | App | React 19 + TypeScript + Vite, hash routing, served at `/projects/qist/` | Static hosting; every store, plan and settlement screen is a shareable URL |
-| Shared core | `@pf/core`: service layer with `VITE_USE_MOCK`, query cache (stale-while-revalidate, polling, invalidation), i18n, theme, lazy pages, mock server | Same plumbing as the other projects |
+| Shared core | `@pf/core`: service layer with `VITE_USE_MOCK`, query cache (stale-while-revalidate, polling, invalidation), i18n, lazy pages, mock server | Same plumbing as the other projects |
 | Money rules | `src/api/plans.ts` — plan catalogue, halala-exact schedules, grace and late fee, limit tiers and increases, merchant fee, T+2 settlement date, refund split — imported by the UI and the mock | The preview a shopper sees and the server's answer can't disagree |
-| Checkout | `/pay/:productId`: product → **plan radiogroup** (each option shows its schedule preview, first payment, limit left and, when unavailable, the reason: below minimum, above maximum, over limit, not verified) → saved card or Apple Pay → confirm. The draft (`qist-checkout`: store, product, qty, plan, card) persists in localStorage so leaving to verify identity or add a card returns to the same basket | The shopper sees exactly what they will pay and when before committing; the server re-validates everything |
-| Limit | A **limit ring** (`LimitRing`) with used vs total, the next on-time-plan increase, and a bar on the checkout showing the limit before and after the order | The limit is the one number a BNPL shopper worries about |
-| Identity | `/verify`: national ID + income band + employer → instant approval, a short manual review (polled until it resolves) or a decline with a retry date; the ID is never stored | Shows every eligibility outcome without a real bureau |
-| Plans | `/plans` list with a segmented progress bar per plan, `/plans/:id` with the timeline, pay one instalment, settle early, change card, autopay switch | One screen per decision |
-| Upcoming | `/upcoming` groups the next 30 days by date with overdue first; polls every 30 s | The "what do I owe this week" view |
-| Autopay simulation | Mock "time" never advances by itself, so autopay runs **when the shopper opens the app**: `GET /plans` and `GET /me/upcoming` charge every `due` instalment on autopay plans with a usable card; late instalments are left for the shopper so a late fee is never charged silently. `useAutopaySync` refreshes the limit, quote and plan caches when autopay collected something | Demonstrates the nightly job without a server |
+| Checkout | `/pay/:productId`: product → **plan radiogroup** (each option shows its schedule preview, first payment, amount per payment and, when unavailable, the reason: below minimum, above maximum, over limit, not verified) → saved card or Apple Pay (charges are simulated) → accept the schedule → confirm. The draft (`qist-checkout`: store, product, qty, plan, card) persists in localStorage so leaving to verify identity or add a card returns to the same basket | The shopper sees exactly what they will pay and when before committing; the server re-validates everything |
+| Limit | A summary line on `/plans` with available, used and total limit and the next on-time-plan increase, and a bar on the checkout showing the limit before and after the order. The limit itself is simulated | The limit is the one number a BNPL shopper worries about |
+| Identity | `/verify`: national ID + income band + employer → instant approval, a short manual review (polled until it resolves) or a decline with a retry date; the ID is never stored. Verification and scoring are simulated | Shows every eligibility outcome without a real bureau |
+| Plans | `/plans` table with a coupon strip (`SegBar`) per plan and a late-only filter, `/plans/:id` with the schedule (Gregorian and Hijri dates), pay one instalment, settle early, change card, autopay switch, add to calendar (`.ics`) and copy the schedule | One screen per decision |
+| Upcoming | `/upcoming` lists the next 30 days grouped by week with overdue first, and can pay everything overdue in one action; polls every 30 s | The "what do I owe this week" view |
+| Autopay simulation | Mock "time" never advances by itself, so autopay runs **when the shopper opens the app**: `GET /plans` and `GET /me/upcoming` charge every `due` instalment on autopay plans with a usable card; late instalments are left for the shopper so a late fee is never charged silently. `useAutopaySync` refreshes the limit, quote and plan caches when the payment state changes | Demonstrates the nightly job without a server |
 | Daily demo refresh | The mock database stores `seededOn`; opening the app on a new day wipes and re-seeds it with dates relative to today | The demo shopper always has a plan due in 3 days and a plan 2 days late |
 | Wallet | `/wallet`: saved cards (max 5), default, remove (blocked while autopay uses it); the full number is validated and dropped, only brand, last 4 and expiry are kept | Models tokenised cards; the PAN never lives in state |
-| Merchant dashboard | `/merchant`, `/merchant/:section` — Overview (30-day sales, orders, average order value, plan mix, pending settlement, demo conversion uplift), Orders (filter by status, search by code or customer, detail with schedule, partial or full refund), Settlements (batches by T+2 date with gross, fee and net) | The store sees fees and payout dates plainly |
+| Merchant dashboard | `/merchant`, `/merchant/:section` — Overview (30-day sales, today, average order value, pending settlement, recent orders, daily sales for 14 days, plan mix, and a counter quote that lists every plan fitting a typed price), Orders (filter by status, search by code or customer, detail with schedule, partial or full refund, CSV export), Settlements (batches by T+2 date with gross, fee and net, CSV export of orders) | The store sees fees and payout dates plainly |
 | Roles | Header, tab bar and `Gate.tsx` (`WrongRole`) switch by role; a shopper on a merchant screen (or the reverse) is offered a switch of account | Two products in one app |
-| Type | Tajawal (700 headings and numerals, 400 text) in Arabic + Latin subsets, served as files | One family that suits Arabic and Latin, clean at small sizes on phones |
-| Perf | **Lean prerendered home** (`src/entry-server.tsx` + `scripts/prerender.mjs` inject the first screen into `index.html`; stores and calculator dates arrive after mount), route chunks per page, the first screen's font and chunks preloaded | Fast first paint on mid-range phones; no layout shift |
-| i18n | `src/i18n/ar.ts` and `en.ts`, Arabic (RTL) first, light/dark theme | Saudi shoppers expect Arabic by default |
-| Reviewer tools | `DevPanel` (mock mode only): slow the network down or make calls fail to see skeleton, error and retry states | Every state can be shown on purpose |
+| Type | IBM Plex Sans Arabic (400/600) for text, tables and figures, Noto Kufi Arabic (600) for headings, served as files | Both cover Arabic and Latin and stay clear at small sizes on phones |
+| Perf | **Lean prerendered home** (`src/entry-server.tsx` + `scripts/prerender.mjs` inject the first screen into `index.html`; stores and calculator dates arrive after mount), route chunks per page, the first screen's fonts and chunks preloaded | Fast first paint on mid-range phones with little layout shift |
+| i18n | `src/i18n/ar.ts` and `en.ts`, Arabic (RTL) first; one dark theme (`src/styles/tokens.css`) | Saudi shoppers expect Arabic by default |
+| Reviewer tools | `DevPanel` (mock mode only, opened by adding `?dev=1` to the address): slow the network down or make calls fail to see skeleton, error and retry states | Every state can be shown on purpose |
 
-All of it is a **demo**: the money rules are inspired by SAMA's BNPL rules, not a statement of them or legal advice.
+All of it is a **demo**: payments, card charges, credit limits, scoring, one-time codes and identity checks are simulated, and the money rules are inspired by SAMA's BNPL rules, not a statement of them or legal advice.
 
 ## Backend (to build) — recommended stack
 
@@ -158,8 +158,7 @@ sequenceDiagram
    `POST /me/cards`; the response stays `{ id, brand, last4, expiry, default }`.
 7. Move autopay from "runs when the app opens" to the nightly job and keep `GET /plans` and `GET /me/upcoming` read-only;
    add reminders and the late-fee workflow.
-8. Replace the derived merchant batches with real settlements, payouts and webhooks; the demo `conversionUplift` figure must
-   be measured or removed.
+8. Replace the derived merchant batches with real settlements, payouts and webhooks.
 9. Add what the mock leaves out: idempotency keys, an audit log, refunds that move real money back, disputes, and
    decide what `cancelled` plans mean (the status exists in the types but nothing produces it yet).
 10. Drop the daily re-seed (`seededOn`) and the `DevPanel`; keep a staging environment with the demo accounts instead.

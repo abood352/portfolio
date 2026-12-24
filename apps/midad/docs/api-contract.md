@@ -14,7 +14,8 @@ Endpoint paths live only in `src/api/services.ts`; wire types and limits in `src
 `src/api/text.ts` (word chunks, token count), used by both the UI and the mock server.
 
 > **Everything below is a DEMO model.** There is no LLM: answers come from a deterministic generator, the refusal list is a
-> short regex list, tokens are an estimate, and the one-time code is always `1234`. `architecture.md` describes the real backend.
+> short regex list, tokens are an estimate, and the one-time code is always `1234`. Sign-in, quotas, plans and billing are
+> simulated: no SMS or email is sent and no payment is taken. `architecture.md` describes the real backend.
 
 ## Conventions
 
@@ -22,7 +23,7 @@ Endpoint paths live only in `src/api/services.ts`; wire types and limits in `src
 | --- | --- |
 | Base URL | `/api/v1` |
 | Format | JSON, UTF-8. `DELETE` and logout answer `null`. |
-| Instants | ISO-8601 UTC (`2026-11-18T09:30:00.000Z`) for every `createdAt` / `updatedAt` / `resetAt`. The UI shows `Asia/Riyadh` (UTC+3, no DST). Day boundaries (quota, the 7-day chart) are **Riyadh calendar days** (`YYYY-MM-DD`). |
+| Instants | ISO-8601 UTC (`2026-11-18T09:30:00.000Z`) for every `createdAt` / `updatedAt` / `resetAt`. The UI shows `Asia/Riyadh` (UTC+3, no DST). Day boundaries (quota, the 7-day usage table) are **Riyadh calendar days** (`YYYY-MM-DD`). |
 | Auth | `Authorization: Bearer <JWT>` (claims `sub`, `role`, `name`, `exp`). |
 | Guest identity | A visitor without a token sends a client-generated `guest` id (`^g-[a-z0-9]{6,24}$`), in the **query** for GET/DELETE and in the **body** for POST/PATCH; a signed-in request never sends it. Neither token nor valid guest id gives `401 UNAUTHENTICATED`. |
 | Pagination | `page`, `limit` → `{ items, page, limit, total, pages }` (default 30 per page). Only `GET /conversations`. |
@@ -187,8 +188,8 @@ guessed id steals nothing:
 | `PATCH /docs/:id` | token | `{ title?, content?, snapshot?, label? }` | `Doc`. **Autosave**: a version (`autosave`) is kept when the text changed and the latest version is older than 60 s; `snapshot: true` always saves a `manual` version (`label` ≤ 60). Same validation as create |
 | `DELETE /docs/:id` | token | none | `null` (versions go with it) |
 | `GET /docs/:id/versions` | token | none | `DocVersion[]`, newest first |
-| `POST /docs/:id/versions/:vid/restore` | token | none | `Doc`. First saves the current text as a `restore` version labelled "before restore". `404 VERSION_NOT_FOUND` |
-| `POST /docs/:id/ai` | token | `{ action, start, end }` (a half-open character range) | `DocAiResult`: the range is replaced, an `ai` version ("before the AI edit") is saved first, 1 message is charged. Errors: `422 { action: INVALID }`, `{ range: INVALID \| EMPTY \| TOO_LONG, max, length }`, `{ content: TOO_LONG }` when the result would exceed `docMax`, plus quota errors |
+| `POST /docs/:id/versions/:vid/restore` | token | none | `Doc`. First saves the current text as a `restore` version labelled "قبل الاستعادة". `404 VERSION_NOT_FOUND` |
+| `POST /docs/:id/ai` | token | `{ action, start, end }` (a half-open character range) | `DocAiResult`: the range is replaced, an `ai` version (labelled "قبل التعديل الذكي") is saved first, 1 message is charged. Errors: `422 { action: INVALID }`, `{ range: INVALID \| EMPTY \| TOO_LONG, max, length }`, `{ content: TOO_LONG }` when the result would exceed `docMax`, plus quota errors |
 | `GET /docs/:id/export` | token | query `format=md\|txt` (default `md`) | `DocExport`. `md` is the stored Markdown; `txt` is plain text. `422 { format: INVALID }` |
 
 ## Streaming protocol

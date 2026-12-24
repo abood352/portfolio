@@ -87,13 +87,13 @@ GIN on `search_ar`, GIN on `search_en`, `pg_trgm` GIN on `name_ar`/`name_en` for
 `id uuid PK, product_id → products on delete cascade, color_id text → colors, stock integer not null check (stock >= 0), sku text unique, sort int` — unique `(product_id, color_id)`, index `(stock) where stock <= 3` for the low-stock widget.
 
 ### `reviews`
-`id uuid PK, product_id → products, user_id → users null, author text, city text, rating smallint check 1..5, body text, verified boolean, created_at` — index `(product_id, created_at desc)`. One review per user per product: unique `(product_id, user_id)`.
+`id uuid PK, product_id → products, user_id → users null, author text, city text, rating smallint check 1..5, body text not null default '' (empty for a rating-only review), verified boolean, created_at` — index `(product_id, created_at desc)`. One review per user per product: unique `(product_id, user_id)`.
 
 ### `wishlist_items`
 `user_id → users, product_id → products, created_at` — PK `(user_id, product_id)`.
 
 ### `coupons`
-`id uuid PK, code citext unique, type text check in (percent, fixed, shipping), value numeric(10,2), min_subtotal numeric(10,2) default 0, label_ar, label_en, active boolean, uses integer default 0, max_uses integer null, expires_at timestamptz null, first_order_only boolean default false`.
+`id uuid PK, code citext unique, type text check in (percent, fixed, shipping), value numeric(10,2), min_subtotal numeric(10,2) default 0, label_ar, label_en, active boolean, uses integer default 0, max_uses integer null, expires_at timestamptz null, first_order_only boolean default false, deleted_at timestamptz null`. `code` cannot be changed; `DELETE /admin/coupons/:id` soft-deletes, because orders and redemptions reference the row.
 
 ### `coupon_redemptions`
 `coupon_id → coupons, order_id → orders unique, user_id → users null, created_at` — used to enforce `max_uses` and first-order rules under concurrency.
@@ -151,6 +151,6 @@ A scheduled job cancels `pending_payment` orders older than 30 minutes and retur
 
 ## Seeding
 
-`apps/raff/src/mock/data/*.json` (categories, artisans, colors, 35 products with variants) is the
-seed source. `src/mock/seed.ts` shows how history (48 customers, ~90 days of orders, reviews) is
+`apps/raff/src/mock/data/*.json` (categories, artisans, colors, cities, 35 products with 81 variants) is the
+seed source. `src/mock/seed.ts` shows how history (47 customers, 90 days of orders, reviews, 4 coupons) is
 generated deterministically; port it to a `seed.ts` script in the backend for staging data.
