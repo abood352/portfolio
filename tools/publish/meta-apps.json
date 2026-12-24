@@ -1,0 +1,82 @@
+{
+  "dar": {
+    "tagline": "Real-estate platform with map search, mortgage calculator and an agent dashboard",
+    "description": "Dar: real-estate platform with map search, price vs. neighbourhood, mortgage calculator and an agent dashboard. React 19.",
+    "topics": [
+      "dashboard",
+      "maps",
+      "real-estate"
+    ],
+    "homepage": "https://abdulhadi.review/projects/dar/"
+  },
+  "sufra": {
+    "tagline": "Food delivery with live courier tracking and a restaurant dashboard",
+    "description": "Sufra: food delivery with live courier tracking on the map and a real-time restaurant dashboard. Arabic RTL, React 19.",
+    "topics": [
+      "dashboard",
+      "food-delivery",
+      "maps"
+    ],
+    "homepage": "https://abdulhadi.review/projects/sufra/"
+  },
+  "nuzul": {
+    "tagline": "Chalet and rest-house booking with nightly pricing and a host dashboard",
+    "description": "Nuzul: chalet and rest-house booking with nightly calendar pricing, self check-in and a host dashboard. React 19.",
+    "topics": [
+      "booking",
+      "calendar",
+      "hospitality"
+    ],
+    "homepage": "https://abdulhadi.review/projects/nuzul/"
+  },
+  "mawid": {
+    "tagline": "Clinic appointment booking with a live queue and a reception dashboard",
+    "description": "Mawid: clinic appointment booking with family profiles, a live queue and a reception dashboard. React 19.",
+    "topics": [
+      "booking",
+      "dashboard",
+      "healthcare"
+    ],
+    "homepage": "https://abdulhadi.review/projects/mawid/"
+  },
+  "qist": {
+    "tagline": "Buy now, pay later in 4 interest-free instalments, with a merchant dashboard",
+    "description": "Qist: buy now, pay later in 4 interest-free instalments, with a merchant dashboard. Arabic RTL, React 19.",
+    "topics": [
+      "bnpl",
+      "dashboard",
+      "fintech"
+    ],
+    "homepage": "https://abdulhadi.review/projects/qist/"
+  },
+  "sada": {
+    "tagline": "Event ticketing with a seat map, rotating-QR tickets and an organizer scanner",
+    "description": "Sada: event ticketing with a seat map, rotating-QR tickets and an organizer scanner. Arabic RTL, React 19.",
+    "topics": [
+      "events",
+      "qr-code",
+      "ticketing"
+    ],
+    "homepage": "https://abdulhadi.review/projects/sada/"
+  },
+  "raff": {
+    "tagline": "E-commerce store for Saudi handcrafts with a merchant dashboard",
+    "description": "Raff: e-commerce store for Saudi handcrafts with mada/Apple Pay/BNPL checkout and a merchant dashboard. Arabic RTL, React 19.",
+    "topics": [
+      "checkout",
+      "dashboard",
+      "ecommerce"
+    ],
+    "homepage": "https://abdulhadi.review/projects/raff/"
+  },
+  "midad": {
+    "tagline": "Arabic AI writing assistant with streamed chat, templates and a documents editor",
+    "description": "Midad: Arabic AI writing assistant with streamed chat, templates, tone control and a documents editor. React 19.",
+    "topics": [
+      "ai",
+      "chat",
+      "writing-assistant"
+    ],
+    "homepage": "https://abdulhadi.review/projects/midad/"
+  }
+}

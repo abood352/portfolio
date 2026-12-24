@@ -1,0 +1,50 @@
+/* Landscape phones: the page covers the notch (viewport-fit=cover). Start is the right side in RTL. */
+div.frameBar {
+  padding-inline: max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-left));
+}
+/* Stands in for the notice text, which the banner hides on phones. */
+.sample {
+  display: none;
+  flex: none;
+  color: #a39e94;
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  div.frameBar {
+    gap: 6px;
+  }
+  .sample {
+    display: inline;
+  }
+}
+
+/* The banner's button styles (demo.module.css) target <button> only: the gallery link mirrors them. */
+.galleryLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  background: #1c1c1c;
+  color: #eee;
+  font-size: 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.galleryLink:hover {
+  background: #2a2a2a;
+}
+.galleryLink::after {
+  content: '';
+  position: absolute;
+  inset: -10px -3px;
+}
+.galleryLink:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}

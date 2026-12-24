@@ -1,0 +1,1136 @@
+{
+  "jamiaty": {
+    "tagline": "University management system: registration, sections, grades and fees",
+    "description": "Jamiaty: university management system with registration conflict checks, grades, fees and a student portal. Interactive prototype.",
+    "topics": [
+      "dashboard",
+      "education",
+      "university"
+    ]
+  },
+  "sarraf": {
+    "tagline": "Multi-currency digital wallet: transfers, bills and a monthly budget",
+    "description": "Sarraf: multi-currency digital wallet with transfers, bill payments and a monthly budget. Interactive prototype.",
+    "topics": [
+      "fintech",
+      "mobile",
+      "wallet"
+    ]
+  },
+  "kawader": {
+    "tagline": "HR system: employee records, attendance, leave and payroll",
+    "description": "Kawader: HR system for employee records, attendance, leave and payroll. Interactive prototype.",
+    "topics": [
+      "dashboard",
+      "hr",
+      "payroll"
+    ]
+  },
+  "manhal": {
+    "tagline": "Arabic e-learning platform for programming courses",
+    "description": "Manhal: Arabic e-learning platform for programming courses with exercises and certificates. Interactive prototype.",
+    "topics": [
+      "courses",
+      "e-learning",
+      "education"
+    ]
+  },
+  "masar": {
+    "tagline": "Fleet tracking: live map of delivery vehicles with delay and stop alerts",
+    "description": "Masar: fleet tracking with a live map of delivery vehicles and delay/stop alerts. Interactive prototype.",
+    "topics": [
+      "dashboard",
+      "fleet-tracking",
+      "maps"
+    ]
+  },
+  "nabd": {
+    "tagline": "Uptime monitoring SaaS: marketing site, monitors, incidents and status page",
+    "description": "Nabd: marketing site and dashboard for uptime monitoring, with incident management and a status page. Interactive prototype.",
+    "topics": [
+      "landing-page",
+      "monitoring",
+      "saas"
+    ]
+  },
+  "nuqta": {
+    "tagline": "Restaurant point of sale: orders, table map, kitchen tickets and shift close",
+    "description": "Nuqta: restaurant point of sale with split payments, a table map, kitchen tickets and shift closing. Interactive prototype.",
+    "topics": [
+      "pos",
+      "restaurant",
+      "dashboard"
+    ]
+  },
+  "mishwar": {
+    "tagline": "Ride-hailing app: upfront fares, trip tracking and receipts",
+    "description": "Mishwar: ride-hailing app that shows the fare before booking and follows the car on a map to arrival. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "ride-hailing",
+      "maps"
+    ]
+  },
+  "mizan": {
+    "tagline": "Accounting system: invoicing, expenses, VAT return and customer statements",
+    "description": "Mizan: accounting system linking invoices and expenses to a quarterly VAT return and customer statements. Interactive prototype.",
+    "topics": [
+      "accounting",
+      "invoicing",
+      "dashboard"
+    ]
+  },
+  "rihla": {
+    "tagline": "Flight booking app: fare calendar, seat map and boarding passes",
+    "description": "Rihla: flight booking app from a cheapest-day calendar to seat selection, test payment and boarding pass. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "travel",
+      "booking"
+    ]
+  },
+  "safqa": {
+    "tagline": "Sales CRM: deal stages, stalled-deal alerts and revenue forecast",
+    "description": "Safqa: sales CRM that groups deals by stage, flags stalled ones and calculates expected revenue. Interactive prototype.",
+    "topics": [
+      "crm",
+      "sales",
+      "dashboard"
+    ]
+  },
+  "baqala": {
+    "tagline": "Grocery delivery app: basket, substitutes, order tracking and reordering",
+    "description": "Baqala: grocery delivery app with per-item substitute preferences, order tracking and saved lists. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "grocery",
+      "delivery"
+    ]
+  },
+  "jard": {
+    "tagline": "Warehouse inventory: shelf map, stocktaking, transfers and purchase orders",
+    "description": "Jard: warehouse inventory system with a shelf heat map, stocktaking, transfers and purchase orders. Interactive prototype.",
+    "topics": [
+      "inventory",
+      "warehouse",
+      "dashboard"
+    ]
+  },
+  "nama": {
+    "tagline": "Practice stock trading app: virtual money, price charts and limit orders",
+    "description": "Nama: practice stock trading app with virtual money, simulated prices, charts and limit orders. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "fintech",
+      "stock-market"
+    ]
+  },
+  "amlak": {
+    "tagline": "Property management: units by floor, lease contracts and rent collection",
+    "description": "Amlak: property management that maps units floor by floor and builds a payment schedule per lease. Interactive prototype.",
+    "topics": [
+      "real-estate",
+      "property-management",
+      "dashboard"
+    ]
+  },
+  "fasli": {
+    "tagline": "School-parent app: attendance, homework, grades and bus tracking",
+    "description": "Fasli: parent app for following each child's attendance, homework, grades and school bus. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "education",
+      "school"
+    ]
+  },
+  "injaz": {
+    "tagline": "Project management: drag-and-drop board, timeline and team workload",
+    "description": "Injaz: team task management with a drag-and-drop board and a timeline that flags date conflicts. Interactive prototype.",
+    "topics": [
+      "project-management",
+      "kanban",
+      "productivity"
+    ]
+  },
+  "bayti": {
+    "tagline": "Smart home app: floor plan, climate control, scenes and security",
+    "description": "Bayti: smart home app with a floor plan that lights up with your devices, climate control and scenes. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "smart-home",
+      "iot"
+    ]
+  },
+  "sanad": {
+    "tagline": "Help desk: tickets by reply deadline, live chat and knowledge base",
+    "description": "Sanad: customer support desk combining tickets, a simulated live chat, a knowledge base and reports. Interactive prototype.",
+    "topics": [
+      "helpdesk",
+      "customer-support",
+      "dashboard"
+    ]
+  },
+  "azm": {
+    "tagline": "Gym app: workout logging, class booking and membership management",
+    "description": "Azm: gym app for logging workouts, booking classes and managing a membership. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "fitness",
+      "booking"
+    ]
+  },
+  "rasd": {
+    "tagline": "Social media analytics: mention tracking, post scheduling and performance",
+    "description": "Rasd: dashboard for tracking brand mentions, scheduling posts and measuring them across three channels. Interactive prototype.",
+    "topics": [
+      "analytics",
+      "social-media",
+      "dashboard"
+    ]
+  },
+  "miftah": {
+    "tagline": "Car rental app: itemised invoice, digital key and damage records",
+    "description": "Miftah: car rental app covering booking, an itemised invoice, a digital key and damage records. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "car-rental",
+      "booking"
+    ]
+  },
+  "diyafa": {
+    "tagline": "Hotel management: booking chart, guest folios and housekeeping",
+    "description": "Diyafa: hotel management with a visual booking chart linking front desk, guest bills and room status. Interactive prototype.",
+    "topics": [
+      "hotel-management",
+      "booking",
+      "dashboard"
+    ]
+  },
+  "usta": {
+    "tagline": "Home maintenance app: fault picker, offer comparison and visit tracking",
+    "description": "Usta: home maintenance app to pick a fault, compare technician offers and track the visit to warranty. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "home-services",
+      "booking"
+    ]
+  },
+  "mahara": {
+    "tagline": "Freelance marketplace: service packages, proposals and milestone payments",
+    "description": "Mahara: freelance marketplace that compares proposals side by side, with simulated milestone payments. Interactive prototype.",
+    "topics": [
+      "freelance",
+      "marketplace",
+      "services"
+    ]
+  },
+  "ataa": {
+    "tagline": "Donation app: impact preview, zakat calculator and receipts",
+    "description": "Ataa: donation app that translates an amount into impact, with a zakat calculator and simulated payments. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "donations",
+      "charity"
+    ]
+  },
+  "mazad": {
+    "tagline": "Live auction app: countdowns, bid ledger and automatic bidding limit",
+    "description": "Mazad: live auction app with countdown timers, a bid ledger and automatic bidding up to your limit. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "auction",
+      "ecommerce"
+    ]
+  },
+  "tawila": {
+    "tagline": "Restaurant host system: reservations, floor plan and waitlist",
+    "description": "Tawila: restaurant host system with tonight's reservations, a live floor plan, waitlist and table timers. Interactive prototype.",
+    "topics": [
+      "restaurant",
+      "booking",
+      "dashboard"
+    ]
+  },
+  "tabib": {
+    "tagline": "Telehealth app: specialty search, simulated call and visit summary",
+    "description": "Tabib: telehealth app from choosing a specialty to a simulated call and a visit summary. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "healthcare",
+      "telemedicine"
+    ]
+  },
+  "ikhtibar": {
+    "tagline": "Aptitude test practice: question bank, timed mock exam and skill analysis",
+    "description": "Ikhtibar: aptitude test practice with a question bank, a timed mock exam and results by skill. Interactive prototype.",
+    "topics": [
+      "education",
+      "e-learning",
+      "exam-preparation"
+    ]
+  },
+  "maarid": {
+    "tagline": "Used car marketplace: inspection cards, comparison and finance calculator",
+    "description": "Maarid: used car marketplace that shows each car's condition on an inspection card before viewing. Interactive prototype.",
+    "topics": [
+      "marketplace",
+      "automotive",
+      "ecommerce"
+    ]
+  },
+  "balagh": {
+    "tagline": "Municipal reporting app: map-based reports, status tracking and ratings",
+    "description": "Balagh: app for residents to report neighbourhood problems on a map and follow them until closed. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "civic-tech",
+      "government"
+    ]
+  },
+  "khabar": {
+    "tagline": "News app: followed topics, an article reader and a one-minute briefing",
+    "description": "Khabar: a news app that arranges the front page by followed topics, with a reader and a short briefing. Interactive prototype.",
+    "topics": [
+      "news",
+      "mobile",
+      "reader"
+    ]
+  },
+  "mufakkira": {
+    "tagline": "Notes and documents app: nested pages, a block editor and templates",
+    "description": "Mufakkira: a notes app with nested pages, a slash-command editor, templates, search and backup export. Interactive prototype.",
+    "topics": [
+      "note-taking",
+      "editor",
+      "productivity"
+    ]
+  },
+  "mubawwab": {
+    "tagline": "Classifieds app: browse by city, post an ad in steps and make offers",
+    "description": "Mubawwab: a classifieds app to browse by category and city, post ads in steps and chat with price offers. Interactive prototype.",
+    "topics": [
+      "classifieds",
+      "marketplace",
+      "mobile"
+    ]
+  },
+  "qaima": {
+    "tagline": "QR menu builder: section editor, live phone preview and table cards",
+    "description": "Qaima: a digital menu editor for cafes with a live preview of the customer phone and QR table cards. Interactive prototype.",
+    "topics": [
+      "restaurant",
+      "qr-menu",
+      "saas"
+    ]
+  },
+  "tahlil": {
+    "tagline": "Home lab test app: visit booking, fasting timer and reference ranges",
+    "description": "Tahlil: an app to book home sample collection and read family lab results against reference ranges. Interactive prototype.",
+    "topics": [
+      "healthcare",
+      "mobile",
+      "booking"
+    ]
+  },
+  "hafila": {
+    "tagline": "School bus tracking app for parents: route, arrival time and absences",
+    "description": "Hafila: an app for parents to follow a simulated school bus, see arrival time and report absences. Interactive prototype.",
+    "topics": [
+      "education",
+      "tracking",
+      "mobile"
+    ]
+  },
+  "mahatta": {
+    "tagline": "Bus and train ticketing: trip search, seat map and boarding pass",
+    "description": "Mahatta: an intercity bus and train booking app with a seat map, passenger details and boarding passes. Interactive prototype.",
+    "topics": [
+      "booking",
+      "travel",
+      "mobile"
+    ]
+  },
+  "muamala": {
+    "tagline": "E-services portal: permit renewal, request tracking and appointments",
+    "description": "Muamala: a portal for a fictional agency to renew permits, pay in a simulated flow and track requests. Interactive prototype.",
+    "topics": [
+      "government",
+      "e-services",
+      "booking"
+    ]
+  },
+  "mashhad": {
+    "tagline": "Video streaming: viewer profiles, series pages and a simulated player",
+    "description": "Mashhad: a streaming interface with viewer profiles, a parental code and a player that resumes watching. Interactive prototype.",
+    "topics": [
+      "streaming",
+      "video-player",
+      "entertainment"
+    ]
+  },
+  "sahaba": {
+    "tagline": "Cloud storage: folder tree, sharing permissions and a restorable trash",
+    "description": "Sahaba: a file space with a folder tree, upload and preview, sharing permissions and a restorable trash. Interactive prototype.",
+    "topics": [
+      "cloud-storage",
+      "file-manager",
+      "saas"
+    ]
+  },
+  "azya": {
+    "tagline": "Fashion store: size calculator, colour switching and three-step checkout",
+    "description": "Azya: a fashion store with a size calculator, live colour switching, a bag and a three-step checkout. Interactive prototype.",
+    "topics": [
+      "ecommerce",
+      "fashion",
+      "shopping"
+    ]
+  },
+  "kaaka": {
+    "tagline": "Custom cake ordering: layer-by-layer builder, instant price and pickup",
+    "description": "Kaaka: a cake shop app to design a cake with a live preview and price, then book a pickup time. Interactive prototype.",
+    "topics": [
+      "food-ordering",
+      "bakery",
+      "mobile"
+    ]
+  },
+  "sakina": {
+    "tagline": "Wellbeing app: mood log, breathing exercise, journal and sessions",
+    "description": "Sakina: a daily wellbeing app for mood logging, breathing exercises, journaling and booking sessions. Interactive prototype.",
+    "topics": [
+      "mental-health",
+      "wellness",
+      "mobile"
+    ]
+  },
+  "iltihaq": {
+    "tagline": "University admissions portal: programs, weighted score and applications",
+    "description": "Iltihaq: a portal for a fictional university to explore programs, apply in five steps and answer offers. Interactive prototype.",
+    "topics": [
+      "education",
+      "admissions",
+      "higher-education"
+    ]
+  },
+  "shahn": {
+    "tagline": "EV charging app: station map, live charging session and trip planner",
+    "description": "Shahn: an app for electric car drivers to find stations, follow a charging session and plan trips. Interactive prototype.",
+    "topics": [
+      "electric-vehicles",
+      "maps",
+      "mobile"
+    ]
+  },
+  "mihrab": {
+    "tagline": "Mosque app: prayer times, dhikr counter, lessons and volunteering",
+    "description": "Mihrab: a mosque companion with prayer times and countdown, a counter, lessons and a needs board. Interactive prototype.",
+    "topics": [
+      "prayer-times",
+      "community",
+      "mobile"
+    ]
+  },
+  "nagham": {
+    "tagline": "Music player: cassette playback view, editable queue and synced lyrics",
+    "description": "Nagham: a phone music player with a cassette view, editable queue, synced lyrics and a sleep timer. Interactive prototype.",
+    "topics": [
+      "music-player",
+      "audio",
+      "mobile"
+    ]
+  },
+  "taqwim": {
+    "tagline": "Calendar: Hijri and Gregorian dates, drag to create and free-time search",
+    "description": "Taqwim: a personal calendar with Hijri and Gregorian dates, drag-to-create events and free-slot search. Interactive prototype.",
+    "topics": [
+      "calendar",
+      "scheduling",
+      "productivity"
+    ]
+  },
+  "itr": {
+    "tagline": "Perfume store: scent quiz, note layers and a five-sample kit",
+    "description": "Itr: a perfume store with a four-question scent quiz, a five-sample kit, a cart and checkout. Interactive prototype.",
+    "topics": [
+      "ecommerce",
+      "perfume",
+      "shopping"
+    ]
+  },
+  "hirfa": {
+    "tagline": "Home-maker marketplace: maker stories, made-to-order items and orders",
+    "description": "Hirfa: a marketplace for home producers with maker stories, a cart grouped by workshop and order boards. Interactive prototype.",
+    "topics": [
+      "marketplace",
+      "ecommerce",
+      "handmade"
+    ]
+  },
+  "umuma": {
+    "tagline": "Pregnancy tracker: 40-week timeline, appointments and kick counter",
+    "description": "Umuma: a pregnancy app with a week-by-week timeline, appointments, a kick counter and a hospital bag. Interactive prototype.",
+    "topics": [
+      "pregnancy",
+      "healthcare",
+      "mobile"
+    ]
+  },
+  "mawqi": {
+    "tagline": "Construction site manager: daily reports, progress and safety checks",
+    "description": "Mawqi: a site diary with daily reports, progress against plan, notes pinned on the floor plan and requests. Interactive prototype.",
+    "topics": [
+      "construction",
+      "project-management",
+      "dashboard"
+    ]
+  },
+  "satha": {
+    "tagline": "Roadside assistance app: upfront price and provider tracking on a map",
+    "description": "Satha: a roadside help app with an upfront price, a simulated provider map and service receipts. Interactive prototype.",
+    "topics": [
+      "roadside-assistance",
+      "automotive",
+      "mobile"
+    ]
+  },
+  "tatawwu": {
+    "tagline": "Volunteering app: pick a shift, check in and track hours and badges",
+    "description": "Tatawwu: an app to find volunteer shifts, check in with a code and keep a record of hours and badges. Interactive prototype.",
+    "topics": [
+      "volunteering",
+      "community",
+      "mobile"
+    ]
+  },
+  "rabit": {
+    "tagline": "Link page builder: live phone preview, scheduling and click analytics",
+    "description": "Rabit: a personal link page builder with a live phone preview, scheduled links and click charts. Interactive prototype.",
+    "topics": [
+      "link-in-bio",
+      "page-builder",
+      "analytics"
+    ]
+  },
+  "aada": {
+    "tagline": "Habit tracker: streaks, weekly goals and a full-year heatmap",
+    "description": "Aada: a habit app with one-tap logging, streaks, weekly goals, templates and a year heatmap. Interactive prototype.",
+    "topics": [
+      "habit-tracker",
+      "productivity",
+      "mobile"
+    ]
+  },
+  "wasfa": {
+    "tagline": "Online pharmacy: medicine shop, prescription review and delivery tracking",
+    "description": "Wasfa: a phone pharmacy with a medicine list, a simulated prescription review and delivery tracking. Interactive prototype.",
+    "topics": [
+      "pharmacy",
+      "healthcare",
+      "mobile"
+    ]
+  },
+  "qatta": {
+    "tagline": "Expense splitting app: groups, who pays whom and settle-ups",
+    "description": "Qatta: an app to split shared expenses in groups, show who pays whom and record settlements. Interactive prototype.",
+    "topics": [
+      "expense-splitting",
+      "personal-finance",
+      "mobile"
+    ]
+  },
+  "jura": {
+    "tagline": "Family medication reminder: daily doses, weekly pill box and refills",
+    "description": "Jura: a medicine schedule app for the family with a daily timeline, weekly pill box and refill countdown. Interactive prototype.",
+    "topics": [
+      "medication-reminder",
+      "healthcare",
+      "mobile"
+    ]
+  },
+  "athath": {
+    "tagline": "Furniture store with a room planner: true-size layout and fit checks",
+    "description": "Athath: a furniture store that lets shoppers try pieces on a top-down room plan before ordering. Interactive prototype.",
+    "topics": [
+      "ecommerce",
+      "furniture",
+      "room-planner"
+    ]
+  },
+  "markabati": {
+    "tagline": "Vehicle file app: document expiry, maintenance, fuel and fines",
+    "description": "Markabati: an app to track vehicle documents, maintenance, fuel use and fines for several cars. Interactive prototype.",
+    "topics": [
+      "vehicle-maintenance",
+      "automotive",
+      "mobile"
+    ]
+  },
+  "istibyan": {
+    "tagline": "Survey builder: five question types, skip logic and result charts",
+    "description": "Istibyan: a survey builder with a live preview, skip rules, result charts, an NPS score and CSV export. Interactive prototype.",
+    "topics": [
+      "survey",
+      "form-builder",
+      "analytics"
+    ]
+  },
+  "hamla": {
+    "tagline": "Email and SMS campaigns: audience segments, scheduling and funnel reports",
+    "description": "Hamla: email and SMS campaign prototype with a segment builder, block editor and simulated sending. Interactive prototype.",
+    "topics": [
+      "email-marketing",
+      "sms",
+      "dashboard"
+    ]
+  },
+  "istidafa": {
+    "tagline": "Hosting control panel: servers, DNS records, domains and billing",
+    "description": "Istidafa: hosting control panel with a server table, DNS editor, domain renewals and invoices. Interactive prototype.",
+    "topics": [
+      "hosting",
+      "dns",
+      "dashboard"
+    ]
+  },
+  "baqa": {
+    "tagline": "Flower delivery app: bouquet builder, gift cards and order tracking",
+    "description": "Baqa: flower ordering app with a stem-by-stem bouquet builder, gift cards and demo tracking. Interactive prototype.",
+    "topics": [
+      "delivery",
+      "ecommerce",
+      "mobile"
+    ]
+  },
+  "masroof": {
+    "tagline": "Personal budget app: spending envelopes, bills and savings goals",
+    "description": "Masroof: monthly budget app with spending envelopes, recurring bills and savings goals. Interactive prototype.",
+    "topics": [
+      "budgeting",
+      "personal-finance",
+      "mobile"
+    ]
+  },
+  "rashaqa": {
+    "tagline": "Meal subscription app: weekly meal picks, macro portions and day skipping",
+    "description": "Rashaqa: healthy meal subscription app with weekly meal picks, macro portions and pausable days. Interactive prototype.",
+    "topics": [
+      "meal-planning",
+      "subscription",
+      "mobile"
+    ]
+  },
+  "jiwar": {
+    "tagline": "Residents app: visitor passes, fees, maintenance and facility booking",
+    "description": "Jiwar: app for compound residents to issue visitor passes, view fees and book facilities. Interactive prototype.",
+    "topics": [
+      "property-management",
+      "booking",
+      "mobile"
+    ]
+  },
+  "manasik": {
+    "tagline": "Hajj and Umrah app: campaign comparison, booking and a tawaf counter",
+    "description": "Manasik: Hajj and Umrah app for comparing campaigns, booking and tracking the rituals. Interactive prototype.",
+    "topics": [
+      "travel",
+      "booking",
+      "mobile"
+    ]
+  },
+  "dawr": {
+    "tagline": "Queue management: ticket kiosk, counter screen and call display",
+    "description": "Dawr: branch queue system with a ticket kiosk, counter page, call display and daily report. Interactive prototype.",
+    "topics": [
+      "queue-management",
+      "kiosk",
+      "dashboard"
+    ]
+  },
+  "tabkha": {
+    "tagline": "Recipe app: step-by-step cooking, timers, meal plan and shopping list",
+    "description": "Tabkha: recipe app with a guided cooking mode, timers, weekly meal plan and shopping list. Interactive prototype.",
+    "topics": [
+      "recipes",
+      "meal-planning",
+      "mobile"
+    ]
+  },
+  "sira": {
+    "tagline": "Resume builder: live A4 preview, templates and a completeness score",
+    "description": "Sira: resume builder with a live A4 preview, three templates, printing and a completeness score. Interactive prototype.",
+    "topics": [
+      "resume-builder",
+      "career",
+      "productivity"
+    ]
+  },
+  "qasima": {
+    "tagline": "Coupon app: discount codes and a demo cashback wallet",
+    "description": "Qasima: coupon app with tear-off discount tickets and a demo wallet for pending cashback. Interactive prototype.",
+    "topics": [
+      "coupons",
+      "cashback",
+      "mobile"
+    ]
+  },
+  "hawala": {
+    "tagline": "Money transfer app: fee calculator, recipients and transfer tracking",
+    "description": "Hawala: international transfer app with a two-way fee calculator and simulated transfer tracking. Interactive prototype.",
+    "topics": [
+      "fintech",
+      "remittance",
+      "mobile"
+    ]
+  },
+  "ibtisama": {
+    "tagline": "Dental clinic system: tooth chart, treatment plans and lab orders",
+    "description": "Ibtisama: dental clinic system with a tooth chart, staged treatment plans, installments and lab orders. Interactive prototype.",
+    "topics": [
+      "healthcare",
+      "dental",
+      "dashboard"
+    ]
+  },
+  "maqar": {
+    "tagline": "Coworking app: floor plan booking, hourly slots and member credit",
+    "description": "Maqar: coworking app for booking desks and rooms from a floor plan and managing credit. Interactive prototype.",
+    "topics": [
+      "coworking",
+      "booking",
+      "mobile"
+    ]
+  },
+  "jawla": {
+    "tagline": "Local tours app: discovery, booking, tickets and reviews",
+    "description": "Jawla: local tours app for finding experiences, booking a time and receiving a ticket. Interactive prototype.",
+    "topics": [
+      "travel",
+      "booking",
+      "mobile"
+    ]
+  },
+  "qadiya": {
+    "tagline": "Law firm system: hearing agenda, case files and fee invoices",
+    "description": "Qadiya: law firm system with a hearing agenda, deadlines, case files and fee invoices. Interactive prototype.",
+    "topics": [
+      "legaltech",
+      "case-management",
+      "dashboard"
+    ]
+  },
+  "wasl": {
+    "tagline": "Team chat: channels, direct messages and reply threads",
+    "description": "Wasl: team chat with channels, direct messages, threads, mentions and message search. Interactive prototype.",
+    "topics": [
+      "chat",
+      "messaging",
+      "collaboration"
+    ]
+  },
+  "zina": {
+    "tagline": "Home beauty app: service booking, specialists and loyalty points",
+    "description": "Zina: app for booking beauty services at home with a chosen specialist and loyalty points. Interactive prototype.",
+    "topics": [
+      "beauty",
+      "booking",
+      "mobile"
+    ]
+  },
+  "wala": {
+    "tagline": "Store loyalty dashboard: stamp card designer, cashier screen and members",
+    "description": "Wala: store loyalty dashboard with a stamp card designer, cashier screen and member tiers. Interactive prototype.",
+    "topics": [
+      "loyalty-program",
+      "crm",
+      "dashboard"
+    ]
+  },
+  "hissa": {
+    "tagline": "Fractional property app: share calculator, portfolio and payout calendar",
+    "description": "Hissa: fractional real estate app with a share calculator, demo subscription and portfolio. Interactive prototype.",
+    "topics": [
+      "real-estate",
+      "investment",
+      "mobile"
+    ]
+  },
+  "alif": {
+    "tagline": "Pet care app: pet profiles, vaccine schedule and vet booking",
+    "description": "Alif: pet care app with animal profiles, a vaccine schedule, vet booking and weight tracking. Interactive prototype.",
+    "topics": [
+      "pet-care",
+      "booking",
+      "mobile"
+    ]
+  },
+  "saffa": {
+    "tagline": "Parking app: nearby lots, space booking and timed parking sessions",
+    "description": "Saffa: parking app with a map of lots, space booking, a session timer and receipts. Interactive prototype.",
+    "topics": [
+      "parking",
+      "maps",
+      "mobile"
+    ]
+  },
+  "farah": {
+    "tagline": "Wedding planning: hall search, vendor shortlist and budget tracking",
+    "description": "Farah: wedding web app for finding a hall, shortlisting vendors and tracking the budget. Interactive prototype.",
+    "topics": [
+      "wedding-planning",
+      "booking",
+      "event-management"
+    ]
+  },
+  "tawqi": {
+    "tagline": "E-signature flow: field placement, signing order and audit log",
+    "description": "Tawqi: document signing prototype with field placement, ordered signers and an audit log. Interactive prototype.",
+    "topics": [
+      "e-signature",
+      "documents",
+      "workflow"
+    ]
+  },
+  "jadwala": {
+    "tagline": "Social post planner: calendar, network previews and approval flow",
+    "description": "Jadwala: social media planner with a post calendar, network previews and an approval flow. Interactive prototype.",
+    "topics": [
+      "social-media",
+      "scheduling",
+      "content-calendar"
+    ]
+  },
+  "tafsil": {
+    "tagline": "Tailoring app: live thobe designer, family measurements and order stages",
+    "description": "Tafsil: tailoring app with a live thobe drawing, family measurement files and order tracking. Interactive prototype.",
+    "topics": [
+      "tailoring",
+      "ecommerce",
+      "mobile"
+    ]
+  },
+  "jumla": {
+    "tagline": "Grocery wholesale app: carton pricing, supplier minimums and credit limit",
+    "description": "Jumla: wholesale ordering app for grocers with tiered carton prices and a credit limit. Interactive prototype.",
+    "topics": [
+      "wholesale",
+      "ecommerce",
+      "mobile"
+    ]
+  },
+  "taghtiya": {
+    "tagline": "Car insurance comparison app: quotes, add-ons and claim tracking",
+    "description": "Taghtiya: app comparing fictional car insurance quotes, with a demo purchase and claim tracking. Interactive prototype.",
+    "topics": [
+      "insurance",
+      "insurtech",
+      "mobile"
+    ]
+  },
+  "fasila": {
+    "tagline": "Blood donation app: compatible requests, booking and donor card",
+    "description": "Fasila: blood donation app showing compatible requests, booking donation slots and a donor card. Interactive prototype.",
+    "topics": [
+      "blood-donation",
+      "healthcare",
+      "mobile"
+    ]
+  },
+  "naqla": {
+    "tagline": "Furniture moving app: room inventory, instant quote and move tracking",
+    "description": "Naqla: furniture moving app that turns a room inventory into a truck size and a quote. Interactive prototype.",
+    "topics": [
+      "moving",
+      "logistics",
+      "mobile"
+    ]
+  },
+  "maqad": {
+    "tagline": "Cinema booking app: showtimes, seat map and tickets",
+    "description": "Maqad: cinema app with showtimes, a seat map, snack add-ons and printable tickets. Interactive prototype.",
+    "topics": [
+      "cinema",
+      "ticketing",
+      "mobile"
+    ]
+  },
+  "wazifa": {
+    "tagline": "Job search app: match score, applications and interview times",
+    "description": "Wazifa: job search app with a match score, application stages and interview scheduling. Interactive prototype.",
+    "topics": [
+      "job-search",
+      "recruitment",
+      "mobile"
+    ]
+  },
+  "shams": {
+    "tagline": "Home solar monitor: live power flow, load scheduling and panel health",
+    "description": "Shams: a home solar dashboard with a simulated day of power flow, load scheduling, panel health and savings estimates. Interactive prototype.",
+    "topics": [
+      "solar-energy",
+      "energy-monitoring",
+      "dashboard"
+    ]
+  },
+  "qatra": {
+    "tagline": "Water delivery subscription: plan builder, delivery calendar and wallet",
+    "description": "Qatra: a home water subscription app with stock estimates, a delivery calendar, courier tracking simulation and a wallet. Interactive prototype.",
+    "topics": [
+      "mobile",
+      "delivery",
+      "subscription"
+    ]
+  },
+  "hasala": {
+    "tagline": "Savings circle app: turn order, monthly payments and savings goals",
+    "description": "Hasala: a mobile app for rotating savings circles with turn order, monthly payment records and personal savings goals. Interactive prototype.",
+    "topics": [
+      "fintech",
+      "savings",
+      "mobile"
+    ]
+  },
+  "mudarris": {
+    "tagline": "Private tutoring app: tutor search, lesson booking and a whiteboard room",
+    "description": "Mudarris: a tutoring app for filtering tutors, booking lessons or packages, using a simple whiteboard and leaving ratings. Interactive prototype.",
+    "topics": [
+      "education",
+      "booking",
+      "mobile"
+    ]
+  },
+  "tard": {
+    "tagline": "Shipping platform: carrier rates, waybills, tracking and COD settlement",
+    "description": "Tard: a shipping system for small stores that compares carrier rates, prints waybills, tracks parcels and settles cash on delivery. Interactive prototype.",
+    "topics": [
+      "logistics",
+      "shipping",
+      "dashboard"
+    ]
+  },
+  "hadaf": {
+    "tagline": "Pitch booking app: hourly slots, split payments and open matches",
+    "description": "Hadaf: an app for booking football and padel pitches by the hour, splitting the cost among players and joining open matches. Interactive prototype.",
+    "topics": [
+      "booking",
+      "sports",
+      "mobile"
+    ]
+  },
+  "tawzif": {
+    "tagline": "Applicant tracking system: hiring stages, interviews and offer letters",
+    "description": "Tawzif: an applicant tracking system with a stage pipeline, candidate scorecards, interview scheduling and printable offer letters. Interactive prototype.",
+    "topics": [
+      "hr",
+      "recruitment",
+      "applicant-tracking-system"
+    ]
+  },
+  "takhayyul": {
+    "tagline": "Simulated image generator: prompt backgrounds, text overlay and export",
+    "description": "Takhayyul: a simulated image generator drawing backgrounds in code from a prompt, with your text and PNG or SVG export, no AI model. Interactive prototype.",
+    "topics": [
+      "image-generator",
+      "design-tool",
+      "svg"
+    ]
+  },
+  "adad": {
+    "tagline": "Utility usage app: meter readings, bill estimates and a savings plan",
+    "description": "Adad: a utility app that tracks electricity and water use from meter readings and estimates the bill before it is issued. Interactive prototype.",
+    "topics": [
+      "utilities",
+      "billing",
+      "mobile"
+    ]
+  },
+  "ghaseel": {
+    "tagline": "On-demand laundry app: item counts, pickup slots and order tracking",
+    "description": "Ghaseel: an on-demand laundry app for counting items, choosing pickup and delivery times and following the order stages. Interactive prototype.",
+    "topics": [
+      "laundry",
+      "delivery",
+      "mobile"
+    ]
+  },
+  "bawaba": {
+    "tagline": "Merchant payment dashboard: transactions, refunds and payment links",
+    "description": "Bawaba: a payment gateway merchant dashboard with transactions, refunds, payment links, payouts and disputes on sample data. Interactive prototype.",
+    "topics": [
+      "fintech",
+      "payments",
+      "dashboard"
+    ]
+  },
+  "mutqin": {
+    "tagline": "Quran memorization tracker: daily portion, recitation log and study circle",
+    "description": "Mutqin: a mobile app that tracks Quran memorization with a juz record, a daily portion, recitation logs and a teacher circle. Interactive prototype.",
+    "topics": [
+      "quran",
+      "education",
+      "mobile"
+    ]
+  },
+  "mandoob": {
+    "tagline": "Delivery courier app: incoming orders, trip steps and daily earnings",
+    "description": "Mandoob: a courier app with timed order acceptance, pickup and drop-off steps on a drawn map, proof of delivery and daily earnings. Interactive prototype.",
+    "topics": [
+      "delivery",
+      "logistics",
+      "mobile"
+    ]
+  },
+  "tashira": {
+    "tagline": "Visa application service: requirements, four-step form and tracking",
+    "description": "Tashira: an interface for a fictional private visa office showing requirements and fees, a four-step application and stage tracking. Interactive prototype.",
+    "topics": [
+      "visa",
+      "travel",
+      "booking"
+    ]
+  },
+  "dawam": {
+    "tagline": "Attendance system: geofenced clock-in, shift rosters and approvals",
+    "description": "Dawam: an attendance and shift system with a simulated geofence clock-in, weekly rosters, timesheet approvals and leave checks. Interactive prototype.",
+    "topics": [
+      "attendance",
+      "scheduling",
+      "hr"
+    ]
+  },
+  "safha": {
+    "tagline": "Landing page builder: ready sections, inline editing and HTML export",
+    "description": "Safha: a landing page builder with ready sections, inline editing, desktop and mobile preview, simulated publishing and HTML download. Interactive prototype.",
+    "topics": [
+      "landing-page",
+      "page-builder",
+      "no-code"
+    ]
+  },
+  "shariha": {
+    "tagline": "Telecom self-service app: data usage, plan builder and family lines",
+    "description": "Shariha: a self-service app for a fictional mobile operator covering balance, data usage, family lines, bills and roaming packs. Interactive prototype.",
+    "topics": [
+      "telecom",
+      "self-service",
+      "mobile"
+    ]
+  },
+  "luhum": {
+    "tagline": "Butcher shop app: whole-animal orders, cut map and share splitting",
+    "description": "Luhum: a butcher app for ordering a whole animal, choosing cuts on an interactive diagram, splitting shares and tracking preparation. Interactive prototype.",
+    "topics": [
+      "butcher-shop",
+      "ecommerce",
+      "mobile"
+    ]
+  },
+  "nisab": {
+    "tagline": "Zakat calculator: nisab comparison, hawl tracking and payment log",
+    "description": "Nisab: an educational app that estimates zakat, compares wealth against the nisab and tracks the lunar year and payments. Interactive prototype.",
+    "topics": [
+      "zakat",
+      "calculator",
+      "mobile"
+    ]
+  },
+  "huruf": {
+    "tagline": "Arabic letters app for children: finger tracing, matching and stickers",
+    "description": "Huruf: a mobile app that teaches children twelve Arabic letters through picture cards, finger tracing, a matching game and stickers. Interactive prototype.",
+    "topics": [
+      "e-learning",
+      "kids",
+      "mobile"
+    ]
+  },
+  "lamaa": {
+    "tagline": "Mobile car wash app: booking, wash tracking and monthly credits",
+    "description": "Lamaa: an app for on-site car washing with packages and add-ons, booking, accelerated demo tracking and subscription credits. Interactive prototype.",
+    "topics": [
+      "car-wash",
+      "booking",
+      "mobile"
+    ]
+  },
+  "multaqa": {
+    "tagline": "Conference app: room timetable, personal agenda and attendee cards",
+    "description": "Multaqa: a conference app with a multi-track timetable, a personal agenda with clash warnings, session questions and a venue map. Interactive prototype.",
+    "topics": [
+      "conference",
+      "events",
+      "mobile"
+    ]
+  },
+  "mushtarayat": {
+    "tagline": "Procurement system: purchase requests, quotes and three-way matching",
+    "description": "Mushtarayat: a procurement system that follows each purchase from request to invoice matching, with quote comparison and approval limits. Interactive prototype.",
+    "topics": [
+      "procurement",
+      "erp",
+      "dashboard"
+    ]
+  },
+  "muashshir": {
+    "tagline": "Web analytics dashboard: live visitors, traffic sources and funnels",
+    "description": "Muashshir: a store analytics dashboard with simulated live visitors, period comparisons, goals, a purchase funnel and campaign links. Interactive prototype.",
+    "topics": [
+      "analytics",
+      "ecommerce",
+      "dashboard"
+    ]
+  },
+  "siyana": {
+    "tagline": "Maintenance system: work orders, preventive schedule and asset tree",
+    "description": "Siyana: a building maintenance system with countdown work orders, a preventive calendar, an asset tree and a technician screen. Interactive prototype.",
+    "topics": [
+      "maintenance",
+      "cmms",
+      "facility-management"
+    ]
+  },
+  "bunn": {
+    "tagline": "Coffee pre-order app: drink customizer, pickup options and stamp card",
+    "description": "Bunn: a cafe app for customizing drinks, ordering for counter or car pickup, following order stages and collecting stamps. Interactive prototype.",
+    "topics": [
+      "coffee-shop",
+      "food-ordering",
+      "mobile"
+    ]
+  },
+  "tamweel": {
+    "tagline": "Loan comparison site: installment calculator, offers and eligibility check",
+    "description": "Tamweel: a personal finance comparison site with an installment calculator, repayment curve, sample offers and an eligibility check. Interactive prototype.",
+    "topics": [
+      "fintech",
+      "loan-calculator",
+      "comparison"
+    ]
+  },
+  "lisan": {
+    "tagline": "Language learning app: short lessons, daily streak and weekly league",
+    "description": "Lisan: an app teaching English to Arabic speakers with short lessons, hearts, a daily streak, mistake review and a weekly league. Interactive prototype.",
+    "topics": [
+      "language-learning",
+      "e-learning",
+      "mobile"
+    ]
+  },
+  "warsha": {
+    "tagline": "Auto workshop system: job cards, damage diagram, estimates and invoices",
+    "description": "Warsha: a car workshop system with job cards, a body damage diagram, customer-approved estimates, parts stock and invoicing. Interactive prototype.",
+    "topics": [
+      "automotive",
+      "inventory",
+      "invoicing"
+    ]
+  },
+  "mujib": {
+    "tagline": "Chatbot builder: visual flow canvas, chat simulator and drop-off stats",
+    "description": "Mujib: a visual chatbot flow builder with a chat simulator, a handoff inbox and drop-off analytics. Interactive prototype.",
+    "topics": [
+      "chatbot",
+      "flow-builder",
+      "analytics"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{title}}</title>
+    <meta name="description" content="{{summary}}" />
+    <meta name="theme-color" content="#111" />
+    <link rel="icon" href="data:," />
+    <!-- picks the theme before first paint, so a light-theme visitor gets no dark flash -->
+    <script>
+      document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <p style="padding: 2rem">جارٍ تحميل النموذج…</p>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
