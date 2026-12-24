@@ -10,7 +10,7 @@ import { addDays, addMonths, round2, today } from '../api/util';
  * last 30 days. Dates are relative to today, so the demo always has a due-soon and a late payment.
  * (The server re-seeds when the day changes, see createQistServer.)
  */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export const demoAccounts = {
   shopper: { phone: '0551234567', name: 'لمى العتيبي' },
@@ -61,13 +61,13 @@ export interface Db {
 
 type StoreRow = [id: string, ar: string, en: string, tagAr: string, tagEn: string, cats: StoreCategory[], c1: string, c2: string];
 const STORES: StoreRow[] = [
-  ['s1', 'مجوهرات نسمة', 'Nasma Jewellery', 'ذهب وألماس بتصاميم عصرية', 'Gold and diamonds, modern designs', ['fashion'], '#9a6b1f', '#e8c26a'],
-  ['s2', 'أناقة', 'Anaqa Fashion', 'أزياء يومية بقصّات أنيقة', 'Everyday fashion, elegant cuts', ['fashion'], '#8a3b6b', '#e59ac3'],
+  ['s1', 'مجوهرات نسمة', 'Nasma Jewellery', 'ذهب 18 و21، الرياض', '18K and 21K gold, Riyadh', ['fashion'], '#9a6b1f', '#e8c26a'],
+  ['s2', 'أناقة', 'Anaqa Fashion', 'أزياء يومية، جدة', 'Everyday clothing, Jeddah', ['fashion'], '#8a3b6b', '#e59ac3'],
   ['s3', 'دار العباية', 'Dar Al-Abaya', 'عبايات وأطقم للمناسبات', 'Abayas and occasion sets', ['fashion'], '#1f2a44', '#7b8fc4'],
-  ['s4', 'عالم التقنية', 'Tech World', 'هواتف وأجهزة بأسعار منافسة', 'Phones and gadgets, fair prices', ['electronics'], '#1c4ed8', '#7aa2ff'],
+  ['s4', 'عالم التقنية', 'Tech World', 'هواتف وأجهزة، الدمام', 'Phones and devices, Dammam', ['electronics'], '#1c4ed8', '#7aa2ff'],
   ['s5', 'فولت', 'Volt', 'ألعاب وأجهزة منزلية ذكية', 'Gaming and smart home', ['electronics', 'home'], '#0e7490', '#67e8f9'],
   ['s6', 'بيتي', 'Baity Home', 'ديكور ومستلزمات المنزل', 'Decor and home essentials', ['home'], '#7c5a2b', '#d9b27a'],
-  ['s7', 'ركن الخشب', 'Rukn Wood', 'أثاث خشبي بتصاميم دافئة', 'Wooden furniture, warm designs', ['home'], '#5b3a1e', '#c08a52'],
+  ['s7', 'ركن الخشب', 'Rukn Wood', 'أثاث خشبي، القصيم', 'Wooden furniture, Qassim', ['home'], '#5b3a1e', '#c08a52'],
   ['s8', 'عود وعطر', 'Oud & Attar', 'عطور شرقية وبخور', 'Oriental perfumes and bakhoor', ['beauty'], '#4a2c5a', '#b58acc'],
   ['s9', 'ورد وجمال', 'Ward Beauty', 'عناية بالبشرة والمكياج', 'Skincare and makeup', ['beauty'], '#be185d', '#f9a8d4'],
   ['s10', 'صغار', 'Sighar Kids', 'ملابس ومستلزمات الأطفال', 'Kids clothing and gear', ['kids'], '#d97706', '#fcd34d'],
@@ -78,100 +78,100 @@ const STORES: StoreRow[] = [
 type Row = [ar: string, en: string, price: number];
 const PRODUCTS: Record<string, Row[]> = {
   s1: [
-    ['خاتم ذهب عيار 18 بحجر زركون', '18K gold zircon ring', 1450],
-    ['سوار ذهب أبيض ناعم', 'Slim white gold bracelet', 2300],
-    ['عقد لؤلؤ طبيعي', 'Natural pearl necklace', 3800],
-    ['أقراط ألماس صغيرة', 'Small diamond studs', 5900],
-    ['ساعة نسائية مطلية بالذهب', 'Gold-plated women’s watch', 690],
-    ['طقم مجوهرات للمناسبات', 'Occasion jewellery set', 4200],
+    ['خاتم عيار 18 بزركون، 3.42 جم', '18K zircon ring, 3.42 g', 1486.5],
+    ['سوار ذهب أبيض عيار 18، 6.15 جم', '18K white gold bracelet, 6.15 g', 2312.75],
+    ['عقد لؤلؤ بقفل ذهب عيار 18', 'Pearl necklace with 18K gold clasp', 3764],
+    ['حلق ألماس عيار 18، 2.08 جم', '18K diamond studs, 2.08 g', 5918.25],
+    ['ساعة نسائية مطلية بالذهب', 'Gold-plated women’s watch', 694],
+    ['طقم عيار 21: عقد وإسوارة وخاتم وحلق، 48.60 جم', '21K set: necklace, bangle, ring and earrings, 48.60 g', 6940.75],
   ],
   s2: [
-    ['فستان سهرة ستان', 'Satin evening dress', 520],
-    ['بلوزة كتان صيفية', 'Summer linen blouse', 140],
-    ['جاكيت جلد صناعي', 'Faux leather jacket', 380],
-    ['حقيبة يد جلدية', 'Leather handbag', 460],
-    ['حذاء كعب منخفض', 'Low-heel shoes', 240],
-    ['وشاح حرير', 'Silk scarf', 120],
+    ['فستان سهرة ستان', 'Satin evening dress', 508],
+    ['بلوزة كتان صيفية', 'Summer linen blouse', 137.5],
+    ['جاكيت جلد صناعي', 'Faux leather jacket', 372.75],
+    ['حقيبة يد جلدية', 'Leather handbag', 456],
+    ['حذاء كعب منخفض', 'Low-heel shoes', 226.25],
+    ['وشاح حرير', 'Silk scarf', 118.5],
   ],
   s3: [
-    ['عباية كريب سوداء', 'Black crepe abaya', 350],
-    ['عباية مطرزة يدويًا', 'Hand-embroidered abaya', 1250],
-    ['عباية رسمية للعمل', 'Work abaya', 290],
-    ['طقم عباية وطرحة', 'Abaya and shayla set', 480],
-    ['عباية شتوية بكاب', 'Winter cape abaya', 640],
-    ['جلابية منزلية', 'Home jalabiya', 180],
+    ['عباية كريب سوداء', 'Black crepe abaya', 344],
+    ['عباية مطرزة يدويًا', 'Hand-embroidered abaya', 1246.75],
+    ['عباية رسمية للعمل', 'Work abaya', 280.5],
+    ['طقم عباية وطرحة', 'Abaya and shayla set', 468],
+    ['عباية شتوية بكاب', 'Winter cape abaya', 637.5],
+    ['جلابية منزلية', 'Home jalabiya', 172.75],
   ],
   s4: [
-    ['هاتف ذكي 256 جيجا', 'Smartphone 256GB', 3299],
-    ['لابتوب 15 بوصة', '15-inch laptop', 3999],
-    ['سماعات لاسلكية', 'Wireless earbuds', 449],
-    ['ساعة ذكية', 'Smartwatch', 899],
-    ['تابلت 11 بوصة', '11-inch tablet', 1799],
-    ['شاحن سريع 65 واط', '65W fast charger', 119],
+    ['هاتف ذكي 256 جيجا', 'Smartphone 256GB', 3287],
+    ['لابتوب 15 بوصة', '15-inch laptop', 3985.25],
+    ['سماعات لاسلكية', 'Wireless earbuds', 447.5],
+    ['ساعة ذكية', 'Smartwatch', 893],
+    ['تابلت 11 بوصة', '11-inch tablet', 1795.75],
+    ['شاحن سريع 65 واط', '65W fast charger', 109.5],
   ],
   s5: [
-    ['جهاز ألعاب منزلي', 'Home gaming console', 1999],
-    ['شاشة 55 بوصة 4K', '55-inch 4K TV', 2299],
-    ['مكنسة روبوت', 'Robot vacuum', 1499],
-    ['مكبر صوت بلوتوث', 'Bluetooth speaker', 329],
-    ['كاميرا مراقبة منزلية', 'Home security camera', 249],
-    ['قلاية هوائية ذكية', 'Smart air fryer', 399],
+    ['جهاز ألعاب منزلي', 'Home gaming console', 1987],
+    ['شاشة 55 بوصة 4K', '55-inch 4K TV', 2296.5],
+    ['مكنسة روبوت', 'Robot vacuum', 1491.75],
+    ['مكبر صوت بلوتوث', 'Bluetooth speaker', 325],
+    ['كاميرا مراقبة منزلية', 'Home security camera', 235.25],
+    ['قلاية هوائية ذكية', 'Smart air fryer', 397.5],
   ],
   s6: [
-    ['طقم أغطية سرير', 'Bedding set', 360],
-    ['سجادة صوف', 'Wool rug', 1150],
-    ['مجموعة أواني طبخ', 'Cookware set', 620],
-    ['إضاءة طاولة', 'Table lamp', 95],
-    ['مرآة جدارية كبيرة', 'Large wall mirror', 540],
-    ['طقم فناجين قهوة عربية', 'Arabic coffee cup set', 85],
+    ['طقم أغطية سرير', 'Bedding set', 354],
+    ['سجادة صوف', 'Wool rug', 1146.75],
+    ['مجموعة أواني طبخ', 'Cookware set', 610.5],
+    ['إضاءة طاولة', 'Table lamp', 83],
+    ['مرآة جدارية كبيرة', 'Large wall mirror', 537.5],
+    ['طقم فناجين قهوة عربية', 'Arabic coffee cup set', 77.75],
   ],
   s7: [
-    ['كنبة ثلاثية', 'Three-seat sofa', 4200],
-    ['طاولة طعام مع 6 كراسي', 'Dining table with 6 chairs', 5800],
-    ['مكتب منزلي', 'Home office desk', 1350],
-    ['رف كتب', 'Bookshelf', 780],
-    ['طاولة تلفاز', 'TV stand', 960],
-    ['مجلس عربي أرضي', 'Floor majlis seating', 3900],
+    ['كنبة ثلاثية', 'Three-seat sofa', 4196],
+    ['طاولة طعام مع 6 كراسي', 'Dining table with 6 chairs', 5786.25],
+    ['مكتب منزلي', 'Home office desk', 1348.5],
+    ['رف كتب', 'Bookshelf', 774],
+    ['طاولة تلفاز', 'TV stand', 956.75],
+    ['مجلس عربي أرضي', 'Floor majlis seating', 3890.5],
   ],
   s8: [
-    ['دهن عود كمبودي 3 مل', 'Cambodian oud oil 3ml', 1650],
-    ['عطر شرقي 100 مل', 'Oriental perfume 100ml', 420],
-    ['مبخرة كهربائية', 'Electric bakhoor burner', 160],
-    ['طقم بخور فاخر', 'Luxury bakhoor set', 340],
-    ['معطر جو للمجلس', 'Majlis room spray', 95],
-    ['عطر مسك أبيض', 'White musk perfume', 210],
+    ['دهن عود كمبودي 3 مل', 'Cambodian oud oil 3ml', 1638],
+    ['عطر شرقي 100 مل', 'Oriental perfume 100ml', 417.5],
+    ['مبخرة كهربائية', 'Electric bakhoor burner', 152.75],
+    ['طقم بخور فاخر', 'Luxury bakhoor set', 336],
+    ['معطر جو للمجلس', 'Majlis room spray', 81.25],
+    ['عطر مسك أبيض', 'White musk perfume', 208.5],
   ],
   s9: [
-    ['مجموعة عناية بالبشرة', 'Skincare set', 380],
-    ['باليت مكياج', 'Makeup palette', 190],
-    ['مجفف شعر احترافي', 'Pro hair dryer', 450],
-    ['سيروم فيتامين سي', 'Vitamin C serum', 130],
-    ['مجموعة أحمر شفاه', 'Lipstick collection', 160],
-    ['جهاز تنظيف الوجه', 'Facial cleansing device', 340],
+    ['مجموعة عناية بالبشرة', 'Skincare set', 374],
+    ['باليت مكياج', 'Makeup palette', 186.75],
+    ['مجفف شعر احترافي', 'Pro hair dryer', 440.5],
+    ['سيروم فيتامين سي', 'Vitamin C serum', 118],
+    ['مجموعة أحمر شفاه', 'Lipstick collection', 157.5],
+    ['جهاز تنظيف الوجه', 'Facial cleansing device', 332.75],
   ],
   s10: [
-    ['عربة أطفال خفيفة', 'Lightweight stroller', 890],
-    ['كرسي سيارة للأطفال', 'Child car seat', 650],
-    ['طقم ملابس مواليد', 'Newborn clothing set', 140],
-    ['سرير أطفال خشبي', 'Wooden baby crib', 1100],
-    ['حقيبة مدرسية', 'School backpack', 120],
-    ['حذاء رياضي للأطفال', 'Kids sneakers', 95],
+    ['عربة أطفال خفيفة', 'Lightweight stroller', 886],
+    ['كرسي سيارة للأطفال', 'Child car seat', 636.25],
+    ['طقم ملابس مواليد', 'Newborn clothing set', 137.5],
+    ['سرير أطفال خشبي', 'Wooden baby crib', 1094],
+    ['حقيبة مدرسية', 'School backpack', 116.75],
+    ['حذاء رياضي للأطفال', 'Kids sneakers', 85.5],
   ],
   s11: [
-    ['مجموعة مكعبات بناء', 'Building blocks set', 160],
-    ['دراجة أطفال', 'Kids bike', 520],
-    ['بيت دمى كبير', 'Big dollhouse', 430],
-    ['سيارة تحكم عن بعد', 'RC car', 210],
-    ['لوح رسم ذكي', 'Smart drawing tablet', 75],
-    ['لعبة ألغاز تعليمية', 'Educational puzzle', 40],
+    ['مجموعة مكعبات بناء', 'Building blocks set', 148],
+    ['دراجة أطفال', 'Kids bike', 517.5],
+    ['بيت دمى كبير', 'Big dollhouse', 422.75],
+    ['سيارة تحكم عن بعد', 'RC car', 206],
+    ['لوح رسم ذكي', 'Smart drawing tablet', 61.25],
+    ['لعبة ألغاز تعليمية', 'Educational puzzle', 38.5],
   ],
   s12: [
-    ['تذكرة طيران الرياض - دبي', 'Riyadh to Dubai flight', 1250],
-    ['باقة فندق 3 ليالٍ في جدة', '3-night Jeddah hotel', 1800],
-    ['رحلة عائلية إلى إسطنبول', 'Family trip to Istanbul', 5900],
-    ['عمرة اقتصادية 5 أيام', '5-day Umrah package', 2400],
-    ['تذكرة طيران جدة - القاهرة', 'Jeddah to Cairo flight', 1450],
-    ['إقامة في منتجع بأبها', 'Abha resort stay', 1350],
+    ['تذكرة طيران الرياض - دبي', 'Riyadh to Dubai flight', 1244],
+    ['باقة فندق 3 ليالٍ في جدة', '3-night Jeddah hotel', 1796.75],
+    ['رحلة عائلية إلى إسطنبول', 'Family trip to Istanbul', 5890.5],
+    ['عمرة اقتصادية 5 أيام', '5-day Umrah package', 2388],
+    ['تذكرة طيران جدة - القاهرة', 'Jeddah to Cairo flight', 1447.5],
+    ['إقامة في منتجع بأبها', 'Abha resort stay', 1342.75],
   ],
 };
 
@@ -186,8 +186,8 @@ const SHADES: [string, string][] = [
   ['#eceae2', '#cbc6b0'],
 ];
 
-const FIRST = ['سعد', 'فهد', 'نورة', 'ريم', 'عبدالله', 'سارة', 'خالد', 'منى', 'تركي', 'هند', 'ماجد', 'لينا', 'ناصر', 'أروى', 'بدر', 'جود', 'سلطان', 'شهد', 'يزيد', 'دانة'];
-const LAST_INITIAL = ['ع', 'ق', 'ش', 'ح', 'غ', 'د', 'م', 'س', 'ز', 'ر', 'ب', 'ج'];
+/** store-side customer names, one per seeded order (some buyers come back) */
+const CUSTOMERS = ['نورة ق.', 'أم فيصل', 'سعد ح.', 'عبدالرحمن آل ش.', 'ريم', 'خالد م.', 'نورة ق.', 'منى ز.', 'تركي ع.', 'أم عبدالله', 'هند س.', 'ماجد غ.', 'لينا ر.', 'ناصر ب.', 'أروى د.', 'أم فيصل', 'بدر ج.', 'جود ش.', 'سلطان ح.', 'شهد', 'يزيد ق.', 'دانة م.', 'نورة ق.', 'فهد س.', 'سارة ع.'];
 
 /** local timestamp on a date, as an ISO string */
 const at = (date: string, h: number, m = 0) => {
@@ -199,7 +199,7 @@ export function seed(): Db {
   const r = rng(20241118);
   const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)];
   const now = today();
-  let seq = 48100;
+  let seq = 48040;
   let n = 0;
 
   const stores: Store[] = STORES.map(([id, ar, en, tagAr, tagEn, categories, c1, c2]) => ({ id, name: { ar, en }, tagline: { ar: tagAr, en: tagEn }, categories, palette: [c1, c2] }));
@@ -228,7 +228,7 @@ export function seed(): Db {
 
   const orders: DbOrder[] = [];
   const order = (o: Omit<DbOrder, 'id' | 'code' | 'refunded'> & { refunded?: number }) => {
-    orders.push({ id: `o${++n}`, code: `QS-${++seq}`, refunded: 0, ...o });
+    orders.push({ id: `o${++n}`, code: '', refunded: 0, ...o });
   };
 
   /* ── the demo shopper: one due soon, one late, one completed ── */
@@ -268,22 +268,24 @@ export function seed(): Db {
     const items = [item(pick(s1).id), ...(r() < 0.3 ? [item(pick(s1).id)] : [])];
     const total = sum(items);
     const roll = r();
-    const planType: PlanType = total <= 1500 && roll < 0.2 ? 'later30' : total >= 500 && roll < 0.38 ? 'pay6' : roll < 0.7 ? 'pay4' : 'pay3';
-    let broke = false;
+    // exactly one store order has a missed instalment
+    const missed = i === 19;
+    const planType: PlanType = missed ? 'pay4' : total <= 1500 && roll < 0.2 ? 'later30' : total >= 500 && roll < 0.38 ? 'pay6' : roll < 0.7 ? 'pay4' : 'pay3';
     const method: PayMethodRef = { type: pick(['mada', 'mada', 'visa', 'mastercard'] as const), last4: String(1000 + Math.floor(r() * 8999)) };
-    let payments = build(planType, total, date, (p) => {
-      if (p.dueDate > now || broke) return false;
-      if (p.n > 1 && r() < 0.06) broke = true;
-      return !broke;
-    }, method);
+    let payments = build(planType, total, date, (p) => p.dueDate <= now && !(missed && p.n > 1), method);
     let refunded = 0;
     if (i === 4 || i === 12) {
-      refunded = round2(total * 0.25);
+      refunded = i === 12 ? total : round2(total * 0.25);
       payments = applyRefund(payments, refunded);
     }
-    order({ storeId: 's1', userId: `u-ext-${i}`, customer: `${pick(FIRST)} ${pick(LAST_INITIAL)}.`, items, total, planType, payments, refunded, createdAt: at(date, 9 + Math.floor(r() * 12), Math.floor(r() * 60)), paymentMethodId: 'x', autopay: false });
+    // orders dated today never sit in the future
+    const stamp = at(date, 9 + Math.floor(r() * 12), Math.floor(r() * 60));
+    const latest = new Date(Math.max(Date.parse(at(now, 0, 0)), Date.now() - (i + 1) * 420_000)).toISOString();
+    order({ storeId: 's1', userId: `u-ext-${i}`, customer: CUSTOMERS[i], items, total, planType, payments, refunded, createdAt: stamp > latest ? latest : stamp, paymentMethodId: 'x', autopay: false });
   });
+  // order numbers follow time, with gaps for the orders of other stores
   orders.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  orders.forEach((o) => (o.code = `QS-${(seq += 2 + Math.floor(r() * 6))}`));
 
   const users: DbUser[] = [
     { id: DEMO, name: demoAccounts.shopper.name, phone: '+966551234567', role: 'shopper', storeId: null, createdAt: at(cStart, 12, 0), eligibility: { status: 'approved', limit: 5000, score: 82 } },

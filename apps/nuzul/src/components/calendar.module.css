@@ -62,7 +62,7 @@
   aspect-ratio: 1 / 1.05;
   min-height: 40px;
   line-height: 1.1;
-  border-radius: 12px;
+  border-radius: 3px;
   transition: background-color var(--dur-1), color var(--dur-1);
 }
 .day b {
@@ -116,18 +116,12 @@
 .day[data-out] {
   background: var(--accent);
   color: var(--on-accent);
-  border-radius: 12px;
-  animation: pop 320ms var(--ease-spring);
+  border-radius: 3px;
 }
 .day[data-in] small,
 .day[data-out] small {
   color: inherit;
   opacity: 0.85;
-}
-@keyframes pop {
-  50% {
-    transform: scale(1.12);
-  }
 }
 .legend {
   display: flex;

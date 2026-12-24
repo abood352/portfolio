@@ -29,7 +29,7 @@ export function DayStrip({ value, onChange, schedule, label }: { value: string; 
         options={days.map((d) => ({
           value: d,
           disabled: !schedule[weekday(d)],
-          label: `${weekdayShort(d, lang)} ${dayNumber(d, lang)}${schedule[weekday(d)] ? '' : ` — ${t('slots.closed')}`}`,
+          label: `${weekdayShort(d, lang)} ${dayNumber(d, lang)}${schedule[weekday(d)] ? '' : `، ${t('slots.closed')}`}`,
           node: (
             <>
               <small>{d === base ? t('day.today') : weekdayShort(d, lang)}</small>

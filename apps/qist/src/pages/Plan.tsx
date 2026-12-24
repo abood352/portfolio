@@ -1,4 +1,4 @@
-import { amount, date as fmtDate, sar } from '@pf/core/format';
+import { date as fmtDate } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, setCached, useQuery } from '@pf/core/react/query';
@@ -13,8 +13,9 @@ import { WrongRole } from '../components/Gate';
 import { Icon } from '../components/Icon';
 import { MethodLabel, MethodSelect, resolveMethod, SegBar, StatusChip, StoreLogo } from '../components/Qist';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton, ui } from '../components/ui';
-import { dateFull, dateMedium, errText, hijriShort, planTitle } from '../lib/fmt';
+import { amount, sar, dateFull, dateMedium, errText, hijriShort, planTitle } from '../lib/fmt';
 import { useRequireUser } from '../state/guard';
+import { copyText, downloadIcs } from '../lib/export';
 import p from './pages.module.css';
 
 type Act = { kind: 'pay'; n: number } | { kind: 'settle' } | { kind: 'method' };
@@ -176,6 +177,18 @@ export default function Plan({ params }: { params: { id: string } }) {
     }
   };
 
+  const addToCalendar = () =>
+    downloadIcs(
+      `${plan.code}.ics`,
+      unpaid.map((x) => ({ uid: `${plan.id}-${x.n}`, date: x.dueDate, title: `${t('plan.instalment', { n: x.n, of: plan.payments.length })}: ${sar(round2(x.amount + x.lateFee), lang)} (${l(plan.store.name)})` })),
+    );
+
+  const copySchedule = () =>
+    copyText(
+      [`${l(plan.store.name)} · ${plan.code}`, ...plan.payments.map((x) => `${x.n}. ${dateMedium(x.dueDate, lang)}: ${sar(round2(x.amount + x.lateFee), lang)} (${t(`status.${x.status}`)})`)].join('\n'),
+      t,
+    );
+
   const fmtPaid = (iso: string) => fmtDate(iso, lang, { day: 'numeric', month: 'short' });
 
   return (
@@ -185,20 +198,11 @@ export default function Plan({ params }: { params: { id: string } }) {
       </Link>
 
       {celebrate && (
-        <div className={p.party} role="status">
-          <div className={p.confetti} aria-hidden="true">
-            {Array.from({ length: 22 }, (_, i) => (
-              <i key={i} style={{ ['--x' as string]: (i * 37) % 100, ['--d' as string]: (i * 90) % 700, ['--c' as string]: ['#10231c', '#0d6e4f', '#ffffff', '#b7791f', '#c4412c'][i % 5] }} />
-            ))}
-          </div>
-          <span className={p.partyIcon}>
-            <Icon name="check" size={30} />
-          </span>
-          <h2>{t('plan.party.title')}</h2>
-          <p>
-            {firstPaidToday ? t('plan.party.paid', { amount: sar(firstPaidToday.amount, lang) }) : t('plan.party.later')}{' '}
+        <div className={`${p.alert} ${p.alert_ok}`} role="status">
+          <span>
+            <b>{t('plan.party.title')}</b> {firstPaidToday ? t('plan.party.paid', { amount: sar(firstPaidToday.amount, lang) }) : t('plan.party.later')}{' '}
             {plan.nextDue ? t('plan.party.next', { date: dateFull(plan.nextDue.dueDate, lang), amount: sar(plan.nextDue.amount, lang) }) : ''}
-          </p>
+          </span>
         </div>
       )}
 
@@ -214,22 +218,6 @@ export default function Plan({ params }: { params: { id: string } }) {
           <Badge tone={plan.status === 'completed' ? 'green' : plan.status === 'active' ? (late ? 'danger' : 'accent') : 'neutral'}>{late ? t('plans.late') : t(`plan.status.${plan.status}`)}</Badge>
         </div>
         <SegBar payments={plan.payments} label={t('plans.progress', { paid: paidCount, total: plan.payments.length })} />
-        <div className={p.stats}>
-          <div>
-            <small>{t('plan.total')}</small>
-            <b className="num">{sar(plan.total, lang)}</b>
-          </div>
-          <div>
-            <small>{t('plan.paid')}</small>
-            <b className="num">{sar(plan.paid, lang)}</b>
-          </div>
-          <div>
-            <small>{t('plans.left')}</small>
-            <b className="num" aria-live="polite">
-              {sar(plan.remaining, lang)}
-            </b>
-          </div>
-        </div>
       </header>
 
       {late && (
@@ -239,7 +227,6 @@ export default function Plan({ params }: { params: { id: string } }) {
             <b>{t('plan.late.title')}</b>
             <span>{t('plan.late.body', { fee: sar(LATE_FEE, lang), cap: Math.round(LATE_FEE_CAP_RATE * 100), max: MAX_LATE_FEES })}</span>
             {plan.lateFees > 0 && <span>{t('plan.late.so', { fees: sar(plan.lateFees, lang) })}</span>}
-            <span className={p.small}>{t('plan.late.demo')}</span>
           </div>
         </section>
       )}
@@ -253,39 +240,89 @@ export default function Plan({ params }: { params: { id: string } }) {
             </Button>
           )}
         </div>
-        <ol className={p.timeline}>
-          {plan.payments.map((x) => (
-            <li key={x.n} className={`${p.tl} ${p['tl_' + x.status]}`}>
-              <span className={p.tlDot}>
-                <Icon name={x.status === 'paid' ? 'check' : x.status === 'late' ? 'alert' : x.status === 'due' ? 'clock' : x.status === 'refunded' ? 'return' : 'calendar'} size={14} style={{ color: x.status === 'upcoming' || x.status === 'refunded' ? 'var(--text-3)' : 'var(--on-accent)' }} />
-              </span>
-              <div className={p.tlMain}>
-                <b>{t('plan.instalment', { n: x.n, of: plan.payments.length })}</b>
-                <small>
-                  {dateMedium(x.dueDate, lang)} <span className={p.tag}>· {hijriShort(x.dueDate, lang)}</span>
-                </small>
-                {x.status === 'paid' && x.paidAt && (
-                  <small>
-                    {t('plan.paidOn', { date: fmtPaid(x.paidAt) })} · <MethodLabel method={x.method} />
-                  </small>
-                )}
-                {x.lateFee > 0 && <small className={p.lateText}>{x.status === 'paid' ? t('plan.lateFee.paid', { fee: sar(x.lateFee, lang) }) : t('plan.lateFee', { fee: sar(x.lateFee, lang) })}</small>}
-                {x.refunded > 0 && <small>{t('plan.refunded', { amount: sar(x.refunded, lang) })}</small>}
-              </div>
-              <div className={p.tlEnd}>
-                <b className="num">{sar(x.status === 'paid' || x.status === 'refunded' ? x.amount : round2(x.amount + x.lateFee), lang)}</b>
-                <StatusChip status={x.status} />
-              </div>
-              {first?.n === x.n && (
-                <div className={p.tlAction}>
-                  <Button size="sm" variant={x.status === 'upcoming' ? 'outline' : 'primary'} onClick={() => setAct({ kind: 'pay', n: x.n })}>
-                    {x.status === 'upcoming' ? t('plan.payEarly') : t('plans.payNow')}
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
+        {unpaid.length > 0 && (
+          <div className="sched-tools">
+            <button type="button" className="text-btn" onClick={addToCalendar}>
+              {t('plan.ics')}
+            </button>
+            <button type="button" className="text-btn" onClick={copySchedule}>
+              {t('plan.copy')}
+            </button>
+          </div>
+        )}
+        <div className="sheet-wrap">
+          <table className="sheet">
+            <thead>
+              <tr>
+                <th scope="col">{t('col.n')}</th>
+                <th scope="col">{t('col.date')}</th>
+                <th scope="col" className="end">
+                  {t('col.amount')}
+                </th>
+                <th scope="col">{t('col.status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.payments.map((x) => (
+                <tr key={x.n}>
+                  <th scope="row">{x.n}</th>
+                  <td>
+                    {dateMedium(x.dueDate, lang)} <span className={p.tag}>· {hijriShort(x.dueDate, lang)}</span>
+                    {x.status === 'paid' && x.paidAt && (
+                      <>
+                        <br />
+                        <small>
+                          {t('plan.paidOn', { date: fmtPaid(x.paidAt) })} · <MethodLabel method={x.method} />
+                        </small>
+                      </>
+                    )}
+                    {x.lateFee > 0 && (
+                      <>
+                        <br />
+                        <small className={p.lateText}>{x.status === 'paid' ? t('plan.lateFee.paid', { fee: sar(x.lateFee, lang) }) : t('plan.lateFee', { fee: sar(x.lateFee, lang) })}</small>
+                      </>
+                    )}
+                    {x.refunded > 0 && (
+                      <>
+                        <br />
+                        <small>{t('plan.refunded', { amount: sar(x.refunded, lang) })}</small>
+                      </>
+                    )}
+                  </td>
+                  <td className="end">{sar(x.status === 'paid' || x.status === 'refunded' ? x.amount : round2(x.amount + x.lateFee), lang)}</td>
+                  <td>
+                    <StatusChip status={x.status} />
+                    {first?.n === x.n && (
+                      <>
+                        {' '}
+                        <Button size="sm" variant={x.status === 'upcoming' ? 'outline' : 'primary'} onClick={() => setAct({ kind: 'pay', n: x.n })}>
+                          {x.status === 'upcoming' ? t('plan.payEarly') : t('plan.pay.confirm', { amount: sar(round2(x.amount + x.lateFee), lang) })}
+                        </Button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              {(
+                [
+                  ['plan.total', plan.total],
+                  ['plan.paid', plan.paid],
+                  ['plans.left', plan.remaining],
+                ] as const
+              ).map(([k, v]) => (
+                <tr key={k}>
+                  <th scope="row" colSpan={2}>
+                    {t(k)}
+                  </th>
+                  <td className="end">{sar(v, lang)}</td>
+                  <td />
+                </tr>
+              ))}
+            </tfoot>
+          </table>
+        </div>
         {plan.status === 'completed' && (
           <div className={`${p.alert} ${p.alert_ok}`}>
             <Icon name="shield-check" size={20} />

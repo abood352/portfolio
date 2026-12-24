@@ -17,7 +17,9 @@ export function DevPanel() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(readMockSettings);
-  if (!USE_MOCK) return null;
+  // developer tool: only with ?dev in the address
+  const dev = typeof location !== 'undefined' && /[?&]dev\b/.test(location.search + location.hash);
+  if (!USE_MOCK || !dev) return null;
 
   const update = (patch: Partial<typeof settings>) => {
     const next = { ...settings, ...patch };

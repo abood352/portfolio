@@ -41,35 +41,7 @@ export function useDebounced<T>(value: T, ms = 350) {
   return v;
 }
 
-/** Counts from 0 up to `target` (ease-out). With reduced motion it jumps straight to the target. */
-export function useCountUp(target: number, run = true, ms = 1400) {
-  const reduced = useReducedMotion();
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    if (!run) return;
-    if (reduced) return setV(target);
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / ms);
-      setV(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, run, reduced, ms]);
-  return run ? v : 0;
-}
 
-/** true one frame after mount: lets CSS transitions (rings, bars) animate from their empty state */
-export function useMountedFlag() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setOn(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return on;
-}
 
 /** Runs `fn` once on the first render where `cond` is true (celebrations on `?new=1`). */
 export function useOnce(cond: boolean, fn: () => void) {

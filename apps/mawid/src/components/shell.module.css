@@ -2,14 +2,8 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid transparent;
-  transition: border-color var(--dur-2);
-}
-.scrolled {
-  border-bottom-color: var(--line);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 .row {
   display: flex;
@@ -32,8 +26,8 @@
 }
 .brand b {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.65rem;
+  font-weight: 600;
+  font-size: 1.2rem;
 }
 .brand small {
   font-size: var(--text-xs);
@@ -48,25 +42,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 40px;
-  min-height: 44px;
-  padding-inline: 16px;
-  border-radius: var(--r-pill);
+  min-height: var(--header-h);
+  padding-inline: 12px;
+  border-bottom: 2px solid transparent;
   color: var(--text-2);
-  font-weight: 700;
+  font-weight: 500;
   font-size: var(--text-sm);
-  transition: background-color var(--dur-1), color var(--dur-1);
 }
 .nav a:hover {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--accent);
 }
 .nav a[aria-current] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.recLink:not([aria-current]) {
-  color: var(--coral-text) !important;
+  color: var(--text);
+  border-bottom-color: var(--accent);
 }
 .actions {
   display: flex;
@@ -79,7 +67,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--r-md);
   color: var(--text-2);
 }
 .iconBtn:hover {
@@ -97,33 +85,29 @@
   border-radius: var(--r-pill);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 600;
 }
 .user {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding-block: 4px;
-  padding-inline: 4px 14px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  min-height: 44px;
+  padding-inline: 6px;
 }
 .user span {
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-weight: 600;
 }
 .user b {
   font-size: var(--text-sm);
 }
 .tabbar {
-  display: none;
+  display: none
 }
 @media (max-width: 860px) {
   .nav {
@@ -134,8 +118,12 @@
     display: none;
   }
   .user {
-    padding: 4px;
-  }
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 6px;
+}
   .tabbar {
     position: fixed;
     z-index: 40;
@@ -144,9 +132,7 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--surface);
     border-top: 1px solid var(--line);
   }
   .tabbar a {
@@ -155,19 +141,13 @@
     gap: 2px;
     padding-block: 8px 6px;
     font-size: var(--text-xs);
-    font-weight: 700;
+    font-weight: 600;
     color: var(--text-3);
   }
   .tabbar a[aria-current] {
     color: var(--accent);
   }
   .tabbar a[aria-current] svg {
-    animation: bob 420ms var(--ease-spring);
-  }
-  @keyframes bob {
-    40% {
-      transform: translateY(-4px);
-    }
   }
 }
 .footer {
@@ -187,7 +167,7 @@
   flex: 1 1 320px;
 }
 .footerRow a {
-  font-weight: 700;
+  font-weight: 600;
 }
 @media (max-width: 860px) {
   .footer {

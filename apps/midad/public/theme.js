@@ -12,7 +12,7 @@
   } catch (e) {}
   document.documentElement.dataset.theme = t;
   var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', t === 'dark' ? '#0f1226' : '#f7f1e6');
+  if (m) m.setAttribute('content', t === 'dark' ? '#171512' : '#F6F1E6');
 
   // Production build: the app script is listed in <meta name="midad-entry"> (first = entry, rest = modulepreload)
   // and starts after the first frame, so the prerendered first screen paints without competing with the JS.

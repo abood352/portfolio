@@ -227,8 +227,6 @@ export interface MerchantStats {
   orders: number;
   ordersToday: number;
   avgOrderValue: number;
-  /** demo figure: extra conversion vs card-only checkout, in % */
-  conversionUplift: number;
   pendingSettlement: number;
   nextSettlement: string | null;
   series: { date: string; sales: number }[];

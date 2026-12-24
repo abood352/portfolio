@@ -6,12 +6,12 @@ import { toast } from '@pf/core/react/toast';
 import { useEffect, useState } from 'react';
 import { api } from '../api/services';
 import type { Order, OrderStatus } from '../api/types';
-import { FoodArt, Logo } from '../components/FoodArt';
 import { Icon } from '../components/Icon';
 import { MapView } from '../components/MapView';
 import { Button, ErrorState, Skeleton } from '../components/ui';
 import { cart } from '../state/cart';
 import { useUser } from '../state/session';
+import { Money } from '../components/ui';
 import { Totals } from './Cart';
 import NotFound from './NotFound';
 import p from './pages.module.css';
@@ -109,8 +109,8 @@ export default function Track({ params }: { params: { id: string } }) {
   if (!o)
     return (
       <div className={`container ${p.track}`} aria-busy="true">
-        <Skeleton h={120} r={24} />
-        <Skeleton h={320} r={24} />
+        <Skeleton h={90} />
+        <Skeleton h={320} />
       </div>
     );
 
@@ -121,6 +121,8 @@ export default function Track({ params }: { params: { id: string } }) {
   const showCourier = o.status === 'picked_up' || o.status === 'delivered';
   const failed = o.status === 'cancelled' || o.status === 'rejected';
   const reorder = () => {
+    const basket = cart.get();
+    if (basket.lines.length && basket.restaurantId !== o.restaurant.id && basket.restaurantName && !confirm(t('track.reorderConfirm', { name: l(basket.restaurantName) }))) return;
     o.lines.forEach((x) => cart.add({ id: o.restaurant.id, slug: o.restaurant.slug, name: o.restaurant.name }, { itemId: x.itemId, qty: x.qty, selections: x.selections, note: x.note }, true));
     toast(t('track.reordered'));
     navigate('/cart');
@@ -130,12 +132,7 @@ export default function Track({ params }: { params: { id: string } }) {
     <div className={`container ${p.track}`}>
       <section className={p.trackHead} data-state={failed ? 'failed' : o.status === 'delivered' ? 'done' : 'live'}>
         <div className={p.trackTitle}>
-          {live && (
-            <span className={p.livePill}>
-              <i /> {t('track.live')}
-            </span>
-          )}
-          <h1 key={status}>{t(`track.s.${status}`)}</h1>
+          <h1>{t(`track.s.${status}`)}</h1>
           <p>
             {status === 'preparing'
               ? t('track.s.preparing.sub', { n: o.prepMinutes })
@@ -147,14 +144,9 @@ export default function Track({ params }: { params: { id: string } }) {
         {live && (
           <div className={p.eta} aria-live="polite">
             <small>{t('track.eta')}</small>
-            <b className="num">{minutesLeft > 0 ? minutesLeft : '—'}</b>
+            <b className="num">{minutesLeft > 0 ? minutesLeft : '0'}</b>
             <small>{minutesLeft > 0 ? t('track.minutes') : t('track.arrivingNow')}</small>
           </div>
-        )}
-        {o.status === 'delivered' && (
-          <span className={p.doneSeal} aria-hidden="true">
-            <Icon name="check" size={36} />
-          </span>
         )}
       </section>
 
@@ -163,23 +155,15 @@ export default function Track({ params }: { params: { id: string } }) {
           {STEPS.map((s, i) => {
             const r = rank[o.status];
             const state = r > i || o.status === 'delivered' ? 'done' : Math.floor(r) === i ? 'now' : 'todo';
+            const at = state === 'todo' ? undefined : (o.timeline[s] ?? (s === 'preparing' ? o.timeline.accepted : undefined));
             return (
-              <li key={s} data-state={state}>
-                <span>{state === 'done' ? <Icon name="check" size={14} /> : <span className="num">{i + 1}</span>}</span>
+              <li key={s} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+                <time dateTime={at}>{at ? time(at, lang) : ''}</time>
                 {t(`track.step.${s}`)}
               </li>
             );
           })}
         </ol>
-      )}
-
-      {o.status === 'placed' && o.restaurant.id === 'r1' && (
-        <p className={p.hint}>
-          <Icon name="chef" size={18} /> {t('track.partnerHint')}{' '}
-          <a href="#/partner" target="_blank" rel="noopener" className={p.link}>
-            {t('track.openPartner')} ↗
-          </a>
-        </p>
       )}
 
       <div className={p.trackGrid}>
@@ -189,7 +173,7 @@ export default function Track({ params }: { params: { id: string } }) {
           route={o.route}
           courier={showCourier ? { t: tCourier, moving: o.status === 'picked_up' } : null}
           pins={[
-            { at: o.restaurant.location, kind: 'restaurant', color: o.restaurant.colors[0] },
+            { at: o.restaurant.location, kind: 'restaurant' },
             { at: o.address.location, kind: 'home' },
           ]}
           focus={[o.restaurant.location, o.address.location]}
@@ -197,17 +181,21 @@ export default function Track({ params }: { params: { id: string } }) {
         <div className={p.trackSide}>
           {o.courier && !failed && (
             <div className={p.courier}>
-              <span className={p.courierAvatar}>{o.courier.name.slice(0, 1)}</span>
               <span>
                 <small>{t('track.courier')}</small>
                 <b>{o.courier.name}</b>
                 <small>
-                  {l(o.courier.vehicle)} · <span className="num">{o.courier.plate}</span> · ★ <span className="num">{o.courier.rating}</span>
+                  {l(o.courier.vehicle)} · <span className="num">{o.courier.plate}</span> {o.courier.rating != null && (
+                    <>
+                      {' '}
+                      · <span className="num">{o.courier.rating.toFixed(2)}</span>
+                    </>
+                  )}
                 </small>
               </span>
-              <button className={p.callBtn} onClick={() => toast(t('track.callDemo'), { tone: 'info' })} aria-label={t('track.call')}>
+              <a className={p.callBtn} href={`tel:${o.courier.phone}`} aria-label={t('track.call')}>
                 <Icon name="phone" size={20} />
-              </button>
+              </a>
             </div>
           )}
 
@@ -238,7 +226,7 @@ export default function Track({ params }: { params: { id: string } }) {
           {o.status === 'delivered' && !o.rating && <RateForm o={o} />}
           {o.status === 'delivered' && o.rating && (
             <p className={p.rated}>
-              ★ <span className="num">{o.rating.restaurant}</span> · {t('track.rated')}
+              <span className="num">{o.rating.restaurant}/5</span> · {t('track.rated')}
             </p>
           )}
           {(o.status === 'delivered' || failed) && (
@@ -249,7 +237,6 @@ export default function Track({ params }: { params: { id: string } }) {
 
           <details className={p.details} open={query.get('new') === '1' ? false : undefined}>
             <summary>
-              <Logo name={l(o.restaurant.name)} colors={o.restaurant.colors} size={36} />
               <span>
                 <b>{l(o.restaurant.name)}</b>
                 <small className="num">
@@ -260,20 +247,19 @@ export default function Track({ params }: { params: { id: string } }) {
             <ul className={p.detailLines}>
               {o.lines.map((x) => (
                 <li key={x.key}>
-                  <span className={p.lineArt}>
-                    <FoodArt kind={x.art} />
-                  </span>
                   <span>
                     <span className="num">{x.qty}× </span>
                     {l(x.name)}
-                    {x.optionNames.length > 0 && <small> — {x.optionNames.map(l).join('، ')}</small>}
+                    {x.optionNames.length > 0 && <small> · {x.optionNames.map(l).join('، ')}</small>}
                   </span>
+                  <span className="leader" aria-hidden="true" />
+                  <Money value={x.lineTotal} size="sm" />
                 </li>
               ))}
             </ul>
             <Totals q={o.totals} />
             <p className={p.muted}>
-              <b>{t('track.address')}:</b> {o.address.label} — {o.address.district}، {o.address.street}
+              <b>{t('track.address')}:</b> {o.address.label}، {o.address.district}، {o.address.street}
               <br />
               <b>{t('track.payment')}:</b> {t(`cart.pay.${o.payment.method}`)}
             </p>

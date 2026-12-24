@@ -12,5 +12,5 @@
   } catch (e) {}
   document.documentElement.dataset.theme = t;
   var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', t === 'dark' ? '#0f1d1c' : '#f8f1e7');
+  if (m) m.setAttribute('content', t === 'dark' ? '#1d1e17' : '#f7f3e8');
 })();

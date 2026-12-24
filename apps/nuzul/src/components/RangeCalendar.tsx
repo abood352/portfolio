@@ -150,7 +150,7 @@ export function RangeCalendar({ checkIn, checkOut, onChange, days, minNights = 1
                       data-today={d === t0 || undefined}
                       disabled={disabled}
                       aria-pressed={isIn || isOut || inRange}
-                      aria-label={`${parse(d).toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })}${info ? ` — ${info.available ? `${info.price} ${t('common.sar')}` : t(`cal.${info.reason ?? 'booked'}`)}` : ''}`}
+                      aria-label={`${parse(d).toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })}${info ? `، ${info.available ? `${info.price} ${t('common.sar')}` : t(`cal.${info.reason ?? 'booked'}`)}` : ''}`}
                       onClick={() => {
                         setFocus(d);
                         pick(d);
@@ -159,7 +159,7 @@ export function RangeCalendar({ checkIn, checkOut, onChange, days, minNights = 1
                       onPointerLeave={() => setHover(null)}
                     >
                       <b className="num">{i + 1}</b>
-                      {info && !past && <small className="num">{info.available || free ? short(info.price, lang) : '—'}</small>}
+                      {info && !past && <small className="num">{info.available || free ? short(info.price, lang) : '-'}</small>}
                     </button>
                   );
                 })}

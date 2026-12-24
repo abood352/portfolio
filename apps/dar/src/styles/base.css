@@ -15,10 +15,9 @@ body {
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.65;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color var(--dur-2) ease, color var(--dur-2) ease;
 }
 :lang(en) body {
   line-height: 1.55;
@@ -29,7 +28,7 @@ h3,
 h4 {
   font-family: var(--font-display);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.4;
   margin: 0;
   text-wrap: balance;
 }
@@ -89,46 +88,6 @@ button {
   unicode-bidi: isolate;
 }
 
-/* ───────── page transitions (View Transitions API) ───────── */
-::view-transition-old(root) {
-  animation: vt-out 200ms var(--ease-in-out) both;
-}
-::view-transition-new(root) {
-  animation: vt-in 380ms var(--ease-out) both;
-}
-@keyframes vt-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-@keyframes vt-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-/* product image morphs from card to page */
-::view-transition-group(product-art) {
-  animation-duration: 460ms;
-  animation-timing-function: var(--ease-out);
-}
-
-/* ───────── scroll-driven reveal (progressive enhancement) ───────── */
-@supports (animation-timeline: view()) {
-  .reveal {
-    animation: reveal linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 40%;
-  }
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(28px) scale(0.98);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -137,9 +96,6 @@ button {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
-  }
-  .reveal {
-    animation: none !important;
   }
 }
 
@@ -159,3 +115,15 @@ button {
   background: var(--text);
   color: var(--bg);
 }
+
+.share-text { display: flex; flex-wrap: wrap; gap: 8px; }
+.share-text > * { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px; padding-inline: 12px; border: 1px solid currentColor; border-radius: var(--r-md); background: none; color: inherit; font: inherit; cursor: pointer; }
+.head-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-form { display: grid; gap: 10px; margin-block: 16px; }
+.account-form input { min-block-size: 44px; padding-inline: 12px; font: inherit; }
+h1 { font-size: 20px; }
+table { font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 4px; border: 1px solid currentColor; border-radius: var(--r-sm); font: 500 11px/1 var(--font-body); opacity: 0.75; }
+@media (hover: none), (pointer: coarse) { kbd { display: none; } }
+.plot { display: flex; align-items: center; gap: 12px; font-size: var(--text-xs); color: var(--text-2); direction: rtl; }
+.plot-sq { box-sizing: border-box; flex: none; width: 72px; height: 72px; border: 1px solid var(--text); background: var(--surface); }

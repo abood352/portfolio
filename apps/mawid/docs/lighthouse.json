@@ -1,29 +1,30 @@
 {
   "url": "https://abdulhadi.review/projects/mawid/",
-  "measuredAt": "2026-11-18T11:07:05.614Z",
-  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "measuredAt": "2026-12-24T16:02:05.410Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling. Median of 3 runs by mobile performance.",
   "mobile": {
-    "performance": 96,
+    "performance": 87,
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "2.4 s",
-    "fcp": "2.1 s",
-    "tbt": "20 ms",
-    "cls": "0.003",
-    "lcpElement": "<h1>",
+    "lcp": "3.4 s",
+    "fcp": "2.7 s",
+    "tbt": "50 ms",
+    "cls": "0",
+    "lcpElement": "<h1 class=\"_pageTitle_hm98l_17\">",
     "lcpPhases": [
-      "TTFB: 455ms",
+      "TTFB: 457ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 1899ms"
+      "Render Delay: 2979ms"
     ],
     "failing": [
       "first-contentful-paint",
+      "largest-contentful-paint",
+      "largest-contentful-paint-element",
       "label-content-name-mismatch",
       "render-blocking-resources",
       "unused-javascript",
-      "forced-reflow-insight",
       "network-dependency-tree-insight",
       "render-blocking-insight"
     ]
@@ -33,21 +34,22 @@
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "0.5 s",
+    "lcp": "0.6 s",
     "fcp": "0.5 s",
     "tbt": "0 ms",
-    "cls": "0.003",
-    "lcpElement": "<h1>",
+    "cls": "0",
+    "lcpElement": "<h1 class=\"_pageTitle_hm98l_17\">",
     "lcpPhases": [
       "TTFB: 126ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 382ms"
+      "Render Delay: 446ms"
     ],
     "failing": [
       "label-content-name-mismatch",
       "render-blocking-resources",
       "unused-javascript",
+      "forced-reflow-insight",
       "network-dependency-tree-insight",
       "render-blocking-insight"
     ]

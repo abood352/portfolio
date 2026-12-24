@@ -12,7 +12,7 @@
   gap: 6px;
   height: 36px;
   padding-inline: 12px;
-  border-radius: var(--r-pill);
+  border-radius: 2px;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-xs);
@@ -24,7 +24,7 @@
   height: 8px;
   border-radius: 50%;
   background: #6ad08f;
-  box-shadow: 0 0 0 3px rgb(106 208 143 / 0.25);
+ 
 }
 .devPanel {
   position: absolute;
@@ -32,14 +32,14 @@
   inset-inline-end: 0;
   width: min(300px, calc(100vw - 32px));
   padding: 16px;
-  border-radius: var(--r-md);
+  border-radius: 2px;
   background: var(--bg-raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-2);
   display: grid;
   gap: 14px;
   font-size: var(--text-sm);
-  animation: drop 220ms var(--ease-out);
+ 
 }
 .devPanel h2 {
   font-family: var(--font-body);
@@ -73,12 +73,7 @@
   height: 18px;
   accent-color: var(--accent);
 }
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
+
 @media (max-width: 900px) {
   .dev {
     bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 84px);

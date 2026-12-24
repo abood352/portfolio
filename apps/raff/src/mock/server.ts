@@ -515,7 +515,8 @@ const routes = {
     ({ body }: MockRequest<ProductInput>) => {
       validateProduct(body);
       const id = 'p' + String(db.data.products.length + 1).padStart(3, '0') + newId('').slice(0, 3);
-      const slug = (body.name.en || id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || id;
+      const latin = (body.name.en || '').toLowerCase();
+      const slug = (/[a-z]/.test(latin) && latin.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) || id;
       if (db.data.products.some((p) => p.slug === slug)) fail(409, 'SLUG_TAKEN', 'A product with this name exists', { 'name.en': 'TAKEN' });
       const p: DbProduct = {
         id,
@@ -590,9 +591,27 @@ const routes = {
   'PATCH /admin/coupons/:id': [
     ({ params, body }: MockRequest<Partial<Coupon>>) => {
       const c = db.data.coupons.find((x) => x.id === params.id) ?? fail(404, 'COUPON_NOT_FOUND', 'Coupon not found');
-      db.commit(() => void Object.assign(c, { active: body.active ?? c.active, maxUses: body.maxUses ?? c.maxUses, expiresAt: body.expiresAt ?? c.expiresAt }));
+      if (body.type === 'percent' && body.value !== undefined && !(body.value > 0 && body.value <= 90)) fail(422, 'VALIDATION', 'Percent must be 1-90', { value: 'RANGE' });
+      if (body.type === 'fixed' && body.value !== undefined && !(body.value > 0)) fail(422, 'VALIDATION', 'Value must be positive', { value: 'RANGE' });
+      // id, code and usage count never change; maxUses may be cleared to null
+      const { id: _id, code: _code, uses: _uses, ...patch } = body;
+      db.commit(() => void Object.assign(c, patch));
       return c;
     },
+    ADMIN,
+  ],
+  'DELETE /admin/coupons/:id': [({ params }: MockRequest) => void db.commit((d) => void (d.coupons = d.coupons.filter((c) => c.id !== params.id))), ADMIN],
+  'DELETE /admin/sample-data': [
+    () =>
+      void db.commit((d) => {
+        d.products = [];
+        d.reviews = [];
+        d.orders = [];
+        d.payments = [];
+        d.wishlists = {};
+        // the two demo sign-ins stay so the dashboard remains reachable
+        d.users = d.users.filter((u) => u.passwordHash);
+      }),
     ADMIN,
   ],
   'GET /admin/customers': [

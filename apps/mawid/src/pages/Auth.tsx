@@ -90,9 +90,6 @@ export default function Auth() {
   return (
     <div className={`container ${p.narrow}`}>
       <div className={p.authCard}>
-        <span className={p.authIcon}>
-          <Icon name={step === 'phone' ? 'phone' : 'lock'} size={28} />
-        </span>
         {step === 'phone' ? (
           <form
             className={p.authForm}
@@ -105,7 +102,7 @@ export default function Auth() {
             <h1>{t('auth.title')}</h1>
             <p className={p.muted}>{asReception ? t('auth.subReception') : t('auth.sub')}</p>
             <div className={p.phoneRow} dir="ltr">
-              <span>🇸🇦 +966</span>
+              <span>+966</span>
               <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="5X XXX XXXX" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, '').slice(0, 10))} aria-label={t('auth.phone')} aria-invalid={!!error || undefined} autoFocus />
             </div>
             {error && (

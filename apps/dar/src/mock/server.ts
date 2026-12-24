@@ -3,6 +3,7 @@ import { createDb, newId, rng, type MockDb } from '@pf/core/db';
 import { createMockServer, fail, paginate, q1, qAll, type MockRequest } from '@pf/core/mock';
 import { invalidate } from '@pf/core/react/query';
 import type { AgentStats, City, Feature, Listing, ListingInput, ListingSummary, NafathStart, NafathStatus, PropertyType, Purpose, SavedSearch, User, Viewing } from '../api/types';
+import { toQuery } from '../api/services';
 import { agencies, cities, demoAccounts, seed, SEED_VERSION, type Db, type DbListing } from './seed';
 
 /**
@@ -95,8 +96,8 @@ function viewingListing(l: DbListing): Viewing['listing'] {
 
 /* ───────── search ───────── */
 
-function search(query: MockRequest['query']) {
-  let list = db.data.listings.filter((l) => l.status === 'active' || q1(query.includeClosed) === 'true');
+function search(query: MockRequest['query'], source = db.data.listings) {
+  let list = source.filter((l) => l.status === 'active' || q1(query.includeClosed) === 'true');
   const city = q1(query.city);
   if (city) list = list.filter((l) => l.city === city);
   const purpose = q1(query.purpose) as Purpose | undefined;
@@ -136,6 +137,9 @@ function search(query: MockRequest['query']) {
 
 const AUTH = { auth: true as const };
 const AGENT = { auth: ['agent'] as string[] };
+const countLeads = (listingId: string) => db.data.viewings.filter((v) => v.listing.id === listingId).length;
+const agentRow = (l: DbListing) => ({ ...summary(l), views: l.views, leads: countLeads(l.id), adLicense: l.adLicense });
+
 const publicUser = ({ nationalIdFull: _x, ...u }: Db['users'][number]): User => u;
 
 function agencyOf(userId: string) {
@@ -183,6 +187,21 @@ const routes = {
     }
     return { status: 'approved', token: signMockToken({ sub: user.id, role: user.role, name: user.name }), user: publicUser(user) };
   },
+  'PATCH /auth/me': [
+    ({ user, body }: MockRequest<{ name: string; phone: string }>) => {
+      const u = db.data.users.find((x) => x.id === user!.sub) ?? fail(401, 'UNAUTHENTICATED', 'Gone');
+      const name = body?.name?.trim() ?? '';
+      const phone = body?.phone?.trim() ?? '';
+      if (!name) fail(422, 'VALIDATION', 'Name', { name: 'REQUIRED' });
+      if (phone && !/^05\d{8}$/.test(phone)) fail(422, 'VALIDATION', 'Mobile', { phone: 'FORMAT' });
+      db.commit(() => {
+        u.name = name;
+        u.phone = phone ? '+966' + phone.slice(1) : '';
+      });
+      return publicUser(u);
+    },
+    AUTH,
+  ],
   'GET /auth/me': [({ user }: MockRequest) => publicUser(db.data.users.find((u) => u.id === user!.sub) ?? fail(401, 'UNAUTHENTICATED', 'Gone')), AUTH],
   'POST /auth/logout': [() => null, AUTH],
 
@@ -234,6 +253,9 @@ const routes = {
     AUTH,
   ],
   'DELETE /me/searches/:id': [({ user, params }: MockRequest) => void db.commit((d) => void (d.searches[user!.sub] = (d.searches[user!.sub] ?? []).filter((s) => s.id !== params.id))), AUTH],
+
+  'POST /me/searches/:id/seen': [({ user, params }: MockRequest) => void db.commit((d) => void (d.searches[user!.sub] ?? []).forEach((s) => s.id === params.id && (s.newCount = 0))), AUTH],
+  'POST /me/searches/restore': [({ user, body }: MockRequest<SavedSearch>) => void db.commit((d) => void (d.searches[user!.sub] ??= []).unshift(body)), AUTH],
 
   /* viewings (seeker side) */
   'GET /viewings': [({ user }: MockRequest) => db.data.viewings.filter((v) => v.seeker.id === user!.sub).sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot)), AUTH],
@@ -297,7 +319,64 @@ const routes = {
       const ag = agencyOf(user!.sub);
       const list = db.data.listings.filter((l) => l.agencyId === ag.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const page = paginate(list, query, 10);
-      return { ...page, items: page.items.map((l) => ({ ...summary(l), views: l.views, leads: l.leads, adLicense: l.adLicense })) };
+      return { ...page, items: page.items.map(agentRow), cleared: !!db.data.cleared?.includes(ag.id) };
+    },
+    AGENT,
+  ],
+  'GET /agent/export': [
+    ({ user }: MockRequest) => {
+      const ag = agencyOf(user!.sub);
+      return db.data.listings.filter((l) => l.agencyId === ag.id).map(agentRow);
+    },
+    AGENT,
+  ],
+  'POST /agent/sample/clear': [
+    ({ user }: MockRequest) => {
+      const ag = agencyOf(user!.sub);
+      db.commit((d) => {
+        d.listings = d.listings.filter((l) => l.agencyId !== ag.id);
+        d.viewings = d.viewings.filter((v) => v.agency.id !== ag.id);
+        d.cleared = [...(d.cleared ?? []), ag.id];
+      });
+      return null;
+    },
+    AGENT,
+  ],
+  'POST /agent/sample/restore': [
+    ({ user }: MockRequest) => {
+      const ag = agencyOf(user!.sub);
+      const fresh = seed();
+      db.commit((d) => {
+        const have = new Set([...d.listings, ...d.viewings].map((x) => x.id));
+        d.listings.push(...fresh.listings.filter((l) => l.agencyId === ag.id && !have.has(l.id)));
+        d.viewings.push(...fresh.viewings.filter((v) => v.agency.id === ag.id && !have.has(v.id)));
+        d.cleared = (d.cleared ?? []).filter((x) => x !== ag.id);
+      });
+      return null;
+    },
+    AGENT,
+  ],
+  'DELETE /agent/listings/:id': [
+    ({ user, params }: MockRequest) => {
+      const ag = agencyOf(user!.sub);
+      const l = db.data.listings.find((x) => x.id === params.id && x.agencyId === ag.id) ?? fail(404, 'LISTING_NOT_FOUND', 'Listing not found');
+      db.commit((d) => {
+        d.listings = d.listings.filter((x) => x.id !== l.id);
+        d.trash = [...(d.trash ?? []), l];
+      });
+      return null;
+    },
+    AGENT,
+  ],
+  'POST /agent/listings/:id/restore': [
+    ({ user, params }: MockRequest) => {
+      const ag = agencyOf(user!.sub);
+      const l = db.data.trash?.find((x) => x.id === params.id && x.agencyId === ag.id) ?? fail(404, 'LISTING_NOT_FOUND', 'Listing not found');
+      db.commit((d) => {
+        d.trash = d.trash?.filter((x) => x.id !== l.id);
+        d.listings.push(l);
+      });
+      return null;
     },
     AGENT,
   ],
@@ -310,15 +389,16 @@ const routes = {
       const d = districtOf(body.district);
       const isRent = body.purpose === 'rent';
       const typeAr = { apartment: 'شقة', villa: 'فيلا', floor: 'دور', townhouse: 'تاون هاوس', land: 'أرض' }[body.type];
+      const lastRef = Math.max(30120, ...db.data.listings.map((x) => Number(x.ref.slice(3))));
       const l: DbListing = {
         id: 'l' + db.data.seq,
-        ref: 'DR-' + db.data.seq,
+        ref: 'DR-' + (lastRef + 7),
         purpose: body.purpose,
         type: body.type,
         title:
           body.type === 'land'
             ? { ar: `أرض سكنية ${body.area} م² للبيع في ${d.name.ar}`, en: `${body.area} m² plot for sale in ${d.name.en}` }
-            : { ar: `${typeAr} ${body.bedrooms} غرف ${isRent ? 'للإيجار' : 'للبيع'} في ${d.name.ar}`, en: `${body.bedrooms}-bedroom ${body.type} for ${body.purpose} in ${d.name.en}` },
+            : { ar: `${typeAr} ${body.bedrooms === 1 ? 'غرفة واحدة' : body.bedrooms === 2 ? 'غرفتين' : `${body.bedrooms} غرف`} ${isRent ? 'للإيجار' : 'للبيع'} في ${d.name.ar}`, en: `${body.bedrooms}-bedroom ${body.type} for ${body.purpose} in ${d.name.en}` },
         description: { ar: body.description.ar.trim(), en: body.description.en?.trim() || body.description.ar.trim() },
         city: body.city,
         district: body.district,
@@ -349,6 +429,8 @@ const routes = {
       db.commit((dd) => {
         dd.seq++;
         dd.listings.unshift(l);
+        // saved searches with alerts count the new match
+        for (const s of Object.values(dd.searches).flat()) if (s.alerts && search(toQuery(s.query) as MockRequest['query'], [l]).length) s.newCount++;
       });
       return detail(l);
     },
@@ -387,6 +469,7 @@ const routes = {
     ({ user, params, body }: MockRequest<{ date?: string; slot?: string }>) => {
       const ag = agencyOf(user!.sub);
       const v = db.data.viewings.find((x) => x.id === params.id && x.agency.id === ag.id) ?? fail(404, 'VIEWING_NOT_FOUND', 'Not found');
+      if (params.action === 'done' && v.date > new Date().toISOString().slice(0, 10)) fail(409, 'TOO_EARLY', 'The viewing has not happened yet');
       const allowed: Record<string, Viewing['status'][]> = { confirm: ['requested'], propose: ['requested'], decline: ['requested', 'proposed'], done: ['confirmed'] };
       if (!allowed[params.action]) fail(404, 'ROUTE_NOT_FOUND', 'Unknown action');
       if (!allowed[params.action].includes(v.status)) fail(409, 'INVALID_TRANSITION', `Cannot ${params.action} a ${v.status} viewing`);
@@ -408,12 +491,17 @@ const routes = {
     ({ user }: MockRequest): AgentStats => {
       const ag = agencyOf(user!.sub);
       const mine = db.data.listings.filter((l) => l.agencyId === ag.id);
-      const r = rng(ag.id.charCodeAt(2) * 97);
-      const daily = Array.from({ length: 30 }, (_, i) => {
-        const date = new Date(Date.now() - (29 - i) * DAY).toISOString().slice(0, 10);
-        const views = Math.round(60 + i * 2.2 + r() * 50 + (new Date(date).getDay() === 4 ? 30 : 0));
-        return { date, views, leads: Math.round(views * (0.03 + r() * 0.03)) };
-      });
+      const leads = db.data.viewings.filter((v) => v.agency.id === ag.id);
+      const daily = Array.from({ length: 30 }, (_, i) => ({ date: new Date(Date.now() - (29 - i) * DAY).toISOString().slice(0, 10), views: 0, leads: 0 }));
+      // each listing's views are spread over the days it has been online (30 at most)
+      for (const l of mine) {
+        const days = Math.min(30, Math.max(1, Math.ceil((Date.now() - Date.parse(l.createdAt)) / DAY)));
+        for (let i = 0; i < days; i++) daily[29 - i].views += Math.floor(l.views / days) + (i < l.views % days ? 1 : 0);
+      }
+      for (const v of leads) {
+        const day = daily.find((x) => x.date === v.createdAt.slice(0, 10));
+        if (day) day.leads++;
+      }
       const views30d = daily.reduce((s, d) => s + d.views, 0);
       const leads30d = daily.reduce((s, d) => s + d.leads, 0);
       return {
@@ -423,7 +511,7 @@ const routes = {
         leads30d,
         conversion: views30d ? leads30d / views30d : 0,
         daily,
-        top: [...mine].sort((a, b) => b.views - a.views).slice(0, 5).map((l) => ({ id: l.id, title: l.title, views: l.views, leads: l.leads })),
+        top: [...mine].sort((a, b) => b.views - a.views).slice(0, 5).map((l) => ({ id: l.id, title: l.title, views: l.views, leads: countLeads(l.id) })),
       };
     },
     AGENT,

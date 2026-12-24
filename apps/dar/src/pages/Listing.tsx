@@ -6,19 +6,20 @@ import { toast } from '@pf/core/react/toast';
 import { useState } from 'react';
 import { rentSplit } from '../api/finance';
 import { api } from '../api/services';
-import type { Listing as TListing } from '../api/types';
 import { BookViewing } from '../components/BookViewing';
 import { CityMap } from '../components/CityMap';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { CompareButton, FavButton, ListingCard, MarketBadge, Price } from '../components/ListingCard';
 import { Mortgage } from '../components/Mortgage';
+import { PlotSketch } from '../components/PlotSketch';
 import { FloorPlan, PropertyArt } from '../components/PropertyArt';
+import { ShareText } from '../components/ShareText';
+import { yearsLabel } from '../components/format';
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { useUser } from '../state/session';
 import p from './pages.module.css';
 
 type Shot = 'facade' | 'living' | 'bedroom' | 'plan';
-const NEARBY_ICON: Record<TListing['nearby'][number]['kind'], IconName> = { mosque: 'building', school: 'users', mall: 'bag', hospital: 'plus', park: 'sparkle' };
 
 export default function Listing({ params }: { params: { id: string } }) {
   const { t, l, lang } = useI18n();
@@ -28,7 +29,7 @@ export default function Listing({ params }: { params: { id: string } }) {
   const similar = useQuery(q.data ? `similar:${params.id}` : null, () => api.market.similar(params.id));
   const [shot, setShot] = useState<Shot>('facade');
   const [book, setBook] = useState(false);
-  usePageMeta(q.data ? `${l(q.data.title)} — ${sar(q.data.price, lang)}` : t('common.loading'), t('app.name'));
+  usePageMeta(q.data ? `${l(q.data.title)}، ${sar(q.data.price, lang)}` : t('common.loading'), t('app.name'));
 
   if (q.status === 'error') {
     return (
@@ -62,7 +63,7 @@ export default function Listing({ params }: { params: { id: string } }) {
           [t('l.bathrooms'), String(x.bathrooms)],
           [t('l.living'), String(x.livingRooms)],
           [x.floor !== null ? t('l.floor') : t('l.floors'), String(x.floor ?? x.floors ?? 1)],
-          [t('l.age'), x.age === 0 ? t('l.ageNew') : t('l.ageYears', { n: x.age })],
+          [t('l.age'), x.age === 0 ? t('l.ageNew') : yearsLabel(x.age, lang)],
         ] as [string, string][])
       : []),
     [t('l.facing'), t(`facing.${x.facing}`)],
@@ -100,14 +101,9 @@ export default function Listing({ params }: { params: { id: string } }) {
       <div className={p.listingGrid}>
         <div className={p.listingMain}>
           <header className={p.listingHead}>
-            <div className={p.tags}>
-              <span data-p={x.purpose}>{t(`purpose.${x.purpose}`)}</span>
-              <span>{t(`type.${x.type}`)}</span>
-              {x.featured && <span data-featured>{t('card.featured')}</span>}
-            </div>
             <h1>{l(x.title)}</h1>
             <p className={p.where}>
-              <Icon name="pin" size={16} /> {l(x.districtName)}، {t(`city.${x.city}`)}
+              {[t(`type.${x.type}`), t(`purpose.${x.purpose}`), l(x.districtName), t(`city.${x.city}`)].join(' · ')}
             </p>
             <div className={p.priceRow}>
               <Price l={x} size="lg" />
@@ -118,7 +114,7 @@ export default function Listing({ params }: { params: { id: string } }) {
               {x.purpose === 'rent' && x.rentPayments && (
                 <span>
                   {' · '}
-                  {t('l.payments')}: {x.rentPayments.map((n) => (n === 1 ? t('l.payments.1') : t('l.payments.n', { n }))).join('، ')}
+                  {t('l.payments')}: {x.rentPayments.map((n) => (n <= 2 ? t(`l.payments.${n}`) : t('l.payments.n', { n }))).join('، ')}
                 </span>
               )}
             </p>
@@ -147,14 +143,19 @@ export default function Listing({ params }: { params: { id: string } }) {
             <h2 id="h-facts" className={p.h3}>
               {t('l.facts')}
             </h2>
-            <dl className={p.facts}>
-              {facts.map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd className="num">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <table className={p.facts}>
+              <tbody>
+                {facts.map(([k, v]) => (
+                  <tr key={k}>
+                    <th scope="row">{k}</th>
+                    <td className="num">{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ marginTop: 12 }}>
+              <PlotSketch facing={x.facing} streetWidth={x.streetWidth} />
+            </div>
           </section>
 
           <section aria-labelledby="h-desc">
@@ -163,13 +164,10 @@ export default function Listing({ params }: { params: { id: string } }) {
             </h2>
             <p className={p.desc}>{l(x.description)}</p>
             {x.features.length > 0 && (
-              <ul className={p.featureList} aria-label={t('l.features')}>
-                {x.features.map((f) => (
-                  <li key={f}>
-                    <Icon name="check" size={16} /> {t(`feature.${f}`)}
-                  </li>
-                ))}
-              </ul>
+              <p className={p.featureList}>
+                <b>{t('l.features')}: </b>
+                {x.features.map((f) => t(`feature.${f}`)).join('، ')}
+              </p>
             )}
           </section>
 
@@ -205,13 +203,10 @@ export default function Listing({ params }: { params: { id: string } }) {
               {t('l.nearby')}
             </h2>
             <div className={p.nearWrap}>
-              {city && <CityMap className={p.miniMap} districts={city.districts} pins={[{ id: x.id, at: x.location, price: x.price, purpose: x.purpose }]} active={x.id} focus={x.location} highlight={[x.district]} label={`${l(x.districtName)} — ${t('search.map')}`} />}
+              {city && <CityMap className={p.miniMap} districts={city.districts} pins={[{ id: x.id, at: x.location, price: x.price, purpose: x.purpose }]} active={x.id} focus={x.location} highlight={[x.district]} label={`${l(x.districtName)}، ${t('search.map')}`} />}
               <ul className={p.nearby}>
                 {x.nearby.map((n, i) => (
                   <li key={i}>
-                    <span className={p.nearIcon}>
-                      <Icon name={NEARBY_ICON[n.kind]} size={16} />
-                    </span>
                     <span>
                       <b>{l(n.name)}</b>
                       <small>{t(`nearby.${n.kind}`)}</small>
@@ -229,7 +224,7 @@ export default function Listing({ params }: { params: { id: string } }) {
         <aside className={p.side}>
           <div className={p.agentCard}>
             <div className={p.agency}>
-              <span className={p.agencyLogo} style={{ background: `linear-gradient(135deg, ${x.agency.colors[0]}, ${x.agency.colors[1]})` }} aria-hidden="true">
+              <span className={p.agencyLogo} aria-hidden="true">
                 {l(x.agency.name).slice(0, 1)}
               </span>
               <span>
@@ -250,20 +245,13 @@ export default function Listing({ params }: { params: { id: string } }) {
               <ul className={p.rentSplit}>
                 {x.rentPayments.map((n) => (
                   <li key={n}>
-                    <span>{n === 1 ? t('l.payments.1') : t('l.payments.n', { n })}</span>
+                    <span>{n <= 2 ? t(`l.payments.${n}`) : t('l.payments.n', { n })}</span>
                     <b className="num">{t('l.payments.each', { amount: sar(rentSplit(x.price, n), lang) })}</b>
                   </li>
                 ))}
               </ul>
             )}
-            <div className={p.contact}>
-              <Button variant="outline" onClick={() => toast(t('l.contactDemo'), { tone: 'info' })}>
-                <Icon name="phone" size={16} /> {t('l.call')}
-              </Button>
-              <Button variant="outline" onClick={() => toast(t('l.contactDemo'), { tone: 'info' })}>
-                <Icon name="chat" size={16} /> {t('l.whatsapp')}
-              </Button>
-            </div>
+            <ShareText text={[l(x.title), sar(x.price, lang), `${amount(x.area, lang)} ${t('common.m2')}`, l(x.districtName), x.ref, typeof location === 'undefined' ? '' : location.href].join('\n')} />
             <dl className={p.licences}>
               <div>
                 <dt>
@@ -290,8 +278,8 @@ export default function Listing({ params }: { params: { id: string } }) {
             {t('l.similar')}
           </h2>
           <div className={p.grid}>
-            {similar.data.slice(0, 3).map((s, i) => (
-              <ListingCard key={s.id} l={s} index={i} />
+            {similar.data.slice(0, 3).map((s) => (
+              <ListingCard key={s.id} l={s} />
             ))}
           </div>
         </section>
@@ -327,15 +315,15 @@ function ListingSkeleton() {
   return (
     <div className={`container ${p.listing}`} aria-busy="true">
       <Skeleton w={220} h={14} />
-      <Skeleton h={360} r={18} />
+      <Skeleton h={360} r={4} />
       <div className={p.listingGrid}>
         <div style={{ display: 'grid', gap: 12 }}>
           <Skeleton w="30%" h={16} />
           <Skeleton w="70%" h={32} />
           <Skeleton w="40%" h={28} />
-          <Skeleton h={120} r={12} />
+          <Skeleton h={120} r={4} />
         </div>
-        <Skeleton h={260} r={18} />
+        <Skeleton h={260} r={4} />
       </div>
     </div>
   );

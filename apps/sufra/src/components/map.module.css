@@ -1,7 +1,7 @@
 .wrap {
   position: relative;
   overflow: hidden;
-  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
   background: var(--map-land);
   isolation: isolate;
 }
@@ -15,7 +15,7 @@
   cursor: crosshair;
 }
 .district {
-  font: 700 22px var(--font-body);
+  font: 600 22px var(--font-body);
   fill: var(--text-3);
   opacity: 0.55;
   letter-spacing: 0.02em;
@@ -36,39 +36,4 @@
   stroke-width: 9;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.pin {
-  animation: pinDrop 520ms var(--ease-spring) both;
-}
-@keyframes pinDrop {
-  from {
-    opacity: 0;
-    transform: translateY(-40px);
-  }
-}
-.pin[data-kind='pick'] {
-  animation: none;
-}
-.pulse {
-  fill: var(--green);
-  opacity: 0.25;
-  transform-origin: center;
-  transform-box: fill-box;
-  animation: pulse 1.6s ease-out infinite;
-}
-@keyframes pulse {
-  from {
-    transform: scale(0.6);
-    opacity: 0.45;
-  }
-  to {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulse,
-  .pin {
-    animation: none;
-  }
 }

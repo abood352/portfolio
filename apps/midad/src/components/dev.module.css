@@ -12,7 +12,7 @@
   gap: 6px;
   height: 36px;
   padding-inline: 12px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-xs);
@@ -22,9 +22,9 @@
 .devToggle i {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 0;
   background: #6ad08f;
-  box-shadow: 0 0 0 3px rgb(106 208 143 / 0.25);
+  box-shadow: none;
 }
 .devPanel {
   position: absolute;
@@ -32,14 +32,13 @@
   inset-inline-end: 0;
   width: min(300px, calc(100vw - 32px));
   padding: 16px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   background: var(--bg-raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-2);
   display: grid;
   gap: 14px;
   font-size: var(--text-sm);
-  animation: drop 220ms var(--ease-out);
 }
 .devPanel h2 {
   font-family: var(--font-body);

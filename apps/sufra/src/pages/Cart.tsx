@@ -7,7 +7,6 @@ import { toast } from '@pf/core/react/toast';
 import { useState } from 'react';
 import { api } from '../api/services';
 import type { PaymentMethod, Quote } from '../api/types';
-import { FoodArt } from '../components/FoodArt';
 import { Icon, type IconName } from '../components/Icon';
 import { LocationSheet } from '../components/Shell';
 import { Button, Dialog, EmptyState, ErrorState, Money, Qty, Skeleton } from '../components/ui';
@@ -84,7 +83,7 @@ export default function Cart() {
   if (!c.lines.length)
     return (
       <div className="container" style={{ paddingBlock: 40 }}>
-        <EmptyState art={<FoodArt kind="bowl" />} title={t('cart.empty.title')} body={t('cart.empty.body')} action={<Button onClick={() => navigate('/')}>{t('cart.empty.cta')}</Button>} />
+        <EmptyState title={t('cart.empty.title')} body={t('cart.empty.body')} action={<Button onClick={() => navigate('/')}>{t('cart.empty.cta')}</Button>} />
       </div>
     );
 
@@ -100,7 +99,7 @@ export default function Cart() {
       navigate(`/track/${order.id}?new=1`);
     } catch (e) {
       const err = e as ApiError;
-      toast(err.code === 'RESTAURANT_CLOSED' ? t('cart.issue.CLOSED') : err.code?.startsWith('COUPON') ? t(`coupon.${err.code}`) : `${t('error.generic')} (${err.code})`, { tone: 'err' });
+      toast(err.code === 'RESTAURANT_CLOSED' ? t('cart.issue.CLOSED') : err.code?.startsWith('COUPON') ? t(`coupon.${err.code}`, { amount: `${amount(Math.max(0, 40 - (quote?.subtotal ?? 0)), lang)} ${t('common.sar')}` }) : `${t('error.generic')} (${err.code})`, { tone: 'err' });
       refetch();
     } finally {
       setPlacing(false);
@@ -130,7 +129,7 @@ export default function Cart() {
         {loading ? (
           <div className={p.stack}>
             {c.lines.map((x) => (
-              <Skeleton key={x.key} h={84} r={18} />
+              <Skeleton key={x.key} h={56} />
             ))}
           </div>
         ) : error && !quote ? (
@@ -141,15 +140,15 @@ export default function Cart() {
               const issue = quote.issues.find((i) => i.key === x.key);
               return (
                 <li key={x.key} data-issue={issue ? true : undefined}>
-                  <span className={p.lineArt}>
-                    <FoodArt kind={x.art} />
-                  </span>
                   <div className={p.lineBody}>
-                    <b>{l(x.name)}</b>
+                    <div className={p.lineHead}>
+                      <b>{l(x.name)}</b>
+                      <span className="leader" aria-hidden="true" />
+                      <Money value={x.lineTotal} size="sm" />
+                    </div>
                     {x.optionNames.length > 0 && <small>{x.optionNames.map(l).join('، ')}</small>}
                     {x.note && <small>“{x.note}”</small>}
                     {issue && <small className={p.issue}>{t(`cart.issue.${issue.code}`)}</small>}
-                    <Money value={x.lineTotal} size="sm" />
                   </div>
                   <Qty small value={x.qty} onChange={(n) => cart.setQty(x.key, n)} max={20} />
                 </li>
@@ -161,7 +160,6 @@ export default function Cart() {
         <section className={p.panel}>
           <h2>{t('cart.deliverTo')}</h2>
           <button className={p.addrCard} onClick={() => (user ? setLocOpen(true) : navigate('/login?next=%2Fcart'))}>
-            <Icon name="pin" size={22} />
             <span>
               <b>{w.label || w.district}</b>
               <small>{quote ? t('cart.eta', { range: t('common.minRange', { a: quote.eta[0], b: quote.eta[1] }) }) : '…'}</small>
@@ -192,7 +190,6 @@ export default function Cart() {
                   <b>{title}</b>
                   {sub && <small>{sub}</small>}
                 </span>
-                <i aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -210,7 +207,6 @@ export default function Cart() {
           <label className="sr-only" htmlFor="coupon">
             {t('cart.coupon')}
           </label>
-          <Icon name="percent" size={18} />
           <input id="coupon" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder={t('cart.coupon.hint')} dir="ltr" />
           {c.coupon ? (
             <button
@@ -228,8 +224,8 @@ export default function Cart() {
             </button>
           )}
         </form>
-        {quote?.couponError && c.coupon && <p className={p.issue}>{t(`coupon.${quote.couponError}`)}</p>}
-        {quote?.coupon && <p className={p.goodNote}>✓ {l(quote.coupon.label)}</p>}
+        {quote?.couponError && c.coupon && <p className={p.issue}>{t(`coupon.${quote.couponError}`, { amount: `${amount(Math.max(0, 40 - quote.subtotal), lang)} ${t('common.sar')}` })}</p>}
+        {quote?.coupon && <p className={p.goodNote}>{l(quote.coupon.label)}</p>}
         {quote && <Totals q={quote} />}
         {quote?.belowMinimum && <p className={p.issue}>{t('cart.min', { amount: `${amount(quote.minOrder - quote.subtotal, lang)} ${t('common.sar')}` })}</p>}
         <div className={p.placeBar}>

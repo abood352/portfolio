@@ -8,16 +8,31 @@ import { api } from '../api/services';
 import type { StreamHandle, Template, TemplateField } from '../api/types';
 import { GenControls } from '../components/chat/GenControls';
 import { Rich } from '../components/chat/Rich';
-import { classify, CopyButton, iconFor, LimitNotice, type Problem } from '../components/chat/util';
+import { classify, LimitNotice, useCopy, type Problem } from '../components/chat/util';
 import { Icon } from '../components/Icon';
 import { Button, EmptyState, ErrorState, Field, SelectField, Skeleton, ui } from '../components/ui';
 import { chatRun } from '../state/chat';
 import { prefs } from '../state/prefs';
+import { profile } from '../state/profile';
 import c from '../components/chat/chat.module.css';
 import s from './templates.module.css';
 
 type Values = Record<string, string>;
-const initial = (tpl: Template): Values => Object.fromEntries(tpl.fields.map((f) => [f.key, f.default ?? '']));
+/** fields that mean "about me"; in other templates the same key can mean a product or a target employer */
+const mine = (id: string): Values => {
+  const p = profile.get();
+  return {
+    sender: p.name,
+    ...(['bio-short', 'cv', 'cover-letter', 'resignation'].includes(id) ? { name: p.name } : {}),
+    ...(['bio-short', 'cv', 'resignation'].includes(id) ? { job: p.job } : {}),
+    ...(id === 'resignation' ? { company: p.company } : {}),
+    contact: p.mobile,
+  };
+};
+const initial = (tpl: Template): Values => {
+  const me = mine(tpl.id);
+  return Object.fromEntries(tpl.fields.map((f) => [f.key, me[f.key] || (f.default ?? '')]));
+};
 
 function TextArea({ f, label, value, error, onChange }: { f: TemplateField; label: string; value: string; error?: string; onChange: (v: string) => void }) {
   const { t, l } = useI18n();
@@ -97,7 +112,7 @@ function Form({ tpl, values, errors, set, onSubmit, running, problem, retry }: {
       </details>
       {problem && <LimitNotice problem={problem} onRetry={retry} />}
       <Button type="submit" size="lg" block loading={running} disabled={problem?.kind === 'quota' || problem?.kind === 'guest'}>
-        <Icon name="sparkle" size={18} /> {t('templates.run')}
+        {t('templates.run')}
       </Button>
     </form>
   );
@@ -106,6 +121,7 @@ function Form({ tpl, values, errors, set, onSubmit, running, problem, retry }: {
 function Result({ tpl, handle, onAgain }: { tpl: Template; handle: StreamHandle | null; onAgain: () => void }) {
   const { t, l } = useI18n();
   const run = chatRun.use();
+  const { copied, copy } = useCopy();
   const [saving, setSaving] = useState(false);
   const text = run.text;
   const started = !!handle;
@@ -165,7 +181,15 @@ function Result({ tpl, handle, onAgain }: { tpl: Template; handle: StreamHandle 
       </div>
       {finished && !handle?.refused && text && (
         <div className={s.resultBtns}>
-          <CopyButton text={() => toPlain(text)} label={t('tpl.copy')} />
+          <Button size="sm" onClick={() => copy(toPlain(text))}>
+            <Icon name={copied ? 'check' : 'copy'} size={16} /> {t('tpl.copy')}
+          </Button>
+          <a className="share-link" href={`https://wa.me/?text=${encodeURIComponent(toPlain(text))}`} target="_blank" rel="noopener noreferrer">
+            {t('tpl.whatsapp')}
+          </a>
+          <a className="share-link" href={`mailto:?subject=${encodeURIComponent(text.match(/الموضوع:\**\s*(.+)/)?.[1].replace(/\*/g, '') ?? l(tpl.name))}&body=${encodeURIComponent(toPlain(text))}`}>
+            {t('tpl.mail')}
+          </a>
           <Button variant="outline" size="sm" onClick={() => navigate(`/chat/${handle!.conversationId}`)}>
             <Icon name="chat" size={16} /> {t('tpl.openChat')}
           </Button>
@@ -262,15 +286,12 @@ export default function TemplatePage({ params }: { params: { id: string } }) {
       </Link>
       {!tpl ? (
         <div className={s.detail} aria-hidden="true">
-          <Skeleton h={420} r={18} />
-          <Skeleton h={420} r={18} />
+          <Skeleton h={420} r={0} />
+          <Skeleton h={420} r={0} />
         </div>
       ) : (
         <>
           <header className={s.head}>
-            <span className={s.icon}>
-              <Icon name={iconFor(tpl.icon)} size={26} />
-            </span>
             <h1>{l(tpl.name)}</h1>
             <p>{l(tpl.description)}</p>
           </header>

@@ -2,11 +2,8 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg);
   border-bottom: 1px solid transparent;
-  transition: border-color var(--dur-2);
 }
 .scrolled {
   border-bottom-color: var(--line);
@@ -32,7 +29,8 @@
 }
 .brand b {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 18px;
+  font-weight: 600;
 }
 .brand small {
   font-size: 0.68rem;
@@ -48,7 +46,6 @@
   border-radius: var(--r-sm);
   color: var(--text-2);
   font-weight: 500;
-  transition: color var(--dur-1), background-color var(--dur-1);
 }
 .nav a:hover {
   background: var(--bg-sunken);
@@ -70,7 +67,6 @@
   display: inline-flex !important;
   align-items: center;
   gap: 6px;
-  color: var(--brass) !important;
 }
 .actions {
   display: flex;
@@ -81,8 +77,8 @@
 .iconBtn {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--control);
+  height: var(--control);
   border-radius: var(--r-sm);
   color: var(--text-2);
 }
@@ -117,10 +113,10 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 50%;
+  border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 600;
 }
 .user b {
   font-size: var(--text-sm);
@@ -181,16 +177,9 @@
   background: var(--text);
   color: var(--bg);
   box-shadow: var(--shadow-2);
-  animation: trayIn 420ms var(--ease-spring) both;
 }
 [dir='rtl'] .tray {
   translate: 50% 0;
-}
-@keyframes trayIn {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
 }
 .tray b {
   font-size: var(--text-sm);
@@ -207,8 +196,8 @@
   border: 1.5px solid var(--bg);
 }
 .trayDots i[data-on] {
-  background: var(--brass);
-  border-color: var(--brass);
+  background: var(--on-accent);
+  border-color: var(--on-accent);
 }
 .trayGo {
   white-space: nowrap;
@@ -229,8 +218,8 @@
 .trayClear {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--control);
+  height: var(--control);
   border-radius: 50%;
   color: inherit;
   opacity: 0.7;

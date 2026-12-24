@@ -1,10 +1,12 @@
-import { sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
+import { Link } from '@pf/core/react/router';
+import { toast } from '@pf/core/react/toast';
 import { api } from '../../api/services';
 import { Icon } from '../../components/Icon';
-import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui';
-import { dateFull, dateMedium, relDays } from '../../lib/fmt';
+import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../../components/ui';
+import { sar, dateFull, dateMedium, relDays, errText } from '../../lib/fmt';
+import { exportOrdersCsv } from './shared';
 import m from './merchant.module.css';
 import p from '../pages.module.css';
 
@@ -16,28 +18,6 @@ export default function Settlements({ uid }: { uid: string }) {
   if (res.status === 'error' && !d) return <ErrorState error={res.error} onRetry={res.refetch} />;
   return (
     <>
-      <div className={m.settleHero} aria-live="polite">
-        {d ? (
-          <>
-            <div className={`${m.kpi} ${m.kpiAccent}`}>
-              <span>{t('merchant.settle.pending')}</span>
-              <b className="num">{sar(d.pending, lang)}</b>
-              <small>{d.nextDate ? t('merchant.settle.next', { date: dateFull(d.nextDate, lang) }) : t('merchant.kpi.pending.none')}</small>
-            </div>
-            <div className={m.kpi}>
-              <span>{t('merchant.settle.paid')}</span>
-              <b className="num">{sar(d.paid, lang)}</b>
-              <small>{t('merchant.settle.paid.sub')}</small>
-            </div>
-          </>
-        ) : (
-          <>
-            <Skeleton h={104} r={20} />
-            <Skeleton h={104} r={20} />
-          </>
-        )}
-      </div>
-
       <div className={`${p.alert} ${p.alert_info}`}>
         <Icon name="info" size={20} />
         <div>
@@ -49,8 +29,14 @@ export default function Settlements({ uid }: { uid: string }) {
       {!d ? (
         <Skeleton h={220} r={20} />
       ) : d.batches.length === 0 ? (
-        <EmptyState art={<Icon name="cash" size={64} />} title={t('merchant.settle.empty')} />
+        <EmptyState art={<Icon name="cash" size={64} />} title={t('merchant.settle.empty')} action={<Link to="/merchant/orders">{t('merchant.nav.orders')}</Link>} />
       ) : (
+        <>
+        <div className="csv-row">
+          <Button size="sm" variant="outline" className="csv-btn" onClick={() => exportOrdersCsv({ status: undefined, q: undefined }, t, lang).catch((e) => toast(errText(e, t), { tone: 'err' }))}>
+            {t('merchant.csv')}
+          </Button>
+        </div>
         <div className={m.tableWrap}>
           <table className={m.table}>
             <caption className="sr-only">{t('merchant.nav.settlements')}</caption>
@@ -97,8 +83,25 @@ export default function Settlements({ uid }: { uid: string }) {
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              {(
+                [
+                  ['merchant.settle.pending', d.pending],
+                  ['merchant.settle.paid', d.paid],
+                ] as const
+              ).map(([k, v]) => (
+                <tr key={k}>
+                  <td colSpan={5}>
+                    {t(k)}
+                    {k === 'merchant.settle.pending' && d.nextDate && <small className={p.muted}> · {t('merchant.settle.next', { date: dateFull(d.nextDate, lang) })}</small>}
+                  </td>
+                  <td className={`${m.num} num`}>{sar(v, lang)}</td>
+                </tr>
+              ))}
+            </tfoot>
           </table>
         </div>
+        </>
       )}
     </>
   );

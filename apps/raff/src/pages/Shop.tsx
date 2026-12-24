@@ -9,6 +9,7 @@ import { ProductArt } from '../components/ProductArt';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { Button, EmptyState, ErrorState, Pagination, SelectField } from '../components/ui';
 import colors from '../mock/data/colors.json';
+import categories from '../mock/data/categories.json';
 import p from './pages.module.css';
 
 const SORTS = ['popular', 'newest', 'price_asc', 'price_desc', 'rating'] as const;
@@ -161,6 +162,14 @@ export default function Shop() {
         </div>
       </header>
 
+      <nav className={p.catScroll} aria-label={t('home.categories')}>
+        {[null, ...categories.map((c) => c.id)].map((id) => (
+          <button key={id ?? 'all'} aria-pressed={(query.get('category') || null) === id} onClick={() => setQuery({ category: id, page: null })}>
+            {id ? t(`cat.${id}`) : t('common.all')}
+          </button>
+        ))}
+      </nav>
+
       <div className={p.shopBody}>
         <aside className={p.sidebar} aria-label={t('shop.filters')}>
           <div className={p.sidebarHead}>
@@ -197,8 +206,8 @@ export default function Shop() {
           ) : (
             <>
               <div className={`${p.productGrid} ${refreshing ? p.dim : ''}`} key={data.page + key}>
-                {data.items.map((prod, i) => (
-                  <ProductCard key={prod.id} product={prod} index={i} />
+                {data.items.map((prod) => (
+                  <ProductCard key={prod.id} product={prod} />
                 ))}
               </div>
               <Pagination

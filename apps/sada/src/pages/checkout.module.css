@@ -15,10 +15,9 @@
   align-items: center;
   gap: 14px;
   padding: 10px 14px;
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--surface);
   border: 1.5px solid var(--accent);
-  box-shadow: var(--shadow-1);
 }
 .banner > div {
   display: grid;
@@ -59,7 +58,7 @@
   width: 28px;
   height: 28px;
   margin-inline-end: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--gold);
   color: var(--gold-ink);
   font-size: var(--text-sm);
@@ -69,7 +68,7 @@
   gap: 12px;
   margin: 0;
   padding: 14px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   border: 1px solid var(--line);
   background: var(--bg);
   min-width: 0;
@@ -97,7 +96,7 @@
   gap: 8px;
   min-height: 52px;
   padding-inline: 14px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   background: var(--surface);
   font-weight: 700;
@@ -155,7 +154,7 @@
   list-style: none;
   margin: 0;
   padding: 10px 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   background: var(--bg-sunken);
   font-size: var(--text-sm);
 }
@@ -196,7 +195,6 @@
   padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line-strong);
-  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.12);
 }
 .bar > div {
   display: grid;
@@ -212,13 +210,6 @@
   display: grid;
   place-items: center;
   background: rgb(18 10 24 / 0.72);
-  backdrop-filter: blur(4px);
-  animation: fadeIn 200ms ease;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
 }
 .processing > div {
   display: grid;
@@ -226,7 +217,7 @@
   gap: 14px;
   width: min(92%, 360px);
   padding: 28px 24px;
-  border-radius: var(--r-lg);
+  border-radius: 0;
   background: var(--surface);
   box-shadow: var(--shadow-2);
   text-align: center;
@@ -259,7 +250,7 @@
 .spin {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: 0;
   border: 5px solid var(--accent-soft);
   border-top-color: var(--accent);
   animation: spin 800ms linear infinite;

@@ -23,7 +23,7 @@ const shuffle = <T,>(a: readonly T[], r: R) => {
 
 export const greet = (tone: Tone, to?: string) =>
   byTone(tone, {
-    formal: to ? `السيد/ة ${to} المحترم/ة،\n\nتحية طيبة وبعد،` : 'السادة المحترمون،\n\nتحية طيبة وبعد،',
+    formal: to ? `${to} المحترم،\n\nتحية طيبة وبعد،` : 'السادة المحترمون،\n\nتحية طيبة وبعد،',
     friendly: to ? `مرحبًا ${to}،\n\nأتمنى أن تكون بخير.` : 'مرحبًا،\n\nأتمنى أن تكون بخير.',
     persuasive: to ? `عزيزي ${to}،\n\nيسعدني أن أتواصل معك بشأن أمر يستحق وقتك.` : 'مرحبًا،\n\nيسعدني أن أتواصل معك بشأن أمر يستحق وقتك.',
     simple: to ? `أهلًا ${to}،` : 'أهلًا،',
@@ -32,7 +32,7 @@ export const closing = (tone: Tone, sender?: string) =>
   byTone(tone, {
     formal: `وتفضّلوا بقبول فائق الاحترام والتقدير،${sender ? `\n\n**${sender}**` : ''}`,
     friendly: `مع خالص مودّتي،${sender ? `\n**${sender}**` : ''}`,
-    persuasive: `بانتظار ردّك، وأعدك أن النتيجة ستستحق.${sender ? `\n\n**${sender}**` : ''}`,
+    persuasive: `بانتظار ردّك.${sender ? `\n\n**${sender}**` : ''}`,
     simple: `شكرًا لك.${sender ? `\n**${sender}**` : ''}`,
   });
 
@@ -75,9 +75,9 @@ export function greetingReply(s: GenSettings, r: R): string {
   return pick(
     byTone(s.tone, {
       formal: ['وعليكم السلام ورحمة الله وبركاته. يسعدني خدمتك؛ بماذا يمكنني مساعدتك اليوم؟', 'أهلًا بك. أنا مِداد، مساعدك في الكتابة العربية. كيف أستطيع خدمتك؟'],
-      friendly: ['أهلًا وسهلًا! أنا مِداد، جاهز لأكتب معك أي شيء: رسالة، منشور، ملخص أو حتى فكرة. وش تحتاج اليوم؟', 'هلا والله! كيف أقدر أساعدك في كتابتك اليوم؟'],
-      persuasive: ['مرحبًا بك! أنت على بعد دقائق من نص يعجبك فعلًا. أخبرني ماذا تريد أن نكتب معًا؟', 'أهلًا! النصوص الجيدة تبدأ بفكرة بسيطة، فما فكرتك اليوم؟'],
-      simple: ['مرحبًا! اكتب لي ما تريد وسأكتبه لك.', 'أهلًا! ماذا تريد أن نكتب اليوم؟'],
+      friendly: ['أهلًا وسهلًا. أنا مِداد، أكتب معك رسالة أو منشورًا أو ملخصًا. وش تحتاج اليوم؟', 'هلا والله. وش نكتب اليوم؟'],
+      persuasive: ['مرحبًا بك. أخبرني بالنص الذي تحتاجه ولمن سترسله.', 'أهلًا. ابدأ بفكرتك ولو في سطر واحد.'],
+      simple: ['مرحبًا. اكتب لي ما تريد وسأكتبه لك.', 'أهلًا. ماذا تريد أن نكتب اليوم؟'],
     }),
     r,
   );
@@ -150,7 +150,7 @@ export function email(v: Vals, s: GenSettings, r: R): string {
   }
   const purpose = v.purpose || v.subject || 'الموضوع المطروح';
   const subject = v.subject || purpose;
-  const p1 = byTone(s.tone, {
+  const p1 = v.opening ? [v.opening] : byTone(s.tone, {
     formal: [`أكتب إليكم بخصوص ${purpose}، آملًا أن تجد رسالتي هذه الاهتمام اللازم.`, `يشرفني التواصل معكم بشأن ${purpose}.`],
     friendly: [`حبيت أكتب لك بخصوص ${purpose}، وأتمنى أن يكون الوقت مناسبًا.`, `كتبت لك بشأن ${purpose}، وأرجو أن يهمّك الأمر.`],
     persuasive: [`أكتب إليك لأن ${purpose} فرصة حقيقية لا ينبغي تفويتها، وسأوضح السبب باختصار.`, `بشأن ${purpose}: لديّ ما يستحق أن تطّلع عليه الآن.`],
@@ -165,17 +165,22 @@ export function email(v: Vals, s: GenSettings, r: R): string {
 }
 
 export function meetingRequest(v: Vals, s: GenSettings, r: R): string {
-  return email({ ...v, subject: `طلب اجتماع: ${v.topic ?? ''}`.trim(), purpose: `ترتيب اجتماع لمناقشة ${v.topic || 'الموضوع'}`, details: v.when ? `الوقت المقترح: ${v.when}.${v.duration ? ` المدة المتوقعة ${v.duration} دقيقة.` : ''}` : v.duration ? `المدة المتوقعة ${v.duration} دقيقة.` : '' }, s, r);
+  return email({ ...v, subject: `طلب اجتماع: ${v.topic ?? ''}`.trim(), opening: `أرجو تحديد موعد اجتماع لمناقشة ${v.topic || 'الموضوع'}.`, purpose: `ترتيب اجتماع لمناقشة ${v.topic || 'الموضوع'}`, details: v.when ? `الوقت المقترح: ${v.when}.${v.duration ? ` المدة المتوقعة ${v.duration} دقيقة.` : ''}` : v.duration ? `المدة المتوقعة ${v.duration} دقيقة.` : '' }, s, r);
 }
 
 export function complaint(v: Vals, s: GenSettings, r: R): string {
-  return email({ ...v, subject: `شكوى بخصوص ${v.issue ?? ''}`.trim(), purpose: `تقديم شكوى بخصوص ${v.issue || 'الخدمة'}`, details: `${v.what ?? ''}${v.ask ? ` وأرجو ${v.ask}.` : ''}`.trim() }, s, r);
+  return email({ ...v, subject: `شكوى بخصوص ${v.issue ?? ''}`.trim(), opening: `أتقدّم إليكم بشكوى بخصوص ${v.issue || 'الخدمة'}.`, purpose: `تقديم شكوى بخصوص ${v.issue || 'الخدمة'}`, details: `${v.what ?? ''}${v.ask ? ` وأرجو ${v.ask}.` : ''}`.trim() }, s, r);
 }
+
+const yearsText = (v: string) => {
+  const n = Number(v);
+  return n === 1 ? 'سنة واحدة' : n === 2 ? 'سنتين' : n >= 3 && n <= 10 ? `${n} سنوات` : `${v} سنة`;
+};
 
 export function coverLetter(v: Vals, s: GenSettings, r: R): string {
   const job = v.job || 'الوظيفة المعلنة';
   const skills = (v.skills || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
-  const years = v.years ? `بخبرة تقارب ${v.years} سنوات` : 'بشغف كبير للتعلّم';
+  const years = v.years ? `بخبرة تقارب ${yearsText(v.years)}` : 'بشغف كبير للتعلّم';
   const p = [
     greet(s.tone === 'friendly' ? 'formal' : s.tone, v.company ? `فريق التوظيف في ${v.company}` : undefined),
     byTone(s.tone, {
@@ -194,7 +199,7 @@ export function coverLetter(v: Vals, s: GenSettings, r: R): string {
 
 export function resignation(v: Vals, s: GenSettings): string {
   const lines = [
-    byTone(s.tone, { formal: `السيد/ة ${v.to || 'المدير'} المحترم/ة،\n\nتحية طيبة وبعد،`, friendly: `الأستاذ/ة ${v.to || 'المدير'} المحترم/ة،\n\nأتمنى أن تكونوا بخير.`, persuasive: `الأستاذ/ة ${v.to || 'المدير'} المحترم/ة،\n\nأكتب إليكم بقرار اتخذته بعد تفكير طويل.`, simple: `${v.to || 'المدير'}،` }),
+    byTone(s.tone, { formal: `${v.to || 'المدير'}،\n\nتحية طيبة وبعد،`, friendly: `${v.to || 'المدير'}،\n\nأتمنى أن تكونوا بخير.`, persuasive: `${v.to || 'المدير'}،\n\nأكتب إليكم بقرار اتخذته بعد تفكير طويل.`, simple: `${v.to || 'المدير'}،` }),
     `أتقدّم إليكم باستقالتي من منصب **${v.job || 'عملي الحالي'}**${v.company ? ` في ${v.company}` : ''}، على أن يكون آخر يوم عمل لي **${v.lastDay || 'بعد انتهاء فترة الإشعار'}**.`,
   ];
   if (s.length !== 'short') lines.push(`أودّ أن أعبّر عن شكري وتقديري لكم ولزملائي على الفرصة والدعم اللذين لقيتهما خلال فترة عملي.${v.reason ? ` وقد جاء قراري ${v.reason}.` : ''}`);
@@ -221,44 +226,42 @@ export function socialPost(v: Vals, s: GenSettings, r: R): string {
   const platform = v.platform || 'x';
   const hook = byTone(s.tone, {
     formal: [`يسرّنا أن نعلن عن ${topic}.`, `نقدّم لكم اليوم ${topic}.`],
-    friendly: [`جاهزين نقول لكم عن ${topic}!`, `عندنا لكم خبر حلو: ${topic}.`],
-    persuasive: [`ماذا لو كان ${topic} هو ما كنت تنتظره؟`, `لا تفوّت ${topic}؛ الفرصة لا تنتظر.`],
+    friendly: [`جاهزين نقول لكم عن ${topic}.`, `عندنا لكم خبر حلو: ${topic}.`],
+    persuasive: [`ماذا لو كان ${topic} هو ما كنت تنتظره؟`, `${topic} متاح الآن، وهذا ما يهمّك فيه.`],
     simple: [`${topic}، ببساطة.`, `تعرّف على ${topic}.`],
   });
-  const benefit = pick([`صُمّم ليوفّر وقتك ويمنحك نتيجة تلمسها من أول استخدام.`, `بسيط في الاستخدام، قوي في النتيجة، ومناسب لك أينما كنت.`, `جودة تثق بها وتجربة تستحق أن تُشارك.`], r);
-  const cta = v.goal ? `**${v.goal}**` : pick(['جرّبه اليوم', 'تواصل معنا الآن', 'احجز مكانك قبل الجميع'], r);
+  const benefit = pick([`صُمّم ليوفّر وقتك ويمنحك نتيجة تلمسها من أول استخدام.`, `بسيط في الاستخدام، قوي في النتيجة، ومناسب لك أينما كنت.`], r);
+  const cta = v.goal ? `**${v.goal}**` : pick(['جرّبه اليوم', 'تواصل معنا الآن', 'اطّلع على التفاصيل'], r);
   const tags = (v.tags || topic).split(/[\s,،]+/).map((t) => t.replace(/^#/, '')).filter((t) => (t.match(/\p{L}/gu) ?? []).length >= 3 && !TAG_STOP.has(normalize(t))).slice(0, 3).map((t) => `#${t.replace(/^#/, '')}`);
   if (platform === 'x') return [pick(hook, r), s.length === 'short' ? '' : benefit, `${cta} ${tags.join(' ')}`].filter(Boolean).join('\n\n').slice(0, 900);
   const body = [pick(hook, r), benefit];
-  if (s.length !== 'short') body.push(`- سهل وسريع\n- مصمّم لاحتياجك\n- ${pick(['دعم متواصل', 'ضمان رضاك', 'تجربة بلا تعقيد'], r)}`);
-  if (s.length === 'long') body.push(`قصة صغيرة: بدأنا بفكرة بسيطة، وكبرت لأن أناسًا مثلك آمنوا بها.`);
+  if (s.length === 'long') body.push(`وإن كان لديك سؤال قبل أن تجرّب، اكتبه لنا في التعليقات.`);
   body.push(`${cta}\n\n${tags.join(' ')}`);
   return body.join('\n\n');
 }
 
-export function productDescription(v: Vals, s: GenSettings, r: R): string {
+export function productDescription(v: Vals, s: GenSettings, _r: R): string {
   const name = v.name || 'المنتج';
   const feats = (v.features || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
   const out = [
     `## ${name}`,
     byTone(s.tone, {
-      formal: `${name}: ${v.audience ? `حلّ متكامل مخصّص لـ${v.audience}` : 'حلّ متكامل'} يجمع بين الجودة وسهولة الاستخدام.`,
-      friendly: `${name} ${v.audience ? `مصمّم خصيصًا لـ${v.audience}` : 'مصمّم لك'}، ويعطيك راحة من أول يوم.`,
-      persuasive: `لماذا تتردد؟ ${name} ${v.audience ? `هو اختيار ${v.audience} الذكي` : 'هو الخيار الأذكى'}، وكل ما فيه صُنع ليُقنعك من أول تجربة.`,
+      formal: `${name}: ${v.audience ? `مناسب لـ${v.audience}` : 'منتج للاستخدام اليومي'}.`,
+      friendly: `${name} ${v.audience ? `مناسب لـ${v.audience}` : 'مناسب لك'}، وتستخدمه من أول يوم.`,
+      persuasive: `${name} ${v.audience ? `اختيار عملي لـ${v.audience}` : 'اختيار عملي'}، وتفاصيله أدناه.`,
       simple: `${name} منتج سهل ومفيد${v.audience ? ` لـ${v.audience}` : ''}.`,
     }),
   ];
   if (feats.length) out.push(`**المزايا:**\n${feats.slice(0, len(s.length, 3, 4, 8)).map((f) => `- ${f}`).join('\n')}`);
-  if (s.length !== 'short') out.push(pick(['مصنوع بعناية وبمواد موثوقة، ليدوم معك طويلًا.', 'تصميم عملي يناسب الاستخدام اليومي دون تعقيد.'], r));
-  if (s.length === 'long') out.push(`| الجانب | التفاصيل |\n| --- | --- |\n| الجودة | معايير اختبار صارمة قبل التسليم |\n| الضمان | ${v.warranty || 'ضمان استبدال مجاني خلال 14 يومًا'} |\n| التوصيل | سريع داخل المملكة |`);
-  out.push(byTone(s.tone, { formal: 'للطلب أو الاستفسار، يرجى التواصل معنا.', friendly: 'اطلبه الآن وجرّبه بنفسك.', persuasive: '**اطلبه اليوم** قبل نفاد الكمية.', simple: 'اطلبه الآن.' }));
+  if (s.length === 'long') out.push(`| الجانب | التفاصيل |\n| --- | --- |\n| الضمان | ${v.warranty || '[مدة الضمان]'} |\n| التوصيل | [مدة التوصيل] |`);
+  out.push(byTone(s.tone, { formal: 'للطلب أو الاستفسار، يرجى التواصل معنا.', friendly: 'اطلبه الآن وجرّبه بنفسك.', persuasive: '**اطلبه اليوم.**', simple: 'اطلبه الآن.' }));
   return out.join('\n\n');
 }
 
 export function slogans(v: Vals, s: GenSettings, r: R): string {
   const b = v.brand || 'علامتك';
   const topic = v.topic || 'ما تقدّمه';
-  const all = [`${b}: ${topic} كما يجب أن يكون.`, `مع ${b}، البداية أسهل.`, `${b}... لأنك تستحق الأفضل.`, `${topic}؟ اترك الباقي على ${b}.`, `${b} يصنع الفرق.`, `خطوة واحدة، و${b} يتكفّل بالباقي.`, `ثقتك بدايتنا، و${b} نهايتها الجميلة.`, `${b}: بساطة تُحسّها وجودة تعرفها.`];
+  const all = [`${b}: ${topic} كما يجب أن يكون.`, `مع ${b}، البداية أسهل.`, `${b}، لما تحتاجه كل يوم.`, `${topic}؟ اترك الباقي على ${b}.`, `${b} يصنع الفرق.`, `خطوة واحدة، و${b} يتكفّل بالباقي.`, `${b}، اختيار واضح من أول مرة.`, `${b}: بساطة تُحسّها وجودة تعرفها.`];
   return `## أفكار شعارات لـ${b}\n\n${shuffle(all, r).slice(0, len(s.length, 3, 5, 8)).map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nأخبرني أي اتجاه يعجبك لأصقله لك.`;
 }
 
@@ -280,14 +283,14 @@ export function researchPlan(v: Vals, s: GenSettings): string {
   const secs = ['المقدمة وتحديد المشكلة', 'الإطار النظري والدراسات السابقة', 'المنهجية وأدوات جمع البيانات', 'النتائج والتحليل', 'المناقشة والتوصيات', 'الخاتمة والمراجع'];
   const detail = [`عرض خلفية ${t} وأهميته، وصياغة السؤال البحثي.`, 'مراجعة 8 إلى 12 مصدرًا حديثًا وتصنيفها بحسب المحاور.', `اختيار المنهج (${v.method || 'وصفي تحليلي'}) وتحديد العيّنة والأدوات.`, 'عرض البيانات بجداول ورسوم موجزة وتفسيرها.', 'ربط النتائج بالأدبيات وتقديم توصيات عملية.', 'تلخيص الإجابة عن السؤال وتوثيق المراجع.'];
   const n = len(s.length, 4, 6, 6);
-  return [`## خطة بحث: ${t}`, secs.slice(0, n).map((x, i) => `${i + 1}. **${x}** — ${detail[i]}`).join('\n'), s.length === 'long' ? `| المرحلة | المدة المقترحة |\n| --- | --- |\n| القراءة والتخطيط | أسبوعان |\n| جمع البيانات | ثلاثة أسابيع |\n| التحليل والكتابة | ثلاثة أسابيع |\n| المراجعة والتدقيق | أسبوع |` : ''].filter(Boolean).join('\n\n');
+  return [`## خطة بحث: ${t}`, secs.slice(0, n).map((x, i) => `${i + 1}. **${x}**: ${detail[i]}`).join('\n'), s.length === 'long' ? `| المرحلة | المدة المقترحة |\n| --- | --- |\n| القراءة والتخطيط | أسبوعان |\n| جمع البيانات | ثلاثة أسابيع |\n| التحليل والكتابة | ثلاثة أسابيع |\n| المراجعة والتدقيق | أسبوع |` : ''].filter(Boolean).join('\n\n');
 }
 
 /* ───────── bio ───────── */
 
 export function bio(v: Vals, s: GenSettings, r: R): string {
   const skills = (v.skills || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
-  const y = v.years ? `بخبرة ${v.years} سنوات` : 'بشغف واضح بالتعلّم';
+  const y = v.years ? `بخبرة ${yearsText(v.years)}` : 'بشغف واضح بالتعلّم';
   const first = byTone(s.tone, {
     formal: `${v.name || 'صاحب الملف'} ${v.job || 'مهني'} ${y}، يتميّز بالدقة والالتزام وجودة التنفيذ.`,
     friendly: `أنا ${v.name || ''} ${v.job || ''}، ${y}، وأحب أن أحوّل الأفكار إلى نتائج.`.replace(/\s+،/, '،'),
@@ -304,7 +307,7 @@ export function bio(v: Vals, s: GenSettings, r: R): string {
 export function cv(v: Vals, s: GenSettings): string {
   const skills = (v.skills || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
   const exp = (v.experience || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
-  const out = [`# ${v.name || 'الاسم'}`, `**${v.job || 'المسمى الوظيفي'}**${v.contact ? ` · ${v.contact}` : ''}`, '## نبذة مهنية', `${v.job || 'مهني'} ${v.years ? `بخبرة ${v.years} سنوات` : 'طموح'} يركّز على الجودة والتعاون وتحقيق نتائج قابلة للقياس.`];
+  const out = [`# ${v.name || 'الاسم'}`, `**${v.job || 'المسمى الوظيفي'}**${v.contact ? ` · ${v.contact}` : ''}`, '## نبذة مهنية', `${v.job || 'مهني'} ${v.years ? `بخبرة ${yearsText(v.years)}` : 'طموح'} يركّز على الجودة والتعاون وتحقيق نتائج قابلة للقياس.`];
   if (exp.length) out.push('## الخبرات', exp.map((e) => `- ${e}`).join('\n'));
   if (skills.length) out.push('## المهارات', skills.map((e) => `- ${e}`).join('\n'));
   if (s.length === 'long') out.push('## اللغات', '- العربية: لغة الأم\n- الإنجليزية: جيد');
@@ -324,7 +327,8 @@ export function minutes(v: Vals, s: GenSettings): string {
 
 export function writeCode(task: string, lang: string, s: GenSettings): string {
   const n = normalize(task);
-  const sn = SNIPPETS.find((x) => x.keys.some((k) => n.includes(normalize(k)))) ?? SNIPPETS[2];
+  const sn = SNIPPETS.find((x) => x.keys.some((k) => n.includes(normalize(k)))) ;
+  if (!sn) return `هذه المهمة غير مدعومة. الدوال المتاحة:\n\n${SNIPPETS.map((x) => `- ${x.title}`).join('\n')}\n\nأعد كتابة الطلب بإحداها.`;
   const py = /py|بايثون/i.test(lang) || /بايثون|python/i.test(task);
   const out = [`${byTone(s.tone, { formal: 'إليك الحلّ المطلوب', friendly: 'تفضّل الحل', persuasive: 'هذا حلّ نظيف وجاهز للاستخدام', simple: 'هذا الكود' })}: **${sn.title}**.`, '```' + (py ? 'python' : 'javascript') + '\n' + (py ? sn.py : sn.js) + '\n```'];
   if (s.length !== 'short') out.push('**كيف يعمل؟**\n' + sn.notes.map((x) => `- ${x}`).join('\n'));
@@ -354,14 +358,8 @@ export function explainCode(code: string, s: GenSettings): string {
 /* ───────── comparison table ───────── */
 
 export function comparison(a: string, b: string, s: GenSettings): string {
-  const rows = [
-    ['التعريف', `الفكرة الأساسية في ${a}`, `الفكرة الأساسية في ${b}`],
-    ['أبرز المزايا', `بساطة وسرعة في البدء مع ${a}`, `عمق ومرونة أكبر مع ${b}`],
-    ['أبرز العيوب', `قد يضيق عند التوسّع في ${a}`, `قد يحتاج ${b} إلى وقت أطول للإتقان`],
-    ['الأنسب لـ', `من يريد نتيجة سريعة`, `من يخطط للمدى البعيد`],
-    ['التكلفة', 'تختلف بحسب الاستخدام', 'تختلف بحسب الاستخدام'],
-  ].slice(0, len(s.length, 3, 4, 5));
-  return [`مقارنة موجزة بين **${a}** و**${b}**:`, `| الجانب | ${a} | ${b} |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}`, `**الخلاصة:** لا يوجد خيار أفضل بإطلاق؛ اختر بحسب هدفك وميزانيتك ووقتك.`].join('\n\n');
+  const rows = ['التكلفة', 'الوقت المطلوب', 'المزايا', 'العيوب', 'الأنسب لـ'].slice(0, len(s.length, 3, 4, 5));
+  return [`جدول مقارنة بين **${a}** و**${b}**. املأ الخانات بمعلوماتك:`, `| الجانب | ${a} | ${b} |\n| --- | --- | --- |\n${rows.map((x) => `| ${x} |  |  |`).join('\n')}`].join('\n\n');
 }
 
 export function listOf(topic: string, th: Theme, s: GenSettings, r: R, kind: 'tips' | 'steps' | 'ideas'): string {

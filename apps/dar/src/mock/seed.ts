@@ -1,5 +1,6 @@
 import { rng } from '@pf/core/db';
 import type { Agency, Facing, Feature, Point, PropertyType, Purpose, SavedSearch, User, Viewing } from '../api/types';
+import { ads } from './copy';
 import agenciesJson from './data/agencies.json';
 import citiesJson from './data/cities.json';
 
@@ -8,7 +9,7 @@ import citiesJson from './data/cities.json';
  * each district's median SAR/m², plus viewings, saved searches and an agent's lead history.
  * Deterministic, so every visitor sees the same market.
  */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 4;
 
 export const demoAccounts = {
   seeker: { nationalId: '1048217721', name: 'سلطان العتيبي' },
@@ -60,6 +61,10 @@ export interface Db {
   viewings: Viewing[];
   nafath: { requestId: string; nationalId: string; number: number; createdAt: number; status: 'waiting' | 'approved' | 'rejected' }[];
   seq: number;
+  /** brokerages that removed the sample listings */
+  cleared?: string[];
+  /** listings deleted by their office, kept for undo */
+  trash?: DbListing[];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -72,32 +77,12 @@ const typeName: Record<PropertyType, [string, string]> = {
   townhouse: ['تاون هاوس', 'townhouse'],
   land: ['أرض سكنية', 'residential plot'],
 };
-const facingName: Record<Facing, [string, string]> = {
-  north: ['شمالية', 'north-facing'],
-  south: ['جنوبية', 'south-facing'],
-  east: ['شرقية', 'east-facing'],
-  west: ['غربية', 'west-facing'],
-  corner: ['زاوية على شارعين', 'corner plot on two streets'],
-};
-const featureName: Record<Feature, [string, string]> = {
-  furnished: ['مؤثثة', 'furnished'],
-  pool: ['مسبح', 'pool'],
-  elevator: ['مصعد', 'elevator'],
-  parking: ['موقف خاص', 'private parking'],
-  maidRoom: ['غرفة خادمة', "maid's room"],
-  driverRoom: ['غرفة سائق', "driver's room"],
-  annex: ['ملحق', 'annex'],
-  basement: ['قبو', 'basement'],
-  garden: ['حديقة', 'garden'],
-  centralAC: ['تكييف مركزي', 'central AC'],
-  kitchen: ['مطبخ راكب', 'fitted kitchen'],
-};
 const palettes: [string, string][] = [
   ['#e9dcc7', '#8a5a3b'],
   ['#f1ece4', '#2f4b5f'],
   ['#dcd3c3', '#5c3d2e'],
   ['#efe7da', '#3d5a40'],
-  ['#e4ddd3', '#6b4e71'],
+  ['#e4ddd3', '#6b5a45'],
   ['#f3efe8', '#9b6b2f'],
   ['#d9d4cb', '#244a63'],
 ];
@@ -109,6 +94,10 @@ export function seed(): Db {
   const now = Date.now();
   const listings: DbListing[] = [];
   let seq = 30120;
+  // refs skip numbers like a real register; ids stay sequential so links keep working
+  let refNo = 30120;
+  const gap = rng(30164);
+  const used: Partial<Record<PropertyType, number>> = {};
 
   for (const city of cities) {
     const cityAgencies = agencies.filter((a) => a.city === city.id);
@@ -142,32 +131,46 @@ export function seed(): Db {
       const ageK = 1 - age * 0.012;
       const facingK = facing === 'corner' ? 1.06 : facing === 'north' ? 1.03 : 1;
       const raw = (type === 'land' ? area : area) * ppm * typeK * ageK * facingK * between(0.86, 1.14) * (features.includes('pool') ? 1.04 : 1);
-      const price = purpose === 'rent' ? Math.round(raw / 1000) * 1000 : Math.round(raw / 10000) * 10000;
+      const price = purpose === 'rent' ? Math.round(raw / 500) * 500 : Math.round(raw / 5000) * 5000;
       const [tAr, tEn] = typeName[type];
-      const [fAr, fEn] = facingName[facing];
-      const title =
-        type === 'land'
-          ? { ar: `${tAr} ${area} م² للبيع في ${d.name.ar}`, en: `${area} m² ${tEn} for sale in ${d.name.en}` }
-          : type === 'villa' && features.includes('annex')
-            ? { ar: `فيلا درج صالة مع ملحق ${purpose === 'sale' ? 'للبيع' : 'للإيجار'} في ${d.name.ar}`, en: `Villa with annex for ${purpose} in ${d.name.en}` }
-            : { ar: `${tAr} ${bedrooms} غرف ${purpose === 'sale' ? 'للبيع' : 'للإيجار'} في ${d.name.ar}`, en: `${bedrooms}-bedroom ${tEn} for ${purpose} in ${d.name.en}` };
       const baths = type === 'land' ? 0 : Math.max(1, bedrooms - (r() < 0.5 ? 1 : 0));
-      const featAr = features.map((f) => featureName[f][0]).join('، ');
-      const featEn = features.map((f) => featureName[f][1]).join(', ');
-      const description =
+      const street = 12 + Math.floor(r() * 5) * 4;
+      const n = used[type] ?? 0;
+      used[type] = n + 1;
+      const pool = ads[type].filter((x) => !x.only || x.only === purpose);
+      const ad = pool[n % pool.length];
+      const description = { ar: ad.ar, en: ad.en };
+      const rooms = bedrooms === 2 ? 'غرفتين' : `${bedrooms} غرف`;
+      const forAr = purpose === 'sale' ? 'للبيع' : 'للإيجار';
+      const dAr = d.name.ar;
+      const dEn = d.name.en;
+      const forms =
         type === 'land'
-          ? { ar: `أرض سكنية بواجهة ${fAr} على شارع عرض ${12 + Math.floor(r() * 4) * 4} م، صك إلكتروني جاهز للإفراغ، قريبة من الخدمات.`, en: `Residential plot, ${fEn}, on a wide street. Electronic deed ready for transfer, close to services.` }
-          : {
-              ar: `${tAr} بواجهة ${fAr}${age === 0 ? '، جديدة لم تُسكن' : `، عمرها ${age} سنوات`}. ${bedrooms} غرف نوم و${baths} دورات مياه${featAr ? `، مع ${featAr}` : ''}. موقع هادئ قريب من المسجد والمدارس.`,
-              en: `${fEn} ${tEn}${age === 0 ? ', brand new' : `, ${age} years old`}. ${bedrooms} bedrooms${featEn ? ` with ${featEn}` : ''}. Quiet street close to a mosque and schools.`,
-            };
+          ? [
+              { ar: `أرض ${area} م² في ${dAr}`, en: `${area} m² plot in ${dEn}` },
+              { ar: `أرض سكنية على شارع ${street}، ${dAr}`, en: `Residential plot on a ${street} m street, ${dEn}` },
+              { ar: `للبيع أرض في ${dAr} بصك إلكتروني`, en: `Plot with e-deed in ${dEn}` },
+            ]
+          : [
+              { ar: `${tAr} ${rooms} ${forAr} في ${dAr}`, en: `${bedrooms}-bedroom ${tEn} for ${purpose} in ${dEn}` },
+              { ar: `${tAr} ${rooms} قريبة من جامع ${dAr}`, en: `${bedrooms}-bedroom ${tEn} near the ${dEn} mosque` },
+              { ar: `${forAr} في ${dAr}: ${tAr} ${area} م²`, en: `For ${purpose} in ${dEn}: ${area} m² ${tEn}` },
+              { ar: `${tAr} على شارع ${street}، حي ${dAr}`, en: `${tEn} on a ${street} m street, ${dEn}` },
+              { ar: `${tAr} ${rooms} وصالة، ${dAr}`, en: `${bedrooms} bedrooms and lounge, ${dEn}` },
+            ];
+      // "دور ... قريبة" needs the masculine form
+      let title = forms[n % forms.length];
+      if (type === 'floor') title = { ...title, ar: title.ar.replace('قريبة', 'قريب') };
+      if (type === 'villa' && features.includes('annex') && n % 3 === 0) title = { ar: `فيلا درج صالة وملحق ${forAr} في ${dAr}`, en: `Villa with annex for ${purpose} in ${dEn}` };
       const createdAt = now - Math.floor(Math.pow(r(), 1.4) * 75) * DAY - Math.floor(r() * DAY);
       const priceHistory = r() < 0.3 ? [{ at: iso(createdAt), price: Math.round((price * between(1.04, 1.12)) / 1000) * 1000 }, { at: iso(createdAt + between(10, 30) * DAY), price }] : [{ at: iso(createdAt), price }];
       const angle = r() * Math.PI * 2;
       const dist = 20 + r() * 80;
+      const ref = 'DR-' + refNo;
+      refNo += 3 + Math.floor(gap() * 37);
       listings.push({
-        id: 'l' + seq,
-        ref: 'DR-' + seq++,
+        id: 'l' + seq++,
+        ref,
         purpose,
         type,
         title,
@@ -186,7 +189,7 @@ export function seed(): Db {
         floors: type === 'villa' ? 2 + (r() < 0.3 ? 1 : 0) : type === 'townhouse' ? 2 : null,
         age,
         facing,
-        streetWidth: 12 + Math.floor(r() * 5) * 4,
+        streetWidth: street,
         features,
         agencyId: pick(cityAgencies).id,
         adLicense: '71' + String(Math.floor(1e7 + r() * 9e7)),
@@ -202,13 +205,15 @@ export function seed(): Db {
   }
 
   const users: Db['users'] = [
-    { id: 'u-sultan', name: demoAccounts.seeker.name, phone: '+966551234567', role: 'seeker', agencyId: null, nationalId: '10******21', nationalIdFull: demoAccounts.seeker.nationalId, createdAt: iso(now - 300 * DAY) },
-    { id: 'u-faisal', name: demoAccounts.agent.name, phone: '+966500001234', role: 'agent', agencyId: 'ag1', nationalId: '10******18', nationalIdFull: demoAccounts.agent.nationalId, createdAt: iso(now - 900 * DAY) },
+    { id: 'u-sultan', name: demoAccounts.seeker.name, phone: '+966554190837', role: 'seeker', agencyId: null, nationalId: '10******21', nationalIdFull: demoAccounts.seeker.nationalId, createdAt: iso(now - 300 * DAY) },
+    { id: 'u-faisal', name: demoAccounts.agent.name, phone: '+966503728164', role: 'agent', agencyId: 'ag1', nationalId: '10******18', nationalIdFull: demoAccounts.agent.nationalId, createdAt: iso(now - 900 * DAY) },
   ];
 
   // viewings: Sultan's own, plus leads for the demo agency from other seekers
   const viewings: Viewing[] = [];
-  const mkViewing = (l: DbListing, seeker: { id: string; name: string; phone: string }, dayOffset: number, slot: string, status: Viewing['status']): Viewing => {
+  // no viewings on Friday before 17:00
+  const fit = (date: string, slot: string) => (new Date(date + 'T12:00:00').getDay() === 5 && slot < '17:00' ? '17:30' : slot);
+  const mkViewing = (l: DbListing, seeker: { id: string; name: string; phone: string }, dayOffset: number, slot: string, status: Viewing['status'], note = ''): Viewing => {
     const ag = agencies.find((a) => a.id === l.agencyId)!;
     const date = new Date(now + dayOffset * DAY).toISOString().slice(0, 10);
     return {
@@ -217,22 +222,28 @@ export function seed(): Db {
       agency: { id: ag.id, name: ag.name, agent: ag.agent, colors: ag.colors },
       seeker,
       date,
-      slot,
+      slot: fit(date, slot),
       proposed: status === 'proposed' ? { date: new Date(now + (dayOffset + 1) * DAY).toISOString().slice(0, 10), slot: '19:30' } : null,
-      note: '',
+      note,
       status,
       createdAt: iso(now - Math.max(1, 3 - dayOffset) * DAY),
     };
   };
-  const sultan = { id: 'u-sultan', name: demoAccounts.seeker.name, phone: '+966551234567' };
+  const sultan = { id: 'u-sultan', name: demoAccounts.seeker.name, phone: '+966554190837' };
   const riyadhActive = listings.filter((l) => l.city === 'riyadh' && l.status === 'active');
   viewings.push(mkViewing(riyadhActive[2], sultan, 2, '17:00', 'confirmed'));
   viewings.push(mkViewing(riyadhActive[5], sultan, -6, '20:00', 'done'));
   const ag1 = listings.filter((l) => l.agencyId === 'ag1' && l.status === 'active');
-  const names = ['نورة الحربي', 'عبدالله الغامدي', 'مها السبيعي', 'تركي المطيري', 'هيفاء الزهراني', 'ماجد الشمري'];
-  (['requested', 'requested', 'proposed', 'confirmed', 'confirmed', 'done'] as const).forEach((st, i) =>
-    viewings.push(mkViewing(ag1[i % ag1.length], { id: 'u-g' + i, name: names[i], phone: '+9665' + String(40000000 + i * 1234567).slice(0, 8) }, st === 'done' ? -3 : i + 1, ['16:30', '17:00', '18:30', '19:00', '20:00', '20:30'][i], st)),
-  );
+  const leads: [string, string, Viewing['status'], number, string, string][] = [
+    ['أم عبدالرحمن', '+966558301946', 'requested', 1, '16:30', 'بعد صلاة المغرب لو سمحت'],
+    ['م. بندر بن سعد آل مشيط', '+966532076418', 'requested', 2, '17:00', 'التمويل من الراجحي، الموافقة المبدئية جاهزة'],
+    ['ماجد', '', 'proposed', 3, '18:30', ''],
+    ['هيفاء الزهراني', '+966567914052', 'confirmed', 4, '19:00', 'سأحضر مع الوالد'],
+    ['أبو فهد', '+966549128730', 'confirmed', 5, '20:00', ''],
+    ['د. العنود بنت ناصر السبيعي', '+966506483291', 'done', -3, '20:30', ''],
+    ['تركي المطيري', '+966593650174', 'requested', -2, '18:00', 'هل السعر قابل للتفاوض؟'],
+  ];
+  leads.forEach(([name, phone, st, day, slot, note], i) => viewings.push(mkViewing(ag1[i % ag1.length], { id: 'u-g' + i, name, phone }, day, slot, st, note)));
 
   const searches: SavedSearch[] = [
     { id: 's1', name: 'فلل شمال الرياض', query: { city: 'riyadh', purpose: 'sale', type: ['villa'], district: ['malqa', 'narjis', 'yasmin'], maxPrice: 3_500_000 }, alerts: true, newCount: 2, createdAt: iso(now - 20 * DAY) },

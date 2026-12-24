@@ -3,7 +3,7 @@ import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link, navigate, usePageMeta } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { api } from '../api/services';
 import type { EventDetail, Tier } from '../api/types';
 import { getVenue } from '../api/venues';
@@ -18,6 +18,7 @@ import { VenueMini } from '../seatmap/VenueOverview';
 import { useUser } from '../state/session';
 import e from './event.module.css';
 import p from './pages.module.css';
+import { downloadIcs } from '../lib/files';
 
 type Cta =
   | { kind: 'seats' | 'queue' | 'notify'; label: string }
@@ -51,7 +52,6 @@ export default function Event({ params }: { params: { slug: string } }) {
   const ev = q.data;
   const av = useQuery(ev ? `avail:${ev.id}` : null, () => api.events.availability(ev!.id), { staleMs: 10_000, refetchMs: 15_000 });
   const now = useNow(1000);
-  const [notified, setNotified] = useState(false);
   usePageMeta(ev ? l(ev.title) : t('events.title'), t('app.name'));
 
   const venue = useMemo(() => (ev ? getVenue(ev.venue.id) : undefined), [ev]);
@@ -81,7 +81,7 @@ export default function Event({ params }: { params: { slug: string } }) {
   const startsMs = Date.parse(ev.startsAt);
   const go = () => {
     if (cta.kind === 'notify') {
-      setNotified(true);
+      downloadIcs(`sada-${ev.id}-sale.ics`, { title: `${t('cta.notify')}: ${l(ev.title)}`, start: ev.onSaleAt, minutes: 30 });
       return toast(t('cta.notify.done'), { tone: 'info' });
     }
     if (cta.kind === 'none') return;
@@ -90,9 +90,9 @@ export default function Event({ params }: { params: { slug: string } }) {
   };
 
   const ctaButton = (block = true, size: 'md' | 'lg' = 'lg') => (
-    <Button size={size} block={block} onClick={go} disabled={cta.kind === 'none' || (cta.kind === 'notify' && notified)} aria-describedby={cta.kind === 'none' ? 'cta-why' : undefined}>
+    <Button size={size} block={block} onClick={go} disabled={cta.kind === 'none'} aria-describedby={cta.kind === 'none' ? 'cta-why' : undefined}>
       <Icon name={cta.kind === 'queue' ? 'users' : cta.kind === 'notify' ? 'bell' : cta.kind === 'none' ? 'lock' : 'map'} size={20} />
-      {cta.kind === 'notify' && notified ? t('cta.notify.on') : cta.label}
+      {cta.label}
     </Button>
   );
 
@@ -101,33 +101,20 @@ export default function Event({ params }: { params: { slug: string } }) {
       <Link to="/events" className={p.back}>
         <Icon name="chevron-start" size={18} /> {t('event.backToList')}
       </Link>
-      <h1 className="sr-only">{l(ev.title)}</h1>
-      <div className={e.hero}>
-        <Poster event={ev} variant="hero" />
-        {ev.hot && (
-          <span className={e.heroTag}>
-            <Icon name="fire" size={15} /> {t('card.queue')}
-          </span>
-        )}
-      </div>
-
+      <h1>{l(ev.title)}</h1>
       <div className={e.layout}>
         <div className={e.main}>
-          <section className={p.card} aria-label={t('event.info')}>
+          <section className={e.block} aria-label={t('event.info')}>
             <dl className={e.facts}>
               <div>
-                <dt>
-                  <Icon name="calendar" size={18} /> {t('event.date')}
-                </dt>
+                <dt>{t('event.date')}</dt>
                 <dd>
                   {eventLong(ev.startsAt, lang)}
                   <small className="num">{eventHijri(ev.startsAt, lang)}</small>
                 </dd>
               </div>
               <div>
-                <dt>
-                  <Icon name="clock" size={18} /> {t('event.time')}
-                </dt>
+                <dt>{t('event.time')}</dt>
                 <dd>
                   <span className="num">{eventTime(ev.startsAt, lang)}</span>
                   <small>
@@ -136,21 +123,15 @@ export default function Event({ params }: { params: { slug: string } }) {
                 </dd>
               </div>
               <div>
-                <dt>
-                  <Icon name="clock-check" size={18} /> {t('event.duration')}
-                </dt>
+                <dt>{t('event.duration')}</dt>
                 <dd className="num">{t('unit.minutes', { n: ev.durationMin })}</dd>
               </div>
               <div>
-                <dt>
-                  <Icon name="shield" size={18} /> {t('event.age')}
-                </dt>
+                <dt>{t('event.age')}</dt>
                 <dd>{t(`age.${ev.ageRule}`)}</dd>
               </div>
               <div>
-                <dt>
-                  <Icon name="pin" size={18} /> {t('event.venue')}
-                </dt>
+                <dt>{t('event.venue')}</dt>
                 <dd>
                   {l(ev.venue.name)}
                   <small>
@@ -159,23 +140,21 @@ export default function Event({ params }: { params: { slug: string } }) {
                 </dd>
               </div>
               <div>
-                <dt>
-                  <Icon name="star" size={18} /> {t('event.performers')}
-                </dt>
+                <dt>{t('event.performers')}</dt>
                 <dd>{ev.performers.map((x) => l(x)).join(lang === 'ar' ? '، ' : ', ')}</dd>
               </div>
             </dl>
           </section>
 
-          <section className={p.card} aria-labelledby="ev-about">
-            <h2 id="ev-about">{t('event.about')}</h2>
-            <p className={e.desc}>{l(ev.description)}</p>
-            <p className={p.muted}>
-              {t('event.by')} {l(ev.organizerName)} · {t('event.lang')}: {ev.languages.map((x) => t(`lang.${x}`)).join(' / ')}
-            </p>
-          </section>
-
-          <section className={p.card} aria-labelledby="ev-tiers">
+          <div className={e.hero}>
+            <Poster event={ev} variant="hero" />
+            {ev.hot && (
+              <span className={e.heroTag}>
+                <Icon name="fire" size={15} /> {t('card.queue')}
+              </span>
+            )}
+          </div>
+          <section className={e.block} aria-labelledby="ev-tiers">
             <h2 id="ev-tiers">{t('event.tiers')}</h2>
             <div className={e.tableWrap}>
               <table className={e.table}>
@@ -210,9 +189,9 @@ export default function Event({ params }: { params: { slug: string } }) {
             <p className={p.muted}>{t('event.vatNote', { fee: ev.serviceFeePct, vat: ev.vatPct })}</p>
           </section>
 
-          <section className={p.card} aria-labelledby="ev-map">
+          <section className={e.block} aria-labelledby="ev-map">
             <h2 id="ev-map">{t('event.map')}</h2>
-            <VenueMini venue={venue} items={items} label={`${t('event.map')} — ${l(ev.venue.name)}`} />
+            <VenueMini venue={venue} items={items} label={`${t('event.map')}، ${l(ev.venue.name)}`} />
             <ul className={e.legend} aria-label={t('map.legend')}>
               {ev.tiers.map((tr) => (
                 <li key={tr.id}>
@@ -226,7 +205,15 @@ export default function Event({ params }: { params: { slug: string } }) {
             <p className={p.muted}>{t('event.map.hint')}</p>
           </section>
 
-          <section className={`${p.card} ${e.policy}`} aria-labelledby="ev-policy">
+          <section className={e.block} aria-labelledby="ev-about">
+            <h2 id="ev-about">{t('event.about')}</h2>
+            <p className={e.desc}>{l(ev.description)}</p>
+            <p className={p.muted}>
+              {t('event.by')} {l(ev.organizerName)} · {t('event.lang')}: {ev.languages.map((x) => t(`lang.${x}`)).join(' / ')}
+            </p>
+          </section>
+
+          <section className={`${e.block} ${e.policy}`} aria-labelledby="ev-policy">
             <h2 id="ev-policy">{t('event.policy')}</h2>
             <ul>
               <li>
@@ -254,7 +241,7 @@ export default function Event({ params }: { params: { slug: string } }) {
         </div>
 
         <aside className={e.side} aria-label={t('event.buy')}>
-          <div className={`${p.card} ${e.buy}`}>
+          <div className={e.buy}>
             {ev.minPrice > 0 && (
               <div>
                 <span className={p.muted}>{t('card.from')}</span>

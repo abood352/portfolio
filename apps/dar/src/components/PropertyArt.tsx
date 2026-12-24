@@ -1,12 +1,12 @@
 import { useI18n } from '@pf/core/react/i18n';
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import type { PropertyType } from '../api/types';
 
 /**
  * Architectural illustrations instead of photos: one drawing system (Najdi crenellations,
  * mashrabiya screens, arched doors, palms) parameterised by type, wall/trim colours and a
  * seed, plus interiors and a floor plan generated from the listing's rooms and area.
- * Each view is a few KB of SVG and follows light/dark mode for the sky.
+ * Each view is a few KB of SVG.
  */
 type View = 'facade' | 'living' | 'bedroom';
 
@@ -16,17 +16,10 @@ function hash(s: string) {
   return () => ((h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0) % 1000) / 1000;
 }
 
-function Sky({ id }: { id: string }) {
+function Sky() {
   return (
     <>
-      <defs>
-        <linearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--sky-top, #9cc3ea)" />
-          <stop offset="1" stopColor="var(--sky-bottom, #f4e6d0)" />
-        </linearGradient>
-      </defs>
-      <rect width="400" height="260" fill={`url(#${id}sky)`} />
-      <circle cx="320" cy="58" r="22" fill="#fff6dc" opacity=".85" />
+      <rect width="400" height="260" fill="#d5e0e4" />
       <path d="M0 214h400v46H0z" fill="#d9c4a0" />
       <path d="M0 214h400" stroke="#c5ad86" strokeWidth="2" />
     </>
@@ -221,25 +214,17 @@ function Interior({ view, wall, trim }: { view: 'living' | 'bedroom'; wall: stri
 }
 
 export function PropertyArt({ type, palette, seed, view = 'facade', className, style }: { type: PropertyType; palette: [string, string]; seed: string; view?: View; className?: string; style?: CSSProperties }) {
-  const id = useId().replace(/:/g, '');
   const [wall, trim] = palette;
   let body: ReactNode;
   if (view === 'facade') body = (
     <>
-      <Sky id={id} />
-      <Facade type={type} wall={wall} trim={trim} seed={seed} shade={`url(#${id}shade)`} />
+      <Sky />
+      <Facade type={type} wall={wall} trim={trim} seed={seed} shade="transparent" />
     </>
   );
   else body = <Interior view={view} wall={wall} trim={trim} />;
   return (
     <svg viewBox="0 0 400 260" className={className} style={style} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}shade`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity=".18" />
-          <stop offset=".6" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".12" />
-        </linearGradient>
-      </defs>
       {body}
     </svg>
   );
@@ -304,7 +289,7 @@ export function FloorPlan({ bedrooms, area, className }: { bedrooms: number; are
       ))}
       <rect x={pad} y={pad} width={iw} height={ih} fill="none" stroke="var(--text)" strokeWidth="6" />
       <text x={W - pad - 4} y={H - 3} textAnchor="end" fontSize="9" fill="var(--text-3)" fontFamily="var(--font-body)">
-        {L('مخطط تقريبي — ليس للقياس', 'Indicative — not to scale')}
+        {L('مخطط تقريبي، ليس للقياس', 'Indicative, not to scale')}
       </text>
     </svg>
   );

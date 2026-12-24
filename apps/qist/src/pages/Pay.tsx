@@ -1,22 +1,20 @@
-import { amount, sar } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, useQuery } from '@pf/core/react/query';
 import { Link, navigate, usePageMeta } from '@pf/core/react/router';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { PLANS } from '../api/plans';
 import { api } from '../api/services';
 import type { Card, IneligibleReason, Quote, QuoteOption } from '../api/types';
 import { round2, today } from '../api/util';
 import { WrongRole } from '../components/Gate';
 import { Icon } from '../components/Icon';
-import { CardForm, MethodPicker, MiniTimeline, ProductArt, QistMark, StoreLogo } from '../components/Qist';
+import { CardForm, MethodPicker, SegBar, StoreLogo } from '../components/Qist';
 import { Button, EmptyState, ErrorState, Qty, Skeleton, ui } from '../components/ui';
 import { useReducedMotion } from '../lib/hooks';
-import { dateShort, dateMedium, errText } from '../lib/fmt';
+import { amount, sar, dateShort, dateMedium, errText } from '../lib/fmt';
 import { checkout, useCheckout } from '../state/checkout';
 import { useRequireUser } from '../state/guard';
-import { categoryOf } from './Store';
 import c from './pay.module.css';
 import p from './pages.module.css';
 
@@ -49,18 +47,12 @@ export default function Pay({ params }: { params: { productId: string } }) {
   const [consent, setConsent] = useState(false);
   const [consentErr, setConsentErr] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'processing'>('idle');
-  const [step, setStep] = useState(0);
   const [fail, setFail] = useState<Fail | null>(null);
   const consentRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
   const methodRef = useRef<HTMLElement>(null);
   const planGroup = useId();
 
-  useEffect(() => {
-    if (phase !== 'processing') return setStep(0);
-    const id = setTimeout(() => setStep(1), 800);
-    return () => clearTimeout(id);
-  }, [phase]);
 
   if (user && !shopper) return <WrongRole need="shopper" />;
   if (!storeId || (store.status === 'success' && !product) || store.error?.code === 'STORE_NOT_FOUND')
@@ -139,8 +131,8 @@ export default function Pay({ params }: { params: { productId: string } }) {
 
   const confirmLabel = chosen && chosen.firstPayment > 0 ? t('pay.confirm.today', { amount: amount(chosen.firstPayment, lang), sar: t('common.sar') }) : t('pay.confirm');
   const confirmBtn = (cls = '') => (
-    <Button size="lg" block className={cls} onClick={confirm} disabled={!ready || phase === 'processing'}>
-      <Icon name="lock" size={18} /> {confirmLabel}
+    <Button size="lg" block className={cls} onClick={confirm} disabled={!ready || phase === 'processing'} aria-busy={phase === 'processing' || undefined}>
+      {phase === 'processing' ? t('pay.proc.1') : confirmLabel}
     </Button>
   );
 
@@ -170,13 +162,10 @@ export default function Pay({ params }: { params: { productId: string } }) {
 
           <section className={p.card} aria-labelledby="pay-h1">
             <h2 id="pay-h1">
-              <span className={c.num}>1</span> {t('pay.s.order')}
+              {t('pay.s.order')}
             </h2>
             {product && store.data ? (
               <div className={c.item}>
-                <div className={c.thumb}>
-                  <ProductArt category={categoryOf(store.data, product.id)} palette={product.palette} />
-                </div>
                 <div className={c.itemMain}>
                   <b>{l(product.title)}</b>
                   <span className={c.itemStore}>
@@ -199,7 +188,7 @@ export default function Pay({ params }: { params: { productId: string } }) {
 
           <section className={p.card} aria-labelledby="pay-h2">
             <h2 id="pay-h2">
-              <span className={c.num}>2</span> {t('pay.s.plan')}
+              {t('pay.s.plan')}
             </h2>
             {quoteQ.status === 'error' && !quote ? (
               <ErrorState error={quoteQ.error} onRetry={quoteQ.refetch} compact />
@@ -228,7 +217,7 @@ export default function Pay({ params }: { params: { productId: string } }) {
                         </span>
                         <span className={c.planDot} aria-hidden="true" />
                       </span>
-                      <MiniTimeline items={o.payments} dateOf={(d) => dateShort(d, lang)} todayLabel={todayLabel} />
+                      <SegBar payments={o.payments} dateOf={(d) => todayLabel(d) ?? dateShort(d, lang)} />
                       {!o.eligible && o.reason && (
                         <span className={c.reason}>
                           <Icon name="info" size={14} /> {reasonText(o.reason, o)}
@@ -243,7 +232,7 @@ export default function Pay({ params }: { params: { productId: string } }) {
 
           <section className={p.card} aria-labelledby="pay-h3" ref={methodRef}>
             <h2 id="pay-h3">
-              <span className={c.num}>3</span> {t('pay.s.method')}
+              {t('pay.s.method')}
             </h2>
             {cards.status === 'loading' ? (
               <Skeleton h={56} r={14} />
@@ -367,7 +356,6 @@ export default function Pay({ params }: { params: { productId: string } }) {
               </p>
             )}
             <div className={c.desktopBtn}>{confirmBtn()}</div>
-            <p className={c.legal}>{t('pay.legal')}</p>
           </div>
         </aside>
       </div>
@@ -380,15 +368,6 @@ export default function Pay({ params }: { params: { productId: string } }) {
         {confirmBtn(c.barBtn)}
       </div>
 
-      {phase === 'processing' && (
-        <div className={c.processing} role="status" aria-live="assertive">
-          <div className={c.procCard}>
-            <QistMark size={72} animate />
-            <b>{t(step === 0 ? 'pay.proc.1' : 'pay.proc.2')}</b>
-            <small>{t('pay.proc.note')}</small>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

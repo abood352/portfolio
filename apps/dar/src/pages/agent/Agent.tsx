@@ -4,14 +4,16 @@ import { invalidate, useQuery, type QueryResult } from '@pf/core/react/query';
 import { Link, navigate, setQuery, usePageMeta, useLocation } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
 import { useMemo, useState } from 'react';
-import { api } from '../../api/services';
-import type { AgentStats, ListingSummary, Viewing } from '../../api/types';
+import { api, type AgentListing } from '../../api/services';
+import type { AgentStats, Viewing } from '../../api/types';
 import { DayPicker, nextDays, SlotPicker, slotLabel } from '../../components/BookViewing';
 import { Icon, type IconName } from '../../components/Icon';
 import { PropertyArt } from '../../components/PropertyArt';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Pagination, Skeleton } from '../../components/ui';
 import { session } from '../../state/session';
 import { useRequireUser } from '../Saved';
+import { downloadCsv, groupByDate, localPhone } from '../../components/format';
+import { ShareText } from '../../components/ShareText';
 import a from './agent.module.css';
 import { Wizard } from './Wizard';
 
@@ -27,7 +29,7 @@ export default function Agent({ params }: { params: { section?: string } }) {
   const { t, l } = useI18n();
   const user = useRequireUser('/agent');
   const section = (NAV.some(([s]) => s === params.section) ? params.section : 'overview') as Section;
-  usePageMeta(`${t(section === 'new' ? 'ag.new' : `ag.${section}`)} — ${t('ag.title')}`, t('app.name'));
+  usePageMeta(`${t(section === 'new' ? 'ag.new' : `ag.${section}`)}، ${t('ag.title')}`, t('app.name'));
   const stats = useQuery(user?.role === 'agent' ? 'agent:stats' : null, api.agent.stats);
   const open = useQuery(user?.role === 'agent' ? 'agent:leads:open' : null, () => api.agent.leads('open'), { refetchMs: 10_000 });
 
@@ -55,7 +57,6 @@ export default function Agent({ params }: { params: { section?: string } }) {
       <nav className={a.side} aria-label={t('ag.title')}>
         {stats.data && (
           <div className={a.agency}>
-            <span style={{ background: `linear-gradient(135deg, ${stats.data.agency.colors[0]}, ${stats.data.agency.colors[1]})` }} aria-hidden="true" />
             <div>
               <b>{l(stats.data.agency.name)}</b>
               <small className="num ltr">FAL {stats.data.agency.fal}</small>
@@ -75,7 +76,7 @@ export default function Agent({ params }: { params: { section?: string } }) {
         {section === 'listings' && <Listings />}
         {section === 'leads' && <Leads />}
         {section === 'new' && stats.data && <Wizard agency={stats.data.agency} />}
-        {section === 'new' && !stats.data && (stats.status === 'error' ? <ErrorState error={stats.error} onRetry={stats.refetch} /> : <Skeleton h={420} r={18} />)}
+        {section === 'new' && !stats.data && (stats.status === 'error' ? <ErrorState error={stats.error} onRetry={stats.refetch} /> : <Skeleton h={420} r={4} />)}
       </div>
     </div>
   );
@@ -83,61 +84,71 @@ export default function Agent({ params }: { params: { section?: string } }) {
 
 function Overview({ stats }: { stats: QueryResult<AgentStats> }) {
   const { t, l, lang } = useI18n();
+  const open = useQuery('agent:leads:open', () => api.agent.leads('open'));
+  const [proposing, setProposing] = useState<Viewing | null>(null);
   if (stats.status === 'error') return <ErrorState error={stats.error} onRetry={stats.refetch} />;
   const s = stats.data;
-  const kpis: [string, string, IconName][] = s
-    ? [
-        [t('ag.kpi.active'), amount(s.active, lang), 'building'],
-        [t('ag.kpi.views'), amount(s.views30d, lang), 'eye'],
-        [t('ag.kpi.leads'), amount(s.leads30d, lang), 'calendar'],
-        [t('ag.kpi.conv'), `${(s.conversion * 100).toFixed(1)}%`, 'trending'],
-      ]
-    : [];
   return (
     <>
       <header className={a.head}>
         <h1>{t('ag.overview')}</h1>
         <Button onClick={() => navigate('/agent/new')}>
-          <Icon name="plus" size={16} /> {t('ag.new')}
+          <Icon name="plus" size={16} /> {t('ag.new')} <kbd>N</kbd>
         </Button>
       </header>
-      <div className={a.kpis}>
-        {s
-          ? kpis.map(([label, value, icon], i) => (
-              <div key={label} className={a.kpi} style={{ animationDelay: `${i * 60}ms` }}>
-                <Icon name={icon} size={18} />
-                <span>{label}</span>
-                <b className="num">{value}</b>
-              </div>
-            ))
-          : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} h={96} r={14} />)}
-      </div>
-      <div className={a.cols}>
-        <section className={a.panel} aria-labelledby="h-chart">
-          <h2 id="h-chart">{t('ag.chart')}</h2>
-          {s ? <Chart daily={s.daily} /> : <Skeleton h={200} r={12} />}
-        </section>
-        <section className={a.panel} aria-labelledby="h-top">
-          <h2 id="h-top">{t('ag.top')}</h2>
-          {s ? (
-            <ol className={a.top}>
+      {s && (
+        <p className={`${a.summary} num`}>
+          {t('ag.summary', { active: amount(s.active, lang), views: amount(s.views30d, lang), leads: amount(s.leads30d, lang), conv: (s.conversion * 100).toFixed(1) })}
+        </p>
+      )}
+      <section className={a.section} aria-labelledby="h-open">
+        <h2 id="h-open">{t('ag.leads.open')}</h2>
+        {open.status === 'error' ? (
+          <ErrorState error={open.error} onRetry={open.refetch} />
+        ) : !open.data ? (
+          <Skeleton h={90} r={4} />
+        ) : !open.data.length ? (
+          <EmptyState art={<Icon name="calendar" size={32} />} title={t('ag.leads.empty')} />
+        ) : (
+          <ul className={a.leads}>
+            {open.data.map((v) => (
+              <Lead key={v.id} v={v} onPropose={() => setProposing(v)} />
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className={a.section} aria-labelledby="h-top">
+        <h2 id="h-top">{t('ag.top')}</h2>
+        {s ? (
+          <table className={a.topTable}>
+            <thead>
+              <tr>
+                <th scope="col">{t('ag.col.listing')}</th>
+                <th scope="col">{t('ag.col.views')}</th>
+                <th scope="col">{t('ag.col.leads')}</th>
+              </tr>
+            </thead>
+            <tbody>
               {s.top.map((x) => (
-                <li key={x.id}>
-                  <Link to={`/l/${x.id}`}>{l(x.title)}</Link>
-                  <span className="num">
-                    <Icon name="eye" size={14} /> {amount(x.views, lang)}
-                  </span>
-                  <span className="num">
-                    <Icon name="calendar" size={14} /> {x.leads}
-                  </span>
-                </li>
+                <tr key={x.id}>
+                  <td>
+                    <Link to={`/l/${x.id}`}>{l(x.title)}</Link>
+                  </td>
+                  <td>{amount(x.views, lang)}</td>
+                  <td>{x.leads}</td>
+                </tr>
               ))}
-            </ol>
-          ) : (
-            <Skeleton h={200} r={12} />
-          )}
-        </section>
-      </div>
+            </tbody>
+          </table>
+        ) : (
+          <Skeleton h={180} r={4} />
+        )}
+      </section>
+      <section className={a.section} aria-labelledby="h-chart">
+        <h2 id="h-chart">{t('ag.chart')}</h2>
+        {s ? <Chart daily={s.daily} /> : <Skeleton h={200} r={4} />}
+      </section>
+      <ProposeDialog v={proposing} onClose={() => setProposing(null)} />
     </>
   );
 }
@@ -156,11 +167,11 @@ function Chart({ daily }: { daily: AgentStats['daily'] }) {
     <figure className={a.chart}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${t('ag.kpi.views')}: ${amount(total, lang)}`}>
         {daily.map((d, i) => (
-          <rect key={d.date} x={i * bw + 2} width={bw - 4} y={H - (d.views / maxV) * (H - 10)} height={(d.views / maxV) * (H - 10)} rx="2" className={a.bar} style={{ animationDelay: `${i * 12}ms` }}>
+          <rect key={d.date} x={i * bw + 2} width={bw - 4} y={H - (d.views / maxV) * (H - 10)} height={(d.views / maxV) * (H - 10)} className={a.bar}>
             <title>{`${fmtDate(d.date, lang, { day: 'numeric', month: 'short' })}: ${d.views} / ${d.leads}`}</title>
           </rect>
         ))}
-        <polyline points={line} fill="none" stroke="var(--brass)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       </svg>
       <figcaption>
         <span>
@@ -174,14 +185,36 @@ function Chart({ daily }: { daily: AgentStats['daily'] }) {
   );
 }
 
-type AgentListing = ListingSummary & { views: number; leads: number; adLicense: string };
-
 function Listings() {
   const { t, l, lang } = useI18n();
   const { query } = useLocation();
   const page = Number(query.get('page')) || 1;
   const q = useQuery(`agent:listings:${page}`, () => api.agent.listings(page));
   const [editing, setEditing] = useState<AgentListing | null>(null);
+
+  const [confirmClear, setConfirmClear] = useState(false);
+  const refresh = () => ['agent:', 'listing:', 'listings:', 'pins:', 'cities', 'home:', 'favorites'].forEach((k) => invalidate(k));
+  const attempt = async (job: () => Promise<unknown>) => {
+    try {
+      await job();
+      refresh();
+    } catch {
+      toast(t('error.generic'), { tone: 'err' });
+    }
+  };
+  const remove = (x: AgentListing) =>
+    attempt(async () => {
+      await api.agent.remove(x.id);
+      toast(t('ag.deleted'), { tone: 'info', action: { label: t('common.undo'), run: () => void attempt(() => api.agent.restore(x.id)) } });
+    });
+  const exportCsv = () =>
+    attempt(async () => {
+      const rows = await api.agent.exportListings();
+      downloadCsv('listings.csv', [
+        ['رقم العقار', 'العنوان', 'الغرض', 'الحي', 'السعر (ر.س)', 'المساحة (م²)', 'المشاهدات', 'طلبات المعاينة', 'رخصة الإعلان', 'الحالة'],
+        ...rows.map((x) => [x.ref, x.title.ar ?? '', x.purpose === 'sale' ? 'للبيع' : 'للإيجار', x.districtName.ar ?? '', x.price, x.area, x.views, x.leads, x.adLicense, x.status === 'active' ? 'نشط' : x.status === 'sold' ? 'تم البيع' : 'تم التأجير']),
+      ]);
+    });
 
   const update = async (x: AgentListing, body: Parameters<typeof api.agent.update>[1]) => {
     try {
@@ -200,12 +233,28 @@ function Listings() {
     <>
       <header className={a.head}>
         <h1>{t('ag.listings')}</h1>
-        <Button onClick={() => navigate('/agent/new')}>
-          <Icon name="plus" size={16} /> {t('ag.new')}
-        </Button>
+        <div className="head-tools">
+          {q.data?.cleared ? (
+            <Button variant="quiet" onClick={() => void attempt(api.agent.restoreSample)}>
+              {t('ag.restoreSample')}
+            </Button>
+          ) : (
+            <Button variant="quiet" onClick={() => setConfirmClear(true)}>
+              {t('ag.startMine')}
+            </Button>
+          )}
+          <Button variant="outline" disabled={!q.data?.total} onClick={() => void exportCsv()}>
+            {t('ag.csv')}
+          </Button>
+          <Button onClick={() => navigate('/agent/new')}>
+            <Icon name="plus" size={16} /> {t('ag.new')}
+          </Button>
+        </div>
       </header>
       {q.status === 'error' ? (
         <ErrorState error={q.error} onRetry={q.refetch} />
+      ) : q.data && !q.data.total ? (
+        <EmptyState art={<Icon name="building" size={40} />} title={t('ag.listings.empty')} action={<Button onClick={() => navigate('/agent/new')}>{t('ag.new')}</Button>} />
       ) : (
         <div className={a.tableWrap}>
           <table className={a.table}>
@@ -245,6 +294,9 @@ function Listings() {
                         <Badge tone={x.status === 'active' ? 'green' : 'neutral'}>{x.status === 'active' ? t('ag.status.active') : t(`status.${x.status}`)}</Badge>
                       </td>
                       <td>
+                        <Button size="sm" variant="quiet" onClick={() => void remove(x)} aria-label={`${t('common.delete')}: ${l(x.title)}`}>
+                          <Icon name="trash" size={16} />
+                        </Button>
                         {x.status === 'active' ? (
                           <Button size="sm" variant="quiet" onClick={() => update(x, { status: x.purpose === 'sale' ? 'sold' : 'rented' })}>
                             {x.purpose === 'sale' ? t('ag.markSold') : t('ag.markRented')}
@@ -260,7 +312,7 @@ function Listings() {
                 : Array.from({ length: 5 }, (_, i) => (
                     <tr key={i}>
                       <td colSpan={6}>
-                        <Skeleton h={44} r={10} />
+                        <Skeleton h={44} r={4} />
                       </td>
                     </tr>
                   ))}
@@ -269,6 +321,20 @@ function Listings() {
         </div>
       )}
       {q.data && <Pagination page={q.data.page} pages={q.data.pages} onPage={(n) => setQuery({ page: n > 1 ? n : null })} />}
+      <Dialog open={confirmClear} onClose={() => setConfirmClear(false)} title={t('ag.startMine')}>
+        <div className={a.form}>
+          <p>{t('ag.clearBody')}</p>
+          <Button
+            block
+            onClick={() => {
+              setConfirmClear(false);
+              void attempt(api.agent.clearSample);
+            }}
+          >
+            {t('ag.clearConfirm')}
+          </Button>
+        </div>
+      </Dialog>
       <PriceDialog x={editing} onClose={() => setEditing(null)} onSave={(x, price) => update(x, { price })} />
     </>
   );
@@ -321,7 +387,7 @@ function PriceDialog({ x, onClose, onSave }: { x: AgentListing | null; onClose: 
 const LEAD_TABS = ['open', 'confirmed', 'all'] as const;
 
 function Leads() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { query } = useLocation();
   const tab = (LEAD_TABS as readonly string[]).includes(query.get('tab') ?? '') ? (query.get('tab') as (typeof LEAD_TABS)[number]) : 'open';
   const q = useQuery(`agent:leads:${tab}`, () => api.agent.leads(tab === 'all' ? undefined : tab), { refetchMs: 10_000 });
@@ -330,6 +396,22 @@ function Leads() {
     <>
       <header className={a.head}>
         <h1>{t('ag.leads')}</h1>
+        <Button
+          variant="outline"
+          onClick={async () => {
+            try {
+              const rows = await api.agent.leads();
+              downloadCsv('requests.csv', [
+                ['العميل', 'الجوال', 'رقم العقار', 'العقار', 'اليوم', 'الوقت', 'الحالة', 'الملاحظة'],
+                ...rows.map((v) => [v.seeker.name, localPhone(v.seeker.phone), v.listing.ref, v.listing.title.ar ?? '', v.date, v.slot, t(`v.status.${v.status}`), v.note]),
+              ]);
+            } catch {
+              toast(t('error.generic'), { tone: 'err' });
+            }
+          }}
+        >
+          {t('ag.csv')}
+        </Button>
       </header>
       <div className={a.tabs} role="tablist">
         {LEAD_TABS.map((x) => (
@@ -343,17 +425,22 @@ function Leads() {
       ) : !q.data ? (
         <div className={a.leads}>
           {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} h={110} r={14} />
+            <Skeleton key={i} h={110} r={4} />
           ))}
         </div>
       ) : !q.data.length ? (
         <EmptyState art={<Icon name="calendar" size={40} />} title={t('ag.leads.empty')} />
       ) : (
-        <ul className={a.leads}>
-          {q.data.map((v) => (
-            <Lead key={v.id} v={v} onPropose={() => setProposing(v)} />
-          ))}
-        </ul>
+        groupByDate(q.data).map(([date, rows]) => (
+          <section key={date}>
+            <h2 className={a.day}>{fmtDate(date + 'T12:00:00', lang, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+            <ul className={a.leads}>
+              {rows.map((v) => (
+                <Lead key={v.id} v={v} onPropose={() => setProposing(v)} />
+              ))}
+            </ul>
+          </section>
+        ))
       )}
       <ProposeDialog v={proposing} onClose={() => setProposing(null)} />
     </>
@@ -388,7 +475,7 @@ function Lead({ v, onPropose }: { v: Viewing; onPropose: () => void }) {
         <div className={a.leadTop}>
           <Badge tone={TONE[v.status]}>{v.status === 'requested' || v.status === 'proposed' ? t(`ag.st.${v.status}`) : t(`v.status.${v.status}`)}</Badge>
           <b>{v.seeker.name}</b>
-          <span className="num ltr">{v.seeker.phone}</span>
+          <span className="num ltr">{v.seeker.phone ? localPhone(v.seeker.phone) : t('acc.noPhone')}</span>
         </div>
         <Link to={`/l/${v.listing.id}`}>{l(v.listing.title)}</Link>
         <p className={a.leadWhen}>
@@ -400,6 +487,7 @@ function Lead({ v, onPropose }: { v: Viewing; onPropose: () => void }) {
           )}
         </p>
         {v.note && <p className={a.note}>“{v.note}”</p>}
+        <ShareText text={`معاينة ${fmtDate(v.date + 'T12:00:00', 'ar', { weekday: 'long', day: 'numeric', month: 'long' })}، الساعة ${slotLabel(v.slot, 'ar')}، العقار ${v.listing.ref}`} />
       </div>
       <div className={a.leadActions}>
         {v.status === 'requested' && (
@@ -417,7 +505,7 @@ function Lead({ v, onPropose }: { v: Viewing; onPropose: () => void }) {
             {t('ag.decline')}
           </Button>
         )}
-        {v.status === 'confirmed' && (
+        {v.status === 'confirmed' && v.date <= new Date().toISOString().slice(0, 10) && (
           <Button size="sm" variant="outline" loading={busy === 'done'} onClick={() => run('done')}>
             {t('ag.done')}
           </Button>

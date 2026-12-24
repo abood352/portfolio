@@ -2,6 +2,7 @@ import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useId, useMemo, useState } from 'react';
 import { affordableSalary, BROKERAGE, minDown, mortgage, RETT } from '../api/finance';
+import { yearsLabel } from './format';
 import s from './mortgage.module.css';
 
 /**
@@ -43,7 +44,7 @@ export function Mortgage({ price }: { price: number }) {
 
       <Slider label={t('mtg.down')} value={d} min={min} max={0.6} step={0.01} onChange={setDown} display={`${Math.round(d * 100)}% · ${sar(Math.round(m.downPayment), lang)}`} hint={t('mtg.minDown', { n: Math.round(min * 100) })} />
       <Slider label={t('mtg.rate')} value={rate} min={2.5} max={9} step={0.05} onChange={setRate} display={`${rate.toFixed(2)}%`} />
-      <Slider label={t('mtg.years')} value={years} min={5} max={30} step={1} onChange={setYears} display={t('mtg.yearsN', { n: years })} />
+      <Slider label={t('mtg.years')} value={years} min={5} max={30} step={1} onChange={setYears} display={yearsLabel(years, lang)} />
 
       <dl className={s.rows}>
         <div>
@@ -66,7 +67,7 @@ export function Mortgage({ price }: { price: number }) {
           <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
         <figcaption>
-          {t('mtg.balance')} · <span className="num">{t('mtg.yearsN', { n: years })}</span>
+          {t('mtg.balance')} · <span className="num">{yearsLabel(years, lang)}</span>
         </figcaption>
       </figure>
 

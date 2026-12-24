@@ -49,7 +49,7 @@ export function DayPicker({ days, value, onChange }: { days: string[]; value: st
 export function SlotPicker({ listingId, date, value, onChange }: { listingId: string; date: string; value: string | null; onChange: (s: string) => void }) {
   const { t, lang } = useI18n();
   const slots = useQuery(`slots:${listingId}:${date}`, () => api.market.slots(listingId, date), { staleMs: 0 });
-  if (!slots.data) return <div className={s.slots}>{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} h={40} r={10} />)}</div>;
+  if (!slots.data) return <div className={s.slots}>{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} h={40} r={4} />)}</div>;
   if (!slots.data.some((x) => x.available)) return <p className={s.none}>{t('book.none')}</p>;
   return (
     <div className={s.slots} role="radiogroup" aria-label={t('book.time')}>

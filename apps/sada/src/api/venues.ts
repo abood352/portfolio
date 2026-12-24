@@ -175,7 +175,7 @@ function stadium(): Venue {
       sections.push(
         seated({
           id: st.k + rg.k,
-          name: { ar: `المدرج ${st.ar} — ${rg.ar}`, en: `${st.en} Stand — ${rg.en}` },
+          name: { ar: `المدرج ${st.ar}، ${rg.ar}`, en: `${st.en} Stand, ${rg.en}` },
           tier: rg.tier,
           priceTier: pt,
           audience: st.k === 'w' ? 'families' : 'any',
@@ -209,7 +209,7 @@ function theatre(): Venue {
   const sections: Section[] = [
     seated({
       id: 'orc',
-      name: { ar: 'الصالة — الوسط', en: 'Orchestra — Centre' },
+      name: { ar: 'الصالة، الوسط', en: 'Orchestra, Centre' },
       tier: 1, priceTier: 1, gate: 'A', rank: 10,
       path: poly([[350, 150], [650, 150], [680, 360], [320, 360]]),
       label: { x: 500, y: 255 },
@@ -220,7 +220,7 @@ function theatre(): Venue {
     }),
     seated({
       id: 'orl',
-      name: { ar: 'الصالة — الجانب الأيمن', en: 'Orchestra — Left' },
+      name: { ar: 'الصالة، الجانب الأيمن', en: 'Orchestra, Left' },
       tier: 1, priceTier: 3, gate: 'A', rank: 30,
       path: poly([[160, 160], [335, 150], [305, 360], [130, 360]]),
       label: { x: 232, y: 258 },
@@ -230,7 +230,7 @@ function theatre(): Venue {
     }),
     seated({
       id: 'orr',
-      name: { ar: 'الصالة — الجانب الأيسر', en: 'Orchestra — Right' },
+      name: { ar: 'الصالة، الجانب الأيسر', en: 'Orchestra, Right' },
       tier: 1, priceTier: 3, gate: 'A', rank: 31,
       path: poly([[665, 150], [840, 160], [870, 360], [695, 360]]),
       label: { x: 768, y: 258 },

@@ -8,7 +8,7 @@
   display: flex;
   gap: 6px;
   padding: 4px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--bg-sunken);
   width: fit-content;
   max-width: 100%;
@@ -20,7 +20,7 @@
   gap: 6px;
   min-height: 44px;
   padding-inline: 16px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   font-weight: 700;
   font-size: var(--text-sm);
   color: var(--text-2);
@@ -29,51 +29,13 @@
 .nav a[aria-current] {
   background: var(--surface);
   color: var(--accent-strong);
-  box-shadow: var(--shadow-1);
 }
 .body {
   min-width: 0;
 }
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 16px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.eventCard {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--r-card);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
-  align-content: start;
-}
-.eventTop {
-  display: grid;
-  grid-template-columns: 84px 1fr;
-  gap: 14px;
-  align-items: center;
-}
-.eventTop > div {
-  display: grid;
-  gap: 3px;
-  justify-items: start;
-  min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-.eventTop b {
-  color: var(--text);
-  font-size: var(--text-md);
-  line-height: 1.3;
-}
 .progress {
   height: 10px;
-  border-radius: 99px;
+  border-radius: 0;
   background: var(--line);
   overflow: hidden;
 }
@@ -81,49 +43,16 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), var(--gold));
+  background: var(--accent);
   transform-origin: left center;
-  transition: transform 800ms var(--ease-out);
+  transition: transform var(--dur-3) var(--ease-out);
 }
 [dir='rtl'] .progress i {
   transform-origin: right center;
 }
-.numbers {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
 .dlg {
   display: grid;
   gap: 14px;
-}
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.kpis li {
-  display: grid;
-  gap: 2px;
-  padding: 16px;
-  border-radius: var(--r-card);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.kpis small {
-  color: var(--text-2);
-  font-weight: 700;
-  font-size: var(--text-sm);
-}
-.kpis b {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  line-height: 1.1;
 }
 .two {
   display: grid;
@@ -157,8 +86,8 @@
 .bars i {
   display: block;
   width: 100%;
-  border-radius: 6px 6px 2px 2px;
-  background: linear-gradient(to top, var(--accent), var(--gold));
+  border-radius: 0;
+  background: var(--accent);
   min-height: 3px;
 }
 .bars span {
@@ -193,7 +122,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 3px solid var(--tc);
   background: var(--surface);
   font-family: var(--font-display);
@@ -215,7 +144,7 @@
 .scanCfg select {
   height: 48px;
   padding-inline: 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   background: var(--surface);
 }
@@ -231,7 +160,7 @@
 .gates button {
   min-width: 48px;
   min-height: 48px;
-  border-radius: 14px;
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   font-family: var(--font-display);
   font-size: var(--text-lg);
@@ -251,7 +180,7 @@
   min-width: 0;
   height: 54px;
   padding-inline: 16px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   border: 2px solid var(--line-strong);
   background: var(--surface);
   font-size: var(--text-lg);
@@ -263,7 +192,6 @@
 .scanForm input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .result {
   display: flex;
@@ -272,9 +200,8 @@
   width: 100%;
   min-height: 150px;
   padding: 22px clamp(16px, 4vw, 32px);
-  border-radius: var(--r-lg);
+  border-radius: 0;
   border: 3px solid transparent;
-  animation: resIn 360ms var(--ease-spring);
 }
 .result b {
   font-family: var(--font-display);
@@ -290,7 +217,7 @@
   flex: none;
   width: 96px;
   height: 96px;
-  border-radius: 50%;
+  border-radius: 0;
   background: rgb(255 255 255 / 0.22);
 }
 .resTicket {
@@ -307,7 +234,6 @@
 .res_ok {
   background: var(--green-fill);
   color: #fff;
-  animation: resIn 360ms var(--ease-spring), pulse 900ms ease-out;
 }
 .res_warn {
   background: #8a5a0e;
@@ -321,20 +247,6 @@
   border-color: #ffb8ab;
   border-style: double;
   border-width: 6px;
-}
-@keyframes resIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgb(31 170 105 / 0.7);
-  }
-  100% {
-    box-shadow: 0 0 0 36px rgb(31 170 105 / 0);
-  }
 }
 .sims {
   display: flex;
@@ -359,7 +271,7 @@
 .gateCounts li {
   display: grid;
   padding: 10px 12px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   background: var(--bg-sunken);
   border: 2px solid transparent;
 }
@@ -391,7 +303,7 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   background: var(--bg-sunken);
   font-size: var(--text-sm);
   border-inline-start: 5px solid var(--line-strong);
@@ -435,4 +347,33 @@
   .res_ok {
     animation: none;
   }
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  min-width: 640px;
+  border: 2px solid var(--line-strong);
+}
+.table th,
+.table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: middle;
+}
+.table small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.table thead th,
+.table tfoot th,
+.table tfoot td {
+  border-block: 2px solid var(--line-strong);
+}
+.summary {
+  font-size: var(--text-lg);
 }

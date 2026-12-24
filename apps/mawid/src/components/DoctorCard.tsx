@@ -15,7 +15,7 @@ export function useClinics() {
 }
 
 /** Doctor list card: who, where, price and the next three free slots as one-tap links. */
-export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?: number; insurer?: Insurer }) {
+export function DoctorCard({ d, insurer }: { d: DoctorSummary; index?: number; insurer?: Insurer }) {
   const { t, l, lang } = useI18n();
   const clinics = useClinics();
   const next = d.nextAvailable;
@@ -27,9 +27,9 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
   const href = `/doctor/${d.slug}`;
 
   return (
-    <article className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
+    <article className={s.card}>
       <div className={s.top}>
-        <Monogram name={l(d.name)} palette={d.clinic.palette} size={60} />
+        <Monogram name={l(d.name)} palette={d.clinic.palette} size={44} />
         <div className={s.who}>
           <h3>
             <Link to={href}>{l(d.name)}</Link>
@@ -37,7 +37,7 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
           <p>
             {l(d.title)} · {t(`spec.${d.specialty}`)}
           </p>
-          <p className={s.clinic}>
+          <p>
             <Icon name="pin" size={14} /> {l(d.clinic.name)}، {l(d.clinic.district)}
           </p>
         </div>
@@ -45,7 +45,7 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
 
       <ul className={s.meta}>
         <li>
-          <Stars value={d.rating} size={13} /> <b className="num">{d.rating.toFixed(1)}</b> <span className="num">({t('plural.reviews', { n: d.reviews })})</span>
+          <Stars value={d.rating} /> <span className="num">({t('plural.reviews', { n: d.reviews })})</span>
         </li>
         <li>
           <Icon name="stethoscope" size={14} /> <span className="num">{t('plural.yearsExp', { n: d.years })}</span>
@@ -69,6 +69,12 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
         )}
       </div>
 
+      {/* the line keeps its place while the clinic list loads */}
+      {!clinics.data && !clinics.error && (
+        <p className={`${s.insure} ${s.line}`} aria-hidden="true">
+          <Skeleton w={180} h={12} />
+        </p>
+      )}
       {accepted && (
         <p className={s.insure} data-ok={insurer ? accepted.includes(insurer) || undefined : undefined}>
           <Icon name="shield-check" size={14} />{' '}
@@ -93,7 +99,7 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
                       {time12(x.time, lang)}
                     </Link>
                   ))
-                : Array.from({ length: 3 }, (_, i) => <Skeleton key={i} h={34} r={10} />)}
+                : <ChipSkeletons />}
               <Link to={href} className={s.more}>
                 {t('card.allTimes')}
               </Link>
@@ -107,20 +113,86 @@ export function DoctorCard({ d, index = 0, insurer }: { d: DoctorSummary; index?
   );
 }
 
+/** Placeholders the size of the three quick-time links. */
+function ChipSkeletons() {
+  return Array.from({ length: 3 }, (_, i) => (
+    <span key={i} className={s.chip}>
+      <Skeleton h="100%" r={10} />
+    </span>
+  ));
+}
+
+/** One line of text still to come: as tall as the line it stands for, with a thinner bar inside. */
+function Line({ w, h = 13 }: { w: number | string; h?: number }) {
+  return (
+    <span className={s.line}>
+      <Skeleton w={w} h={h} />
+    </span>
+  );
+}
+
+/** A line with an icon above it, as the card's icon rows lay out. */
+function IconLine({ w }: { w: number | string }) {
+  return (
+    <>
+      <Skeleton w={14} h={14} />
+      <Line w={w} />
+    </>
+  );
+}
+
+/** Same elements and classes as DoctorCard, so each block already has its final box at every breakpoint. */
 export function DoctorCardSkeleton() {
   return (
     <div className={s.card} aria-hidden="true">
       <div className={s.top}>
-        <Skeleton w={60} h={60} r={18} />
+        <Skeleton w={44} h={44} r={3} />
         <div className={s.who} style={{ flex: 1 }}>
-          <Skeleton w="60%" h={18} />
-          <Skeleton w="45%" h={13} />
-          <Skeleton w="70%" h={13} />
+          <h3>
+            <Line w="60%" h={18} />
+          </h3>
+          <p>
+            <Line w="45%" />
+          </p>
+          <p>
+            <IconLine w="70%" />
+          </p>
         </div>
       </div>
-      <Skeleton h={14} w="80%" />
-      <Skeleton h={14} w="55%" />
-      <Skeleton h={64} r={14} />
+
+      <ul className={s.meta}>
+        <li>
+          <Line w={130} />
+        </li>
+        <li>
+          <IconLine w={70} />
+        </li>
+        <li>
+          <IconLine w={100} />
+        </li>
+      </ul>
+
+      <div className={s.fees}>
+        <span>
+          <Line w={130} />
+        </span>
+        <span>
+          <IconLine w={120} />
+        </span>
+      </div>
+
+      <p className={`${s.insure} ${s.line}`}>
+        <Skeleton w={180} h={12} />
+      </p>
+
+      <div className={s.next}>
+        <p>
+          <IconLine w={150} />
+        </p>
+        <div className={s.quick}>
+          <ChipSkeletons />
+        </div>
+      </div>
     </div>
   );
 }

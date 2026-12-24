@@ -2,11 +2,12 @@ import { date } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { setQuery, useLocation } from '@pf/core/react/router';
+import { toast } from '@pf/core/react/toast';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/services';
 import { Icon } from '../../components/Icon';
-import { EmptyState, ErrorState, Money, Pagination, Skeleton } from '../../components/ui';
-import { downloadCsv } from './Orders';
+import { Button, EmptyState, ErrorState, Money, Pagination, Skeleton } from '../../components/ui';
+import { allPages, downloadCsv } from './Orders';
 import a from './admin.module.css';
 
 export default function Customers() {
@@ -30,7 +31,14 @@ export default function Customers() {
         <button
           className={a.textAction}
           disabled={!res.data}
-          onClick={() => downloadCsv('raff-customers.csv', [['name', 'email', 'phone', 'orders', 'spent', 'lastOrderAt'], ...(res.data?.items ?? []).map((c) => [c.name, c.email, c.phone, c.orders, c.spent, c.lastOrderAt ?? ''])])}
+          onClick={async () => {
+            try {
+              const rows = await allPages((n) => api.admin.customers({ q, sort, page: n }));
+              downloadCsv('raff-customers.csv', [['الاسم', 'البريد', 'الجوال', 'الطلبات', 'إجمالي الإنفاق', 'آخر طلب'], ...rows.map((c) => [c.name, c.email, c.phone, c.orders, c.spent, c.lastOrderAt?.slice(0, 10) ?? ''])]);
+            } catch {
+              toast(t('error.generic'), { tone: 'err' });
+            }
+          }}
         >
           <Icon name="download" size={16} /> {t('admin.exportCsv')}
         </button>
@@ -57,7 +65,7 @@ export default function Customers() {
           ))}
         </div>
       ) : res.data.items.length === 0 ? (
-        <EmptyState title={t('admin.products.empty')} />
+        <EmptyState title={t(q ? 'admin.customers.empty' : 'admin.customers.none')} action={q ? <Button onClick={() => (setSearch(''), setQuery({ q: null, page: null }))}>{t('admin.search.clear')}</Button> : undefined} />
       ) : (
         <>
           <div className={`${a.tableWrap} ${res.refreshing ? a.dim : ''}`}>

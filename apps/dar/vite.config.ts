@@ -28,7 +28,7 @@ function preloadFirstScreen(patterns: RegExp[], chunks: RegExp[]): Plugin {
 }
 
 /**
- * Sufra is served from https://abdulhadi.review/projects/dar/ as a static build.
+ * Dar is served from https://abdulhadi.review/projects/dar/ as a static build.
  * Routing is hash-based (#/search, #/l/<id>) so the host needs no rewrite rules.
  * `@backend` resolves to the in-browser mock server, or to an empty module when
  * VITE_USE_MOCK=false — so a real-API build ships none of the mock code or seed data.
@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
   const mock = env.VITE_USE_MOCK !== 'false';
   return {
     base: '/projects/dar/',
-    plugins: [react(), preloadFirstScreen([/el-messiri-arabic-700-normal/, /readex-pro-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/noto-kufi-arabic-arabic-600-normal/, /ibm-plex-sans-arabic-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
     esbuild: { legalComments: 'none' },
     server: { port: 5186, strictPort: true },

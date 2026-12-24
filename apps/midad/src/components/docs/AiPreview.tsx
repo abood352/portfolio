@@ -14,9 +14,14 @@ export function AiPreview({ result, busy, onAccept, onReject }: { result: DocAiR
   useEffect(() => ref.current?.focus(), [result]);
   return (
     <section ref={ref} tabIndex={-1} className={s.preview} aria-labelledby="ai-prev-h" onKeyDown={(e) => e.key === 'Escape' && !busy && onReject()}>
+      {result.changes > 0 && (
+        <b className={`${s.mark} num`} aria-hidden="true">
+          {result.changes}
+        </b>
+      )}
       <header>
         <h2 id="ai-prev-h">
-          <Icon name="sparkle" size={18} /> {t(`action.${result.action}`)}
+          {t(`action.${result.action}`)}
         </h2>
         <span className={s.legend} aria-hidden="true">
           <del>{t('docs.diff.removed')}</del> <ins>{t('docs.diff.added')}</ins>

@@ -23,6 +23,16 @@ export interface HostCalendar {
   bookings: { id: string; code: string; guest: string; checkIn: string; checkOut: string; status: Booking['status']; total: number }[];
 }
 
+export interface ExternalBooking {
+  unitId: string;
+  checkIn: string;
+  checkOut: string;
+  name: string;
+  phone: string;
+  total: number;
+  paid: number;
+}
+
 export const api = {
   auth: {
     requestOtp: (phone: string) => http.post<{ requestId: string; expiresIn: number; devCode?: string; isNew: boolean }>('/auth/otp', { phone }),
@@ -58,6 +68,9 @@ export const api = {
     calendar: (unitId: string, from: string, to: string) => http.get<HostCalendar>(`/host/calendar/${unitId}`, { from, to }),
     editCalendar: (unitId: string, body: { dates: string[]; action: 'block' | 'unblock' | 'price' | 'reset'; price?: number }) => http.post<CalendarDay[]>(`/host/calendar/${unitId}`, body),
     bookings: (status?: string, page = 1) => http.get<Page<Booking>>('/host/bookings', { status, page }),
+    addExternal: (body: ExternalBooking) => http.post<Booking>('/host/external', body),
+    removeExternal: (id: string) => http.del<Booking>(`/host/external/${id}`),
+    restoreExternal: (b: Booking) => http.put<Booking>(`/host/external/${b.id}`, b),
     act: (id: string, action: 'accept' | 'decline') => http.post<Booking>(`/host/bookings/${id}/${action}`),
   },
 };

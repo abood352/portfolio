@@ -5,23 +5,19 @@ import react from '@vitejs/plugin-react';
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 /**
- * Preloads what the first screen needs but Vite can't see statically: the two font files it
- * paints with (Arabic display + body) and the lazily imported chunks it always requests.
+ * Preloads the lazily imported chunks the first screen always requests, which Vite can't see
+ * statically. The two first-paint font files are preloaded from index.html.
  */
-function preloadFirstScreen(patterns: RegExp[], chunks: RegExp[]): Plugin {
+function preloadFirstScreen(chunks: RegExp[]): Plugin {
   return {
-    name: 'preload-fonts',
+    name: 'preload-first-screen',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
         const bundle = ctx.bundle ?? {};
-        const fonts = Object.keys(bundle).filter((f) => f.endsWith('.woff2') && patterns.some((p) => p.test(f)));
         const js = Object.values(bundle).filter((c) => c.type === 'chunk' && !!c.facadeModuleId && chunks.some((p) => p.test(c.facadeModuleId!.replace(/\\/g, '/'))));
-        return [
-          ...fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `/projects/raff/${f}` }, injectTo: 'head' as const })),
-          ...js.map((c) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href: `/projects/raff/${c.fileName}` }, injectTo: 'head' as const })),
-        ];
+        return js.map((c) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href: `/projects/raff/${c.fileName}` }, injectTo: 'head' as const }));
       },
     },
   };
@@ -38,7 +34,7 @@ export default defineConfig(({ mode }) => {
   const mock = env.VITE_USE_MOCK !== 'false';
   return {
     base: '/projects/raff/',
-    plugins: [react(), preloadFirstScreen([/reem-kufi-arabic-600-normal/, /ibm-plex-sans-arabic-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
     esbuild: { legalComments: 'none' },
     server: { port: 5184, strictPort: true },

@@ -79,8 +79,9 @@ export interface FamilyMember {
   id: string;
   name: string;
   relation: Relation;
-  birthYear: number;
-  gender: Gender;
+  /** unknown for new accounts and desk bookings */
+  birthYear?: number;
+  gender?: Gender;
 }
 
 export type SlotReason = 'past' | 'taken' | 'prayer' | 'closed';

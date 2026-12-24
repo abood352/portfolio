@@ -31,22 +31,20 @@
   justify-items: start;
   text-align: start;
   padding: 20px;
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--surface);
   border: 2px solid var(--line);
-  box-shadow: var(--shadow-1);
   transition: border-color var(--dur-1), transform var(--dur-2) var(--ease-out);
 }
 .groupCard:hover {
   border-color: var(--accent);
-  transform: translateY(-3px);
 }
 .groupCard i {
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -70,7 +68,7 @@
   gap: 6px;
   min-height: 44px;
   padding-inline: 16px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   font-weight: 700;
   font-size: var(--text-sm);
@@ -121,7 +119,7 @@
 }
 .tierTag {
   padding: 2px 10px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   border: 2px solid var(--tc);
   font-size: var(--text-xs);
 }
@@ -154,7 +152,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: 0;
   border: 3px solid var(--tc);
   background: var(--surface);
   font-family: var(--font-display);
@@ -179,4 +177,31 @@
     overflow-y: auto;
     padding-inline-end: 2px;
   }
+}
+
+/* party type: two radio-like rows */
+.groupCards {
+  grid-template-columns: 1fr;
+  gap: 0;
+  max-width: 560px;
+  border-top: 2px solid var(--line-strong);
+}
+.groupCard {
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.groupCard i {
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+}
+.groupCard i svg {
+  display: none;
 }

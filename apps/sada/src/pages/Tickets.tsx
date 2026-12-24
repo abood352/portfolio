@@ -50,7 +50,14 @@ export function TicketCard({ tk, now }: { tk: Ticket; now: number }) {
           )}
         </div>
       </div>
-      <Icon name="chevron-end" size={20} className={k.go} />
+      {tk.status === 'valid' ? (
+        <span className={k.foil}>
+          <small>{t('ticket.gate')}</small>
+          <b className="ltr num">{tk.gate}</b>
+        </span>
+      ) : (
+        <Icon name="chevron-end" size={20} className={k.go} />
+      )}
     </Link>
   );
 }
@@ -83,8 +90,8 @@ function List({ status, now }: { status: 'upcoming' | 'past'; now: number }) {
     );
   return (
     <ul className={p.list}>
-      {q.data!.map((tk, i) => (
-        <li key={tk.id} style={{ ['--i' as string]: Math.min(i, 8) }} className={k.rise}>
+      {q.data!.map((tk) => (
+        <li key={tk.id}>
           <TicketCard tk={tk} now={now} />
         </li>
       ))}
@@ -198,7 +205,6 @@ export default function Tickets() {
     <div className={p.mid}>
       <div className={p.head}>
         <h1>{t('tickets.title')}</h1>
-        <p>{t('tickets.sub')}</p>
       </div>
       <div className={p.tabs} role="tablist" aria-label={t('tickets.title')} onKeyDown={tabKeyHandler([...TABS], tab, go, rtl)}>
         {TABS.map((x) => (

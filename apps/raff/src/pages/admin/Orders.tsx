@@ -1,10 +1,11 @@
-import { date, sar, time } from '@pf/core/format';
+import { amount, date, sar, time } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { getCached, invalidate, setCached, useQuery } from '@pf/core/react/query';
 import { setQuery, useLocation } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../../api/services';
 import type { Order, OrderStatus, Page } from '../../api/types';
 import { CartLines, Totals } from '../../components/CartDrawer';
@@ -31,6 +32,54 @@ export function downloadCsv(name: string, rows: (string | number)[][]) {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Hidden on screen; the only thing on paper while an order is open. */
+function PackingSlip({ order }: { order: Order }) {
+  const { t, lang } = useI18n();
+  const due = order.payment.method === 'cod' && order.status !== 'delivered' && order.status !== 'cancelled' ? order.totals.total : 0;
+  return (
+    <section className="packing-slip">
+      <h1>
+        {t('app.name')} · {t('slip.title')} <span className="ltr">{order.number}</span>
+      </h1>
+      <p>
+        <b>{order.address.name}</b>
+        <br />
+        <span dir="ltr">{order.address.phone}</span>
+        <br />
+        {order.address.street} {order.address.building}، {order.address.district}، {order.address.city} {order.address.postal}
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('slip.sku')}</th>
+            <th>{t('slip.item')}</th>
+            <th>{t('slip.qty')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.lines.map((l) => (
+            <tr key={l.variantId}>
+              <td className="ltr">{l.variantId.toUpperCase()}</td>
+              <td>
+                {l.name[lang]} · {l.variantName[lang]}
+              </td>
+              <td>{l.qty}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="slip-cod">{due ? `${t('slip.cod')}: ${sar(due, lang)}` : t('slip.paid')}</p>
+    </section>
+  );
+}
+
+export async function allPages<T>(load: (page: number) => Promise<Page<T>>) {
+  const first = await load(1);
+  const items = [...first.items];
+  for (let n = 2; n <= first.pages; n++) items.push(...(await load(n)).items);
+  return items;
 }
 
 export default function Orders() {
@@ -70,6 +119,35 @@ export default function Orders() {
     }
   };
 
+  const exportCsv = async () => {
+    try {
+      const rows = await allPages((n) => api.admin.orders({ status, q, page: n }));
+      downloadCsv(`raff-orders-${status || 'all'}.csv`, [
+        ['رقم الطلب', 'التاريخ', 'العميل', 'المدينة', 'الحالة', 'الدفع', 'الإجمالي ر.س'],
+        ...rows.map((o) => [o.number, o.createdAt.slice(0, 10), o.address.name, o.address.city, t(`order.status.${o.status}`), t(`checkout.pay.${o.payment.method}`), o.totals.total]),
+      ]);
+    } catch {
+      toast(t('error.generic'), { tone: 'err' });
+    }
+  };
+
+  const copyMessage = async (o: Order) => {
+    const text = [
+      t('wa.hello', { name: o.address.name }),
+      t('wa.order', { number: o.number }),
+      ...o.lines.map((l) => `- ${l.name[lang]} (${l.variantName[lang]}) × ${l.qty}`),
+      t('wa.total', { total: amount(o.totals.total, lang) }),
+      t('wa.status', { status: t(`order.status.${o.status}`) }),
+      ...(o.trackingCode ? [t('wa.tracking', { code: o.trackingCode })] : []),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t('admin.orders.whatsapp.done'));
+    } catch {
+      toast(t('error.generic'), { tone: 'err' });
+    }
+  };
+
   return (
     <>
       <header className={a.head}>
@@ -78,12 +156,7 @@ export default function Orders() {
           variant="outline"
           size="sm"
           disabled={!res.data?.items.length}
-          onClick={() =>
-            downloadCsv(`raff-orders-${status || 'all'}-p${page}.csv`, [
-              ['number', 'date', 'customer', 'city', 'status', 'payment', 'total'],
-              ...(res.data?.items ?? []).map((o) => [o.number, o.createdAt, o.address.name, o.address.city, o.status, o.payment.method, o.totals.total]),
-            ])
-          }
+          onClick={exportCsv}
         >
           <Icon name="download" size={16} /> {t('admin.exportCsv')}
         </Button>
@@ -112,7 +185,7 @@ export default function Orders() {
           ))}
         </div>
       ) : res.data.items.length === 0 ? (
-        <EmptyState title={t('admin.orders.empty')} />
+        <EmptyState title={t('admin.orders.empty')} action={q ? <Button onClick={() => (setSearch(''), setQuery({ q: null, page: null }))}>{t('admin.search.clear')}</Button> : undefined} />
       ) : (
         <>
           <div className={`${a.tableWrap} ${res.refreshing ? a.dim : ''}`}>
@@ -129,7 +202,7 @@ export default function Orders() {
               </thead>
               <tbody>
                 {res.data.items.map((o) => (
-                  <tr key={o.id} onClick={() => setSelected(o)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(o)} aria-label={`${o.number} — ${sar(o.totals.total, lang)}`}>
+                  <tr key={o.id} onClick={() => setSelected(o)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(o)} aria-label={`${o.number}، ${sar(o.totals.total, lang)}`}>
                     <td className="ltr num">
                       <b>{o.number}</b>
                     </td>
@@ -169,6 +242,14 @@ export default function Orders() {
                   </Button>
                 ))}
               </div>
+              <div className={a.actions}>
+                <Button size="sm" variant="outline" onClick={() => copyMessage(selected)}>
+                  {t('admin.orders.whatsapp')}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => window.print()}>
+                  {t('admin.orders.print')}
+                </Button>
+              </div>
               <p className={a.address}>
                 <b>{selected.address.name}</b>
                 <br />
@@ -184,6 +265,7 @@ export default function Orders() {
           </div>
         )}
       </Dialog>
+      {selected && createPortal(<PackingSlip order={selected} />, document.body)}
     </>
   );
 }

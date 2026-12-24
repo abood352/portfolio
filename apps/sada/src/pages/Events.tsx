@@ -8,7 +8,7 @@ import { isDate } from '../api/util';
 import { EventCard, EventCardSkeleton } from '../components/EventCard';
 import { Icon } from '../components/Icon';
 import { Button, EmptyState, ErrorState, Pagination, SelectField } from '../components/ui';
-import { CAT_ICON, CATEGORIES, CITIES } from '../lib/event';
+import { CATEGORIES, CITIES } from '../lib/event';
 import { useDebounced, useNow } from '../lib/hooks';
 import p from './pages.module.css';
 import e from './events.module.css';
@@ -69,7 +69,6 @@ export default function Events() {
     <div className={`container ${p.page}`}>
       <div className={p.head}>
         <h1>{t('events.title')}</h1>
-        <p>{t('events.sub')}</p>
       </div>
 
       <div className={e.layout}>
@@ -84,19 +83,14 @@ export default function Events() {
             <Icon name="chevron-down" size={16} className={open ? e.flip : ''} />
           </button>
           <div id="ev-filters" className={`${e.panel} ${open ? e.open : ''}`}>
-            <fieldset className={e.group}>
-              <legend>{t('events.category')}</legend>
-              <div className={p.chips}>
-                <button className={p.chip} aria-pressed={!f.category} onClick={() => set({ category: null })}>
-                  {t('common.any')}
-                </button>
-                {CATEGORIES.map((c) => (
-                  <button key={c} className={p.chip} aria-pressed={f.category === c} onClick={() => set({ category: f.category === c ? null : c })}>
-                    <Icon name={CAT_ICON[c]} size={16} /> {t(`cat.${c}`)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <SelectField label={t('events.category')} value={f.category ?? ''} onChange={(ev) => set({ category: ev.target.value || null })}>
+              <option value="">{t('common.any')}</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {t(`cat.${c}`)}
+                </option>
+              ))}
+            </SelectField>
             <fieldset className={e.group}>
               <legend>{t('events.when')}</legend>
               <div className={p.chips}>
@@ -192,8 +186,8 @@ export default function Events() {
           ) : (
             <>
               <div className={e.grid}>
-                {res.data!.items.map((ev, i) => (
-                  <EventCard key={ev.id} event={ev} index={i} now={now} />
+                {res.data!.items.map((ev) => (
+                  <EventCard key={ev.id} event={ev} now={now} />
                 ))}
               </div>
               <Pagination

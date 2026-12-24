@@ -15,9 +15,9 @@ const MAX = 4000;
 function SectionsPlaceholder() {
   return (
     <div className={s.sections} aria-hidden="true">
-      {[s.phShortcuts, s.phFeatures, s.phHow, s.phPlans, s.phCta].map((c) => (
+      {[s.phShortcuts].map((c) => (
         <div key={c} className={`container ${c}`}>
-          <Skeleton h="100%" r={20} className={s.phBlock} />
+          <Skeleton h="100%" r={0} className={s.phBlock} />
         </div>
       ))}
     </div>

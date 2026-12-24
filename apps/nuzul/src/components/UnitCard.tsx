@@ -3,18 +3,20 @@ import { useI18n } from '@pf/core/react/i18n';
 import { invalidate } from '@pf/core/react/query';
 import { Link, navigate } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { diffDays } from '../api/stay';
 import { api } from '../api/services';
 import type { UnitSummary } from '../api/types';
 import { useUser } from '../state/session';
 import { Icon } from './Icon';
+import { NightStrip } from './NightStrip';
 import { Skeleton } from './ui';
 import { UnitArt } from './UnitArt';
 import s from './card.module.css';
 
 export function Rating({ value, count }: { value: number; count?: number }) {
   const { t } = useI18n();
+  if (count === 0 || value === 0) return <span className={s.rating}>{t('card.new')}</span>;
   return (
     <span className={s.rating}>
       <Icon name="star" size={14} />
@@ -59,52 +61,25 @@ export function UnitCard({ u, index = 0, stay, href }: { u: UnitSummary; index?:
   const { t, l, lang } = useI18n();
   const nights = stay ? diffDays(stay.checkIn, stay.checkOut) : 0;
   return (
-    <article className={s.card} style={{ '--i': index } as CSSProperties}>
+    <article className={s.card} data-super={u.badges.includes('superhost') || undefined} data-index={index}>
       <div className={s.media}>
         <UnitArt category={u.category} palette={u.palette} seed={u.id} className={s.art} />
-        <div className={s.badges}>
-          {u.badges.includes('superhost') && (
-            <span className={s.super}>
-              <Icon name="star" size={12} /> {t('card.superhost')}
-            </span>
-          )}
-          {u.badges.includes('new') && <span className={s.new}>{t('card.new')}</span>}
-          {u.instantBook && (
-            <span className={s.instant} title={t('card.instant')}>
-              <Icon name="bolt" size={12} /> <span>{t('card.instant')}</span>
-            </span>
-          )}
-        </div>
-        <FavButton u={u} />
       </div>
       <div className={s.body}>
-        <div className={s.top}>
-          <span className={s.where}>
-            {t(`cat.${u.category}`)} · {l(u.area)}، {l(u.cityName)}
-          </span>
-          <Rating value={u.rating} />
-        </div>
         <h3>
           <Link to={href ?? `/stay/${u.slug}`}>{l(u.title)}</Link>
         </h3>
-        <ul className={s.facts}>
-          <li>
-            <Icon name="users" size={14} /> <span className="num">{t('card.guests', { n: u.guests })}</span>
-          </li>
-          <li>
-            <Icon name="bed" size={14} /> <span className="num">{t('card.bedrooms', { n: u.bedrooms })}</span>
-          </li>
-          {u.pool && (
-            <li>
-              <Icon name="pool" size={14} /> {t(`card.pool.${u.pool}`)}
-            </li>
-          )}
-          {u.audience === 'families' && (
-            <li>
-              <Icon name="child" size={14} /> {t('aud.families')}
-            </li>
-          )}
-        </ul>
+        <p className={s.where}>
+          {t(`cat.${u.category}`)}، {l(u.area)}، {l(u.cityName)}
+          {u.badges.includes('superhost') && <b>{t('card.superhost')}</b>}
+        </p>
+        <p className={s.facts}>
+          {[t('card.guests', { n: u.guests }), t('card.bedrooms', { n: u.bedrooms }), u.pool && t(`card.pool.${u.pool}`), u.audience === 'families' && t('aud.families'), u.instantBook && t('card.instant')].filter(Boolean).join('، ')}
+        </p>
+        <Rating value={u.rating} count={u.reviews} />
+        <NightStrip weekday={u.weekday} weekend={u.weekend} />
+      </div>
+      <div className={s.end}>
         <p className={s.price}>
           {u.stayTotal !== null && nights ? (
             <>
@@ -116,20 +91,39 @@ export function UnitCard({ u, index = 0, stay, href }: { u: UnitSummary; index?:
             </>
           )}
         </p>
+        <FavButton u={u} />
       </div>
     </article>
   );
 }
 
+/** Same structure and line heights as UnitCard, so loaded cards take the skeleton's place without moving the page. */
 export function UnitCardSkeleton() {
   return (
     <div className={s.card} aria-hidden="true">
-      <Skeleton h={200} r={22} />
-      <div className={s.body}>
-        <Skeleton w="50%" h={12} />
-        <Skeleton w="80%" h={18} />
-        <Skeleton w="60%" h={12} />
-        <Skeleton w="40%" h={18} />
+      <div className={s.media}>
+        <Skeleton h="100%" r={2} />
+      </div>
+      <div className={`${s.body} ${s.ghost}`}>
+        <h3 className={s.line}>
+          <span style={{ inlineSize: '50%' }} />
+        </h3>
+        <p className={`${s.where} ${s.line}`}>
+          <span style={{ inlineSize: '40%' }} />
+        </p>
+        <p className={`${s.facts} ${s.line}`}>
+          <span style={{ inlineSize: '70%' }} />
+        </p>
+        <span className={`${s.rating} ${s.line}`}>
+          <span style={{ inlineSize: '30%' }} />
+        </span>
+        <NightStrip weekday={0} weekend={0} />
+      </div>
+      <div className={s.end}>
+        <p className={`${s.price} ${s.line}`}>
+          <span style={{ inlineSize: 96 }} />
+        </p>
+        <Skeleton w={44} h={44} />
       </div>
     </div>
   );

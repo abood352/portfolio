@@ -1,9 +1,8 @@
 import './boot';
-// One family, Tajawal 400/700: friendly, clear Arabic and Latin for a fintech product. Arabic + Latin subsets only.
-import '@fontsource/tajawal/arabic-400.css';
-import '@fontsource/tajawal/arabic-700.css';
-import '@fontsource/tajawal/latin-400.css';
-import '@fontsource/tajawal/latin-700.css';
+// Plex for body, tables and figures; Kufi for headings.
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/noto-kufi-arabic/600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

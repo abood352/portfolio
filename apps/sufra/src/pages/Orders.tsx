@@ -5,7 +5,6 @@ import { Link, navigate, usePageMeta } from '@pf/core/react/router';
 import { useEffect, useState } from 'react';
 import { api } from '../api/services';
 import type { Order } from '../api/types';
-import { FoodArt, Logo } from '../components/FoodArt';
 import { Icon } from '../components/Icon';
 import { Button, EmptyState, ErrorState, Money, Pagination, Skeleton } from '../components/ui';
 import { useUser } from '../state/session';
@@ -20,7 +19,6 @@ function Row({ o }: { o: Order }) {
   return (
     <li>
       <Link to={`/track/${o.id}`} className={p.orderRow} data-live={live || undefined}>
-        <Logo name={l(o.restaurant.name)} colors={o.restaurant.colors} size={48} />
         <span className={p.orderInfo}>
           <b>{l(o.restaurant.name)}</b>
           <small>{o.lines.map((x) => `${x.qty}× ${l(x.name)}`).join('، ')}</small>
@@ -30,7 +28,6 @@ function Row({ o }: { o: Order }) {
         </span>
         <span className={p.orderEnd}>
           <span className={p.statusTag} data-status={o.status}>
-            {live && <i />}
             {t(`track.s.${status}`)}
           </span>
           <Money value={o.totals.total} size="sm" />
@@ -63,11 +60,11 @@ export default function Orders() {
       ) : !res.data ? (
         <div className={p.stack}>
           {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} h={88} r={20} />
+            <Skeleton key={i} h={72} />
           ))}
         </div>
       ) : res.data.items.length === 0 ? (
-        <EmptyState art={<FoodArt kind="rice" />} title={t('orders.empty.title')} body={t('orders.empty.body')} action={<Button onClick={() => navigate('/')}>{t('cart.empty.cta')}</Button>} />
+        <EmptyState title={t('orders.empty.title')} body={t('orders.empty.body')} action={<Button onClick={() => navigate('/')}>{t('cart.empty.cta')}</Button>} />
       ) : (
         <>
           {live.length > 0 && (

@@ -6,7 +6,6 @@
 }
 .stack {
   display: grid;
-  gap: 16px;
   max-width: 720px;
   padding-block-end: 40px;
 }
@@ -14,9 +13,7 @@
   display: grid;
   gap: 14px;
   padding: clamp(16px, 3vw, 24px);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  border-radius: 0;
   box-shadow: var(--shadow-1);
 }
 .card h2 {
@@ -44,7 +41,6 @@
 .seg > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
 }
 .seg label {
   position: relative;
@@ -61,8 +57,7 @@
   align-items: center;
   min-height: 44px;
   padding-inline: 18px;
-  border-radius: var(--r-pill);
-  border: 1.5px solid var(--line-strong);
+  border-radius: 0;
   background: var(--bg-raised);
   font-weight: 600;
   transition: background-color var(--dur-1), border-color var(--dur-1);
@@ -99,7 +94,7 @@
   align-items: center;
   min-height: 44px;
   padding-inline: 22px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
@@ -123,3 +118,10 @@
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+
+/* copy-desk layer */
+.stack { gap: 0; }
+.card { background: transparent; border: 0; border-block-start: 2px solid var(--line-strong); padding-inline: 0; padding-block: 24px; }
+.seg span { border: 2px solid var(--line-strong); }
+.seg > div { gap: 0; }
+.seg span { margin-inline-end: -2px; }

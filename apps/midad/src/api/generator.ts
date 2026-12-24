@@ -113,7 +113,7 @@ export function generate(prompt: string, saved: GenSettings, variant = 0, previo
       md = C.identityReply(s);
       break;
     case 'thanks':
-      md = 'العفو! يسعدني أنني ساعدتك. إن احتجت أي تعديل على النص، قل لي فقط.';
+      md = 'العفو. يسعدني أنني ساعدتك. إن احتجت أي تعديل على النص، قل لي فقط.';
       break;
     default:
       md = C.answer(topic, s, th, r);

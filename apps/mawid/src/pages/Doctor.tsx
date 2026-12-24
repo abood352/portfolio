@@ -28,7 +28,7 @@ export default function Doctor({ params }: { params: { slug: string } }) {
   const { query } = useLocation();
   const q = useQuery(`doctor:${params.slug}`, () => api.directory.doctor(params.slug), { staleMs: 60_000 });
   const d = q.data;
-  usePageMeta(d ? `${l(d.name)} — ${t(`spec.${d.specialty}`)}` : t('doctors.title'), t('app.name'));
+  usePageMeta(d ? `${l(d.name)}، ${t(`spec.${d.specialty}`)}` : t('doctors.title'), t('app.name'));
 
   const qDate = query.get('date');
   const qTime = query.get('time');
@@ -72,7 +72,7 @@ export default function Doctor({ params }: { params: { slug: string } }) {
       </Link>
 
       <header className={p.docHead}>
-        <Monogram name={l(d.name)} palette={d.clinic.palette} size={92} />
+        <Monogram name={l(d.name)} palette={d.clinic.palette} size={64} />
         <div>
           <h1>{l(d.name)}</h1>
           <p className={p.sub}>
@@ -80,7 +80,7 @@ export default function Doctor({ params }: { params: { slug: string } }) {
           </p>
           <ul className={p.docFacts}>
             <li>
-              <Stars value={d.rating} size={15} /> <b className="num">{d.rating.toFixed(1)}</b> <span className="num">({t('plural.reviews', { n: d.reviews })})</span>
+              <Stars value={d.rating} /> <span className="num">({t('plural.reviews', { n: d.reviews })})</span>
             </li>
             <li>
               <Icon name="stethoscope" size={15} /> <span className="num">{t('plural.yearsExp', { n: d.years })}</span>
@@ -138,9 +138,6 @@ export default function Doctor({ params }: { params: { slug: string } }) {
           <section className={p.panel} aria-labelledby="h-clinic">
             <h2 id="h-clinic">{t('doctor.clinic')}</h2>
             <div className={p.clinicRow}>
-              <span className={p.clinicIcon} style={{ background: `linear-gradient(135deg, ${d.clinic.palette[0]}, ${d.clinic.palette[1]})` }}>
-                <Icon name="building" size={22} />
-              </span>
               <div>
                 <b>{l(d.clinic.name)}</b>
                 <p className={p.sub}>
@@ -149,40 +146,19 @@ export default function Doctor({ params }: { params: { slug: string } }) {
               </div>
             </div>
             <h3 className={p.miniTitle}>{t('doctor.insurers')}</h3>
-            <ul className={p.insurers}>
-              {d.clinic.insurers.map((i) => (
-                <li key={i}>
-                  <Icon name="shield-check" size={15} /> {l(INSURERS.find((x) => x.id === i)!.name)}
-                </li>
-              ))}
-              <li data-muted>{t('doctor.selfPay')}</li>
-            </ul>
+            <p>
+              {d.clinic.insurers.map((i) => l(INSURERS.find((x) => x.id === i)!.name)).join('، ')}
+              {d.clinic.insurers.length > 0 && '، '}
+              {t('doctor.selfPay')}
+            </p>
           </section>
 
-          <section className={p.panel} aria-labelledby="h-about">
-            <h2 id="h-about">{t('doctor.about')}</h2>
-            <p>{l(d.about)}</p>
-            <dl className={p.facts}>
-              <div>
-                <dt>{t('card.clinicVisit')}</dt>
-                <dd>
-                  <Money value={d.fee} size="sm" />
-                </dd>
-              </div>
-              {d.videoFee != null && (
-                <div>
-                  <dt>{t('card.videoVisit')}</dt>
-                  <dd>
-                    <Money value={d.videoFee} size="sm" />
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>{t('doctor.hours')}</dt>
-                <dd className="num">{t('doctor.hoursValue', { n: Object.keys(d.schedule).length })}</dd>
-              </div>
-            </dl>
-          </section>
+          {l(d.about) && (
+            <section className={p.panel} aria-labelledby="h-about">
+              <h2 id="h-about">{t('doctor.about')}</h2>
+              <p>{l(d.about)}</p>
+            </section>
+          )}
 
           <Reviews d={d} />
         </div>
@@ -255,10 +231,10 @@ function ReviewItem({ r }: { r: Review }) {
   return (
     <li className={p.review}>
       <div>
-        <b>{r.name}</b> <Stars value={r.rating} size={13} />
+        <b>{r.name}</b> <Stars value={r.rating} />
         <small className="num">{fmtDate(r.at, lang, { month: 'short', year: 'numeric' })}</small>
       </div>
-      <p>{l(r.text)}</p>
+      {l(r.text) && <p>{l(r.text)}</p>}
     </li>
   );
 }

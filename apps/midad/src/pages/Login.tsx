@@ -17,7 +17,7 @@ const valid = (raw: string) => {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) || FA.test(v);
 };
 const DEMOS = [
-  { id: '0555555555', key: 'auth.demoFree' },
+  { id: '0558301274', key: 'auth.demoFree' },
   { id: '0566666666', key: 'auth.demoPro' },
 ] as const;
 const RESEND_S = 30;

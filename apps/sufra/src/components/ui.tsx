@@ -69,10 +69,9 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'acce
   return <span className={`${s.badge} ${s['badge_' + tone]}`}>{children}</span>;
 }
 
-export function EmptyState({ art, title, body, action }: { art?: ReactNode; title: string; body?: string; action?: ReactNode }) {
+export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   return (
     <div className={s.empty} role="status">
-      {art && <div className={s.emptyArt}>{art}</div>}
       <h3>{title}</h3>
       {body && <p>{body}</p>}
       {action}
@@ -239,21 +238,5 @@ export function Toaster() {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Decorative Sadu band: alternating triangles, the store's signature divider. */
-export function SaduBand({ className = '' }: { className?: string }) {
-  return (
-    <svg className={`${s.sadu} ${className}`} viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="sadu-p" width="24" height="16" patternUnits="userSpaceOnUse">
-          <rect width="24" height="16" fill="var(--accent)" />
-          <path d="M0 16 6 4l6 12zM12 0l6 12 6-12z" fill="var(--text)" />
-          <rect y="7" width="24" height="2" fill="var(--bg)" opacity=".6" />
-        </pattern>
-      </defs>
-      <rect width="240" height="16" fill="url(#sadu-p)" />
-    </svg>
   );
 }

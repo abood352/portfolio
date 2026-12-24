@@ -77,9 +77,6 @@ export default function Auth() {
   return (
     <div className={`container ${p.auth}`}>
       <div className={p.authCard}>
-        <span className={p.authBadge} aria-hidden="true">
-          <Icon name="shield" size={28} />
-        </span>
         <h1>{t('auth.title')}</h1>
 
         {!req ? (
@@ -117,27 +114,10 @@ export default function Auth() {
         ) : (
           <div className={p.nafath} aria-live="polite">
             <p>{t('auth.pick')}</p>
-            <div className={p.phone} aria-hidden="true">
-              <div className={p.phoneScreen}>
-                <Icon name="shield" size={18} />
-                <div className={p.phoneNums}>
-                  {[req.number - 7 > 9 ? req.number - 7 : req.number + 11, req.number, req.number + 23 > 99 ? req.number - 23 : req.number + 23].map((n, i) => (
-                    <span key={i} data-on={n === req.number || undefined} className="num">
-                      {n}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
             <b className={`${p.bigNumber} num`} aria-label={String(req.number)}>
               {req.number}
             </b>
             <p className={p.waiting}>
-              <span className={p.dots} aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
               {t('auth.waiting')} <span className="num">({left})</span>
             </p>
             <p className={p.demoNote}>{t('auth.demoNote')}</p>

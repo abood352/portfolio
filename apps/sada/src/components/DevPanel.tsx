@@ -57,7 +57,7 @@ export function DevPanel() {
           </Button>
         </div>
       )}
-      <button className={s.devToggle} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Mock API — ${t('dev.title')}`}>
+      <button className={s.devToggle} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Mock API: ${t('dev.title')}`}>
         <i aria-hidden="true" /> <Icon name="code" size={14} /> <span>Mock API</span>
       </button>
     </div>

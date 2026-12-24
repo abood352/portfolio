@@ -129,7 +129,8 @@ export interface Courier {
   name: string;
   vehicle: L;
   plate: string;
-  rating: number;
+  /** null until the first rating */
+  rating: number | null;
   phone: string;
 }
 
@@ -137,6 +138,7 @@ export interface Order {
   id: string;
   number: string;
   userId: string;
+  customer?: { name: string; phone?: string };
   restaurant: Pick<RestaurantSummary, 'id' | 'slug' | 'name' | 'colors' | 'art' | 'location'>;
   address: Address;
   lines: QuoteLine[];

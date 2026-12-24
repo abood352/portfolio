@@ -1,3 +1,4 @@
+import { propsLabel } from '../components/format';
 import { amount } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, useQuery } from '@pf/core/react/query';
@@ -56,21 +57,23 @@ export default function Search() {
     <div className={p.filterBody}>
       <fieldset>
         <legend>{t('search.type')}</legend>
-        <div className={p.chips}>
+        <div className={p.checks}>
           {TYPES.filter((x) => !(q.purpose === 'rent' && x === 'land')).map((x) => (
-            <button key={x} aria-pressed={!!q.type?.includes(x)} onClick={() => go({ type: toggle(q.type, x) })}>
-              {t(`type.${x}`)}
-            </button>
+            <label key={x} className={p.check}>
+              <input type="checkbox" checked={!!q.type?.includes(x)} onChange={() => go({ type: toggle(q.type, x) })} />
+              <span>{t(`type.${x}`)}</span>
+            </label>
           ))}
         </div>
       </fieldset>
       <fieldset>
         <legend>{t('search.district')}</legend>
-        <div className={p.chips}>
+        <div className={p.checks}>
           {districts.map((d) => (
-            <button key={d.id} aria-pressed={!!q.district?.includes(d.id)} onClick={() => go({ district: toggle(q.district, d.id) })}>
-              {l(d.name)}
-            </button>
+            <label key={d.id} className={p.check}>
+              <input type="checkbox" checked={!!q.district?.includes(d.id)} onChange={() => go({ district: toggle(q.district, d.id) })} />
+              <span>{l(d.name)}</span>
+            </label>
           ))}
         </div>
       </fieldset>
@@ -85,7 +88,7 @@ export default function Search() {
               </option>
             ))}
           </select>
-          <span aria-hidden="true">—</span>
+          <span aria-hidden="true">{t('search.max')}</span>
           <select aria-label={`${t('search.price')} ${t('search.max')}`} value={q.maxPrice ?? ''} onChange={(e) => go({ maxPrice: e.target.value ? +e.target.value : undefined })}>
             <option value="">{t('search.max')}</option>
             {prices.map((v) => (
@@ -101,7 +104,7 @@ export default function Search() {
           <legend>{t('search.beds')}</legend>
           <div className={p.chips}>
             {[0, 2, 3, 4, 5].map((n) => (
-              <button key={n} aria-pressed={(q.beds ?? 0) === n} onClick={() => go({ beds: n || undefined })} className="num">
+              <button key={n} type="button" aria-pressed={(q.beds ?? 0) === n} onClick={() => go({ beds: n || undefined })} className="num">
                 {n ? t('search.plus', { n }) : t('common.any')}
               </button>
             ))}
@@ -112,17 +115,18 @@ export default function Search() {
         <legend>{t('search.area')}</legend>
         <div className={p.range}>
           <input type="number" inputMode="numeric" min={0} placeholder={t('search.min')} aria-label={`${t('search.area')} ${t('search.min')}`} defaultValue={q.minArea ?? ''} onBlur={(e) => go({ minArea: e.target.value ? +e.target.value : undefined })} />
-          <span aria-hidden="true">—</span>
+          <span aria-hidden="true">{t('search.max')}</span>
           <input type="number" inputMode="numeric" min={0} placeholder={t('search.max')} aria-label={`${t('search.area')} ${t('search.max')}`} defaultValue={q.maxArea ?? ''} onBlur={(e) => go({ maxArea: e.target.value ? +e.target.value : undefined })} />
         </div>
       </fieldset>
       <fieldset>
         <legend>{t('search.features')}</legend>
-        <div className={p.chips}>
+        <div className={p.checks}>
           {FEATURES.map((f) => (
-            <button key={f} aria-pressed={!!q.features?.includes(f)} onClick={() => go({ features: toggle(q.features, f) })}>
-              {t(`feature.${f}`)}
-            </button>
+            <label key={f} className={p.check}>
+              <input type="checkbox" checked={!!q.features?.includes(f)} onChange={() => go({ features: toggle(q.features, f) })} />
+              <span>{t(`feature.${f}`)}</span>
+            </label>
           ))}
         </div>
       </fieldset>
@@ -146,29 +150,25 @@ export default function Search() {
             </option>
           ))}
         </select>
-        <button className={p.filterBtn} onClick={() => setFilters(true)} aria-haspopup="dialog">
+        <button className={p.filterBtn} data-side data-hotkey-search onClick={() => setFilters(true)} aria-haspopup="dialog">
           <Icon name="sliders" size={18} /> {t('search.filters')}
           {count > 0 && <b className="num">{count}</b>}
         </button>
-        <div className={p.quickChips}>
-          {TYPES.filter((x) => !(q.purpose === 'rent' && x === 'land')).map((x) => (
-            <button key={x} aria-pressed={!!q.type?.includes(x)} onClick={() => go({ type: toggle(q.type, x) })}>
-              {t(`type.${x}`)}
-            </button>
-          ))}
-        </div>
         <Button variant="outline" size="sm" className={p.saveBtn} onClick={() => (user ? setSaveOpen(true) : navigate('/login?next=' + encodeURIComponent('/search?' + toSearch(q))))}>
           <Icon name="bell" size={16} /> {t('search.save')}
         </Button>
       </div>
 
       <div className={p.split}>
+        <aside className={`${p.filterSide} filter-side`} aria-label={t('search.filters')}>
+          {filterPanel}
+        </aside>
         <section className={p.results} aria-labelledby="h-results" ref={listTop}>
           <div className={p.resultsHead}>
             <div>
               <h1 id="h-results">{t('search.title', { purpose: t(`purpose.${q.purpose}`), city: t(`city.${q.city}`) })}</h1>
               <p className="num" aria-live="polite">
-                {total === undefined ? ' ' : t('search.results', { n: amount(total, lang) })}
+                {total === undefined ? ' ' : propsLabel(total, lang)}
                 {q.bbox && (
                   <button className={p.areaChip} onClick={() => go({ bbox: undefined })}>
                     {t('search.areaOn')} <Icon name="x" size={14} />
@@ -198,7 +198,7 @@ export default function Search() {
             <EmptyState art={<Icon name="map" size={44} />} title={t('search.empty.title')} body={t('search.empty.body')} action={<Button variant="outline" onClick={() => navigate(`/search?${toSearch({ city: q.city, purpose: q.purpose })}`, { replace: true })}>{t('search.clear')}</Button>} />
           ) : (
             <div className={p.resultGrid} aria-busy={results.status === 'loading' || results.refreshing || undefined}>
-              {results.data ? results.data.items.map((x, i) => <ListingCard key={x.id} l={x} index={i} active={hover === x.id} onHover={setHover} />) : Array.from({ length: 6 }, (_, i) => <ListingCardSkeleton key={i} />)}
+              {results.data ? results.data.items.map((x) => <ListingCard key={x.id} l={x} active={hover === x.id} onHover={setHover} />) : Array.from({ length: 6 }, (_, i) => <ListingCardSkeleton key={i} />)}
             </div>
           )}
           {results.data && (
@@ -224,11 +224,11 @@ export default function Search() {
               onHover={setHover}
               onSelect={(id) => navigate(`/l/${id}`)}
               highlight={q.district}
-              label={`${t('search.map')} — ${t(`city.${q.city}`)}`}
+              label={`${t('search.map')}، ${t(`city.${q.city}`)}`}
               onViewChange={(box, byUser) => byUser && setMoved(box)}
             />
           ) : (
-            <div className={p.searchMap} style={{ background: 'var(--map-land)', borderRadius: 18 }} />
+            <div className={p.searchMap} style={{ background: 'var(--map-land)', borderRadius: 6 }} />
           )}
           {moved && (
             <button
@@ -254,7 +254,7 @@ export default function Search() {
           <Button variant="quiet" onClick={() => navigate(`/search?${toSearch({ city: q.city, purpose: q.purpose })}`, { replace: true })} disabled={!count}>
             {t('search.clear')}
           </Button>
-          <Button onClick={() => setFilters(false)}>{total === undefined ? t('common.close') : t('search.show', { n: amount(total, lang) })}</Button>
+          <Button onClick={() => setFilters(false)}>{total === undefined ? t('common.close') : t('search.show', { n: propsLabel(total, lang) })}</Button>
         </div>
       </Dialog>
 

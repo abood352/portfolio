@@ -14,7 +14,7 @@
   gap: 8px;
   min-height: 44px;
   padding-inline: 16px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   font-weight: 700;
   width: fit-content;
@@ -24,11 +24,7 @@
 }
 .panel {
   display: none;
-  gap: 18px;
-  padding: 16px;
-  border-radius: var(--r-card);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  gap: 16px;
 }
 .open {
   display: grid;
@@ -57,7 +53,7 @@
 .dateField input {
   height: 44px;
   padding-inline: 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   background: var(--bg);
   min-width: 0;
@@ -97,7 +93,7 @@
   gap: 6px;
   min-height: 44px;
   padding-inline: 14px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-weight: 700;
@@ -105,8 +101,7 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: 22px 18px;
+  border-top: 2px solid var(--line-strong);
 }
 @media (min-width: 960px) {
   .layout {

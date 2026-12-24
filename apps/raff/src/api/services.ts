@@ -91,7 +91,9 @@ export const api = {
     restoreProduct: (id: string) => http.post<Product>(`/admin/products/${id}/restore`),
     coupons: () => http.get<Coupon[]>('/admin/coupons'),
     createCoupon: (body: Omit<Coupon, 'id' | 'uses'>) => http.post<Coupon>('/admin/coupons', body),
-    updateCoupon: (id: string, body: Partial<Pick<Coupon, 'active' | 'maxUses' | 'expiresAt'>>) => http.patch<Coupon>(`/admin/coupons/${id}`, body),
+    updateCoupon: (id: string, body: Partial<Omit<Coupon, 'id' | 'code' | 'uses'>>) => http.patch<Coupon>(`/admin/coupons/${id}`, body),
+    deleteCoupon: (id: string) => http.del<null>(`/admin/coupons/${id}`),
+    clearSampleData: () => http.del<null>('/admin/sample-data'),
     customers: (query: { q?: string; sort?: 'spent' | 'recent'; page?: number }) => http.get<Page<Customer>>('/admin/customers', query),
   },
 };

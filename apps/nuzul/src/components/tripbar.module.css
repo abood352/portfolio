@@ -4,7 +4,7 @@
   align-items: stretch;
   gap: 6px;
   padding: 8px;
-  border-radius: 26px;
+  border-radius: 3px;
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-2);
@@ -15,7 +15,7 @@
   gap: 2px;
   min-width: 0;
   padding: 8px 16px;
-  border-radius: 18px;
+  border-radius: 3px;
   text-align: start;
   transition: background-color var(--dur-1);
 }
@@ -56,7 +56,7 @@
   justify-content: center;
   gap: 8px;
   padding-inline: 26px;
-  border-radius: 20px;
+  border-radius: 3px;
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
@@ -66,7 +66,6 @@
   background: var(--accent-strong);
 }
 .go:active {
-  transform: scale(0.95);
 }
 .stepper {
   display: inline-flex;
@@ -121,7 +120,7 @@
 }
 .bar[data-compact] {
   box-shadow: var(--shadow-1);
-  border-radius: 20px;
+  border-radius: 3px;
 }
 @media (max-width: 860px) {
   .bar {

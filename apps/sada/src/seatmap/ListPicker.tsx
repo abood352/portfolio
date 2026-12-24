@@ -73,7 +73,7 @@ export function ListPicker({
                 return (
                   <option key={s.id} value={s.id} disabled={fam}>
                     {l(s.name)} · {sar(price, lang)}
-                    {fam ? ` — ${t('map.familyOnly')}` : ''}
+                    {fam ? ` (${t('map.familyOnly')})` : ''}
                   </option>
                 );
               })}
@@ -98,7 +98,7 @@ export function ListPicker({
                     return (
                       <option key={r.label} value={r.label}>
                         {t('seat.row', { row: r.label })}
-                        {free !== undefined ? ` — ${t('unit.seats', { n: free })}` : ''}
+                        {free !== undefined ? ` (${t('unit.seats', { n: free })})` : ''}
                       </option>
                     );
                   })}

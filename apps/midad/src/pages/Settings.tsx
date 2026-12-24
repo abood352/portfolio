@@ -7,14 +7,15 @@ import { api } from '../api/services';
 import { DIALECTS, LENGTHS, TONES, type Conversation, type UserSettings } from '../api/types';
 import { download, errText } from '../components/docs/lib';
 import { Icon } from '../components/Icon';
-import { Button, Dialog } from '../components/ui';
+import { Button, Dialog, Field } from '../components/ui';
 import { prefs } from '../state/prefs';
+import { profile, type Profile } from '../state/profile';
 import { session, useUser } from '../state/session';
 import s from './Settings.module.css';
 
 type ThemeMode = UserSettings['theme'];
 const THEME_KEY = 'midad-theme';
-const THEME_COLOR = { light: '#f7f1e6', dark: '#0f1226' };
+const THEME_COLOR = { light: '#F6F1E6', dark: '#171512' };
 
 function Seg<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: [V, string][]; onChange: (v: V) => void }) {
   return (
@@ -53,7 +54,8 @@ export default function Settings(_props: { params: Record<string, string> }) {
       return 'system';
     }
   });
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'chats' | 'all' | null>(null);
+  const [me, setMe] = useState<Profile>(() => profile.get());
   const [busy, setBusy] = useState<'clear' | 'export' | null>(null);
 
   /** signed-in users keep the account copy and this browser in step */
@@ -97,8 +99,9 @@ export default function Settings(_props: { params: Record<string, string> }) {
     try {
       const list = [...(await allConversations(false)), ...(await allConversations(true))];
       for (const c of list) await api.conversations.remove(c.id);
-      toast(t('settings.cleared', { n: list.length }));
-      setConfirm(false);
+      if (confirm === 'all' && user) for (const d of await api.docs.list()) await api.docs.remove(d.id);
+      toast(confirm === 'all' ? t('settings.emptied') : t('settings.cleared', { n: list.length }));
+      setConfirm(null);
     } catch (e) {
       toast(errText(t, e, lang), { tone: 'err' });
     } finally {
@@ -128,6 +131,24 @@ export default function Settings(_props: { params: Record<string, string> }) {
         <h1>{t('settings.title')}</h1>
       </header>
       <div className={s.stack}>
+        <section className={`${s.card} profile-card`} aria-labelledby="s-me">
+          <h2 id="s-me">{t('me.title')}</h2>
+          <p className={s.sub}>{t('me.note')}</p>
+          <form
+            className="profile-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              profile.set(me);
+              toast(t('settings.saved'));
+            }}
+          >
+            {(['name', 'job', 'company', 'mobile'] as const).map((k) => (
+              <Field key={k} label={t(`me.${k}`)} name={k} type={k === 'mobile' ? 'tel' : 'text'} maxLength={120} value={me[k]} onChange={(e) => setMe((x) => ({ ...x, [k]: e.target.value }))} />
+            ))}
+            <Button type="submit">{t('me.save')}</Button>
+          </form>
+        </section>
+
         <section className={s.card} aria-labelledby="s-look">
           <h2 id="s-look">{t('settings.appearance')}</h2>
           <Seg
@@ -157,7 +178,6 @@ export default function Settings(_props: { params: Record<string, string> }) {
 
         <section className={s.card} aria-labelledby="s-gen">
           <h2 id="s-gen">{t('settings.defaults')}</h2>
-          <p className={s.sub}>{t('settings.defaultsNote')}</p>
           <Seg
             label={t('tone.label')}
             value={gen.tone}
@@ -216,32 +236,42 @@ export default function Settings(_props: { params: Record<string, string> }) {
               <b>{t('settings.clear')}</b>
               <small>{t('settings.clearNote')}</small>
             </p>
-            <Button variant="danger" size="sm" onClick={() => setConfirm(true)}>
+            <Button variant="danger" size="sm" onClick={() => setConfirm('chats')}>
               <Icon name="trash" size={16} /> {t('settings.clearBtn')}
             </Button>
           </div>
+          {user && (
+            <div className={s.row}>
+              <p>
+                <b>{t('settings.empty')}</b>
+                <small>{t('settings.emptyNote')}</small>
+              </p>
+              <Button variant="danger" size="sm" onClick={() => setConfirm('all')}>
+                <Icon name="trash" size={16} /> {t('settings.emptyBtn')}
+              </Button>
+            </div>
+          )}
         </section>
 
         <section className={s.card} aria-labelledby="s-about">
           <h2 id="s-about">{t('settings.about')}</h2>
           <p>{t('footer.about')}</p>
           <ul className={s.notes}>
-            <li>{t('settings.note1')}</li>
             <li>{t('settings.note2')}</li>
             <li>{t('settings.note3')}</li>
           </ul>
         </section>
       </div>
 
-      <Dialog open={confirm} onClose={() => busy !== 'clear' && setConfirm(false)} title={t('settings.clear')}>
+      <Dialog open={!!confirm} onClose={() => busy !== 'clear' && setConfirm(null)} title={t(confirm === 'all' ? 'settings.empty' : 'settings.clear')}>
         <div className={s.confirm}>
-          <p>{t('settings.clearAsk')}</p>
+          <p>{t(confirm === 'all' ? 'settings.emptyAsk' : 'settings.clearAsk')}</p>
           <div className={s.confirmRow}>
-            <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy === 'clear'}>
+            <Button variant="ghost" onClick={() => setConfirm(null)} disabled={busy === 'clear'}>
               {t('common.cancel')}
             </Button>
             <Button variant="danger" loading={busy === 'clear'} onClick={() => void clearAll()}>
-              <Icon name="trash" size={18} /> {t('settings.clearBtn')}
+              <Icon name="trash" size={18} /> {t(confirm === 'all' ? 'settings.emptyBtn' : 'settings.clearBtn')}
             </Button>
           </div>
         </div>

@@ -1,5 +1,4 @@
 import { USE_MOCK } from '@pf/core/env';
-import { amount } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { getCached, invalidate, setCached, useQuery } from '@pf/core/react/query';
@@ -12,8 +11,7 @@ import { today } from '../api/util';
 import { WrongRole } from '../components/Gate';
 import { Icon } from '../components/Icon';
 import { Button, ErrorState, Field, Skeleton, ui } from '../components/ui';
-import { useCountUp } from '../lib/hooks';
-import { dateFull, errText } from '../lib/fmt';
+import { amount, dateFull, errText } from '../lib/fmt';
 import { safeNext, useRequireUser } from '../state/guard';
 import p from './pages.module.css';
 
@@ -41,7 +39,6 @@ export default function Verify() {
   const [error, setError] = useState('');
 
   const approved = status === 'approved';
-  const count = useCountUp(info?.limit ?? 0, approved);
 
   if (user && !shopper) return <WrongRole need="shopper" />;
 
@@ -85,7 +82,7 @@ export default function Verify() {
           </span>
           <h1>{t('verify.approved.title')}</h1>
           <div className={`${p.reveal} num`} aria-live="polite" aria-label={`${amount(info.limit, lang)} ${t('common.sar')}`}>
-            <span aria-hidden="true">{amount(count, lang)}</span>
+            <span aria-hidden="true">{amount(info.limit, lang)}</span>
             <small aria-hidden="true">{t('common.sar')}</small>
           </div>
           <p>{t('verify.approved.body')}</p>
@@ -120,9 +117,7 @@ export default function Verify() {
       ) : (
         <>
           <div className={p.head}>
-            <span className={p.eyebrow}>{t('verify.eyebrow')}</span>
             <h1>{t('verify.title')}</h1>
-            <p>{t('verify.sub')}</p>
           </div>
           {status === 'declined' && (
             <div className={`${p.alert} ${p.alert_info}`} role="status">
@@ -217,14 +212,14 @@ export default function Verify() {
           </form>
 
           {USE_MOCK && (
-            <div className={p.hints}>
-              <b>{t('verify.hints.title')}</b>
+            <details className={`${p.hints} demo-data`}>
+              <summary>{t('demo.data')}</summary>
               <ul>
                 <li>{t('verify.hints.approve')}</li>
                 <li>{t('verify.hints.pending')}</li>
                 <li>{t('verify.hints.decline')}</li>
               </ul>
-            </div>
+            </details>
           )}
         </>
       )}

@@ -20,7 +20,7 @@ export interface OverviewItem {
   disabled?: string;
 }
 
-const shortName = (n: string) => n.split(' — ').pop() ?? n;
+const shortName = (n: string) => n.split(/[،,] /).pop() ?? n;
 
 interface ShapesProps {
   venue: Venue;

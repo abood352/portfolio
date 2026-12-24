@@ -7,11 +7,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/services';
 import type { QueueState } from '../api/types';
 import { Icon } from '../components/Icon';
-import { Poster } from '../components/Poster';
 import { Ring } from '../components/Timers';
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { clock, errText } from '../lib/fmt';
-import { useNow, useTween } from '../lib/hooks';
+import { useNow } from '../lib/hooks';
 import { useRequireUser } from '../state/guard';
 import p from './pages.module.css';
 import e from './queue.module.css';
@@ -51,7 +50,7 @@ export default function Queue({ params }: { params: { slug: string } }) {
   const now = useNow(1000);
   // once ready or expired the countdown is local: no more polling
   settled.current = !!state && state.status !== 'waiting';
-  const shown = useTween(state?.position ?? 0);
+  const shown = state?.position ?? 0;
   if (state && state.position > start.current) start.current = state.position;
   const progress = state && start.current ? 1 - state.position / start.current : 0;
 
@@ -94,13 +93,7 @@ export default function Queue({ params }: { params: { slug: string } }) {
         <Icon name="chevron-start" size={18} /> {l(event.title)}
       </Link>
       <div className={e.room}>
-        <div className={e.art}>
-          <Poster event={event} variant="card" />
-        </div>
         <div className={e.panel}>
-          <p className={e.eyebrow}>
-            <Icon name="users" size={16} /> {t('queue.title')}
-          </p>
           <h1>{ready ? t('queue.ready.title') : expired ? t('queue.expired.title') : t('queue.waiting.title')}</h1>
 
           {err && !state ? (

@@ -2,6 +2,7 @@ import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link, navigate, usePageMeta } from '@pf/core/react/router';
+import { toast } from '@pf/core/react/toast';
 import type { ReactNode } from 'react';
 import { api } from '../api/services';
 import type { Listing } from '../api/types';
@@ -9,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { MarketBadge } from '../components/ListingCard';
 import { PropertyArt } from '../components/PropertyArt';
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { yearsLabel } from '../components/format';
 import { compare, useCompare } from '../state/compare';
 import p from './pages.module.css';
 
@@ -46,13 +48,13 @@ export default function Compare() {
     { label: t('cmp.ppm'), value: (x) => <span className="num">{amount(Math.round(x.price / x.area), lang)}</span>, score: (x) => -x.price / x.area },
     { label: t('l.market'), value: (x) => <MarketBadge delta={x.marketDelta} />, score: (x) => -x.marketDelta },
     { label: t('l.area'), value: (x) => <span className="num">{amount(x.area, lang)} {t('common.m2')}</span>, score: (x) => x.area },
-    { label: t('l.bedrooms'), value: (x) => <span className="num">{x.type === 'land' ? '—' : x.bedrooms}</span>, score: (x) => (x.type === 'land' ? null : x.bedrooms) },
-    { label: t('l.bathrooms'), value: (x) => <span className="num">{x.type === 'land' ? '—' : x.bathrooms}</span>, score: (x) => (x.type === 'land' ? null : x.bathrooms) },
-    { label: t('l.age'), value: (x) => (x.age === 0 ? t('l.ageNew') : t('l.ageYears', { n: x.age })), score: (x) => -x.age },
+    { label: t('l.bedrooms'), value: (x) => <span className="num">{x.type === 'land' ? '-' : x.bedrooms}</span>, score: (x) => (x.type === 'land' ? null : x.bedrooms) },
+    { label: t('l.bathrooms'), value: (x) => <span className="num">{x.type === 'land' ? '-' : x.bathrooms}</span>, score: (x) => (x.type === 'land' ? null : x.bathrooms) },
+    { label: t('l.age'), value: (x) => (x.age === 0 ? t('l.ageNew') : yearsLabel(x.age, lang)), score: (x) => -x.age },
     { label: t('l.facing'), value: (x) => t(`facing.${x.facing}`) },
     { label: t('l.street'), value: (x) => <span className="num">{t('l.streetM', { n: x.streetWidth })}</span>, score: (x) => x.streetWidth },
     { label: t('search.district'), value: (x) => l(x.districtName) },
-    { label: t('l.features'), value: (x) => (x.features.length ? x.features.map((f) => t(`feature.${f}`)).join('، ') : '—'), score: (x) => x.features.length },
+    { label: t('l.features'), value: (x) => (x.features.length ? x.features.map((f) => t(`feature.${f}`)).join('، ') : '-'), score: (x) => x.features.length },
   ];
 
   const best = (r: Row) => {
@@ -69,7 +71,10 @@ export default function Compare() {
     <div className={`container ${p.page}`}>
       <div className={p.pageHead}>
         <h1>{t('cmp.title')}</h1>
-        <Button variant="quiet" size="sm" onClick={compare.clear}>
+        <Button variant="quiet" size="sm" onClick={() => {
+          const undo = compare.clear();
+          toast(t('cmp.cleared'), { tone: 'info', action: { label: t('common.undo'), run: undo } });
+        }}>
           <Icon name="trash" size={16} /> {t('cmp.clear')}
         </Button>
       </div>
@@ -89,7 +94,7 @@ export default function Compare() {
                       </button>
                     </div>
                   ) : (
-                    <Skeleton h={140} r={12} />
+                    <Skeleton h={140} r={4} />
                   )}
                 </th>
               ))}

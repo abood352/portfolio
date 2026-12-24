@@ -17,7 +17,9 @@ export function DevPanel() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(readMockSettings);
-  if (!USE_MOCK) return null;
+  // the panel is opt-in: add ?dev=1 to the address
+  const [enabled] = useState(() => typeof location !== 'undefined' && /[?&]dev=1\b/.test(location.href));
+  if (!USE_MOCK || !enabled) return null;
 
   const update = (patch: Partial<typeof settings>) => {
     const next = { ...settings, ...patch };

@@ -75,7 +75,6 @@ export default function Wallet() {
     <div className={p.mid}>
       <div className={p.head}>
         <h1>{t('wallet.title')}</h1>
-        <p>{t('wallet.sub')}</p>
       </div>
 
       {res.status === 'error' && !res.data ? (

@@ -153,7 +153,12 @@ export default function Auth() {
           >
             <h1>{t('auth.code.title')}</h1>
             <p className={p.muted}>{t('auth.code.sub', { phone: phone.replace(/^0?/, '+966 ') })}</p>
-            {req?.devCode && USE_MOCK && <p className={p.hints}>{t('auth.code.demo', { code: req.devCode })}</p>}
+            {req?.devCode && USE_MOCK && (
+              <details className={`${p.hints} demo-data`}>
+                <summary>{t('demo.data')}</summary>
+                <p>{t('auth.code.demo', { code: req.devCode })}</p>
+              </details>
+            )}
             <input
               ref={codeRef}
               className={p.codeInput}

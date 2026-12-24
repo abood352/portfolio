@@ -1,28 +1,29 @@
 {
   "url": "https://abdulhadi.review/projects/sufra/",
-  "measuredAt": "2026-11-16T19:38:45.475Z",
-  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "measuredAt": "2026-12-24T16:00:46.513Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling. Median of 3 runs by mobile performance.",
   "mobile": {
-    "performance": 96,
+    "performance": 92,
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "2.4 s",
-    "fcp": "2.1 s",
-    "tbt": "20 ms",
+    "lcp": "3.0 s",
+    "fcp": "2.4 s",
+    "tbt": "0 ms",
     "cls": "0.001",
-    "lcpElement": "<h1>",
+    "lcpElement": "<p class=\"_codes_18bnf_22\">",
     "lcpPhases": [
-      "TTFB: 457ms",
+      "TTFB: 456ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 1899ms"
+      "Render Delay: 2500ms"
     ],
     "failing": [
       "first-contentful-paint",
+      "largest-contentful-paint",
+      "largest-contentful-paint-element",
       "render-blocking-resources",
       "unused-javascript",
-      "dom-size",
       "network-dependency-tree-insight",
       "render-blocking-insight"
     ]
@@ -35,18 +36,17 @@
     "lcp": "0.6 s",
     "fcp": "0.5 s",
     "tbt": "0 ms",
-    "cls": "0.003",
-    "lcpElement": "<h1>",
+    "cls": "0.002",
+    "lcpElement": "<p class=\"_codes_18bnf_22\">",
     "lcpPhases": [
       "TTFB: 125ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 457ms"
+      "Render Delay: 445ms"
     ],
     "failing": [
       "render-blocking-resources",
       "unused-javascript",
-      "dom-size",
       "network-dependency-tree-insight",
       "render-blocking-insight"
     ]

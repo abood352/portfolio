@@ -12,6 +12,11 @@ export const compare = {
     store.set({ ids: [...ids, id] });
     return 'added';
   },
-  clear: () => store.set({ ids: [] }),
+  /** empties the tray and returns an undo */
+  clear: () => {
+    const { ids } = store.get();
+    store.set({ ids: [] });
+    return () => store.set({ ids });
+  },
 };
 export const useCompare = store.use;

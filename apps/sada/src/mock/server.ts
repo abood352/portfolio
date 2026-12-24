@@ -900,8 +900,10 @@ const routes = {
     (req: MockRequest) => {
       const ev = orgEvent(req, req.params.id);
       const venue = venueOf(ev);
-      const logs = db.data.scans.filter((s) => s.eventId === ev.id);
-      const base = db.data.checkinBase[ev.id] ?? {};
+      // nobody is inside before the doors open: the seeded history counts only from then on
+      const doors = Date.parse(ev.doorsAt);
+      const logs = db.data.scans.filter((s) => s.eventId === ev.id && (!s.id.startsWith('sc-seed') || Date.parse(s.at) >= doors));
+      const base = now() >= doors ? (db.data.checkinBase[ev.id] ?? {}) : {};
       const byGate = venue.gates.map((gate) => ({ gate, count: (base[gate] ?? 0) + logs.filter((s) => s.gate === gate && s.result === 'valid').length }));
       const out: Checkins = {
         eventId: ev.id,

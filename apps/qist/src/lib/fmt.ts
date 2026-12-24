@@ -1,9 +1,13 @@
-import { date as fmtDate, hijri, type Lang } from '@pf/core/format';
+import { date as fmtDate, hijri, number, type Lang } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { diffDays, parse, today } from '../api/util';
 import type { StoreRef } from '../api/types';
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** money always shows halalas */
+export const amount = (n: number, lang: Lang) => number(n, lang, 2);
+export const sar = (n: number, lang: Lang) => (lang === 'ar' ? `${amount(n, lang)} ر.س` : `SAR ${amount(n, lang)}`);
 
 export const dateShort = (d: string, lang: Lang) => fmtDate(parse(d), lang, { day: 'numeric', month: 'short' });
 export const dateMedium = (d: string, lang: Lang) => fmtDate(parse(d), lang, { weekday: 'short', day: 'numeric', month: 'short' });

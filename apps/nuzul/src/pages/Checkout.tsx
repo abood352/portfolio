@@ -67,8 +67,17 @@ export default function Checkout({ params }: { params: { slug: string } }) {
   const q = quote.data;
   const qErr = quote.error as ApiError | undefined;
   const taken = qErr?.code === 'DATES_TAKEN';
-  const free = u ? addDays(checkIn!, -1) : '';
-  const freeCancelBy = u?.policy === 'flexible' ? free : u?.policy === 'moderate' ? addDays(checkIn!, -5) : addDays(checkIn!, -7);
+  // last day on which the policy's better refund still applies
+  const cutoff = addDays(checkIn!, u?.policy === 'flexible' ? -1 : u?.policy === 'moderate' ? -5 : -7);
+  const stayLink = `/stay/${params.slug}?checkIn=${checkIn}&checkOut=${checkOut}`;
+  const quoteProblem =
+    qErr && !taken && qErr.code !== 'COUPON_INVALID'
+      ? qErr.details?.checkOut === 'MIN_NIGHTS'
+        ? t('cal.minNights', { n: u?.rules.minNights ?? 2 })
+        : qErr.details?.guests
+          ? t('book.overCapacity', { n: u?.guests ?? 0 })
+          : t('error.generic')
+      : '';
 
   const submit = async () => {
     if (!u || !q) return;
@@ -187,7 +196,6 @@ export default function Checkout({ params }: { params: { slug: string } }) {
               </p>
             )}
             {coupon && q?.coupon && <p className={p.couponOk}>{t('book.couponOk', { amount: sar(q.coupon.amount, lang) })}</p>}
-            <p className={p.hint}>{t('book.couponHint')}</p>
             <label className={p.noteField}>
               <span>{t('book.note')}</span>
               <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('book.notePh')} />
@@ -196,7 +204,7 @@ export default function Checkout({ params }: { params: { slug: string } }) {
 
           <section className={p.panel}>
             <h2>{t('unit.policy')}</h2>
-            {u && <p className={p.policyLine}>{t('book.policyLine', { policy: t(`policy.${u.policy}`), date: new Date(freeCancelBy + 'T12:00:00').toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { day: 'numeric', month: 'long' }) })}</p>}
+            {u && <p className={p.policyLine}>{t(`book.line.${u.policy}${cutoff < today() ? '.late' : ''}`, { date: new Date(cutoff + 'T12:00:00').toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { day: 'numeric', month: 'long' }) })}</p>}
             <label className={p.check}>
               <input type="checkbox" checked={agree} onChange={(e) => (setAgree(e.target.checked), setErr(''))} />
               <span>{t('book.agree')}</span>
@@ -208,7 +216,15 @@ export default function Checkout({ params }: { params: { slug: string } }) {
               {err}
             </p>
           )}
-          <Button size="lg" block loading={busy} onClick={submit} disabled={!q || taken}>
+          {quoteProblem && (
+            <p className={p.formError} role="alert">
+              {quoteProblem}{' '}
+              <Link to={stayLink} className={p.editLink}>
+                {t('book.edit')}
+              </Link>
+            </p>
+          )}
+          <Button size="lg" block loading={busy} onClick={submit} disabled={!q || taken || !!quoteProblem}>
             {payment === 'applepay' ? t('pay.applepay') : u?.instantBook === false ? t('book.sendRequest') : t('book.confirm')} {q && <span className="num">· {sar(payment === 'tabby' ? q.instalment : q.total, lang)}</span>}
           </Button>
           <p className={p.demoNote}>{t('book.demo')}</p>
@@ -227,6 +243,18 @@ export default function Checkout({ params }: { params: { slug: string } }) {
               </div>
               {taken ? (
                 <p className={p.formError}>{t('unit.DATES_TAKEN')}</p>
+              ) : quoteProblem ? (
+                <div className="quote-error" role="alert">
+                  <p className={p.formError}>{quoteProblem}</p>
+                  <Link to={stayLink} className={p.editLink}>
+                    {t('book.edit')}
+                  </Link>
+                  {!qErr?.details && (
+                    <Button variant="quiet" onClick={quote.refetch}>
+                      {t('common.retry')}
+                    </Button>
+                  )}
+                </div>
               ) : q ? (
                 <PriceBreakdown q={q} compact />
               ) : (

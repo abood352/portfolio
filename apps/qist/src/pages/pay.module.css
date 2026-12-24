@@ -33,17 +33,6 @@
     top: calc(var(--header-h) + 16px);
   }
 }
-.num {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: var(--lime);
-  color: var(--lime-ink);
-  font-size: var(--text-sm);
-}
 
 /* order */
 .item {
@@ -51,12 +40,6 @@
   grid-template-columns: 84px 1fr auto;
   gap: 14px;
   align-items: center;
-}
-.thumb {
-  width: 84px;
-  height: 84px;
-  border-radius: 16px;
-  overflow: hidden;
 }
 .itemMain {
   display: grid;
@@ -71,15 +54,11 @@
   font-size: var(--text-sm);
 }
 .itemStore svg {
-  border-radius: 6px;
+  border-radius: 2px;
 }
 @media (max-width: 520px) {
   .item {
     grid-template-columns: 64px 1fr;
-  }
-  .thumb {
-    width: 64px;
-    height: 64px;
   }
   .item > :last-child {
     grid-column: 1 / -1;
@@ -109,7 +88,7 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-radius: var(--r-md);
+  border-radius: 2px;
   border: 1.5px solid var(--line-strong);
   background: var(--surface);
   cursor: pointer;
@@ -133,7 +112,7 @@
 .planOn {
   border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent);
+ 
 }
 .planOff {
   cursor: not-allowed;
@@ -225,13 +204,13 @@
 }
 .next svg {
   margin-top: 3px;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .limit {
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: var(--r-md);
+  border-radius: 2px;
   background: var(--bg-sunken);
 }
 .limitNums {
@@ -242,14 +221,14 @@
 .limitBar {
   display: flex;
   height: 12px;
-  border-radius: 99px;
+  border-radius: 2px;
   overflow: hidden;
   background: var(--lime-soft);
 }
 .limitBar i {
   display: block;
   height: 100%;
-  transition: width 600ms var(--ease-out);
+  transition: width var(--dur-3) ease-out;
 }
 .limitUsed {
   background: var(--text-3);
@@ -308,10 +287,6 @@
     display: none !important;
   }
 }
-.legal {
-  color: var(--text-3);
-  font-size: var(--text-xs);
-}
 
 /* mobile action bar */
 .bar {
@@ -324,8 +299,7 @@
   gap: 14px;
   padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--surface) 96%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+
   border-top: 1px solid var(--line);
 }
 .bar > div {
@@ -349,42 +323,9 @@
 }
 
 /* processing */
-.processing {
-  position: fixed;
-  z-index: 90;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgb(8 16 12 / 0.55);
-  backdrop-filter: blur(6px);
-  animation: fadeIn 200ms ease;
-}
-.procCard {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-  padding: 32px 36px;
-  border-radius: var(--r-lg);
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-2);
-  animation: popIn 320ms var(--ease-spring);
-}
-.procCard b {
-  font-size: var(--text-lg);
-}
-.procCard small {
-  color: var(--text-2);
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes popIn {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-}
+
+.page { padding-block-start: 16px; }
+.title { font-size: 20px; }
+.plans { gap: 0; }
+.plan { border-radius: 0; margin-block-end: -1px; border-width: 1px; }
+.planOn { border-color: var(--accent-strong); position: relative; z-index: 1; }

@@ -139,7 +139,7 @@ export default function Doctors() {
           }
         />
       ) : (
-        <div className={p.grid} aria-busy={res.status === 'loading' || res.refreshing || undefined}>
+        <div className={p.rows} aria-busy={res.status === 'loading' || res.refreshing || undefined}>
           {res.data ? res.data.items.map((d, i) => <DoctorCard key={d.id} d={d} index={i} insurer={q.insurer} />) : Array.from({ length: 6 }, (_, i) => <DoctorCardSkeleton key={i} />)}
         </div>
       )}

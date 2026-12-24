@@ -1,4 +1,3 @@
-import { sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, useQuery } from '@pf/core/react/query';
 import { Link, navigate, usePageMeta } from '@pf/core/react/router';
@@ -8,7 +7,7 @@ import { api } from '../api/services';
 import { today } from '../api/util';
 import { Icon, type IconName } from '../components/Icon';
 import { Badge, Button, Skeleton } from '../components/ui';
-import { dateFull } from '../lib/fmt';
+import { sar, dateFull } from '../lib/fmt';
 import { useRequireUser } from '../state/guard';
 import { session } from '../state/session';
 import p from './pages.module.css';
@@ -40,9 +39,6 @@ export default function Account() {
   return (
     <div className={p.mid}>
       <div className={p.row} style={{ gap: 16 }}>
-        <span className={p.avatar} aria-hidden="true">
-          {user.name.slice(0, 1)}
-        </span>
         <div className={p.head}>
           <h1>{user.name}</h1>
           <p className="ltr" style={{ textAlign: 'start' }}>

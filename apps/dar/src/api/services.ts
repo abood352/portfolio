@@ -23,6 +23,8 @@ export const toQuery = (q: ListingQuery): Query => ({
   limit: q.limit,
 });
 
+export type AgentListing = ListingSummary & { views: number; leads: number; adLicense: string };
+
 export interface Pin {
   id: string;
   location: { x: number; y: number };
@@ -36,6 +38,7 @@ export const api = {
     nafathStart: (nationalId: string) => http.post<NafathStart>('/auth/nafath/start', { nationalId }),
     nafathStatus: (requestId: string) => http.get<NafathStatus>(`/auth/nafath/${requestId}`),
     me: () => http.get<User>('/auth/me'),
+    updateMe: (body: { name: string; phone: string }) => http.patch<User>('/auth/me', body),
     logout: () => http.post<null>('/auth/logout'),
   },
   market: {
@@ -53,6 +56,8 @@ export const api = {
     searches: () => http.get<SavedSearch[]>('/me/searches'),
     saveSearch: (body: { name: string; query: ListingQuery; alerts: boolean }) => http.post<SavedSearch>('/me/searches', body),
     deleteSearch: (id: string) => http.del<null>(`/me/searches/${id}`),
+    restoreSearch: (body: SavedSearch) => http.post<null>('/me/searches/restore', body),
+    seenSearch: (id: string) => http.post<null>(`/me/searches/${id}/seen`),
   },
   viewings: {
     mine: () => http.get<Viewing[]>('/viewings'),
@@ -61,7 +66,12 @@ export const api = {
     acceptProposal: (id: string) => http.post<Viewing>(`/viewings/${id}/accept-proposal`),
   },
   agent: {
-    listings: (page = 1) => http.get<Page<ListingSummary & { views: number; leads: number; adLicense: string }>>('/agent/listings', { page }),
+    listings: (page = 1) => http.get<Page<AgentListing> & { cleared: boolean }>('/agent/listings', { page }),
+    exportListings: () => http.get<AgentListing[]>('/agent/export'),
+    clearSample: () => http.post<null>('/agent/sample/clear'),
+    restoreSample: () => http.post<null>('/agent/sample/restore'),
+    remove: (id: string) => http.del<null>(`/agent/listings/${id}`),
+    restore: (id: string) => http.post<null>(`/agent/listings/${id}/restore`),
     create: (body: ListingInput) => http.post<Listing>('/agent/listings', body),
     update: (id: string, body: { price?: number; status?: 'active' | 'sold' | 'rented'; featured?: boolean }) => http.patch<ListingSummary>(`/agent/listings/${id}`, body),
     leads: (status?: string) => http.get<Viewing[]>('/agent/leads', { status }),

@@ -17,7 +17,7 @@ export default function Account() {
   const { t, lang, setLang } = useI18n();
   const user = useUser();
   const w = useWhere();
-  const { theme, toggle } = useTheme('sufra-theme', { light: '#fff8ee', dark: '#17110d' });
+  const { theme, toggle } = useTheme('sufra-theme', { light: '#eef1f2', dark: '#14191b' });
   const [loc, setLoc] = useState(false);
   const addresses = useQuery(user ? 'addresses' : null, api.me.addresses);
   const favs = useQuery(user ? `favorites:${JSON.stringify(toWhere(w))}` : null, () => api.me.favorites(toWhere(w)));
@@ -29,14 +29,11 @@ export default function Account() {
 
   return (
     <div className={`container ${p.account}`}>
-      <header className={p.accountHead}>
-        <span className={p.bigAvatar}>{user.name.slice(0, 1)}</span>
-        <div>
-          <h1>{user.name}</h1>
-          <p className={`${p.muted} num`} dir="ltr">
-            {user.phone}
-          </p>
-        </div>
+      <header>
+        <h1>{user.name}</h1>
+        <p className={`${p.muted} num`}>
+          <span className="ltr">{user.phone}</span>
+        </p>
       </header>
 
       <div className={p.settings}>
@@ -72,7 +69,7 @@ export default function Account() {
           </Button>
         </header>
         {!addresses.data ? (
-          <Skeleton h={80} r={18} />
+          <Skeleton h={80} />
         ) : (
           <ul className={p.addrList}>
             {addresses.data.map((a) => (
@@ -90,6 +87,7 @@ export default function Account() {
                   className={p.iconBtn}
                   aria-label={t('common.delete')}
                   onClick={async () => {
+                    if (!confirm(t('account.removeConfirm', { name: a.label }))) return;
                     await api.me.removeAddress(a.id).catch(() => null);
                     if (w.addressId === a.id) where.reset();
                     invalidate('addresses');
@@ -107,13 +105,13 @@ export default function Account() {
       <section className={p.section}>
         <h2>{t('account.favorites')}</h2>
         {!favs.data ? (
-          <Skeleton h={160} r={22} />
+          <Skeleton h={72} />
         ) : favs.data.length === 0 ? (
           <EmptyState title={t('account.favorites')} body={t('account.noFavorites')} />
         ) : (
           <div className={p.grid}>
-            {favs.data.map((r, i) => (
-              <RestaurantCard key={r.id} r={r} index={i} />
+            {favs.data.map((r) => (
+              <RestaurantCard key={r.id} r={r} />
             ))}
           </div>
         )}

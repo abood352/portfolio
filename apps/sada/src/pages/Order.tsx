@@ -16,7 +16,6 @@ import { ticketTone } from './Tickets';
 import p from './pages.module.css';
 import k from './tickets.module.css';
 
-const COLORS = ['#ff6b8a', '#f0c14b', '#5fd4cb', '#9fb0f0', '#fff'];
 
 export default function Order({ params }: { params: { id: string } }) {
   const { t, l, lang } = useI18n();
@@ -68,23 +67,14 @@ export default function Order({ params }: { params: { id: string } }) {
   return (
     <div className={p.mid}>
       {isNew && (
-        <div className={k.celebrate}>
-          <div className={k.confetti} aria-hidden="true">
-            {Array.from({ length: 28 }, (_, i) => (
-              <i key={i} style={{ ['--x' as string]: `${(i * 37) % 100}%`, ['--d' as string]: `${(i % 7) * 120}ms`, ['--c' as string]: COLORS[i % 5] }} />
-            ))}
-          </div>
-          <span className={k.tick}>
-            <Icon name="check" size={34} />
-          </span>
-          <h1>{t('order.celebrate.title')}</h1>
-          <p>{t('order.celebrate.body')}</p>
-        </div>
+        <p className={k.confirm} role="status">
+          <Icon name="check" size={20} /> <strong>{t('order.celebrate.title')}.</strong> {t('order.celebrate.body')}
+        </p>
       )}
 
       <div className={k.orderHead}>
         <div className={p.head}>
-          {!isNew && <h1>{t('order.title')}</h1>}
+          <h1>{t('order.title')}</h1>
           <p>
             <span className="ltr num">{o.code}</span> · {dateTime(o.createdAt, lang)}
           </p>
@@ -191,7 +181,7 @@ export default function Order({ params }: { params: { id: string } }) {
             </div>
             <div>
               <dt>{fullRefund ? t('refund.feeBack') : t('refund.fee')}</dt>
-              <dd className="num">{fullRefund ? sar(round2(o.fee + o.feeVat), lang) : `0 (${sar(round2(o.fee + o.feeVat), lang)})`}</dd>
+              <dd className="num">{fullRefund ? sar(round2(o.fee + o.feeVat), lang) : t('refund.kept', { amount: sar(round2(o.fee + o.feeVat), lang) })}</dd>
             </div>
             <div className={p.kvTotal}>
               <dt>{t('refund.youGet')}</dt>

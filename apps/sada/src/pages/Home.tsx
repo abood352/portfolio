@@ -13,8 +13,8 @@ const HomeSections = lazy(() => import('./HomeSections'));
 function SectionsPlaceholder() {
   return (
     <div className={`container ${h.sections}`} aria-hidden="true">
-      {[h.phTonight, h.phFeat, h.phCats, h.phSoon, h.phHow, h.phOrg].map((c) => (
-        <Skeleton key={c} h="auto" r={20} className={`${h.ph} ${c}`} />
+      {[h.phTonight, h.phSoon, h.phFeat].map((c) => (
+        <Skeleton key={c} h="auto" r={0} className={`${h.ph} ${c}`} />
       ))}
     </div>
   );
@@ -22,7 +22,7 @@ function SectionsPlaceholder() {
 
 const DATES =['today', 'tomorrow', 'week'] as const;
 
-/** The first screen: hero text, a light-beam animation in pure CSS and the search bar. Nothing here needs data. */
+/** The first screen: hero text,  the search bar. Nothing here needs data. */
 export default function Home() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -45,19 +45,8 @@ export default function Home() {
   return (
     <>
       <section className={h.hero} aria-labelledby="home-title">
-        <div className={h.beams} aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
         <div className={`container ${h.heroInner}`}>
-          <p className={h.eyebrow}>
-            <Icon name="sparkle" size={16} /> {t('home.eyebrow')}
-          </p>
           <h1 id="home-title">{t('home.title')}</h1>
-          <p className={h.lead}>{t('home.lead')}</p>
           <form className={h.search} role="search" onSubmit={go} aria-label={t('home.search.label')}>
             <label className={h.searchField}>
               <Icon name="search" size={20} />

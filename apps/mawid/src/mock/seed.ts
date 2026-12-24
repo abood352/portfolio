@@ -1,5 +1,5 @@
 import { rng } from '@pf/core/db';
-import { addDays, at, clinicRef, doctorRef, fromMin, prayerBreak, priceFor, slotsFor, SLOT_MINUTES, SPECIALTIES, today, toMin, weekday } from '../api/clinic';
+import { addDays, at, clinicRef, doctorRef, fromMin, priceFor, slotsFor, SLOT_MINUTES, today, toMin, weekday } from '../api/clinic';
 import type { Appointment, Block, Clinic, Doctor, FamilyMember, Gender, Insurer, Language, PayMethod, Review, Schedule, SpecialtyId, User, VisitType, L } from '../api/types';
 
 /**
@@ -11,11 +11,11 @@ import type { Appointment, Block, Clinic, Doctor, FamilyMember, Gender, Insurer,
  * Exception to "closed on Friday": clinic c1 (the reception demo) opens Friday 16:00–22:00 so the
  * reception timeline is never empty.
  */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export const demoAccounts = {
   patient: { phone: '0551234567', name: 'هند الزهراني' },
-  reception: { phone: '0500002222', name: 'استقبال عيادة الشفاء' },
+  reception: { phone: '0500002222', name: 'استقبال مجمع العبيد' },
 } as const;
 
 export type DbUser = User;
@@ -34,17 +34,19 @@ export interface Db {
   blocks: Block[];
   otps: { requestId: string; phone: string; code: string; expiresAt: number; attempts: number }[];
   seq: number;
+  /** day the data was seeded; a stale database is reseeded so "today" is never empty */
+  seedDate: string;
 }
 
 const clinics: Clinic[] = [
-  { id: 'c1', name: { ar: 'عيادات الشفاء التخصصية', en: 'Al-Shifa Specialty Clinics' }, city: 'riyadh', district: { ar: 'حي الملقا', en: 'Al Malqa' }, rating: 4.7, insurers: ['bupa', 'tawuniya', 'medgulf'], palette: ['#5b4fd6', '#8f86ff'] },
-  { id: 'c2', name: { ar: 'مجمع نبض الطبي', en: 'Nabd Medical Complex' }, city: 'riyadh', district: { ar: 'حي العليا', en: 'Al Olaya' }, rating: 4.6, insurers: ['bupa', 'tawuniya', 'alrajhi_takaful'], palette: ['#0f9d76', '#5fd4b0'] },
-  { id: 'c3', name: { ar: 'مركز الأمل لطب الأسرة', en: 'Al-Amal Family Care Center' }, city: 'riyadh', district: { ar: 'حي النرجس', en: 'Al Narjis' }, rating: 4.5, insurers: ['tawuniya', 'medgulf'], palette: ['#d2453a', '#ff9a8c'] },
-  { id: 'c4', name: { ar: 'عيادات سما الطبية', en: 'Sama Medical Clinics' }, city: 'jeddah', district: { ar: 'حي الروضة', en: 'Al Rawdah' }, rating: 4.8, insurers: ['bupa', 'tawuniya', 'medgulf', 'alrajhi_takaful'], palette: ['#3b6fd6', '#8fb2ff'] },
-  { id: 'c5', name: { ar: 'مجمع الفيحاء الطبي', en: 'Al-Faihaa Medical Complex' }, city: 'jeddah', district: { ar: 'حي الشاطئ', en: 'Al Shati' }, rating: 4.4, insurers: ['bupa', 'medgulf'], palette: ['#7b4fd6', '#c0a2ff'] },
-  { id: 'c6', name: { ar: 'عيادات رعاية الخليج', en: 'Gulf Care Clinics' }, city: 'jeddah', district: { ar: 'حي أبحر الشمالية', en: 'North Obhur' }, rating: 4.6, insurers: ['bupa', 'tawuniya'], palette: ['#0e8aa6', '#7fd6e8'] },
-  { id: 'c7', name: { ar: 'مجمع واحة الصحة', en: 'Wahat Al-Sehha Complex' }, city: 'dammam', district: { ar: 'حي الفيصلية', en: 'Al Faisaliyah' }, rating: 4.5, insurers: ['tawuniya', 'alrajhi_takaful'], palette: ['#c2791f', '#f0c070'] },
-  { id: 'c8', name: { ar: 'عيادات لمسة الطبية', en: 'Lamsa Medical Clinics' }, city: 'dammam', district: { ar: 'حي الشاطئ', en: 'Al Shati' }, rating: 4.7, insurers: ['bupa', 'tawuniya', 'medgulf'], palette: ['#b23f8c', '#f09ad0'] },
+  { id: 'c1', name: { ar: 'مجمع د. هشام العبيد الطبي', en: 'Dr. Hisham Al-Obaid Medical Complex' }, city: 'riyadh', district: { ar: 'حي الملقا', en: 'Al Malqa' }, rating: 4.7, insurers: ['bupa', 'tawuniya', 'medgulf'], palette: ['#5b4fd6', '#8f86ff'] },
+  { id: 'c2', name: { ar: 'عيادات الروضة الأولى', en: 'First Rawdah Clinics' }, city: 'riyadh', district: { ar: 'حي العليا', en: 'Al Olaya' }, rating: 4.6, insurers: ['bupa', 'tawuniya', 'alrajhi_takaful'], palette: ['#0f9d76', '#5fd4b0'] },
+  { id: 'c3', name: { ar: 'عيادات د. منى الفريح لطب الأسرة', en: 'Dr. Mona Al-Furaih Family Clinics' }, city: 'riyadh', district: { ar: 'حي النرجس', en: 'Al Narjis' }, rating: 4.5, insurers: ['tawuniya', 'medgulf'], palette: ['#d2453a', '#ff9a8c'] },
+  { id: 'c4', name: { ar: 'مجمع د. طارق بن محفوظ الطبي', en: 'Dr. Tariq Bin Mahfouz Medical Complex' }, city: 'jeddah', district: { ar: 'حي الروضة', en: 'Al Rawdah' }, rating: 4.8, insurers: ['bupa', 'tawuniya', 'medgulf', 'alrajhi_takaful'], palette: ['#3b6fd6', '#8fb2ff'] },
+  { id: 'c5', name: { ar: 'عيادات د. سامية فلمبان', en: 'Dr. Samia Felemban Clinics' }, city: 'jeddah', district: { ar: 'حي الشاطئ', en: 'Al Shati' }, rating: 4.4, insurers: ['bupa', 'medgulf'], palette: ['#7b4fd6', '#c0a2ff'] },
+  { id: 'c6', name: { ar: 'مجمع أبحر الشمالية الطبي', en: 'North Obhur Medical Complex' }, city: 'jeddah', district: { ar: 'حي أبحر الشمالية', en: 'North Obhur' }, rating: 4.6, insurers: ['bupa', 'tawuniya'], palette: ['#0e8aa6', '#7fd6e8'] },
+  { id: 'c7', name: { ar: 'مجمع د. عادل البوعينين الطبي', en: 'Dr. Adel Al-Buainain Medical Complex' }, city: 'dammam', district: { ar: 'حي الفيصلية', en: 'Al Faisaliyah' }, rating: 4.5, insurers: ['tawuniya', 'alrajhi_takaful'], palette: ['#c2791f', '#f0c070'] },
+  { id: 'c8', name: { ar: 'عيادات شاطئ الدمام', en: 'Dammam Shati Clinics' }, city: 'dammam', district: { ar: 'حي الشاطئ', en: 'Al Shati' }, rating: 4.7, insurers: ['bupa', 'tawuniya', 'medgulf'], palette: ['#b23f8c', '#f09ad0'] },
 ];
 
 type Row = [ar: string, en: string, gender: 'f' | 'm', specialty: SpecialtyId, clinic: number, years: number];
@@ -87,27 +89,29 @@ const DOCTORS: Row[] = [
   ['مرام الغامدي', 'Maram Al-Ghamdi', 'f', 'ophthalmology', 8, 8],
 ];
 
-const FEES: Record<SpecialtyId, [number, number]> = {
-  family: [150, 250],
-  dental: [200, 350],
-  pediatrics: [300, 450],
-  dermatology: [300, 500],
-  cardiology: [400, 600],
-  ophthalmology: [300, 480],
-  obgyn: [320, 520],
-  orthopedics: [350, 600],
+/** list prices per specialty, junior to senior */
+const FEES: Record<SpecialtyId, number[]> = {
+  family: [138, 175, 230],
+  dental: [230, 287.5, 345],
+  pediatrics: [287.5, 345, 402.5],
+  dermatology: [345, 402.5, 460],
+  cardiology: [402.5, 460, 575],
+  ophthalmology: [287.5, 345, 460],
+  obgyn: [345, 402.5, 517.5],
+  orthopedics: [345, 460, 575],
 };
 const VIDEO_CHANCE: Record<SpecialtyId, number> = { family: 0.9, dental: 0.05, pediatrics: 0.85, dermatology: 0.9, cardiology: 0.7, ophthalmology: 0.15, obgyn: 0.75, orthopedics: 0.2 };
 
-const BLURBS: Record<SpecialtyId, L> = {
-  family: { ar: 'تتابع الحالات المزمنة كالسكري والضغط، وتقدّم الفحص الدوري والتطعيمات لكل أفراد الأسرة.', en: 'Follows chronic conditions such as diabetes and blood pressure, with checkups and vaccines for the whole family.' },
-  dental: { ar: 'تعالج الحشوات وتنظيف الجير وتجميل الأسنان وعلاج الجذور بتقنيات حديثة وبأقل ألم.', en: 'Fillings, scaling, cosmetic dentistry and root canals with modern techniques and minimal discomfort.' },
-  pediatrics: { ar: 'ترعى نمو الأطفال منذ الولادة، وتتابع التطعيمات والحساسية والأمراض الموسمية.', en: 'Cares for children from birth: growth, vaccines, allergies and seasonal illness.' },
-  dermatology: { ar: 'تعالج حب الشباب والأكزيما وتساقط الشعر وتقدّم الفحص الدوري للشامات.', en: 'Treats acne, eczema and hair loss, with regular mole checks.' },
-  cardiology: { ar: 'تشخّص أمراض القلب والضغط وتجري تخطيط القلب والإيكو وتتابع المرضى بعد القسطرة.', en: 'Diagnoses heart conditions and blood pressure, with ECG, echo and post-catheter follow-up.' },
-  ophthalmology: { ar: 'تفحص النظر وتعالج جفاف العين والمياه البيضاء وتتابع مرضى السكري لشبكية العين.', en: 'Eye exams, dry eye, cataracts and retina follow-up for diabetic patients.' },
-  obgyn: { ar: 'تتابع الحمل والولادة وتعالج اضطرابات الدورة وتقدّم الفحوصات النسائية الدورية.', en: 'Pregnancy and delivery care, cycle disorders and routine gynecological checkups.' },
-  orthopedics: { ar: 'تعالج آلام الركبة والظهر وإصابات الملاعب وكسور العظام بخطط علاج متدرجة.', en: 'Knee and back pain, sports injuries and fractures with step-by-step treatment plans.' },
+/** board and follow-up focus lines for the doctor profile */
+const BOARDS: Record<SpecialtyId, { board: L; focus: L[] }> = {
+  family: { board: { ar: 'البورد السعودي لطب الأسرة', en: 'Saudi Board in Family Medicine' }, focus: [{ ar: 'متابعة السكري والضغط.', en: 'Diabetes and blood pressure follow-up.' }, { ar: 'الفحص الدوري وتطعيمات البالغين.', en: 'Checkups and adult vaccines.' }] },
+  dental: { board: { ar: 'بكالوريوس طب الأسنان', en: 'Bachelor of Dental Surgery' }, focus: [{ ar: 'حشوات وعلاج جذور.', en: 'Fillings and root canals.' }, { ar: 'تنظيف وتقويم الأسنان.', en: 'Scaling and orthodontics.' }] },
+  pediatrics: { board: { ar: 'البورد السعودي لطب الأطفال', en: 'Saudi Board in Pediatrics' }, focus: [{ ar: 'النمو والتطعيمات.', en: 'Growth and vaccines.' }, { ar: 'الربو والحساسية عند الأطفال.', en: 'Childhood asthma and allergy.' }] },
+  dermatology: { board: { ar: 'البورد العربي للأمراض الجلدية', en: 'Arab Board in Dermatology' }, focus: [{ ar: 'حب الشباب والأكزيما.', en: 'Acne and eczema.' }, { ar: 'تساقط الشعر وفحص الشامات.', en: 'Hair loss and mole checks.' }] },
+  cardiology: { board: { ar: 'البورد السعودي للباطنة وزمالة القلب', en: 'Saudi Board in Internal Medicine, cardiology fellowship' }, focus: [{ ar: 'تخطيط القلب والإيكو.', en: 'ECG and echo.' }, { ar: 'المتابعة بعد القسطرة.', en: 'Post-catheter follow-up.' }] },
+  ophthalmology: { board: { ar: 'البورد السعودي لطب العيون', en: 'Saudi Board in Ophthalmology' }, focus: [{ ar: 'المياه البيضاء وجفاف العين.', en: 'Cataracts and dry eye.' }, { ar: 'فحص الشبكية لمرضى السكري.', en: 'Diabetic retina exams.' }] },
+  obgyn: { board: { ar: 'البورد السعودي للنساء والولادة', en: 'Saudi Board in Obstetrics and Gynecology' }, focus: [{ ar: 'متابعة الحمل.', en: 'Pregnancy follow-up.' }, { ar: 'اضطرابات الدورة.', en: 'Cycle disorders.' }] },
+  orthopedics: { board: { ar: 'البورد السعودي لجراحة العظام', en: 'Saudi Board in Orthopedic Surgery' }, focus: [{ ar: 'آلام الركبة والظهر.', en: 'Knee and back pain.' }, { ar: 'إصابات الملاعب والكسور.', en: 'Sports injuries and fractures.' }] },
 };
 
 const REVIEW_TEXTS: L[] = [
@@ -122,13 +126,19 @@ const REVIEW_TEXTS: L[] = [
   { ar: 'طبيب محترف وصريح، شرح لي الخيارات بدون مبالغة.', en: 'Professional and straightforward, explained the options without exaggeration.' },
   { ar: 'الاستشارة عبر الفيديو وفّرت علي مشوار، والصوت كان واضح.', en: 'The video visit saved me a trip, and the audio was clear.' },
   { ar: 'اهتمام كبير بالتفاصيل، وأعطاني تقرير مكتوب بعد الفحص.', en: 'Great attention to detail, and a written report after the exam.' },
-  { ar: 'تعامل راقٍ وعيادة منظمة، أكيد بأرجع له.', en: 'Courteous and an organised clinic. I will definitely return.' },
+  { ar: 'تعامل طيب والعيادة مرتبة.', en: 'Kind staff, tidy clinic.' },
+  { ar: 'انتظرت ٤٠ دقيقة مع أن موعدي محدد.', en: 'Waited 40 minutes despite a fixed time.' },
+  { ar: 'ممتاز', en: 'Excellent' },
+];
+/** shown with a 2-star rating */
+const LOW_REVIEWS: L[] = [
+  { ar: 'الكشف كان سريع جداً وما فهمت الخطة.', en: 'The visit was rushed and the plan was unclear.' },
+  { ar: 'انتظرت ساعة وما أحد بلغني بالتأخير.', en: 'Waited an hour and nobody mentioned the delay.' },
 ];
 const REVIEWERS = ['أبو سعود', 'هيفاء', 'عبدالرحمن', 'نورة', 'تركي', 'أم ريان', 'سلمان', 'غادة', 'ماجد', 'دانة', 'فيصل', 'لمى', 'سعد', 'أم عبدالله'];
 
-const FIRST_F = ['منيرة', 'العنود', 'ريماس', 'شوق', 'أمل', 'بدور', 'حصة', 'مزنة'];
-const FIRST_M = ['عبدالرحمن', 'فيصل', 'سلمان', 'نواف', 'راشد', 'بندر', 'مشعل', 'سالم'];
-const LAST = ['العتيبي', 'الحربي', 'القحطاني', 'الدوسري', 'الشمري', 'المطيري', 'السبيعي', 'العنزي'];
+const NAMES_F = ['منيرة سعد العتيبي', 'العنود الحربي', 'ريماس بنت خالد آل مقرن', 'شوق القحطاني', 'أمل عبدالله الدوسري', 'بدور الشمري', 'حصة محمد آل الشيخ', 'مزنة المطيري', 'Maria Santos', 'Fatima Noor Siddiqui', 'الجوهرة عبدالرحمن بن سليمان العبداللطيف'];
+const NAMES_M = ['عبدالرحمن فهد السبيعي', 'فيصل العنزي', 'سلمان بن ناصر الهاجري', 'نواف الرشيدي', 'راشد علي آل مسفر', 'بندر الحربي', 'مشعل سعود المالكي', 'سالم باوزير', 'Mohammed Irfan', 'Rajesh Kumar', 'محمود عبدالفتاح السيد'];
 const REASONS = ['فحص دوري', 'متابعة نتائج التحاليل', 'صداع متكرر', 'ألم في الظهر', 'استشارة عامة', 'حكة جلدية', 'ألم في الأسنان', 'تطعيم موسمي'];
 
 const RANKS = (years: number, female: boolean): L =>
@@ -155,23 +165,25 @@ const OTHER_HOURS: [string, string][] = [
 export function seed(): Db {
   const r = rng(1447);
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
-  const round10 = (n: number) => Math.round(n / 10) * 10;
   const now = new Date();
   const t0 = today();
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  let seq = 10400;
-  const code = () => `MW-${++seq}`;
+  let seq = 48150;
+  const code = () => `MW-${(seq += 1 + Math.floor(r() * 7))}`;
   const stamp = (date: string, time: string, deltaMin = 0) => new Date(at(date, time).getTime() + deltaMin * 60_000).toISOString();
 
   /* ───── doctors ───── */
   const slugs = new Set<string>();
   const doctors: Doctor[] = DOCTORS.map(([ar, en, g, specialty, c, years], i) => {
     const female = g === 'f';
-    const [lo, hi] = FEES[specialty];
-    const fee = round10(lo + (hi - lo) * Math.min(1, ((years - 4) / 22) * 0.7 + r() * 0.3));
+    const prices = FEES[specialty];
+    const level = years >= 15 ? 2 : years >= 8 ? 1 : 0;
+    const fee = prices[level];
+    const { board, focus } = BOARDS[specialty];
+    const note = focus[i % focus.length];
+    const since = now.getFullYear() - years;
     const video = r() < VIDEO_CHANCE[specialty];
     const rank = RANKS(years, female);
-    const spec = SPECIALTIES.find((s) => s.id === specialty)!;
     const langs: Language[] = r() < 0.15 ? ['ar'] : r() < 0.1 ? ['ar', 'en', 'ur'] : ['ar', 'en'];
     const [from, to] = c === 1 ? C1_HOURS[i] : pick(OTHER_HOURS);
     const schedule: Schedule = { 0: [from, to], 1: [from, to], 2: [from, to], 3: [from, to], 4: [from, to] };
@@ -192,9 +204,10 @@ export function seed(): Db {
       rating: Math.round((4.3 + r() * 0.6) * 10) / 10,
       reviews: 30 + Math.floor(r() * 370),
       fee,
-      videoFee: video ? round10(fee * 0.7) : null,
+      videoFee: video ? (level ? 230 : 115) : null,
       languages: langs,
-      about: { ar: `${rank.ar} ${spec.name.ar} بخبرة تتجاوز ${years} سنة. ${BLURBS[specialty].ar}`, en: `${rank.en} in ${spec.name.en.toLowerCase()} with over ${years} years of experience. ${BLURBS[specialty].en}` },
+      // some profiles are left blank, as real clinic directories are
+      about: i % 7 === 4 ? { ar: '', en: '' } : { ar: `${board.ar}، ${since}. ${note.ar}`, en: `${board.en}, ${since}. ${note.en}` },
       nextAvailable: null,
       schedule,
     };
@@ -212,7 +225,7 @@ export function seed(): Db {
       while (used.has(ti)) ti = (ti + 1) % REVIEW_TEXTS.length;
       used.add(ti);
       const x = r();
-      reviews.push({ id: `r-${d.id}-${k}`, doctorId: d.id, name: pick(REVIEWERS), rating: x < 0.6 ? 5 : x < 0.9 ? 4 : 3, text: REVIEW_TEXTS[ti], at: addDays(t0, -Math.floor(5 + r() * 140)) });
+      reviews.push({ id: `r-${d.id}-${k}`, doctorId: d.id, name: pick(REVIEWERS), rating: x < 0.55 ? 5 : x < 0.8 ? 4 : x < 0.92 ? 3 : 2, text: x >= 0.92 ? pick(LOW_REVIEWS) : k === 3 ? { ar: '', en: '' } : REVIEW_TEXTS[ti], at: addDays(t0, -Math.floor(5 + r() * 140)) });
     }
   }
   reviews.sort((a, b) => b.at.localeCompare(a.at));
@@ -250,7 +263,7 @@ export function seed(): Db {
   let ext = 0;
   const stranger = (): FamilyMember => {
     const female = r() < 0.5;
-    return { id: `m-x${++ext}`, name: `${pick(female ? FIRST_F : FIRST_M)} ${pick(LAST)}`, relation: 'self', birthYear: 1955 + Math.floor(r() * 60), gender: female ? 'female' : 'male' };
+    return { id: `m-x${++ext}`, name: pick(female ? NAMES_F : NAMES_M), relation: 'self', birthYear: 1955 + Math.floor(r() * 60), gender: female ? 'female' : 'male' };
   };
   const payFor = (d: Doctor, type: VisitType, method?: PayMethod) => {
     const c = clinic(d.clinicId);
@@ -267,11 +280,11 @@ export function seed(): Db {
       doctor: doctorRef(o.d),
       clinic: clinicRef(clinic(o.d.clinicId)),
       patient: o.patient,
-      contactPhone: o.phone ?? `05${Math.floor(10000000 + r() * 89999999)}`,
+      contactPhone: o.phone ?? (r() < 0.07 ? '' : `05${Math.floor(10000000 + r() * 89999999)}`),
       date: o.date,
       time: o.time,
       type,
-      reason: o.reason ?? pick(REASONS),
+      reason: o.reason ?? (r() < 0.2 ? '' : pick(REASONS)),
       payment: payFor(o.d, type, o.method),
       status: o.status,
       queueNumber: null,
@@ -312,19 +325,23 @@ export function seed(): Db {
   const book = (d: Doctor, date: string, time: string) => taken.add(`${d.id}|${date}|${time}`);
 
   // 1) today, 1–2 hours from now, at c1 (inside the cancellation cut-off on purpose: shows "too late")
-  const ceil20 = (m: number) => Math.ceil(m / SLOT_MINUTES) * SLOT_MINUTES;
-  let tMin = ceil20(nowMin + 90);
-  if (tMin > 23 * 60 + 40) tMin = 23 * 60 + 40;
-  while (prayerBreak(fromMin(tMin)) && tMin < 23 * 60 + 40) tMin += SLOT_MINUTES;
-  const todayHours = (d: Doctor) => d.schedule[weekday(t0)];
-  const fits = (d: Doctor) => {
-    const h = todayHours(d);
-    return !!h && tMin >= toMin(h[0]) && tMin + SLOT_MINUTES <= toMin(h[1]);
-  };
-  const todayDoc = c1Docs.find((d) => d.specialty === 'family' && fits(d)) ?? c1Docs.find(fits) ?? doc('d1');
-  const todayTime = fromMin(tMin);
-  book(todayDoc, t0, todayTime);
-  add({ d: todayDoc, patient: member('m-hind'), userId: hind, phone: hindPhone, date: t0, time: todayTime, status: 'booked', method: 'insurance', reason: 'متابعة نتائج التحاليل' });
+  // the slot must be inside the doctor's hours; late in the evening it moves to the next open day
+  const soonest = fromMin(Math.min(23 * 60 + 40, Math.ceil((nowMin + 90) / SLOT_MINUTES) * SLOT_MINUTES));
+  const byFamily = [...c1Docs].sort((a, b) => Number(b.specialty === 'family') - Number(a.specialty === 'family'));
+  let first: { d: Doctor; date: string; time: string } | undefined;
+  for (let i = 0; !first && i < 14; i++) {
+    const date = addDays(t0, i);
+    for (const d of byFamily) {
+      const s = everySlot(d, date).find((x) => i > 0 || x.time >= soonest);
+      if (s) {
+        first = { d, date, time: s.time };
+        break;
+      }
+    }
+  }
+  const { d: todayDoc, date: todayDate, time: todayTime } = first!;
+  book(todayDoc, todayDate, todayTime);
+  add({ d: todayDoc, patient: member('m-hind'), userId: hind, phone: hindPhone, date: todayDate, time: todayTime, status: 'booked', method: 'insurance', reason: 'متابعة نتائج التحاليل' });
 
   // first free, non-busy slot of a doctor on or after `from`
   const firstFree = (d: Doctor, from: string, notBefore = '00:00') => {
@@ -371,7 +388,8 @@ export function seed(): Db {
     });
     const by = (st: Appointment['status']) => made.filter((a) => a.status === st);
     if (!by('in_progress').length && by('completed').length) by('completed').at(-1)!.status = 'in_progress';
-    if (!by('checked_in').length) made.find((a) => a.status === 'booked')!.status = 'checked_in';
+    const nextUp = made.find((a) => a.status === 'booked');
+    if (!by('checked_in').length && nextUp) nextUp.status = 'checked_in';
     const comp = by('completed');
     if (comp.length > 1) comp[Math.min(comp.length - 1, 1)].status = 'no_show';
     let q = 0;
@@ -385,6 +403,6 @@ export function seed(): Db {
   }
 
 
-  return { users, members, clinics, doctors, busy, appointments, reviews, blocks: [], otps: [], seq };
+  return { users, members, clinics, doctors, busy, appointments, reviews, blocks: [], otps: [], seq, seedDate: t0 };
 }
 

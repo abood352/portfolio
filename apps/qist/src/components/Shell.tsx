@@ -1,6 +1,5 @@
 import { useI18n } from '@pf/core/react/i18n';
 import { Link, useLocation } from '@pf/core/react/router';
-import { useTheme } from '@pf/core/react/theme';
 import { useEffect, useState } from 'react';
 import { useUser } from '../state/session';
 import { Icon, type IconName } from './Icon';
@@ -11,7 +10,7 @@ export function Brand() {
   const { t } = useI18n();
   return (
     <Link to="/" className={s.brand}>
-      <QistMark size={38} />
+      <QistMark size={28} />
       <span>
         <b>{t('app.name')}</b>
         <small>{t('app.tagline')}</small>
@@ -22,7 +21,6 @@ export function Brand() {
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('qist-theme', { light: '#f5f7f2', dark: '#0c1511' });
   const user = useUser();
   const { path } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -67,12 +65,8 @@ export function Header() {
           <button className={s.iconBtn} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={t('nav.langLabel')} title={t('nav.langLabel')}>
             <b className={s.lang}>{lang === 'ar' ? 'EN' : 'ع'}</b>
           </button>
-          <button className={s.iconBtn} onClick={toggle} aria-label={theme === 'dark' ? t('nav.theme.light') : t('nav.theme.dark')}>
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
           {user ? (
             <Link to="/account" className={s.user}>
-              <span aria-hidden="true">{user.name.slice(0, 1)}</span>
               <b>{user.name.split(' ')[0]}</b>
             </Link>
           ) : (
@@ -120,7 +114,7 @@ export function Footer() {
       <div className={`container ${s.footerRow}`}>
         <Brand />
         <p>{t('footer.about')}</p>
-        <a href="/">{t('footer.portfolio')} ↗</a>
+        <a href="/">{t('footer.portfolio')}</a>
       </div>
     </footer>
   );

@@ -4,7 +4,7 @@ import { invalidate, useQuery } from '@pf/core/react/query';
 import { Link, navigate, useLocation } from '@pf/core/react/router';
 import { useTheme } from '@pf/core/react/theme';
 import { toast } from '@pf/core/react/toast';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/services';
 import { districts } from '../api/geo';
 import type { Point } from '../api/types';
@@ -20,12 +20,10 @@ import s from './shell.module.css';
 export function Brand() {
   const { t } = useI18n();
   return (
-    <Link to="/" className={s.brand} aria-label={t('app.name') + ' — ' + t('nav.home')}>
-      <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-        <rect width="40" height="40" rx="13" fill="var(--accent)" />
-        <path d="M8 22h24a12 12 0 0 1-24 0z" fill="var(--on-accent)" />
-        <path d="M14 17c0-3 3-3 3-6M20 17c0-3 3-3 3-6M26 17c0-3 3-3 3-6" stroke="var(--on-accent)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-      </svg>
+    <Link to="/" className={s.brand} aria-label={t('app.name') + ' · ' + t('nav.home')}>
+      <span className={s.mark} aria-hidden="true">
+        {t('app.name').slice(0, 1)}
+      </span>
       <b>{t('app.name')}</b>
     </Link>
   );
@@ -146,27 +144,13 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('sufra-theme', { light: '#fff8ee', dark: '#17110d' });
+  const { theme, toggle } = useTheme('sufra-theme', { light: '#eef1f2', dark: '#14191b' });
   const user = useUser();
   const c = useCart();
   const count = cartCount(c);
   const { path } = useLocation();
-  const [scrolled, setScrolled] = useState(false);
-  const countRef = useRef<HTMLSpanElement>(null);
-  const prev = useRef(count);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 6);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
-  useEffect(() => {
-    if (count > prev.current) countRef.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 460, delay: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    prev.current = count;
-  }, [count]);
-
   return (
-    <header className={`${s.header} ${scrolled ? s.scrolled : ''}`}>
+    <header className={s.header}>
       <div className={`container ${s.row}`}>
         <Brand />
         <LocationPill />
@@ -181,7 +165,7 @@ export function Header() {
             {t('nav.orders')}
           </Link>
           {user?.role === 'partner' && (
-            <Link to="/partner" className={s.partnerLink} target="_blank" rel="noopener">
+            <Link to="/partner" target="_blank" rel="noopener">
               <Icon name="chef" size={16} /> {t('nav.partner')}
             </Link>
           )}
@@ -198,7 +182,7 @@ export function Header() {
           </Link>
           <Link to="/cart" id="cart-button" className={`${s.iconBtn} ${s.cartBtn}`} aria-label={`${t('nav.cart')} (${count})`}>
             <Icon name="bag" />
-            <span ref={countRef} className={`${s.count} num`} data-empty={count === 0 || undefined} aria-hidden="true">
+            <span className={`${s.count} num`} data-empty={count === 0 || undefined} aria-hidden="true">
               {count}
             </span>
           </Link>
@@ -260,7 +244,7 @@ export function Footer() {
         <Brand />
         <p>{t('footer.about')}</p>
         <small>{t('common.vat')}</small>
-        <a href="/">{t('footer.portfolio')} ↗</a>
+        <a href="/">{t('footer.portfolio')}</a>
       </div>
     </footer>
   );

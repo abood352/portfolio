@@ -3,7 +3,7 @@ import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, useMutation, useQuery } from '@pf/core/react/query';
 import { Link, navigate, useLocation, usePageMeta } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
-import { useEffect, type CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 import { api } from '../api/services';
 import type { Order as O, OrderStatus } from '../api/types';
 import { CartLines, Totals } from '../components/CartDrawer';
@@ -56,42 +56,6 @@ export default function Order({ params }: { params: { number: string } }) {
   const cancel = useMutation(() => api.orders.cancel(params.number));
   usePageMeta(t('order.title', { number: params.number }), t('app.name'));
 
-  useEffect(() => {
-    if (!isNew || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // a little Sadu-triangle confetti for a completed purchase
-    const host = document.createElement('div');
-    host.setAttribute('aria-hidden', 'true');
-    Object.assign(host.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '85', overflow: 'hidden' });
-    document.body.appendChild(host);
-    const palette = ['#b4532c', '#9b2a24', '#d4962b', '#69773a', '#231d19', '#efe6d4'];
-    for (let i = 0; i < 46; i++) {
-      const el = document.createElement('i');
-      const size = 8 + Math.random() * 10;
-      Object.assign(el.style, {
-        position: 'absolute',
-        left: `${50 + (Math.random() - 0.5) * 30}%`,
-        top: '30%',
-        width: '0',
-        height: '0',
-        borderInline: `${size / 2}px solid transparent`,
-        borderBottom: `${size}px solid ${palette[i % palette.length]}`,
-      });
-      host.appendChild(el);
-      const dx = (Math.random() - 0.5) * 900;
-      const dy = 300 + Math.random() * 500;
-      el.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx * 0.5}px, -${120 + Math.random() * 160}px) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], {
-        duration: 1600 + Math.random() * 900,
-        easing: 'cubic-bezier(.2,.6,.4,1)',
-        fill: 'forwards',
-      });
-    }
-    const timer = setTimeout(() => host.remove(), 2800);
-    return () => {
-      clearTimeout(timer);
-      host.remove();
-    };
-  }, [isNew]);
-
   if (res.status === 'error' && res.error?.status === 404) return <NotFound />;
   if (res.status === 'error')
     return (
@@ -115,11 +79,8 @@ export default function Order({ params }: { params: { number: string } }) {
     <div className={`container ${p.orderPage}`}>
       {isNew && o.status !== 'cancelled' ? (
         <header className={p.doneHead}>
-          <span className={p.doneSeal} aria-hidden="true">
-            <Icon name="check" size={34} />
-          </span>
           <h1>{t('done.title', { name: o.address.name.split(' ')[0] })}</h1>
-          <p>{t('done.body', { email: `⁨${o.email}⁩` })}</p>
+          <p>{t('done.body')}</p>
         </header>
       ) : (
         <header className={p.orderHead}>

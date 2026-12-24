@@ -70,9 +70,6 @@ export default function Auth({ params }: { params: { path: string } }) {
   return (
     <div className={`container ${p.narrow}`}>
       <form className={p.authCard} onSubmit={submit} noValidate>
-        <span className={p.authIcon}>
-          <Icon name="user" size={26} />
-        </span>
         <h1>{register ? t('auth.register.title') : t('auth.login.title')}</h1>
         <p className={p.muted}>{register ? t('auth.register.sub') : t('auth.login.sub')}</p>
 

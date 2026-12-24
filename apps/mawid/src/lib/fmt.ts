@@ -55,6 +55,12 @@ export function initials(name: string) {
 
 export const minutesUntil = (d: string, time: string, now = Date.now()) => Math.round((at(d, time).getTime() - now) / 60_000);
 
+export const copyText = (text: string) =>
+  navigator.clipboard?.writeText(text).then(
+    () => true,
+    () => false,
+  ) ?? Promise.resolve(false);
+
 export function downloadText(filename: string, text: string, mime: string) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = document.createElement('a');

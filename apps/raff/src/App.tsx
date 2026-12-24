@@ -2,6 +2,7 @@ import { I18nProvider, useI18n } from '@pf/core/react/i18n';
 import { matchPath, useLocation } from '@pf/core/react/router';
 import { lazyPage } from '@pf/core/react/lazyPage';
 import { Component, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
+import { BottomNav } from './components/BottomNav';
 import { CartDrawer } from './components/CartDrawer';
 import { DevPanel } from './components/DevPanel';
 import { Footer } from './components/Footer';
@@ -101,6 +102,7 @@ function Shell() {
         </PageBoundary>
       </main>
       {!isAdmin && <Footer />}
+      {!isAdmin && path !== '/checkout' && !path.startsWith('/p/') && <BottomNav />}
       <CartDrawer />
       <Toaster />
       <DevPanel />

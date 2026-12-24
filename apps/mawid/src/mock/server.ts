@@ -33,6 +33,7 @@ let db: MockDb<Db>;
 
 export async function createMawidServer() {
   db = createDb<Db>('mawid', SEED_VERSION, seed);
+  if (db.data.seedDate !== today()) db.reset();
   db.onExternalChange(() => invalidate(''));
   return createMockServer(routes);
 }
@@ -158,7 +159,7 @@ const routes = {
     if (!user) {
       if (!body.name?.trim()) fail(422, 'VALIDATION', 'Name required for new accounts', { name: 'REQUIRED' });
       const u: User = { id: newId('u-'), name: body.name!.trim(), phone: otp.phone, role: 'patient', clinicId: null, createdAt: nowIso() };
-      const self: DbMember = { id: newId('m-'), userId: u.id, name: u.name, relation: 'self', birthYear: 1995, gender: 'female' };
+      const self: DbMember = { id: newId('m-'), userId: u.id, name: u.name, relation: 'self' };
       db.commit((d) => {
         d.users.push(u);
         d.members.push(self);
@@ -366,8 +367,9 @@ const routes = {
       if (u.role === 'patient' ? a.userId !== u.id : a.clinic.id !== u.clinicId) fail(404, 'APPOINTMENT_NOT_FOUND', 'No such appointment');
       if (a.status !== 'checked_in' || a.date !== today()) fail(409, 'NOT_IN_QUEUE', 'Only checked-in appointments today have a queue position');
       const day = db.data.appointments.filter((x) => x.clinic.id === a.clinic.id && x.date === a.date);
-      const ahead = day.filter((x) => x.status === 'checked_in' && (x.queueNumber ?? 0) <= (a.queueNumber ?? 0)).length;
-      const serving = day.filter((x) => x.status === 'in_progress').map((x) => x.queueNumber ?? 0);
+      const mine = day.filter((x) => x.doctor.id === a.doctor.id);
+      const ahead = mine.filter((x) => x.status === 'checked_in' && (x.queueNumber ?? 0) <= (a.queueNumber ?? 0)).length;
+      const serving = mine.filter((x) => x.status === 'in_progress').map((x) => x.queueNumber ?? 0);
       return { position: ahead, waitMinutes: ahead * 12, nowServing: serving.length ? Math.max(...serving) : null };
     },
     AUTH,
@@ -386,6 +388,47 @@ const routes = {
         appointments: db.data.appointments.filter((a) => a.clinic.id === u.clinicId && a.date === date).map(publicAppt).sort(sortAppts),
         blocks: db.data.blocks.filter((b) => b.clinicId === u.clinicId && b.date === date),
       };
+    },
+    RECEPTION,
+  ],
+  /** phone booking or walk-in entered at the desk */
+  'POST /clinic/appointments': [
+    (req: MockRequest<{ doctorId: string; name: string; phone?: string; date: string; time: string; reason?: string; checkIn?: boolean }>) => {
+      const u = receptionist(req);
+      const { body } = req;
+      const d = db.data.doctors.find((x) => x.id === body?.doctorId && x.clinicId === u.clinicId) ?? fail(404, 'DOCTOR_NOT_FOUND', 'Not a doctor of your clinic');
+      const name = String(body.name ?? '').trim();
+      const phone = String(body.phone ?? '').replace(/[\s-]/g, '');
+      const reason = String(body.reason ?? '').trim();
+      if (name.length < 2 || name.length > 60) fail(422, 'VALIDATION', 'Patient name required', { name: 'INVALID' });
+      if (phone && !/^05\d{8}$/.test(phone)) fail(422, 'VALIDATION', 'Saudi mobile required', { phone: 'INVALID' });
+      if (reason.length > 300) fail(422, 'VALIDATION', 'Reason is too long', { reason: 'TOO_LONG' });
+      checkSlot(d, body.date, body.time);
+      const arrived = !!body.checkIn && body.date === today();
+      const last = Math.max(0, ...db.data.appointments.filter((x) => x.clinic.id === u.clinicId && x.date === body.date).map((x) => x.queueNumber ?? 0));
+      const a: DbAppointment = {
+        id: newId('a-'),
+        userId: 'u-ext',
+        code: nextCode(),
+        doctor: doctorRef(d),
+        clinic: clinicRef(clinicById(d.clinicId)),
+        patient: { id: newId('m-'), name, relation: 'self' },
+        contactPhone: phone,
+        date: body.date,
+        time: body.time,
+        type: 'clinic',
+        reason,
+        payment: { method: 'cash', ...priceFor(d, 'clinic', 'cash') },
+        status: arrived ? 'checked_in' : 'booked',
+        queueNumber: arrived ? last + 1 : null,
+        cancelReason: null,
+        createdAt: nowIso(),
+        review: null,
+        checkedInAt: arrived ? nowIso() : null,
+        startedAt: null,
+      };
+      db.commit((s) => void s.appointments.push(a));
+      return publicAppt(a);
     },
     RECEPTION,
   ],

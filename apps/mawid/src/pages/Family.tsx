@@ -52,7 +52,6 @@ export default function Family() {
           <h1 className={p.pageTitle} style={{ marginBottom: 4 }}>
             {t('nav.family')}
           </h1>
-          <p className={p.sub}>{t('family.sub')}</p>
         </div>
         {!adding && (
           <Button onClick={() => setAdding(true)}>
@@ -62,7 +61,7 @@ export default function Family() {
       </div>
 
       {adding && (
-        <section className={`${p.panel} ${p.slideIn}`} aria-labelledby="h-add">
+        <section className={p.panel} aria-labelledby="h-add">
           <h2 id="h-add">{t('family.add')}</h2>
           <MemberForm
             onAdded={(m) => {
@@ -86,17 +85,17 @@ export default function Family() {
         <EmptyState art={<Icon name="users" size={44} />} title={t('family.empty')} />
       ) : (
         <ul className={p.memberList}>
-          {members.data.map((m, i) => {
+          {members.data.map((m) => {
             const n = upcoming(m.id);
             return (
-              <li key={m.id} className={p.member} style={{ animationDelay: `${i * 50}ms` }}>
+              <li key={m.id} className={p.member}>
                 <span className={p.memberAvatar} aria-hidden="true">
                   {m.name.slice(0, 1)}
                 </span>
                 <div>
                   <b>{m.name}</b>
                   <p className={p.sub}>
-                    <Badge tone={m.relation === 'self' ? 'accent' : 'neutral'}>{t(`rel.${m.relation}`)}</Badge> <span className="num">{t('plural.age', { n: ageOf(m.birthYear) })}</span> · {t(`gender.${m.gender}`)}
+                    <Badge tone={m.relation === 'self' ? 'accent' : 'neutral'}>{t(`rel.${m.relation}`)}</Badge> {m.birthYear && <span className="num">{t('plural.age', { n: ageOf(m.birthYear) })}</span>} {m.gender && t(`gender.${m.gender}`)}
                   </p>
                   <p className={p.hint}>{appts.data ? (n ? t('plural.upcoming', { n }) : t('family.noUpcoming')) : ' '}</p>
                 </div>

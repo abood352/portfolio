@@ -4,7 +4,6 @@ import { useQuery } from '@pf/core/react/query';
 import { Link, setQuery, useLocation, usePageMeta } from '@pf/core/react/router';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/services';
-import { FoodArt } from '../components/FoodArt';
 import { Icon } from '../components/Icon';
 import { RestaurantCard } from '../components/RestaurantCard';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui';
@@ -40,7 +39,7 @@ export default function Search() {
         <div className={p.suggest}>
           {SUGGEST[lang].map((s) => (
             <button key={s} onClick={() => setQ(s)}>
-              <Icon name="search" size={14} /> {s}
+              {s}
             </button>
           ))}
         </div>
@@ -48,40 +47,38 @@ export default function Search() {
         <ErrorState error={res.error} onRetry={res.refetch} />
       ) : !res.data ? (
         <div className={p.stack}>
-          <Skeleton h={90} r={18} />
-          <Skeleton h={90} r={18} />
+          <Skeleton h={90} />
+          <Skeleton h={90} />
         </div>
       ) : res.data.restaurants.length + res.data.dishes.length === 0 ? (
-        <EmptyState art={<FoodArt kind="salad" />} title={t('home.empty.title')} body={t('home.empty.body')} />
+        <EmptyState title={t('home.empty.title')} body={t('home.empty.body')} />
       ) : (
         <>
           {res.data.restaurants.length > 0 && (
             <section className={p.section}>
               <h2>{t('home.nearby')}</h2>
               <div className={p.grid}>
-                {res.data.restaurants.map((r, i) => (
-                  <RestaurantCard key={r.id} r={r} index={i} />
+                {res.data.restaurants.map((r) => (
+                  <RestaurantCard key={r.id} r={r} />
                 ))}
               </div>
             </section>
           )}
           {res.data.dishes.length > 0 && (
             <section className={p.section}>
-              <h2>{t('r.popularItems')}</h2>
+              <h2>{t('search.dishes')}</h2>
               <ul className={p.dishList}>
                 {res.data.dishes.map(({ item, restaurant }) => (
                   <li key={item.id}>
                     <Link to={`/r/${restaurant.slug}`}>
-                      <span className={p.lineArt} style={{ background: `color-mix(in srgb, ${restaurant.colors[1]} 45%, var(--stage))` }}>
-                        <FoodArt kind={item.art} tint={restaurant.colors[0]} />
-                      </span>
                       <span>
                         <b>{l(item.name)}</b>
-                        <small>{l(restaurant.name)}</small>
+                        <span className="leader" aria-hidden="true" />
+                        <b className="num">
+                          {amount(item.price, lang)} <small>{t('common.sar')}</small>
+                        </b>
                       </span>
-                      <b className="num">
-                        {amount(item.price, lang)} <small>{t('common.sar')}</small>
-                      </b>
+                      <small>{l(restaurant.name)}</small>
                     </Link>
                   </li>
                 ))}

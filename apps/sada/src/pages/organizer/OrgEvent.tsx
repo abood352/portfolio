@@ -3,10 +3,12 @@ import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link } from '@pf/core/react/router';
 import { useMemo, useState } from 'react';
+import { toast } from '@pf/core/react/toast';
 import { api } from '../../api/services';
 import { getVenue, sectionOf } from '../../api/venues';
 import { Icon } from '../../components/Icon';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
+import { copyText, downloadCsv } from '../../lib/files';
 import { dateTime, eventDate } from '../../lib/fmt';
 import { Legend } from '../../seatmap/Legend';
 import { SectionView } from '../../seatmap/SectionView';
@@ -62,12 +64,31 @@ export default function OrgEvent({ id }: { id: string }) {
   const sec = secId ? sectionOf(venue, secId) : undefined;
   const maxDay = Math.max(1, ...s.byDay.map((d) => d.sold));
   const pct = s.capacity ? s.sold / s.capacity : 0;
-  const kpis: [string, string, string][] = [
-    ['ticket', t('org.kpi.sold'), String(s.sold)],
-    ['held', t('org.kpi.held'), String(s.held)],
-    ['rev', t('org.kpi.revenue'), sar(s.revenue, lang)],
-    ['sell', t('org.kpi.sell'), `${Math.round(pct * 100)}%`],
-  ];
+
+  const dayTotal = s.byDay.reduce((a, d) => a + d.sold, 0);
+  const exportCsv = () =>
+    downloadCsv(`sada-${event.id}.csv`, [
+      [t('org.csv.tier'), t('org.csv.capacity'), t('org.csv.sold'), t('org.csv.revenue')],
+      ...s.byTier.map((x) => {
+        const tier = event.tiers.find((y) => y.id === x.tierId);
+        return [tier ? l(tier.name) : x.tierId, x.capacity, x.sold, x.revenue.toFixed(2)];
+      }),
+      [t('org.csv.total'), s.capacity, s.sold, s.revenue.toFixed(2)],
+      [],
+      [t('org.csv.date'), t('org.csv.sold')],
+      ...s.byDay.map((d) => [d.date, d.sold]),
+    ]);
+  const copySummary = async () => {
+    const text = [
+      l(event.title),
+      dateTime(event.startsAt, lang),
+      t('org.summary.sold', { sold: s.sold, cap: s.capacity }),
+      t('org.summary.held', { n: s.held }),
+      t('org.summary.revenue', { amount: sar(s.revenue, lang) }),
+    ].join('\n');
+    if (await copyText(text)) toast(t('common.copied'));
+    else toast(t('common.copyFailed'), { tone: 'err' });
+  };
 
   return (
     <div className={p.stack}>
@@ -80,19 +101,23 @@ export default function OrgEvent({ id }: { id: string }) {
           {l(event.venue.name)} · <span className="num">{dateTime(event.startsAt, lang)}</span> · {t(`status.${s.status}`)}
         </p>
       </div>
+      <div className={`${p.row} org-export`}>
+        <button type="button" className={p.chip} onClick={exportCsv}>
+          {t('org.export')}
+        </button>
+        <button type="button" className="link-btn" onClick={copySummary}>
+          {t('org.whatsapp')}
+        </button>
+      </div>
 
-      <ul className={o.kpis}>
-        {kpis.map(([k, label, val]) => (
-          <li key={k}>
-            <small>{label}</small>
-            <b className="num">{val}</b>
-          </li>
-        ))}
-      </ul>
+      <p className={o.summary}>
+        {t('org.summary.sold', { sold: s.sold, cap: s.capacity })} (<span className="num">{Math.round(pct * 100)}%</span>). {t('org.summary.held', { n: s.held })}. {t('org.summary.revenue', { amount: sar(s.revenue, lang) })}.
+      </p>
 
       <div className={o.two}>
         <section className={p.card} aria-labelledby="od-day">
           <h2 id="od-day">{t('org.byDay')}</h2>
+          <p className={p.muted}>{t('org.byDay.total', { n: dayTotal })}</p>
           <ul className={o.bars} aria-label={t('org.byDay')}>
             {s.byDay.map((d) => (
               <li key={d.date}>

@@ -133,7 +133,7 @@
     { "id": "healthy", "name": { "ar": "صحي", "en": "Healthy" }, "art": "salad",
       "cats": [["bowls", "البولز", "Bowls"], ["salads", "السلطات", "Salads"], ["juices", "العصائر", "Juices"]],
       "items": [
-        { "key": "protein-bowl", "cat": "bowls", "art": "bowl", "price": 36, "popular": true, "groups": ["protein", "dressing"], "name": { "ar": "بول البروتين", "en": "Protein bowl" }, "desc": { "ar": "كينوا وأفوكادو وبيض وخضار مشوية — 540 سعرة.", "en": "Quinoa, avocado, egg, grilled veg — 540 kcal." } },
+        { "key": "protein-bowl", "cat": "bowls", "art": "bowl", "price": 36, "popular": true, "groups": ["protein", "dressing"], "name": { "ar": "بول البروتين", "en": "Protein bowl" }, "desc": { "ar": "كينوا وأفوكادو وبيض وخضار مشوية، 540 سعرة.", "en": "Quinoa, avocado, egg, grilled veg — 540 kcal." } },
         { "key": "fattoush", "cat": "salads", "art": "salad", "price": 19, "popular": true, "groups": ["dressing"], "name": { "ar": "فتوش", "en": "Fattoush" }, "desc": { "ar": "خبز محمص وسماق ودبس رمان.", "en": "Toasted bread, sumac, pomegranate molasses." } },
         { "key": "tabbouleh", "cat": "salads", "art": "salad", "price": 17, "groups": [], "name": { "ar": "تبولة", "en": "Tabbouleh" }, "desc": { "ar": "بقدونس وبرغل وليمون.", "en": "Parsley, bulgur, lemon." } },
         { "key": "salmon-bowl", "cat": "bowls", "art": "bowl", "price": 44, "groups": ["dressing"], "name": { "ar": "بول السلمون", "en": "Salmon bowl" }, "desc": { "ar": "سلمون مشوي وأرز بني وإدامامي.", "en": "Grilled salmon, brown rice, edamame." } },

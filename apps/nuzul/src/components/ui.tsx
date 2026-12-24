@@ -1,8 +1,7 @@
-import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { dismiss, useToasts } from '@pf/core/react/toast';
 import type { ApiError } from '@pf/core/http';
-import { useEffect, useId, useRef, type ComponentPropsWithRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, type ComponentPropsWithRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import s from './ui.module.css';
 
@@ -28,24 +27,6 @@ export function Button({
       <span className={s.btnLabel}>{children}</span>
       {loading && <span className={s.spinner} aria-hidden="true" />}
     </button>
-  );
-}
-
-/** SAR price. `compare` shows a struck-through original price. */
-export function Money({ value, compare, size = 'md', className = '' }: { value: number; compare?: number | null; size?: 'sm' | 'md' | 'lg'; className?: string }) {
-  const { lang, t } = useI18n();
-  return (
-    <span className={`${s.money} ${s['money_' + size]} ${className}`}>
-      <span className="sr-only">{sar(value, lang) + (compare ? ` (${sar(compare, lang)})` : '')}</span>
-      <span aria-hidden="true">
-        <b className="num">{amount(value, lang)}</b> <small>{t('common.sar')}</small>
-      </span>
-      {compare ? (
-        <del aria-hidden="true" className="num">
-          {amount(compare, lang)}
-        </del>
-      ) : null}
-    </span>
   );
 }
 
@@ -90,7 +71,7 @@ export function ErrorState({ error, onRetry, compact }: { error?: ApiError; onRe
         <p>{t('error.body')}</p>
         {error && (
           <code className="ltr">
-            {error.status || '—'} · {error.code}
+            {error.status || '-'} · {error.code}
           </code>
         )}
       </div>
@@ -152,39 +133,6 @@ export function Field({ label, error, hint, suffix, className = '', ...rest }: F
   );
 }
 
-export function SelectField({ label, error, children, className = '', ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
-  const id = useId();
-  return (
-    <label className={`${s.field} ${error ? s.fieldError : ''} ${className}`} htmlFor={id}>
-      <span className={s.fieldLabel}>{label}</span>
-      <span className={s.inputWrap}>
-        <select id={id} {...rest}>
-          {children}
-        </select>
-        <Icon name="chevron-down" size={16} className={s.selectIcon} />
-      </span>
-      {error && <span className={s.fieldMsgError}>{error}</span>}
-    </label>
-  );
-}
-
-export function Qty({ value, onChange, max = 10, small }: { value: number; onChange: (n: number) => void; max?: number; small?: boolean }) {
-  const { t } = useI18n();
-  return (
-    <div className={`${s.qty} ${small ? s.qtySm : ''}`} role="group" aria-label={t('common.qty')}>
-      <button onClick={() => onChange(value - 1)} aria-label="−" disabled={value <= (small ? 0 : 1)}>
-        <Icon name="minus" size={14} />
-      </button>
-      <output className="num" aria-live="polite">
-        {value}
-      </output>
-      <button onClick={() => onChange(value + 1)} aria-label="+" disabled={value >= max}>
-        <Icon name="plus" size={14} />
-      </button>
-    </div>
-  );
-}
-
 /** Native <dialog>: focus trap, Esc to close and inert background come from the browser. */
 export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -242,18 +190,3 @@ export function Toaster() {
   );
 }
 
-/** Decorative Sadu band: alternating triangles, the store's signature divider. */
-export function SaduBand({ className = '' }: { className?: string }) {
-  return (
-    <svg className={`${s.sadu} ${className}`} viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="sadu-p" width="24" height="16" patternUnits="userSpaceOnUse">
-          <rect width="24" height="16" fill="var(--accent)" />
-          <path d="M0 16 6 4l6 12zM12 0l6 12 6-12z" fill="var(--text)" />
-          <rect y="7" width="24" height="2" fill="var(--bg)" opacity=".6" />
-        </pattern>
-      </defs>
-      <rect width="240" height="16" fill="url(#sadu-p)" />
-    </svg>
-  );
-}

@@ -12,7 +12,7 @@
   } catch (e) {}
   document.documentElement.dataset.theme = t;
   var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', t === 'dark' ? '#120a18' : '#faf6f1');
+  if (m) m.setAttribute('content', t === 'dark' ? '#141414' : '#ffffff');
 
   // Production build: the app script is listed in <meta name="sada-entry"> (first = entry, rest = modulepreload)
   // and starts after the first frame, so the prerendered first screen paints without competing with the JS.

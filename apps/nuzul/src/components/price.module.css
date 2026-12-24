@@ -33,7 +33,7 @@
 .box dt code {
   font-size: var(--text-xs);
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--bg-sunken);
 }
 .box dd {
@@ -95,7 +95,7 @@
   display: flex;
   justify-content: space-between;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 .nights li[data-weekend] {
   background: var(--coral-soft);

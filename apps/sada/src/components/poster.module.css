@@ -3,20 +3,20 @@
   overflow: hidden;
   isolation: isolate;
   container-type: inline-size;
-  background: var(--p0);
+  background: #111;
   color: #fff;
-  border-radius: var(--r-card);
+  border-radius: 0;
 }
 .card {
   aspect-ratio: 4 / 5;
 }
 .hero {
   aspect-ratio: 16 / 9;
-  border-radius: var(--r-lg);
+  border-radius: 0;
 }
 .thumb {
   aspect-ratio: 1;
-  border-radius: 14px;
+  border-radius: 0;
 }
 @media (max-width: 640px) {
   .hero {
@@ -29,25 +29,21 @@
   width: 100%;
   height: 100%;
 }
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgb(8 3 12 / 0.82), rgb(8 3 12 / 0.12) 56%, transparent);
-}
 .caption {
   position: absolute;
-  inset-inline: 6cqw;
-  bottom: 6cqw;
+  inset-inline: 0;
+  bottom: 0;
   display: grid;
   gap: 4px;
+  padding: 4cqw 6cqw;
+  background: #111;
 }
 .caption small {
   width: fit-content;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.18);
-  backdrop-filter: blur(4px);
-  font-size: clamp(0.7rem, 3.4cqw, 0.9rem);
+  padding: 1px 8px;
+  background: #fff;
+  color: #111;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .caption b {
@@ -55,7 +51,6 @@
   font-weight: 700;
   line-height: 1.18;
   text-wrap: balance;
-  text-shadow: 0 2px 14px rgb(0 0 0 / 0.55);
 }
 .card .caption b {
   font-size: clamp(1.05rem, 8.2cqw, 2rem);

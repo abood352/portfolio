@@ -182,7 +182,7 @@ function icsFold(line: string): string {
 export function icsFor(appt: Appointment): string {
   const start = at(appt.date, appt.time);
   const end = new Date(start.getTime() + SLOT_MINUTES * 60_000);
-  const where = `${appt.clinic.name.ar} — ${appt.clinic.district.ar}`;
+  const where = `${appt.clinic.name.ar}، ${appt.clinic.district.ar}`;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -196,7 +196,7 @@ export function icsFor(appt: Appointment): string {
     `DTEND:${icsLocal(end)}`,
     `SUMMARY:${icsText(`موعد مع ${appt.doctor.name.ar}`)}`,
     `LOCATION:${icsText(appt.type === 'video' ? 'زيارة عبر الفيديو' : where)}`,
-    `DESCRIPTION:${icsText(`رقم الحجز ${appt.code} — المريض: ${appt.patient.name}`)}`,
+    `DESCRIPTION:${icsText(`رقم الحجز ${appt.code} ، المريض: ${appt.patient.name}`)}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT1H',
     'ACTION:DISPLAY',

@@ -1,4 +1,3 @@
-import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link } from '@pf/core/react/router';
@@ -7,7 +6,8 @@ import { api } from '../../api/services';
 import type { MerchantStats } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui';
-import { dateShort, dayNumber } from '../../lib/fmt';
+import { amount, sar, dateShort } from '../../lib/fmt';
+import Quote from './Quote';
 import { orderState } from './shared';
 import m from './merchant.module.css';
 import p from '../pages.module.css';
@@ -15,88 +15,32 @@ import p from '../pages.module.css';
 export default function Overview({ stats, uid }: { stats: MerchantStats | undefined; uid: string }) {
   const { t, l, lang } = useI18n();
   const recent = useQuery(`morders:${uid}:recent`, () => api.merchant.orders({ page: 1 }), { refetchMs: 15_000 });
-  const days = stats?.series.slice(-14) ?? [];
-  const max = Math.max(1, ...days.map((d) => d.sales));
-  const mixTotal = Math.max(1, stats?.planMix.reduce((a, x) => a + x.orders, 0) ?? 1);
+  const days = stats?.series.slice(-14).reverse() ?? [];
 
-  const tiles: [string, string, string | undefined, boolean?][] = stats
+  const totals: [string, string][] = stats
     ? [
-        [t('merchant.kpi.sales'), sar(stats.sales, lang), t('merchant.kpi.sales.sub', { n: stats.orders }), true],
-        [t('merchant.kpi.today'), String(stats.ordersToday), t('merchant.kpi.today.sub', { amount: sar(stats.salesToday, lang) })],
-        [t('merchant.kpi.avg'), sar(stats.avgOrderValue, lang), t('merchant.kpi.avg.sub')],
-        [t('merchant.kpi.pending'), sar(stats.pendingSettlement, lang), stats.nextSettlement ? t('merchant.kpi.pending.sub', { date: dateShort(stats.nextSettlement, lang) }) : t('merchant.kpi.pending.none')],
+        [t('merchant.kpi.sales'), sar(stats.sales, lang)],
+        [t('merchant.kpi.today'), `${stats.ordersToday} (${sar(stats.salesToday, lang)})`],
+        [t('merchant.kpi.avg'), sar(stats.avgOrderValue, lang)],
+        [t('merchant.kpi.pending'), sar(stats.pendingSettlement, lang)],
       ]
     : [];
 
   return (
     <>
-      <div className={m.kpis} aria-live="polite">
-        {stats
-          ? tiles.map(([label, value, sub, accent], i) => (
-              <div key={label} className={`${m.kpi} ${accent ? m.kpiAccent : ''}`} style={{ ['--i' as string]: i }}>
-                <span>{label}</span>
-                <b className="num">{value}</b>
-                <small>{sub}</small>
-              </div>
-            ))
-          : [0, 1, 2, 3].map((i) => <Skeleton key={i} h={104} r={20} />)}
+      <div className="summary-line" aria-live="polite">
+        {stats ? (
+          totals.map(([label, value]) => (
+            <span key={label}>
+              {label} <b>{value}</b>
+            </span>
+          ))
+        ) : (
+          <Skeleton w="80%" h={20} />
+        )}
       </div>
 
-      <div className={m.two}>
-        <section className={p.card} aria-labelledby="m-chart">
-          <div className={p.cardHead}>
-            <h2 id="m-chart">{t('merchant.chart.title')}</h2>
-            {stats && <Badge tone="green">{t('merchant.uplift', { n: stats.conversionUplift })}</Badge>}
-          </div>
-          {stats ? (
-            <>
-              <ol className={m.bars} aria-label={t('merchant.chart.title')}>
-                {days.map((d, i) => (
-                  <li key={d.date} style={{ ['--i' as string]: i }} title={`${dateShort(d.date, lang)}: ${sar(d.sales, lang)}`}>
-                    <i style={{ height: `${Math.max(2, (d.sales / max) * 100)}%` }} />
-                    <span className="sr-only">
-                      {dateShort(d.date, lang)}: {sar(d.sales, lang)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <ol className={m.barDays} aria-hidden="true">
-                {days.map((d) => (
-                  <li key={d.date} className="num">
-                    {dayNumber(d.date, lang)}
-                  </li>
-                ))}
-              </ol>
-              <small className={p.muted}>{t('merchant.chart.note', { max: sar(max, lang) })}</small>
-            </>
-          ) : (
-            <Skeleton h={200} r={14} />
-          )}
-        </section>
-
-        <section className={p.card} aria-labelledby="m-mix">
-          <h2 id="m-mix">{t('merchant.mix.title')}</h2>
-          {stats ? (
-            <ul className={m.mix}>
-              {stats.planMix.map((x) => (
-                <li key={x.plan}>
-                  <div>
-                    <span>{l(PLANS[x.plan].name)}</span>
-                    <b className="num">{x.orders}</b>
-                  </div>
-                  <span>
-                    <i style={{ width: `${(x.orders / mixTotal) * 100}%` }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Skeleton h={120} r={14} />
-          )}
-        </section>
-      </div>
-
-      <section className={p.card} aria-labelledby="m-recent">
+      <section aria-labelledby="m-recent">
         <div className={p.cardHead}>
           <h2 id="m-recent">{t('merchant.recent')}</h2>
           <Link to="/merchant/orders" className={p.back}>
@@ -106,27 +50,89 @@ export default function Overview({ stats, uid }: { stats: MerchantStats | undefi
         {recent.status === 'error' && !recent.data ? (
           <ErrorState error={recent.error} onRetry={recent.refetch} compact />
         ) : !recent.data ? (
-          <Skeleton h={160} r={14} />
+          <Skeleton h={220} />
         ) : recent.data.items.length === 0 ? (
-          <EmptyState art={<Icon name="receipt" size={56} />} title={t('merchant.orders.empty')} />
+          <EmptyState title={t('merchant.orders.empty')} />
         ) : (
-          <ul className={p.items}>
-            {recent.data.items.slice(0, 5).map((o) => (
-              <li key={o.id}>
-                <Link to={`/merchant/orders?order=${o.id}`} className={p.row} style={{ flex: 1, justifyContent: 'space-between', minHeight: 44 }}>
-                  <span>
-                    <b className="ltr">{o.code}</b> <span className={p.muted}>· {o.customer}</span>
-                  </span>
-                  <span className={p.row} style={{ gap: 10 }}>
-                    <Badge tone={orderState(o).tone}>{t(`plan.status.${orderState(o).key}`)}</Badge>
-                    <b className="num">{amount(o.total - o.refunded, lang)}</b>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="sheet-wrap">
+            <table className="sheet">
+              <thead>
+                <tr>
+                  <th scope="col">{t('col.order')}</th>
+                  <th scope="col">{t('col.customer')}</th>
+                  <th scope="col">{t('col.status')}</th>
+                  <th scope="col" className="end">
+                    {t('col.amount')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.data.items.slice(0, 8).map((o) => (
+                  <tr key={o.id}>
+                    <th scope="row">
+                      <Link to={`/merchant/orders?order=${o.id}`} className="cell-link ltr">
+                        {o.code}
+                      </Link>
+                    </th>
+                    <td>{o.customer}</td>
+                    <td>
+                      <Badge tone={orderState(o).tone}>{t(`plan.status.${orderState(o).key}`)}</Badge>
+                    </td>
+                    <td className="end">{amount(o.total - o.refunded, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
+
+      <Quote />
+
+      <div className={m.two}>
+        <div className="sheet-wrap">
+          {stats ? (
+            <table className="sheet">
+              <caption>{t('merchant.chart.title')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('col.date')}</th>
+                  <th scope="col" className="end">
+                    {t('col.sales')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((d) => (
+                  <tr key={d.date}>
+                    <th scope="row">{dateShort(d.date, lang)}</th>
+                    <td className="end">{sar(d.sales, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Skeleton h={200} />
+          )}
+        </div>
+        <div className="sheet-wrap">
+          {stats ? (
+            <table className="sheet">
+              <caption>{t('merchant.mix.title')}</caption>
+              <tbody>
+                {stats.planMix.map((x) => (
+                  <tr key={x.plan}>
+                    <th scope="row">{l(PLANS[x.plan].name)}</th>
+                    <td className="end">{x.orders}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Skeleton h={120} />
+          )}
+        </div>
+      </div>
     </>
   );
 }

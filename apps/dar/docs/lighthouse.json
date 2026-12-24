@@ -1,30 +1,32 @@
 {
   "url": "https://abdulhadi.review/projects/dar/",
-  "measuredAt": "2026-11-17T11:22:54.585Z",
-  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "measuredAt": "2026-12-24T16:04:43.134Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling. Median of 3 runs by mobile performance.",
   "mobile": {
-    "performance": 96,
+    "performance": 85,
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "2.4 s",
-    "fcp": "2.1 s",
-    "tbt": "30 ms",
-    "cls": "0",
-    "lcpElement": "<p class=\"_lead_wxxjo_162\">",
+    "lcp": "3.5 s",
+    "fcp": "2.8 s",
+    "tbt": "110 ms",
+    "cls": "0.001",
+    "lcpElement": "<h2 id=\"h-cities\" class=\"_h2_1k1m2_7\">",
     "lcpPhases": [
       "TTFB: 457ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 1910ms"
+      "Render Delay: 3071ms"
     ],
     "failing": [
       "first-contentful-paint",
+      "largest-contentful-paint",
+      "max-potential-fid",
+      "largest-contentful-paint-element",
       "label-content-name-mismatch",
       "render-blocking-resources",
       "unused-javascript",
       "dom-size",
-      "forced-reflow-insight",
       "network-dependency-tree-insight",
       "render-blocking-insight"
     ]
@@ -37,16 +39,15 @@
     "lcp": "0.6 s",
     "fcp": "0.5 s",
     "tbt": "0 ms",
-    "cls": "0",
-    "lcpElement": "<span>",
+    "cls": "0.003",
+    "lcpElement": "<h2 id=\"h-cities\" class=\"_h2_1k1m2_7\">",
     "lcpPhases": [
-      "TTFB: 127ms",
+      "TTFB: 125ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 444ms"
+      "Render Delay: 445ms"
     ],
     "failing": [
-      "label-content-name-mismatch",
       "render-blocking-resources",
       "unused-javascript",
       "dom-size",

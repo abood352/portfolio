@@ -97,7 +97,7 @@ function Shell() {
       {path !== '/search' && !isAgent && <Footer />}
       <CompareTray />
       <Toaster />
-      <DevPanel />
+      {typeof window !== 'undefined' && /[?&]dev\b/.test(window.location.href) && <DevPanel />}
     </>
   );
 }

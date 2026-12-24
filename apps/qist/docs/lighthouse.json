@@ -1,28 +1,30 @@
 {
   "url": "https://abdulhadi.review/projects/qist/",
-  "measuredAt": "2026-11-18T12:05:40.317Z",
-  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling.",
+  "measuredAt": "2026-12-24T15:50:48.657Z",
+  "note": "Measured locally with `vite preview`, Lighthouse 12, simulated throttling. Median of 3 runs by mobile performance.",
   "mobile": {
-    "performance": 96,
+    "performance": 89,
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "2.5 s",
-    "fcp": "2.1 s",
-    "tbt": "0 ms",
-    "cls": "0.038",
-    "lcpElement": "<p class=\"_lead_o2d6u_31\">",
+    "lcp": "3.2 s",
+    "fcp": "2.6 s",
+    "tbt": "40 ms",
+    "cls": "0.008",
+    "lcpElement": "<h1 id=\"calc-h\">",
     "lcpPhases": [
-      "TTFB: 455ms",
+      "TTFB: 473ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 1999ms"
+      "Render Delay: 2767ms"
     ],
     "failing": [
       "first-contentful-paint",
-      "mainthread-work-breakdown",
+      "largest-contentful-paint",
+      "largest-contentful-paint-element",
       "label-content-name-mismatch",
       "render-blocking-resources",
+      "unused-css-rules",
       "unused-javascript",
       "network-dependency-tree-insight",
       "render-blocking-insight"
@@ -33,20 +35,21 @@
     "accessibility": 100,
     "bestPractices": 100,
     "seo": 100,
-    "lcp": "0.5 s",
-    "fcp": "0.5 s",
+    "lcp": "0.7 s",
+    "fcp": "0.6 s",
     "tbt": "0 ms",
-    "cls": "0.036",
-    "lcpElement": "<h1>",
+    "cls": "0.031",
+    "lcpElement": "<td>",
     "lcpPhases": [
-      "TTFB: 125ms",
+      "TTFB: 135ms",
       "Load Delay: 0ms",
       "Load Time: 0ms",
-      "Render Delay: 380ms"
+      "Render Delay: 541ms"
     ],
     "failing": [
       "label-content-name-mismatch",
       "render-blocking-resources",
+      "unused-css-rules",
       "unused-javascript",
       "network-dependency-tree-insight",
       "render-blocking-insight"

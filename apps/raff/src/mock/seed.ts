@@ -2,6 +2,7 @@ import { rng } from '@pf/core/db';
 import type { Address, ArtKind, Coupon, Order, OrderStatus, PaymentMethod, Review, Role, ShippingMethod, User } from '../api/types';
 import artisansJson from './data/artisans.json';
 import categoriesJson from './data/categories.json';
+import citiesJson from './data/cities.json';
 import colorsJson from './data/colors.json';
 import productsJson from './data/products.json';
 
@@ -10,7 +11,7 @@ import productsJson from './data/products.json';
  * (customers, 90 days of orders, reviews). Deterministic: every visitor sees the same store.
  * The same JSON can seed the real database (see docs/database-schema.md → Seeding).
  */
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 
 /** Demo accounts for the one-click sign-in on the login page (mock mode only). */
 export const demoAccounts = {
@@ -73,23 +74,36 @@ export async function hashPassword(pw: string) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const firstNames = ['سارة', 'نورة', 'ريم', 'لمى', 'هيفاء', 'جود', 'أمل', 'دانة', 'مها', 'العنود', 'فهد', 'خالد', 'عبدالله', 'تركي', 'سلطان', 'ماجد', 'فيصل', 'نواف', 'يزيد', 'راكان'];
-const lastNames = ['العتيبي', 'القحطاني', 'الشهري', 'الدوسري', 'الحربي', 'الزهراني', 'الغامدي', 'المطيري', 'العنزي', 'السبيعي', 'الشمري', 'البقمي'];
-export const cities = ['الرياض', 'جدة', 'الدمام', 'مكة المكرمة', 'المدينة المنورة', 'الخبر', 'الطائف', 'أبها', 'بريدة', 'حائل', 'الأحساء', 'تبوك'];
-const districts = ['النرجس', 'الملقا', 'الروضة', 'الشاطئ', 'الفيصلية', 'العليا', 'الحمراء', 'السلامة', 'الياسمين', 'المروج'];
-
-const reviewBodies = [
-  'الجودة أعلى مما توقعت، واضح أنها مصنوعة باليد.',
-  'وصلت مغلفة بعناية وفي الموعد. شكراً لكم.',
-  'اللون في الحقيقة أجمل من الصورة.',
-  'هدية رائعة، أعجبت أهلي كثيراً.',
-  'جميلة لكن الحجم أصغر قليلاً مما تخيلت.',
-  'ثاني مرة أطلب منكم وما خاب ظني.',
-  'تفاصيل الصنعة مذهلة، تستحق كل ريال.',
-  'التوصيل أسرع من المتوقع للدمام.',
-  'أضافت روحاً للمجلس، الكل يسأل عنها.',
-  'كان فيها خدش بسيط واستبدلوها فوراً.',
+/** [display name, email local part, has phone] */
+const people: [string, string][] = [
+  ['محمد الحربي', 'm.alharbi82'], ['نورة القحطاني', 'noura.q'], ['عبدالرحمن بن محمد آل الشيخ مبارك', 'a.alshaikh'], ['ريم الدوسري', 'reem.dosari'], ['خالد الشهري', 'kshehri77'],
+  ['لمى العتيبي', 'lama.otb'], ['عبدالله الزهراني', 'abdullah.z'], ['هيفاء بنت سعود آل عبداللطيف', 'haifa.sa'], ['تركي المطيري', 'turki.m'], ['جود الغامدي', 'joud.gh'],
+  ['سلطان العنزي', 's.alanazi'], ['أمل السبيعي', 'amal.sub'], ['ماجد الشمري', 'majed.sh90'], ['دانة البقمي', 'dana.bq'], ['فيصل بن عبدالعزيز التويجري', 'faisal.tw'],
+  ['مها الرشيد', 'maha.rsh'], ['نواف الجهني', 'nawaf.j'], ['العنود السديري', 'alanoud.s'], ['يزيد الخالدي', 'yazeed.kh'], ['راكان الحازمي', 'rakan.hz'],
+  ['منيرة العجمي', 'munira.aj'], ['بندر السلمي', 'bandar.slm'], ['شهد باوزير', 'shahad.bw'], ['عمر فلمبان', 'omar.f'], ['رهف الأنصاري', 'rahaf.ans'],
+  ['سعد آل مسفر القحطاني', 'saad.msf'], ['غادة النفيعي', 'ghada.n'], ['مشعل الرويلي', 'mishal.rw'], ['أفنان اليامي', 'afnan.y'], ['حسن الموسى', 'hasan.mousa'],
+  ['زينب آل درويش', 'zainab.d'], ['إبراهيم العمري', 'ibrahim.amri'], ['وعد الشريف', 'waad.sharif'], ['ناصر الهاجري', 'nasser.hj'], ['أسماء الفيفي', 'asma.fifi'],
+  ['عبدالإله بن صالح الغنّام', 'abdulelah.g'], ['رزان كعكي', 'razan.kaki'], ['طلال البلوي', 'talal.blw'], ['بشاير العسيري', 'bashayer.a'], ['مازن الصبحي', 'mazen.sb'],
+  ['لولوة المهنا', 'lulwa.m'], ['هتان جمجوم', 'hattan.j'], ['ندى الحميدان', 'nada.hm'], ['صالح المري', 'saleh.marri'], ['فاطمة آل ناصر', 'fatimah.n'], ['ياسر الثبيتي', 'yasser.th'],
 ];
+const guests: [string, string, string][] = [
+  ['منال الحربي', '+966503318842', 'manal.hrb@example.com'], ['أحمد الزيد', '+966554907213', 'ahmad.zaid@example.net'], ['سمية العوفي', '+966538120967', 'somaya.of@example.com'],
+  ['فهد الدخيل', '+966567744105', 'f.aldakhil@example.org'], ['أريج مليباري', '+966509263381', 'areej.mlb@example.com'], ['وليد الشهراني', '+966582051649', 'waleed.shr@example.net'],
+  ['حصة بنت فهد المقرن', '+966533896420', 'hessa.mq@example.com'],
+];
+export const cities: string[] = citiesJson;
+const districts = ['النرجس', 'الملقا', 'الروضة', 'الشاطئ', 'الفيصلية', 'العليا', 'الحمراء', 'السلامة', 'الياسمين', 'المروج'];
+const streets = ['شارع التخصصي', 'طريق أنس بن مالك', 'شارع الأمير سلطان', 'طريق الملك عبدالعزيز', 'شارع حراء', 'شارع التحلية', 'طريق عثمان بن عفان', 'شارع الإمام الشافعي', 'شارع فلسطين', 'طريق أبي بكر الصديق'];
+
+/** review texts per category; an empty string is a rating-only review */
+const reviewBodies: Record<string, [number, string][]> = {
+  pottery: [[5, 'المزجّج من الداخل متقن، غسلتها أكثر من مرة وما تغيّر شيء.'], [4, 'اللون أغمق من الصورة بشوي لكنه حلو على الطاولة.'], [5, 'ثقيلة ومتينة، وصلت ملفوفة زين وبدون كسر.'], [4, ''], [3, 'في القاعدة خشونة تخدش الخشب، حطيت تحتها لبّاد.'], [5, '']],
+  palm: [[5, 'الضفر مشدود ومرتّب، أستخدمها للتمر كل يوم.'], [4, 'ريحة الخوص قوية أول يومين ثم راحت.'], [5, ''], [3, 'أصغر من توقعي، راجعوا المقاس قبل الطلب.'], [4, 'تحمّلت أغراض السوق بدون ما ترتخي.']],
+  sadu: [[5, 'النسيج كثيف والألوان ثابتة بعد التنظيف.'], [4, 'الصوف خشن قليلاً على الجلد، للمجلس ممتاز.'], [5, ''], [5, 'النقشة مطابقة للصورة.'], [3, 'السحّاب ضيّق، تعبت وأنا أدخل الحشوة.']],
+  hospitality: [[5, 'تحفظ حرارة القهوة والصبّ ما ينقّط.'], [4, 'تحتاج تلميع بعد كم أسبوع، غير كذا ممتازة.'], [5, 'قدّمتها هدية لوالدي واستخدمها بنفس اليوم.'], [5, ''], [3, 'المقبض يسخن، لازم قماشة.']],
+  scent: [[5, 'الريحة هادية وتثبت في الصالة.'], [4, 'الدخان معقول والقاعدة ما تسخن على الطاولة.'], [3, 'الفتيلة تحتاج قص كل مرة وإلا يطلع سواد.'], [5, ''], [4, '']],
+  light: [[5, 'الظلال على الجدار حلوة بالليل.'], [4, 'السلك قصير، احتجت وصلة.'], [5, ''], [4, 'التركيب سهل والنحاس نظيف بدون حواف حادة.']],
+};
 
 const iso = (d: Date) => d.toISOString();
 const daysAgo = (n: number, r = Math.random) => {
@@ -127,11 +141,16 @@ export function seed(adminHash: string, customerHash: string): Db {
     { id: 'u-sara', name: 'سارة العتيبي', email: demoAccounts.customer.email, phone: '+966551234567', role: 'customer' as Role, createdAt: iso(daysAgo(220, r)), passwordHash: customerHash },
   ];
   for (let i = 0; i < 46; i++) {
+    // two picks are drawn and discarded so the order history keeps the same sequence
+    r();
+    r();
+    const [name, handle] = people[i];
+    const phone = '+9665' + String(Math.floor(r() * 1e8)).padStart(8, '0');
     users.push({
       id: 'u' + (i + 1),
-      name: `${pick(firstNames)} ${pick(lastNames)}`,
-      email: `customer${i + 1}@raff.test`,
-      phone: '+9665' + String(Math.floor(r() * 1e8)).padStart(8, '0'),
+      name,
+      email: `${handle}@example.com`,
+      phone: i === 17 ? '' : phone,
       role: 'customer',
       createdAt: iso(daysAgo(30 + Math.floor(r() * 300), r)),
       passwordHash: '',
@@ -179,24 +198,35 @@ export function seed(adminHash: string, customerHash: string): Db {
       const shipping: ShippingMethod = r() < 0.25 ? 'express' : r() < 0.1 ? 'pickup' : 'standard';
       const shipFee = shipping === 'pickup' ? 0 : shipping === 'express' ? 45 : subtotal >= 300 ? 0 : 25;
       const method: PaymentMethod = pick(['mada', 'mada', 'mada', 'applepay', 'applepay', 'card', 'installments', 'cod'] as const);
-      const total = subtotal + shipFee + (method === 'cod' ? 15 : 0);
-      const at = new Date(date.getTime() + k * 37 * 60_000);
+      const base = subtotal + (method === 'cod' ? 15 : 0);
+      // never later than now: today's orders would otherwise land in the future
+      const at = new Date(Math.min(date.getTime() + k * 37 * 60_000, Date.now() - (count - k) * 60_000));
+      const guest = guests[seq % guests.length];
+      // every ninth eligible order used a coupon
+      const code = seq % 9 !== 0 ? null : seq % 27 === 0 && subtotal >= 200 ? 'WELCOME' : seq % 18 === 0 ? 'SHIPFREE' : subtotal >= 150 ? 'RAFF10' : null;
+      const discount = code === 'RAFF10' ? Math.round(subtotal * 10) / 100 : code === 'WELCOME' ? 30 : 0;
+      const fee = code === 'SHIPFREE' ? 0 : shipFee;
       let status: OrderStatus = day > 6 ? 'delivered' : day > 3 ? 'shipped' : day > 1 ? 'processing' : 'paid';
       if (r() < 0.04) status = 'cancelled';
+      // one late order still being packed, and one still waiting for its payment
+      if (day === 6 && k === 0) status = 'processing';
+      if (day === 0 && k === 0) status = 'pending_payment';
       const flow: OrderStatus[] = ['paid', 'processing', 'shipped', 'delivered'];
-      const timeline = status === 'cancelled' ? [{ status: 'paid' as OrderStatus, at: iso(at) }, { status: 'cancelled' as OrderStatus, at: iso(new Date(at.getTime() + 5 * 3600_000)) }] : flow.slice(0, flow.indexOf(status) + 1).map((s, i) => ({ status: s, at: iso(new Date(at.getTime() + i * 26 * 3600_000)) }));
+      const total = +(base - discount + fee).toFixed(2);
+      const stamp = (t: number) => iso(new Date(Math.min(t, Date.now())));
+      const timeline = status === 'pending_payment' ? [{ status: 'pending_payment' as OrderStatus, at: iso(at) }] : status === 'cancelled' ? [{ status: 'paid' as OrderStatus, at: iso(at) }, { status: 'cancelled' as OrderStatus, at: stamp(at.getTime() + 5 * 3600_000) }] : flow.slice(0, flow.indexOf(status) + 1).map((s, i) => ({ status: s, at: stamp(at.getTime() + i * 26 * 3600_000) }));
       const city = pick(cities);
       orders.push({
         id: 'o' + seq,
         number: 'RF-' + seq++,
         userId: user?.id ?? null,
-        email: user?.email ?? `guest${seq}@raff.test`,
+        email: user?.email ?? guest[2],
         lines,
-        totals: { subtotal, discount: 0, shipping: shipFee, codFee: method === 'cod' ? 15 : 0, total, vat: +(total - total / 1.15).toFixed(2) },
-        coupon: null,
-        address: { name: user?.name ?? 'ضيف', phone: user?.phone ?? '+966500000000', city, district: pick(districts), street: 'شارع ' + (1 + Math.floor(r() * 40)), building: String(1000 + Math.floor(r() * 8999)), postal: String(11000 + Math.floor(r() * 9000)) },
+        totals: { subtotal, discount, shipping: fee, codFee: method === 'cod' ? 15 : 0, total, vat: +(total - total / 1.15).toFixed(2) },
+        coupon: code,
+        address: { name: user?.name ?? guest[0], phone: user ? user.phone || '+966500482913' : guest[1], city, district: pick(districts), street: streets[Math.floor(r() * streets.length)], building: String(1000 + Math.floor(r() * 8999)), postal: String(11000 + Math.floor(r() * 9000)) },
         shipping,
-        payment: { method, status: method === 'cod' ? 'cod' : status === 'cancelled' ? 'refunded' : 'paid', last4: method === 'mada' || method === 'card' ? String(1000 + Math.floor(r() * 8999)) : undefined },
+        payment: { method, status: method === 'cod' ? 'cod' : status === 'pending_payment' ? 'requires_action' : status === 'cancelled' ? 'refunded' : 'paid', last4: method === 'mada' || method === 'card' ? String(1000 + Math.floor(r() * 8999)) : undefined },
         status,
         timeline,
         trackingCode: status === 'shipped' || status === 'delivered' ? 'SPL' + Math.floor(1e9 + r() * 9e9) : null,
@@ -205,34 +235,41 @@ export function seed(adminHash: string, customerHash: string): Db {
     }
   }
   // give Sara a recognisable history
-  orders.filter((o) => o.userId === null).slice(0, 3).forEach((o) => {
+  [...orders.filter((o) => o.userId === null).slice(0, 2), ...orders.filter((o) => o.status === 'shipped').slice(-1)].forEach((o) => {
     o.userId = 'u-sara';
     o.email = demoAccounts.customer.email;
     o.address = { ...addresses['u-sara'][0] };
   });
 
   const reviews: Review[] = [];
-  products.forEach((p) => {
-    const n = 3 + Math.floor(r() * 9);
+  const reviewers = people.map(([name]) => name.split(' '));
+  products.forEach((p, index) => {
+    const pool = reviewBodies[p.category];
+    // most pieces have a few reviews, many have none yet
+    const n = [3, 1, 0, 2, 5, 0, 1, 4, 2, 0][index % 10];
     for (let i = 0; i < n; i++) {
+      const [rating, body] = pool[(index + i) % pool.length];
+      const late = index === 0 && i === 0;
+      const who = reviewers[Math.floor(r() * reviewers.length)];
       reviews.push({
         id: `rv-${p.id}-${i}`,
         productId: p.id,
-        author: `${pick(firstNames)} ${pick(lastNames).replace('ال', '').slice(0, 1)}.`,
+        author: `${who[0]} ${who[who.length - 1].replace(/^ال/, '').slice(0, 1)}.`,
         city: pick(cities),
-        rating: r() < 0.7 ? 5 : r() < 0.7 ? 4 : 3,
-        body: pick(reviewBodies),
+        rating: late ? 2 : rating,
+        body: late ? 'تأخر الشحن ٦ أيام' : body,
         verified: r() < 0.85,
         createdAt: iso(daysAgo(1 + Math.floor(r() * 120), r)),
       });
     }
   });
 
+  const used = (code: string) => orders.filter((o) => o.coupon === code).length;
   const coupons: Coupon[] = [
-    { id: 'c1', code: 'RAFF10', type: 'percent', value: 10, minSubtotal: 150, label: { ar: 'خصم 10% على الطلبات فوق 150 ر.س', en: '10% off orders over SAR 150' }, active: true, uses: 214, maxUses: null, expiresAt: null },
-    { id: 'c2', code: 'WELCOME', type: 'fixed', value: 30, minSubtotal: 200, label: { ar: '30 ر.س لطلبك الأول', en: 'SAR 30 off your first order' }, active: true, uses: 87, maxUses: 500, expiresAt: null },
-    { id: 'c3', code: 'SHIPFREE', type: 'shipping', value: 0, minSubtotal: 0, label: { ar: 'شحن مجاني', en: 'Free shipping' }, active: true, uses: 41, maxUses: 100, expiresAt: iso(daysAgo(-20)) },
-    { id: 'c4', code: 'NATIONALDAY', type: 'percent', value: 25, minSubtotal: 0, label: { ar: 'عرض اليوم الوطني', en: 'National Day offer' }, active: false, uses: 612, maxUses: 1000, expiresAt: iso(daysAgo(55)) },
+    { id: 'c1', code: 'RAFF10', type: 'percent', value: 10, minSubtotal: 150, label: { ar: 'خصم 10% على الطلبات فوق 150 ر.س', en: '10% off orders over SAR 150' }, active: true, uses: used('RAFF10'), maxUses: null, expiresAt: null },
+    { id: 'c2', code: 'WELCOME', type: 'fixed', value: 30, minSubtotal: 200, label: { ar: '30 ر.س لطلبك الأول', en: 'SAR 30 off your first order' }, active: true, uses: used('WELCOME'), maxUses: 500, expiresAt: null },
+    { id: 'c3', code: 'SHIPFREE', type: 'shipping', value: 0, minSubtotal: 0, label: { ar: 'شحن مجاني', en: 'Free shipping' }, active: true, uses: used('SHIPFREE'), maxUses: 100, expiresAt: iso(daysAgo(-20)) },
+    { id: 'c4', code: 'CLEARANCE25', type: 'percent', value: 25, minSubtotal: 0, label: { ar: 'تصفية نهاية الموسم', en: 'End of season clearance' }, active: false, uses: 612, maxUses: 1000, expiresAt: iso(daysAgo(55)) },
   ];
 
   return {

@@ -8,7 +8,8 @@ import { api } from '../api/services';
 import { Icon } from '../components/Icon';
 import { ProductArt } from '../components/ProductArt';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
-import { Badge, Button, EmptyState, ErrorState, Money, Pagination, Skeleton } from '../components/ui';
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Money, Pagination, SelectField, Skeleton } from '../components/ui';
+import cities from '../mock/data/cities.json';
 import { session, useUser } from '../state/session';
 import { useWishlist } from '../state/wishlist';
 import { statusTone } from './Order';
@@ -76,20 +77,81 @@ function Wishlist() {
   if (!list.length) return <EmptyState art={<ProductArt kind="vase" color="#c4857a" />} title={t('account.wishlist')} body={t('account.wishlist.empty')} action={<Button onClick={() => navigate('/shop')}>{t('cart.empty.cta')}</Button>} />;
   return (
     <div className={p.productGrid}>
-      {list.map((prod, i) => (
-        <ProductCard key={prod.id} product={prod} index={i} />
+      {list.map((prod) => (
+        <ProductCard key={prod.id} product={prod} />
       ))}
     </div>
+  );
+}
+
+const emptyAddress = { label: '', name: '', phone: '', city: cities[0], district: '', street: '', building: '', postal: '' };
+
+function AddressForm({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [f, setF] = useState(emptyAddress);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const field = (key: keyof typeof emptyAddress, label: string, placeholder?: string) => (
+    <Field label={label} value={f[key]} placeholder={placeholder} error={errors[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+  );
+  return (
+    <form
+      className="address-form"
+      noValidate
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const bad: Record<string, string> = {};
+        for (const key of ['name', 'phone', 'district', 'street', 'building'] as const) if (!f[key].trim()) bad[key] = t('v.REQUIRED');
+        if (f.phone.trim() && !/^(05|\+9665)\d{8}$/.test(f.phone.replace(/\s/g, ''))) bad.phone = t('v.phone');
+        setErrors(bad);
+        if (Object.keys(bad).length) return;
+        setBusy(true);
+        try {
+          await api.me.addAddress({ ...f, label: f.label.trim() || t('account.addresses.label.ph') });
+          invalidate('addresses');
+          toast(t('account.addresses.added'));
+          onDone();
+        } catch {
+          toast(t('error.generic'), { tone: 'err' });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {field('label', t('account.addresses.label'), t('account.addresses.label.ph'))}
+      {field('name', t('checkout.name'))}
+      {field('phone', t('checkout.phone'), '05XXXXXXXX')}
+      <SelectField label={t('checkout.city')} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })}>
+        {cities.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </SelectField>
+      {field('district', t('checkout.district'))}
+      {field('street', t('checkout.street'))}
+      {field('building', t('checkout.building'))}
+      {field('postal', `${t('checkout.postal')} (${t('common.optional')})`)}
+      <Button type="submit" loading={busy}>
+        {t('common.save')}
+      </Button>
+    </form>
   );
 }
 
 function Addresses() {
   const { t } = useI18n();
   const res = useQuery('addresses', api.me.addresses);
+  const [adding, setAdding] = useState(false);
   if (res.status === 'error') return <ErrorState error={res.error} onRetry={res.refetch} />;
   if (!res.data) return <Skeleton h={120} r={16} />;
-  if (!res.data.length) return <EmptyState title={t('account.addresses.empty')} body={t('checkout.saveAddress')} />;
+  const add = <Button onClick={() => setAdding(true)}>{t('account.addresses.add')}</Button>;
   return (
+    <>
+      {res.data.length ? add : <EmptyState title={t('account.addresses.empty')} body={t('account.addresses.empty.body')} action={add} />}
+      <Dialog open={adding} onClose={() => setAdding(false)} title={t('account.addresses.add')}>
+        <AddressForm onDone={() => setAdding(false)} />
+      </Dialog>
     <ul className={p.addressList}>
       {res.data.map((a) => (
         <li key={a.id} className={p.card}>
@@ -111,9 +173,24 @@ function Addresses() {
             variant="quiet"
             size="sm"
             onClick={async () => {
-              await api.me.removeAddress(a.id).catch(() => toast(t('error.generic'), { tone: 'err' }));
+              const { id, ...rest } = a;
+              try {
+                await api.me.removeAddress(id);
+              } catch {
+                toast(t('error.generic'), { tone: 'err' });
+                return;
+              }
               invalidate('addresses');
-              toast(t('account.addresses.removed'), { tone: 'info' });
+              toast(t('account.addresses.removed'), {
+                tone: 'info',
+                action: {
+                  label: t('common.undo'),
+                  run: async () => {
+                    await api.me.addAddress(rest).catch(() => toast(t('error.generic'), { tone: 'err' }));
+                    invalidate('addresses');
+                  },
+                },
+              });
             }}
           >
             <Icon name="trash" size={16} /> {t('common.delete')}
@@ -121,6 +198,7 @@ function Addresses() {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

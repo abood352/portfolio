@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -36,10 +37,16 @@ function preloadFirstScreen(patterns: RegExp[], chunks: RegExp[]): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, here('.'), '');
   const mock = env.VITE_USE_MOCK !== 'false';
+  // The cuisine names go into the bundle so the prerender and the first client render show the real
+  // row (it wraps to two lines on phones). A real-API build gets null and shows the skeleton.
+  const seedCuisines = mock
+    ? (JSON.parse(readFileSync(here('./src/mock/data/cuisines.json'), 'utf8')) as { cuisines: { id: string; name: unknown }[] }).cuisines.map(({ id, name }) => ({ id, name }))
+    : null;
   return {
     base: '/projects/sufra/',
-    plugins: [react(), preloadFirstScreen([/baloo-bhaijaan-2-arabic-700-normal/, /tajawal-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/noto-naskh-arabic-arabic-700-normal/, /ibm-plex-sans-arabic-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
+    define: { __SEED_CUISINES__: JSON.stringify(seedCuisines) },
     esbuild: { legalComments: 'none' },
     server: { port: 5185, strictPort: true },
     preview: { port: 4175 },

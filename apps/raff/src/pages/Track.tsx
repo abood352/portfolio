@@ -3,7 +3,6 @@ import { useI18n } from '@pf/core/react/i18n';
 import { navigate, usePageMeta } from '@pf/core/react/router';
 import { useState } from 'react';
 import { api } from '../api/services';
-import { Icon } from '../components/Icon';
 import { Button, Field } from '../components/ui';
 import p from './pages.module.css';
 
@@ -34,9 +33,6 @@ export default function Track() {
           }
         }}
       >
-        <span className={p.authIcon}>
-          <Icon name="truck" size={26} />
-        </span>
         <h1>{t('order.lookup.title')}</h1>
         <p className={p.muted}>{t('order.lookup.body')}</p>
         <Field label={t('order.lookup.number')} placeholder="RF-10350" value={number} onChange={(e) => setNumber(e.target.value)} required dir="ltr" />

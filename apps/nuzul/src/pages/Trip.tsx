@@ -9,6 +9,7 @@ import { diffDays, today } from '../api/stay';
 import { api } from '../api/services';
 import type { Booking } from '../api/types';
 import { Icon } from '../components/Icon';
+import { bookingText } from '../components/bookingText';
 import { PriceBreakdown } from '../components/PriceBreakdown';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { UnitArt } from '../components/UnitArt';
@@ -24,7 +25,7 @@ export default function Trip({ params }: { params: { id: string } }) {
   const [cancel, setCancel] = useState(false);
   usePageMeta(q.data ? `${l(q.data.unit.title)} · ${q.data.code}` : t('trips.title'), t('app.name'));
 
-  // the celebration plays once; the flag is removed so a reload doesn't replay it
+  // the confirmation line shows once; the flag is removed so a reload doesn't replay it
   useEffect(() => {
     if (fresh) {
       const id = setTimeout(() => setQuery({ new: null }), 4000);
@@ -58,14 +59,9 @@ export default function Trip({ params }: { params: { id: string } }) {
       </Link>
 
       {fresh && (
-        <div className={p.celebrate} role="status">
-          <Confetti />
-          <Icon name={b.status === 'pending' ? 'clock' : 'check'} size={28} />
-          <div>
-            <b>{b.status === 'pending' ? t('trip.sentTitle') : t('trip.bookedTitle')}</b>
-            <p>{b.status === 'pending' ? t('trip.sentBody', { host: b.unit.hostName }) : t('trip.bookedBody')}</p>
-          </div>
-        </div>
+        <p role="status">
+          <b>{b.status === 'pending' ? t('trip.sentTitle') : t('trip.bookedTitle')}.</b> {b.status === 'pending' ? t('trip.sentBody', { host: b.unit.hostName }) : t('trip.bookedBody')}
+        </p>
       )}
 
       <div className={p.tripHero}>
@@ -134,6 +130,19 @@ export default function Trip({ params }: { params: { id: string } }) {
           )}
 
           <div className={p.tripActions}>
+            {open && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(bookingText(b, t, l, lang))
+                    .then(() => toast(t('share.copied')))
+                    .catch(() => toast(t('share.failed'), { tone: 'err' }))
+                }
+              >
+                {t('share.copy')}
+              </Button>
+            )}
             {open && !live && (
               <Button variant="outline" onClick={() => setCancel(true)}>
                 {b.status === 'pending' ? t('trip.withdraw') : t('trip.cancel')}
@@ -177,7 +186,7 @@ function AccessCard({ b }: { b: Booking }) {
           <small>{t('trip.code')}</small>
           <b className="num ltr" aria-label={b.accessCode.split('').join(' ')}>
             {b.accessCode.split('').map((d, i) => (
-              <span key={i} style={{ animationDelay: `${i * 90}ms` }}>
+              <span key={i}>
                 {d}
               </span>
             ))}
@@ -298,14 +307,3 @@ function ReviewBox({ b }: { b: Booking }) {
   );
 }
 
-/** a small burst of dune-coloured confetti, CSS-only (reduced motion: static) */
-function Confetti() {
-  const colors = ['var(--coral)', 'var(--accent)', 'var(--gold)', '#7fe0d6'];
-  return (
-    <span className={p.confetti} aria-hidden="true">
-      {Array.from({ length: 18 }, (_, i) => (
-        <i key={i} style={{ ['--x' as string]: `${(i * 37) % 100}%`, ['--d' as string]: `${(i % 6) * 80}ms`, ['--r' as string]: `${(i * 47) % 360}deg`, background: colors[i % 4] }} />
-      ))}
-    </span>
-  );
-}

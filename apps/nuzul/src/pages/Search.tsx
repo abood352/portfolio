@@ -6,12 +6,10 @@ import { useMemo, useState } from 'react';
 import { diffDays, isDate, today } from '../api/stay';
 import { api } from '../api/services';
 import type { Amenity, Category, UnitQuery } from '../api/types';
-import { AMENITY_ICON } from '../components/amenities';
 import { Icon } from '../components/Icon';
 import { DatesLabel, TripBar } from '../components/TripBar';
 import { Button, Dialog, EmptyState, ErrorState, Pagination } from '../components/ui';
 import { UnitCard, UnitCardSkeleton } from '../components/UnitCard';
-import { CATEGORY_ICON } from '../components/UnitArt';
 import p from './pages.module.css';
 
 const CATS: Category[] = ['chalet', 'resthouse', 'camp', 'farm', 'apartment'];
@@ -72,35 +70,56 @@ export default function Search() {
   const extra = (q.amenities?.length ?? 0) + (q.maxPrice ? 1 : 0);
   const any = !!(q.category?.length || q.pool || q.audience || q.instant || extra);
 
+  const clearAll = () => navigate(`/search?${write({ city: q.city, checkIn: q.checkIn, checkOut: q.checkOut, guests: q.guests })}`, { replace: true });
+  const check = (label: string, on: boolean, change: () => void, key: string = label) => (
+    <label key={key} className={p.check}>
+      <input type="checkbox" checked={on} onChange={change} /> {label}
+    </label>
+  );
+  const filterForm = (
+    <div className={p.filterBody}>
+      <fieldset>
+        <legend>{t('home.cats')}</legend>
+        {CATS.map((c) => check(t(`cat.${c}s`), !!q.category?.includes(c), () => go({ category: toggle(q.category, c) })))}
+      </fieldset>
+      <fieldset>
+        <legend>{t('search.maxPrice')}</legend>
+        <select className="num" aria-label={t('search.maxPrice')} value={q.maxPrice ?? 0} onChange={(e) => go({ maxPrice: Number(e.target.value) || undefined })}>
+          {[0, ...MAX_PRICES].map((v) => (
+            <option key={v} value={v}>
+              {v ? t('search.upTo', { n: amount(v, lang) }) : t('common.any')}
+            </option>
+          ))}
+        </select>
+      </fieldset>
+      <fieldset>
+        <legend>{t('search.filters')}</legend>
+        {check(t('search.privatePool'), q.pool === 'private', () => go({ pool: q.pool ? undefined : 'private' }))}
+        {check(t('card.instant'), !!q.instant, () => go({ instant: q.instant ? undefined : true }))}
+        {check(t('aud.families'), q.audience === 'families', () => go({ audience: q.audience === 'families' ? undefined : 'families' }))}
+        {check(t('aud.singles'), q.audience === 'singles', () => go({ audience: q.audience === 'singles' ? undefined : 'singles' }))}
+      </fieldset>
+      <fieldset>
+        <legend>{t('search.amenities')}</legend>
+        {FILTER_AMENITIES.map((a) => check(t(`am.${a}`), !!q.amenities?.includes(a), () => go({ amenities: toggle(q.amenities, a) }), a))}
+      </fieldset>
+    </div>
+  );
+
   return (
     <div className={`container ${p.page}`}>
       <TripBar key={q.city ?? ''} city={q.city ?? ''} compact onSearch={(x) => go({ city: x.city || undefined, checkIn: x.checkIn && x.checkOut ? x.checkIn : undefined, checkOut: x.checkIn && x.checkOut ? x.checkOut! : undefined, guests: x.guests })} />
 
-      <div className={p.chipsRow} role="toolbar" aria-label={t('search.filters')}>
-        {CATS.map((c) => (
-          <button key={c} className={p.chip} aria-pressed={!!q.category?.includes(c)} onClick={() => go({ category: toggle(q.category, c) })}>
-            <Icon name={CATEGORY_ICON[c]} size={16} /> {t(`cat.${c}s`)}
-          </button>
-        ))}
-        <span className={p.chipSep} aria-hidden="true" />
-        <button className={p.chip} aria-pressed={q.pool === 'private'} onClick={() => go({ pool: q.pool ? undefined : 'private' })}>
-          <Icon name="pool" size={16} /> {t('search.privatePool')}
-        </button>
-        <button className={p.chip} aria-pressed={!!q.instant} onClick={() => go({ instant: q.instant ? undefined : true })}>
-          <Icon name="bolt" size={16} /> {t('card.instant')}
-        </button>
-        <button className={p.chip} aria-pressed={q.audience === 'families'} onClick={() => go({ audience: q.audience === 'families' ? undefined : 'families' })}>
-          <Icon name="child" size={16} /> {t('aud.families')}
-        </button>
-        <button className={p.chip} aria-pressed={q.audience === 'singles'} onClick={() => go({ audience: q.audience === 'singles' ? undefined : 'singles' })}>
-          <Icon name="users" size={16} /> {t('aud.singles')}
-        </button>
-        <button className={p.chip} onClick={() => setFilters(true)} aria-haspopup="dialog" data-count={extra || undefined}>
-          <Icon name="sliders" size={16} /> {t('search.more')}
-          {extra > 0 && <b className="num">{extra}</b>}
-        </button>
-      </div>
-
+      <div className={p.searchLayout}>
+        <aside className={p.sidebar} aria-label={t('search.filters')}>
+          {filterForm}
+          {any && (
+            <Button variant="outline" onClick={clearAll}>
+              {t('search.clear')}
+            </Button>
+          )}
+        </aside>
+        <div className={p.results}>
       <div className={p.resultsHead}>
         <div>
           <h1>{title}</h1>
@@ -114,6 +133,11 @@ export default function Search() {
             )}
           </p>
         </div>
+        <span className={p.filterBtn}>
+          <Button variant="outline" aria-haspopup="dialog" onClick={() => setFilters(true)}>
+            <Icon name="sliders" size={16} /> {t('search.filters')}
+          </Button>
+        </span>
         <label className={p.sort}>
           <span>{t('search.sort')}</span>
           <select value={q.sort ?? 'recommended'} onChange={(e) => go({ sort: e.target.value as UnitQuery['sort'] })}>
@@ -152,31 +176,13 @@ export default function Search() {
         />
       )}
 
-      <Dialog open={filters} onClose={() => setFilters(false)} title={t('search.more')}>
-        <div className={p.filterBody}>
-          <fieldset>
-            <legend>{t('search.maxPrice')}</legend>
-            <div className={p.chips}>
-              {[0, ...MAX_PRICES].map((v) => (
-                <button key={v} aria-pressed={(q.maxPrice ?? 0) === v} onClick={() => go({ maxPrice: v || undefined })} className="num">
-                  {v ? t('search.upTo', { n: amount(v, lang) }) : t('common.any')}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{t('search.amenities')}</legend>
-            <div className={p.chips}>
-              {FILTER_AMENITIES.map((a) => (
-                <button key={a} aria-pressed={!!q.amenities?.includes(a)} onClick={() => go({ amenities: toggle(q.amenities, a) })}>
-                  <Icon name={AMENITY_ICON[a]} size={15} /> {t(`am.${a}`)}
-                </button>
-              ))}
-            </div>
-          </fieldset>
         </div>
+      </div>
+
+      <Dialog open={filters} onClose={() => setFilters(false)} title={t('search.filters')}>
+        {filterForm}
         <div className={p.dialogFoot}>
-          <Button variant="quiet" onClick={() => go({ amenities: undefined, maxPrice: undefined })} disabled={!extra}>
+          <Button variant="quiet" onClick={clearAll} disabled={!any}>
             {t('search.clear')}
           </Button>
           <Button onClick={() => setFilters(false)}>{res.data ? t('search.show', { n: res.data.total }) : t('common.done')}</Button>

@@ -1,12 +1,13 @@
 import './boot';
-// Two weights per family, Arabic + Latin subsets only (unicode-range loads Latin only when digits/Latin appear).
-// 500 renders with 400 and 700 with 600 by the browser's weight matching.
-import '@fontsource/reem-kufi/arabic-600.css';
-import '@fontsource/reem-kufi/latin-600.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+// Arabic + Latin subsets only (unicode-range loads Latin only when digits/Latin appear).
+import '@fontsource/almarai/arabic-400.css';
+import '@fontsource/almarai/arabic-700.css';
+import '@fontsource/almarai/latin-400.css';
+import '@fontsource/almarai/latin-700.css';
+import '@fontsource/baloo-bhaijaan-2/arabic-700.css';
+import '@fontsource/baloo-bhaijaan-2/arabic-800.css';
+import '@fontsource/baloo-bhaijaan-2/latin-700.css';
+import '@fontsource/baloo-bhaijaan-2/latin-800.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

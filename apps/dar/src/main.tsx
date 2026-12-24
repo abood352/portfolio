@@ -1,11 +1,13 @@
 import './boot';
-// Display: El Messiri 700. Body: Readex Pro 400/600. Arabic + Latin subsets only.
-import '@fontsource/el-messiri/arabic-700.css';
-import '@fontsource/el-messiri/latin-700.css';
-import '@fontsource/readex-pro/arabic-400.css';
-import '@fontsource/readex-pro/arabic-600.css';
-import '@fontsource/readex-pro/latin-400.css';
-import '@fontsource/readex-pro/latin-600.css';
+// Headings: Noto Kufi Arabic 600. Body and tables: IBM Plex Sans Arabic 400/500/600.
+import '@fontsource/noto-kufi-arabic/arabic-600.css';
+import '@fontsource/noto-kufi-arabic/latin-600.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

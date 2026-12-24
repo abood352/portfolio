@@ -8,8 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { diffDays, isDate, today } from '../api/stay';
 import { api } from '../api/services';
 import type { Review, Unit as TUnit } from '../api/types';
-import { AMENITY_ICON } from '../components/amenities';
 import { Icon } from '../components/Icon';
+import { NightStrip } from '../components/NightStrip';
 import { PriceBreakdown } from '../components/PriceBreakdown';
 import { addMonths, monthEnd, monthStart, RangeCalendar } from '../components/RangeCalendar';
 import { DatesLabel, GuestStepper } from '../components/TripBar';
@@ -120,7 +120,7 @@ export default function Unit({ params }: { params: { slug: string } }) {
 
       <div className={p.mosaic} data-n={Math.min(4, views.length)}>
         {views.slice(0, 4).map((v, i) => (
-          <button key={v} className={p.tile} data-main={i === 0 || undefined} onClick={() => setGallery(v)} aria-label={`${t(`unit.view.${v}`)} — ${t('unit.gallery')}`}>
+          <button key={v} className={p.tile} data-main={i === 0 || undefined} onClick={() => setGallery(v)} aria-label={`${t(`unit.view.${v}`)}، ${t('unit.gallery')}`}>
             <UnitArt category={u.category} palette={u.palette} seed={u.id} view={v} />
             <span>{t(`unit.view.${v}`)}</span>
           </button>
@@ -139,40 +139,32 @@ export default function Unit({ params }: { params: { slug: string } }) {
             </div>
           </section>
 
-          <ul className={p.highlights}>
-            <li>
-              <Icon name="users" size={20} />
-              <span>
-                <b className="num">{t('card.guests', { n: u.guests })}</b>
-                <small>{t('unit.capacity')}</small>
-              </span>
-            </li>
-            <li>
-              <Icon name="bed" size={20} />
-              <span>
-                <b className="num">{t('card.bedrooms', { n: u.bedrooms })}</b>
-                <small className="num">
-                  {t('unit.beds', { n: u.beds })} · {t('unit.baths', { n: u.baths })}
-                </small>
-              </span>
-            </li>
-            {u.pool && (
-              <li>
-                <Icon name="pool" size={20} />
-                <span>
-                  <b>{t(`card.pool.${u.pool}`)}</b>
-                  <small>{u.amenities.includes('heatedPool') ? t('am.heatedPool') : ' '}</small>
-                </span>
-              </li>
-            )}
-            <li>
-              <Icon name={u.instantBook ? 'bolt' : 'chat'} size={20} />
-              <span>
-                <b>{u.instantBook ? t('card.instant') : t('unit.request')}</b>
-                <small>{u.instantBook ? t('unit.instantSub') : t('unit.requestSub')}</small>
-              </span>
-            </li>
-          </ul>
+          <table className="table-wrap table">
+            <tbody>
+              <tr>
+                <th scope="row">{t('unit.capacity')}</th>
+                <td>{t('card.guests', { n: u.guests })}</td>
+              </tr>
+              <tr>
+                <th scope="row">{t('card.bedrooms', { n: u.bedrooms })}</th>
+                <td>
+                  {t('unit.beds', { n: u.beds })}، {t('unit.baths', { n: u.baths })}
+                </td>
+              </tr>
+              {u.pool && (
+                <tr>
+                  <th scope="row">{t(`card.pool.${u.pool}`)}</th>
+                  <td>{u.amenities.includes('heatedPool') ? t('am.heatedPool') : ''}</td>
+                </tr>
+              )}
+              <tr>
+                <th scope="row">{u.instantBook ? t('card.instant') : t('unit.request')}</th>
+                <td>{u.instantBook ? t('unit.instantSub') : t('unit.requestSub')}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <NightStrip weekday={u.weekday} weekend={u.weekend} />
 
           <section aria-labelledby="h-about">
             <h2 id="h-about" className={p.h3}>
@@ -185,13 +177,18 @@ export default function Unit({ params }: { params: { slug: string } }) {
             <h2 id="h-am" className={p.h3}>
               {t('unit.amenities')}
             </h2>
-            <ul className={p.amenities}>
-              {u.amenities.map((a) => (
-                <li key={a}>
-                  <Icon name={AMENITY_ICON[a]} size={20} /> {t(`am.${a}`)}
-                </li>
-              ))}
-            </ul>
+            <table className="table-wrap table">
+              <tbody>
+                {u.amenities
+                  .filter((_, i) => i % 2 === 0)
+                  .map((a, i) => (
+                    <tr key={a}>
+                      <td>{t(`am.${a}`)}</td>
+                      <td>{u.amenities[i * 2 + 1] ? t(`am.${u.amenities[i * 2 + 1]}`) : ''}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           </section>
 
           <section aria-labelledby="h-cal" ref={calRef} className={p.calSection}>
@@ -347,15 +344,20 @@ function Reviews({ u }: { u: TUnit }) {
   return (
     <section aria-labelledby="h-rev" className={p.reviews}>
       <h2 id="h-rev" className={p.h3}>
-        <Icon name="star" size={20} className={p.goldStar} /> <span className="num">{u.rating.toFixed(2)}</span> · <span className="num">{t('unit.reviewsN', { n: u.reviews })}</span>
+        <Icon name="star" size={20} className={p.goldStar} /> {u.reviews ? (
+          <>
+            <span className="num">{u.rating.toFixed(2)}</span> · <span className="num">{t('unit.reviewsN', { n: u.reviews })}</span>
+          </>
+        ) : (
+          t('card.new')
+        )}
       </h2>
-      <dl className={p.bars}>
+      <dl className={p.bars} hidden={!u.reviews}>
         {bars.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd>
-              <span style={{ ['--w' as string]: `${(v / 5) * 100}%` }} />
-              <b className="num">{v.toFixed(1)}</b>
+                            <b className="num">{v.toFixed(1)}</b>
             </dd>
           </div>
         ))}
@@ -378,7 +380,7 @@ function Reviews({ u }: { u: TUnit }) {
                 <i>{'★'.repeat(5 - r.rating)}</i>
               </span>
             </div>
-            <p>{l(r.text)}</p>
+            {r.text.ar && <p>{l(r.text)}</p>}
           </li>
         ))}
         {!items.length && q.status === 'loading' && Array.from({ length: 2 }, (_, i) => <Skeleton key={i} h={80} r={12} />)}

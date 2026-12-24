@@ -23,7 +23,7 @@ const SECTIONS: [string, IconName][] = [
 export default function Admin({ params }: { params: { section?: string } }) {
   const { t, lang, setLang } = useI18n();
   const user = useUser();
-  const { theme, toggle } = useTheme('raff-theme', { light: '#f3ede2', dark: '#1a1613' });
+  const { theme, toggle } = useTheme('raff-theme', { light: '#fbf5e9', dark: '#1b1814' });
   const section = SECTIONS.some(([s]) => s === params.section) ? params.section! : 'overview';
   usePageMeta(`${t(`admin.${section}`)} · ${t('admin.title')}`, t('app.name'));
 
@@ -43,8 +43,9 @@ export default function Admin({ params }: { params: { section?: string } }) {
       <aside className={a.side}>
         <Link to="/admin" className={a.brand}>
           <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
-            <rect width="40" height="40" rx="11" fill="var(--accent)" />
-            <path d="M9 25h22M12 25V15a8 8 0 0 1 16 0v10M9 31h22" fill="none" stroke="var(--on-accent)" strokeWidth="3.2" strokeLinecap="round" />
+            <rect width="40" height="40" rx="8" fill="var(--accent)" />
+            <path fill="var(--on-accent)" d="M16 9h8v3c3 1.5 5 4.5 5 8 0 2.5-1 4.5-2.5 6h-13C12 24.5 11 22.5 11 20c0-3.5 2-6.5 5-8zM6 27h28v3.5H6z" />
+            <path fill="#fbf5e9" d="M22 32h9v4h-9z" />
           </svg>
           <span>
             <b>{t('app.name')}</b>

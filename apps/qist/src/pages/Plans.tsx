@@ -1,4 +1,3 @@
-import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link, navigate, setQuery, useLocation, usePageMeta } from '@pf/core/react/router';
@@ -8,9 +7,9 @@ import type { Plan, UpcomingItem } from '../api/types';
 import { round2, today } from '../api/util';
 import { WrongRole } from '../components/Gate';
 import { Icon } from '../components/Icon';
-import { LimitRing, SegBar, StoreLogo } from '../components/Qist';
+import { SegBar, StoreLogo } from '../components/Qist';
 import { Button, EmptyState, ErrorState, Skeleton, ui } from '../components/ui';
-import { dateMedium, monthKey, planTitle, relDays } from '../lib/fmt';
+import { amount, sar, dateMedium, monthKey, planTitle, relDays } from '../lib/fmt';
 import { tabKeyHandler, useAutopaySync } from '../lib/hooks';
 import { useRequireUser } from '../state/guard';
 import p from './pages.module.css';
@@ -19,43 +18,33 @@ type Tab = 'active' | 'completed' | 'all';
 
 export const isLatePlan = (pl: Plan) => pl.payments.some((x) => x.status === 'late');
 
-export function PlanRow({ plan, i }: { plan: Plan; i: number }) {
+function PlanRows({ plan }: { plan: Plan }) {
   const { t, l, lang } = useI18n();
   const late = isLatePlan(plan);
   const paidCount = plan.payments.filter((x) => x.status === 'paid').length;
   const dueSoon = plan.nextDue && plan.nextDue.daysUntil <= 3;
   return (
-    <li>
-      <Link to={`/plans/${plan.id}`} className={p.planRow} style={{ ['--i' as string]: i }}>
-        <StoreLogo store={plan.store} size={48} />
-        <div className={p.planRowMain}>
-          <b>{planTitle(plan.items, lang, t)}</b>
-          <small>
+    <>
+      <tr>
+        <th scope="row">
+          <Link to={`/plans/${plan.id}`} className="cell-link">
+            <StoreLogo store={plan.store} />
+            {planTitle(plan.items, lang, t)}
+          </Link>
+          <br />
+          <small className={p.muted}>
             {l(plan.store.name)} · <span className="ltr">{plan.code}</span> · {l(PLANS[plan.planType].name)}
           </small>
-        </div>
-        <div className={p.planRowEnd}>
-          {plan.status === 'active' ? (
-            <>
-              <b className="num">{amount(plan.remaining, lang)}</b>
-              <small className={p.muted}>{t('plans.left')}</small>
-            </>
-          ) : (
-            <small className={p.muted}>{t(`plan.status.${plan.status}`)}</small>
-          )}
-        </div>
-        <div className={p.planRowBar}>
+        </th>
+        <td className={late ? p.lateText : dueSoon ? p.dueText : undefined}>{late ? t('plans.late') : plan.nextDue ? dateMedium(plan.nextDue.dueDate, lang) : t(`plan.status.${plan.status}`)}</td>
+        <td className="end">{amount(plan.remaining, lang)}</td>
+      </tr>
+      <tr>
+        <td colSpan={3}>
           <SegBar payments={plan.payments} label={t('plans.progress', { paid: paidCount, total: plan.payments.length })} />
-          <span className={late ? p.lateText : dueSoon ? p.dueText : undefined}>
-            {late ? (
-              <>
-                <Icon name="alert" size={14} /> {t('plans.late')}
-              </>
-            ) : plan.nextDue ? t('plans.next', { date: dateMedium(plan.nextDue.dueDate, lang), amount: sar(plan.nextDue.amount, lang) }) : t(`plan.status.${plan.status}`)}
-          </span>
-        </div>
-      </Link>
-    </li>
+        </td>
+      </tr>
+    </>
   );
 }
 
@@ -97,68 +86,44 @@ export default function Plans() {
         <h1>{t('plans.title')}</h1>
       </div>
 
-      <section className={p.summary} aria-label={t('plans.summary')}>
-        {limit.status === 'loading' || !info ? (
-          limit.status === 'error' ? (
-            <ErrorState error={limit.error} onRetry={limit.refetch} compact />
-          ) : (
-            <>
-              <Skeleton w={132} h={132} r={66} />
-              <div className={p.summaryMain}>
-                <Skeleton w="60%" h={18} />
-                <Skeleton h={64} r={14} />
-              </div>
-            </>
-          )
+      <section className="summary-line" aria-label={t('plans.summary')} aria-live="polite">
+        {limit.status === 'error' && !info ? (
+          <ErrorState error={limit.error} onRetry={limit.refetch} compact />
+        ) : !info ? (
+          <Skeleton w="80%" h={20} />
         ) : !approved ? (
-          <div style={{ gridColumn: '1 / -1' }} className={p.summaryMain}>
+          <>
             <b>{t('plans.noLimit.title')}</b>
             <span className={p.muted}>{t(info.status === 'pending' ? 'plans.noLimit.pending' : 'plans.noLimit.body')}</span>
-            <Link to="/verify" className={`${ui.btn} ${ui.primary} ${ui.md}`} style={{ width: 'fit-content' }}>
+            <Link to="/verify" className={`${ui.btn} ${ui.primary} ${ui.md}`}>
               {t(info.status === 'pending' ? 'pay.elig.check' : 'pay.elig.cta')}
             </Link>
-          </div>
+          </>
         ) : (
           <>
-            <div className={p.summaryRing}>
-              <LimitRing used={info.used} limit={info.limit}>
-                <b className="num" aria-live="polite">
-                  {amount(info.available, lang)}
-                </b>
-                <small>{t('plans.available')}</small>
-              </LimitRing>
-              <small>{t('plans.limitOf', { used: amount(info.used, lang), limit: sar(info.limit, lang) })}</small>
-            </div>
-            <div className={p.summaryMain}>
-              {next ? (
-                <div className={`${p.nextPay} ${next.status !== 'upcoming' ? p.nextLate : ''}`}>
-                  <div>
-                    <small>{next.status === 'late' ? t('plans.next.late') : t('plans.next.title')}</small>
-                    <b className="num">{sar(next.amount, lang)}</b>
-                    <small>
-                      {dateMedium(next.dueDate, lang)} · {relDays(next.dueDate, t)}
-                    </small>
-                  </div>
-                  <Button size="sm" onClick={() => navigate(`/plans/${next.planId}?pay=${next.n}`)}>
-                    {t('plans.payNow')}
-                  </Button>
-                </div>
-              ) : (
-                <p className={p.muted}>{upcoming.status === 'loading' ? t('common.loading') : t('plans.next.none')}</p>
-              )}
-              <div className={p.stats}>
-                <div>
-                  <small>{t('plans.dueMonth')}</small>
-                  <b className="num">{sar(dueMonth, lang)}</b>
-                </div>
-                {info.nextIncrease && (
-                  <div>
-                    <small>{t('plans.nextIncrease')}</small>
-                    <b>{t('plans.nextIncrease.value', { n: info.nextIncrease.plansLeft, amount: sar(info.nextIncrease.newLimit, lang) })}</b>
-                  </div>
-                )}
-              </div>
-            </div>
+            <span>
+              {t('plans.available')} <b>{sar(info.available, lang)}</b> <small className={p.muted}>{t('plans.limitOf', { used: amount(info.used, lang), limit: sar(info.limit, lang) })}</small>
+            </span>
+            <span>
+              {t('plans.dueMonth')} <b>{sar(dueMonth, lang)}</b>
+            </span>
+            {next ? (
+              <>
+                <span className={next.status === 'late' ? p.lateText : undefined}>
+                  {next.status === 'late' ? t('plans.next.late') : t('plans.next.title')} <b>{sar(next.amount, lang)}</b> <small>{dateMedium(next.dueDate, lang)} · {relDays(next.dueDate, t)}</small>
+                </span>
+                <Button size="sm" onClick={() => navigate(`/plans/${next.planId}?pay=${next.n}`)}>
+                  {t('plan.pay.confirm', { amount: sar(next.amount, lang) })}
+                </Button>
+              </>
+            ) : (
+              <span className={p.muted}>{upcoming.status === 'loading' ? t('common.loading') : t('plans.next.none')}</span>
+            )}
+            {info.nextIncrease && (
+              <small className={p.muted}>
+                {t('plans.nextIncrease')}: {t('plans.nextIncrease.value', { n: info.nextIncrease.plansLeft, amount: sar(info.nextIncrease.newLimit, lang) })}
+              </small>
+            )}
           </>
         )}
       </section>
@@ -171,7 +136,7 @@ export default function Plans() {
             </button>
           ))}
         </div>
-        {lateCount > 0 && (
+        {(lateCount > 0 || lateOnly) && (
           <button className={p.chip} aria-pressed={lateOnly} onClick={() => setQuery({ late: lateOnly ? null : '1' })}>
             {t('plans.filter.late')} <span className={p.count}>{lateCount}</span>
           </button>
@@ -182,23 +147,7 @@ export default function Plans() {
         {plans.status === 'error' && !plans.data ? (
           <ErrorState error={plans.error} onRetry={plans.refetch} />
         ) : plans.status === 'loading' ? (
-          <ul className={p.planList}>
-            {[0, 1, 2].map((i) => (
-              <li key={i}>
-                <div className={p.planRow} style={{ animation: 'none' }}>
-                  <Skeleton w={48} h={48} r={14} />
-                  <div className={p.planRowMain}>
-                    <Skeleton w="70%" h={16} />
-                    <Skeleton w="45%" h={12} />
-                  </div>
-                  <Skeleton w={56} h={20} />
-                  <div className={p.planRowBar}>
-                    <Skeleton h={8} r={99} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Skeleton h={260} />
         ) : shown.length === 0 ? (
           <EmptyState
             art={<Icon name="receipt" size={64} />}
@@ -211,11 +160,32 @@ export default function Plans() {
             }
           />
         ) : (
-          <ul className={p.planList} aria-live="polite">
-            {shown.map((pl, i) => (
-              <PlanRow key={pl.id} plan={pl} i={i} />
-            ))}
-          </ul>
+          <div className="sheet-wrap">
+            <table className="sheet" aria-live="polite">
+              <thead>
+                <tr>
+                  <th scope="col">{t('col.order')}</th>
+                  <th scope="col">{t('col.next')}</th>
+                  <th scope="col" className="end">
+                    {t('col.left')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((pl) => (
+                  <PlanRows key={pl.id} plan={pl} />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={2}>
+                    {t('col.left')}
+                  </th>
+                  <td className="end">{sar(round2(shown.reduce((a, pl) => a + pl.remaining, 0)), lang)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
   const mock = env.VITE_USE_MOCK !== 'false';
   return {
     base: '/projects/qist/',
-    plugins: [react(), preloadFirstScreen([/tajawal-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/ibm-plex-sans-arabic-arabic-400-normal/, /noto-kufi-arabic-arabic-600-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
     esbuild: { legalComments: 'none' },
     server: { port: 5189, strictPort: true },

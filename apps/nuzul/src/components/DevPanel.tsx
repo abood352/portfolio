@@ -14,11 +14,14 @@ import s from './dev.module.css';
  * skeletons and optimistic UI, or make calls fail to see error and retry states.
  * Only rendered in mock mode.
  */
+// shown only when the address carries ?dev=1 (before or after the hash)
+const DEV = typeof location !== 'undefined' && /[?&]dev=1\b/.test(location.search + location.hash);
+
 export function DevPanel() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(readMockSettings);
-  if (!USE_MOCK) return null;
+  if (!USE_MOCK || !DEV) return null;
 
   const update = (patch: Partial<typeof settings>) => {
     const next = { ...settings, ...patch };

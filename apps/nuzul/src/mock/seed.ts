@@ -8,7 +8,61 @@ import type { Amenity, Audience, Booking, Category, HostCard, L, Payment, Policy
  * calendars, reviews, and the demo guest's and demo host's histories. Dates are relative to today,
  * so the demo always has an upcoming trip, a trip that starts today and a stay waiting for a review.
  */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 3;
+
+/** Short booking reference derived from the sequence number: looks random, stays stable. */
+export function bookingCode(n: number) {
+  const abc = '23456789ACDEFGHJKLMNPQRSTUVWXYZ';
+  let x = (n * 7_368_787 + 1_299_709) % abc.length ** 5;
+  let out = '';
+  for (let i = 0; i < 5; i++) {
+    out += abc[x % abc.length];
+    x = Math.floor(x / abc.length);
+  }
+  return 'NZ-' + out;
+}
+
+/** Trade-style listing names. The slug still comes from the base name so links keep working. */
+const TRADE: { city: string; category: Category; title: L; heated?: boolean; extra?: L }[] = [
+  { city: 'riyadh', category: 'resthouse', title: { ar: 'استراحة أبو ناصر - قسمين', en: 'Abu Nasser Rest House, two sections' }, extra: { ar: 'قسمين بمدخلين منفصلين، مجلس رجال 6×9.', en: 'Two sections with separate entrances, men’s majlis 6×9 m.' } },
+  { city: 'riyadh', category: 'chalet', title: { ar: 'شاليه ريف الثمامة 2 (مسبح مدفأ وملعب صابوني)', en: 'Reef Al Thumamah 2 (heated pool, soap pitch)' }, heated: true, extra: { ar: 'ملعب صابوني 6×12 بجانب المسبح.', en: 'A 6×12 m soap pitch beside the pool.' } },
+  { city: 'jeddah', category: 'chalet', title: { ar: 'شاليه أم فيصل (الدور الأرضي)', en: 'Um Faisal Chalet (ground floor)' } },
+];
+
+/** `need`: only for places with that amenity; `cat`: only for that category. */
+const REVIEW_TEXTS: { r: number; ar: string; en: string; need?: Amenity; cat?: Category }[] = [
+  { r: 5, ar: 'المسبح نظيف والعيال ما طلعوا منه.', en: 'Clean pool, the kids never got out.', need: 'privatePool' },
+  { r: 4, ar: 'المسبح حلو بس عمقه قليل للكبار.', en: 'Nice pool, a bit shallow for adults.', need: 'privatePool' },
+  { r: 5, ar: 'المسبح دافي حتى بعد العشاء، مع إن الجو برا بارد.', en: 'The pool stayed warm after isha despite the cold.', need: 'heatedPool' },
+  { r: 3, ar: 'تأخر تسخين المسبح تقريباً ساعتين.', en: 'Pool heating took about two hours.', need: 'heatedPool' },
+  { r: 5, ar: 'مسبح الأطفال مفصول وهذا ريّح أمهم.', en: 'The separate kids’ pool was a relief.', need: 'kidsPool' },
+  { r: 5, ar: 'لعبنا للفجر، أرضية الملعب ممتازة.', en: 'Played till dawn, great pitch.', need: 'football' },
+  { r: 4, ar: 'شبكة الطائرة مرتخية شوي.', en: 'The volleyball net was a bit loose.', need: 'volleyball' },
+  { r: 4, ar: 'النطيطة أشغلت الصغار طول العصر.', en: 'The trampoline kept the little ones busy.', need: 'trampoline' },
+  { r: 5, ar: 'شبة النار جاهزة والحطب موجود.', en: 'Fire pit ready, firewood provided.', need: 'firepit' },
+  { r: 4, ar: 'الحطب خلص بدري، جيبوا معكم زيادة.', en: 'Firewood ran out early, bring extra.', need: 'firepit' },
+  { r: 5, ar: 'الجلسة الخارجية وقت المغرب هادية ومرتبة.', en: 'The outdoor sitting is calm at sunset.', need: 'outdoorMajlis' },
+  { r: 4, ar: 'المجلس واسع، المراكي تحتاج تجديد.', en: 'Roomy majlis, the cushions are tired.', need: 'indoorMajlis' },
+  { r: 5, ar: 'قسم الحريم مستقل بالكامل وله دورة مياه.', en: 'Women’s section is fully separate with its own bathroom.', need: 'womenSection' },
+  { r: 5, ar: 'الشواية نظيفة والمطبخ فيه اللي تحتاجه.', en: 'Clean grill, the kitchen has what you need.', need: 'bbq' },
+  { r: 4, ar: 'المطبخ ينقصه قدر كبير للعزيمة.', en: 'Kitchen needs a large pot for gatherings.', need: 'kitchen' },
+  { r: 3, ar: 'الواي فاي يقطع في الغرف الخلفية.', en: 'Wi-Fi drops in the back rooms.', need: 'wifi' },
+  { r: 5, ar: 'الإطلالة من فوق تسوى المشوار.', en: 'The view is worth the drive.', need: 'view' },
+  { r: 4, ar: 'المواقف تكفي 4 سيارات بالكثير.', en: 'Parking fits four cars at most.', need: 'parking' },
+  { r: 5, ar: 'السما صافية والنجوم واضحة، القهوة وصلت حارة.', en: 'Clear sky, bright stars, hot coffee on arrival.', cat: 'camp' },
+  { r: 4, ar: 'الطريق آخره ترابي، السيارة الصغيرة توصل بشويش.', en: 'Last stretch is unpaved; a small car manages slowly.', cat: 'camp' },
+  { r: 2, ar: 'الليل برد مرة وما فيه دفايات كافية.', en: 'Very cold at night, not enough heaters.', cat: 'camp' },
+  { r: 5, ar: 'ريحة النخل بعد الرش، وأخذنا رطب من المزرعة.', en: 'Watered palms, and we picked fresh dates.', cat: 'farm' },
+  { r: 4, ar: 'فيه ناموس بالليل، جيبوا بخاخ.', en: 'Mosquitoes at night, bring spray.', cat: 'farm' },
+  { r: 4, ar: 'العمارة هادية بس المصعد بطيء.', en: 'Quiet building, slow lift.', cat: 'apartment' },
+  { r: 5, ar: 'الدخول بالرمز بدون اتصالات.', en: 'Code entry, no phone calls needed.' },
+  { r: 5, ar: 'نظيف. بنرجع.', en: 'Clean. We will be back.' },
+  { r: 4, ar: 'مثل الصور.', en: 'Matches the photos.' },
+  { r: 5, ar: 'اجتمعنا فيه ثاني العيد، 3 عوايل والمكان كفّى وزيادة، وصاحب المكان مدد لنا ساعة بدون مقابل.', en: 'Three families on the second day of Eid with room to spare, and the host gave us an extra hour free.' },
+  { r: 3, ar: 'المكيف في غرفة النوم ضعيف.', en: 'Weak AC in the bedroom.' },
+  { r: 2, ar: 'استلمناه متأخر 40 دقيقة والنظافة كانت مستعجلة.', en: 'Handover was 40 minutes late and cleaning was rushed.' },
+  { r: 5, ar: 'رد سريع على الواتساب.', en: 'Quick replies on WhatsApp.' },
+];
 
 export const demoAccounts = {
   guest: { phone: '0551234567', name: 'نواف الحربي' },
@@ -138,13 +192,12 @@ const BASE: Record<Category, [number, number]> = {
 const CITY_FACTOR: Record<string, number> = { riyadh: 1, jeddah: 1.15, alula: 1.35, abha: 0.95, khobar: 1.05 };
 
 const PALETTES: [string, string][] = [
-  ['#2fa7a0', '#e2643a'],
-  ['#3d8bd8', '#f2b84b'],
-  ['#1f8a70', '#d9a441'],
-  ['#5b6ee1', '#f08a5d'],
-  ['#14919b', '#ffb4a2'],
-  ['#2a9d8f', '#e9c46a'],
-  ['#6a4c93', '#f4a261'],
+  ['#56641f', '#b5793a'],
+  ['#4a6d7c', '#c49a4a'],
+  ['#2f6b5a', '#b0894f'],
+  ['#8a5a32', '#7d8b4e'],
+  ['#3f6470', '#c98f6b'],
+  ['#6b6a3a', '#a8623c'],
 ];
 
 export interface DbUnit {
@@ -192,16 +245,6 @@ export interface Db {
   seq: number;
 }
 
-const REVIEW_TEXTS: { r: number; ar: string; en: string }[] = [
-  { r: 5, ar: 'المكان نظيف جداً والمسبح ممتاز للأطفال، والمضيف تعامله راقي. أكيد بنرجع.', en: 'Spotless, a great pool for the kids and a lovely host. We will be back.' },
-  { r: 5, ar: 'الجلسة الخارجية وقت المغرب ما لها حل، والهدوء رائع.', en: 'The outdoor sitting at sunset is unbeatable, and so quiet.' },
-  { r: 4, ar: 'كل شيء مثل الصور، بس الواي فاي ضعيف شوي.', en: 'Exactly like the photos; the Wi-Fi was a little weak.' },
-  { r: 5, ar: 'سهولة في الدخول بالرمز، وكل شيء جاهز قبل وصولنا.', en: 'Easy self check-in with the code and everything was ready.' },
-  { r: 4, ar: 'موقع ممتاز وقريب من الخدمات، المطبخ يحتاج أدوات أكثر.', en: 'Great location near shops; the kitchen could use more utensils.' },
-  { r: 5, ar: 'قضينا فيه العيد مع العائلة وكان المكان واسع ومريح.', en: 'We spent Eid here with family — spacious and comfortable.' },
-  { r: 3, ar: 'المكان جميل لكن التكييف في غرفة النوم ما كان بارد كفاية.', en: 'Nice place, but the bedroom AC was not cold enough.' },
-  { r: 5, ar: 'مخيم خيالي، النار والقهوة والنجوم. تجربة لا تُنسى.', en: 'A dreamy camp: fire, coffee and stars. Unforgettable.' },
-];
 const REVIEWERS = ['أبو سعود', 'هيفاء', 'عبدالرحمن', 'نورة', 'تركي', 'أم ريان', 'سلمان', 'غادة', 'ماجد', 'دانة'];
 
 export function seed(): Db {
@@ -209,6 +252,10 @@ export function seed(): Db {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
   const between = (a: number, b: number) => a + r() * (b - a);
   const round10 = (n: number) => Math.round(n / 10) * 10;
+  const round25 = (n: number) => Math.round(n / 25) * 25;
+  // separate stream for copy details, so booking ids and dates do not move when copy changes
+  const rc = rng(966);
+  const cpick = <T,>(a: readonly T[]) => a[Math.floor(rc() * a.length)];
   const now = Date.now();
   const DAY = 864e5;
   const t0 = today();
@@ -241,8 +288,8 @@ export function seed(): Db {
       const title = NAMES[category][nth % NAMES[category].length];
       const area = pick(d.areas);
       const [lo, hi] = BASE[category];
-      const weekday = round10(between(lo, hi) * CITY_FACTOR[d.id]);
-      const weekend = round10(weekday * between(1.3, 1.65));
+      const weekday = round25(between(lo, hi) * CITY_FACTOR[d.id]);
+      const weekend = round25(weekday * between(1.3, 1.65));
       const bedrooms = category === 'apartment' ? 1 + Math.floor(r() * 3) : category === 'camp' ? 1 + Math.floor(r() * 3) : 2 + Math.floor(r() * 4);
       const guests = category === 'apartment' ? bedrooms * 2 + 1 : category === 'resthouse' ? 20 + Math.floor(r() * 4) * 10 : bedrooms * 3 + Math.floor(r() * 6);
       const pool: DbUnit['pool'] = category === 'apartment' ? (r() < 0.2 ? 'shared' : null) : category === 'camp' ? null : r() < 0.85 ? 'private' : null;
@@ -250,19 +297,29 @@ export function seed(): Db {
       const audience: Audience = category === 'resthouse' ? (r() < 0.5 ? 'any' : 'families') : r() < 0.7 ? 'families' : 'any';
       const hostId = units.filter((u) => u.hostId === 'h1').length < 4 && (d.id === 'riyadh' || d.id === 'jeddah') && i % 3 === 0 ? 'h1' : pick(hosts.slice(1)).id;
       const rating = Math.round(between(4.3, 4.98) * 100) / 100;
-      const cityName = d.name;
-      const catAr: Record<Category, string> = { chalet: 'شاليه', resthouse: 'استراحة', camp: 'مخيم', farm: 'مزرعة', apartment: 'شقة' };
-      const poolAr = pool === 'private' ? (amenities.includes('heatedPool') ? 'مسبح خاص مدفأ' : 'مسبح خاص') : pool === 'shared' ? 'مسبح مشترك' : '';
-      const description: L =
-        category === 'camp'
-          ? {
-              ar: `${catAr[category]} في ${area.ar} بـ${bedrooms} خيام نوم مجهّزة، جلسة أرضية حول النار، وقهوة وتمر عند الوصول. مناسب لـ${guests} ضيوف، والسماء صافية للنجوم معظم ليالي السنة.`,
-              en: `A camp in ${area.en} with ${bedrooms} furnished sleeping tents, a floor sitting around the fire, and coffee and dates on arrival. Sleeps ${guests}; clear skies for stargazing most of the year.`,
-            }
-          : {
-              ar: `${catAr[category]} في ${area.ar}، ${cityName.ar}: ${bedrooms} غرف نوم${poolAr ? `، ${poolAr}` : ''}${amenities.includes('outdoorMajlis') ? '، جلسة خارجية' : ''}${amenities.includes('womenSection') ? '، وقسم نسائي مستقل' : ''}. يتسع لـ${guests} ضيوف. دخول ذاتي برمز يصلك يوم الوصول.`,
-              en: `A ${category === 'resthouse' ? 'rest house' : category} in ${area.en}, ${cityName.en}: ${bedrooms} bedrooms${pool ? `, ${pool} pool` : ''}${amenities.includes('outdoorMajlis') ? ', outdoor sitting' : ''}${amenities.includes('womenSection') ? ', separate women’s section' : ''}. Sleeps ${guests}. Self check-in with a code sent on arrival day.`,
-            };
+      const slug = `${title.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')}-${d.id}`;
+      const trade = TRADE.find((x) => x.city === d.id && x.category === category && !units.some((u) => u.title.ar === x.title.ar));
+      if (trade?.heated) for (const a of ['privatePool', 'heatedPool'] as Amenity[]) if (!amenities.includes(a)) amenities.push(a);
+      const hasPool = amenities.includes('privatePool') || pool === 'shared';
+      const size = cpick(['4×8', '3×6', '5×10', '4×7']);
+      const far = cpick([
+        { ar: '25 دقيقة عن المطار', en: '25 minutes from the airport' },
+        { ar: '10 دقائق عن أقرب محطة وبقالة', en: '10 minutes to the nearest station and shop' },
+        { ar: 'آخر 2 كم طريق ترابي', en: 'the last 2 km are unpaved' },
+        { ar: '35 دقيقة عن وسط المدينة', en: '35 minutes from the city centre' },
+        { ar: 'المسجد على بعد 300 متر', en: 'a mosque 300 m away' },
+      ]);
+      const facts: L[] = [];
+      if (trade?.extra) facts.push(trade.extra);
+      if (hasPool) facts.push({ ar: `مسبح ${size}${amenities.includes('heatedPool') ? ' مدفأ' : ''}${pool === 'shared' ? ' مشترك' : ''}.`, en: `${pool === 'shared' ? 'Shared pool' : amenities.includes('heatedPool') ? 'Heated pool' : 'Pool'} ${size} m.` });
+      if (amenities.includes('outdoorMajlis')) facts.push(cpick([{ ar: 'جلسة خارجية على النجيل.', en: 'Outdoor seating on grass.' }, { ar: 'جلسة أرضية مظللة تكفي 15.', en: 'Shaded floor seating for 15.' }]));
+      if (amenities.includes('womenSection')) facts.push({ ar: 'قسم نسائي بمدخل مستقل.', en: 'Women’s section with its own entrance.' });
+      if (amenities.includes('view')) facts.push({ ar: 'السطح مكشوف على الجبل.', en: 'Open roof facing the mountain.' });
+      const room = category === 'camp' ? { ar: `خيام النوم: ${bedrooms}`, en: `Sleeping tents: ${bedrooms}` } : { ar: `غرف النوم: ${bedrooms}`, en: `Bedrooms: ${bedrooms}` };
+      const description: L = {
+        ar: [`${area.ar}، ${far.ar}.`, ...facts.map((f) => f.ar), `${room.ar}، والسعة ${guests}.`].join(' '),
+        en: [`${area.en}, ${far.en}.`, ...facts.map((f) => f.en), `${room.en}. Sleeps ${guests}.`].join(' '),
+      };
       const id = 'n' + seq;
       const custom: Record<string, number> = {};
       const blocked: string[] = [];
@@ -274,8 +331,8 @@ export function seed(): Db {
       }
       units.push({
         id,
-        slug: `${title.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')}-${d.id}`,
-        title,
+        slug,
+        title: trade?.title ?? title,
         description,
         category,
         city: d.id,
@@ -304,7 +361,7 @@ export function seed(): Db {
         policy: pick(['flexible', 'moderate', 'moderate', 'strict'] as const),
         instantBook: hostId === 'h1' ? units.filter((u) => u.hostId === 'h1').length !== 1 : r() < 0.7,
         palette: pick(PALETTES),
-        licence: `${7000000 + seq * 37}`,
+        licence: String(10_000_000 + Math.floor(rc() * 89_999_999)),
         createdAt: new Date(now - Math.floor(between(5, 700)) * DAY).toISOString(),
         custom,
         blocked,
@@ -315,26 +372,40 @@ export function seed(): Db {
 
   /* reviews */
   const reviews: Db['reviews'] = [];
+  const rv = rng(1391);
   units.forEach((u, ui) => {
-    for (let i = 0; i < 6; i++) {
-      const t = REVIEW_TEXTS[(ui * 3 + i) % REVIEW_TEXTS.length];
-      if (u.category !== 'camp' && t.ar.startsWith('مخيم')) continue;
+    const eligible = REVIEW_TEXTS.filter((x) => (!x.need || u.amenities.includes(x.need)) && (!x.cat || x.cat === u.category));
+    const n = ui === 5 ? 0 : 1 + Math.floor(rv() * 23);
+    let age = 2;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      // about a third are stars only; a text is never repeated on the same place
+      const at = Math.floor(rv() * eligible.length);
+      const text = eligible.length && rv() > 0.33 ? eligible.splice(at, 1)[0] : null;
+      const rating = text ? text.r : rv() < 0.7 ? 5 : 4;
+      sum += rating;
+      age += 2 + Math.floor(rv() * 19);
       reviews.push({
         id: `rv${ui}-${i}`,
         unitId: u.id,
         name: REVIEWERS[(ui + i * 3) % REVIEWERS.length],
-        rating: t.r,
-        text: { ar: t.ar, en: t.en },
-        at: new Date(now - (i * 17 + 3 + (ui % 9)) * DAY).toISOString(),
-        stay: i % 3 === 0 ? { ar: 'عطلة نهاية الأسبوع', en: 'Weekend stay' } : i % 3 === 1 ? { ar: 'مع العائلة', en: 'With family' } : { ar: 'ليلة واحدة', en: 'One night' },
+        rating,
+        text: { ar: text?.ar ?? '', en: text?.en ?? '' },
+        at: new Date(now - age * DAY).toISOString(),
+        stay: i % 3 === 0 ? { ar: 'ويكند', en: 'Weekend stay' } : i % 3 === 1 ? { ar: 'مع العائلة', en: 'With family' } : { ar: 'ليلة واحدة', en: 'One night' },
       });
     }
+    const avg = n ? Math.round((sum / n) * 100) / 100 : 0;
+    u.reviews = n;
+    u.rating = avg;
+    const near = (d: number) => Math.max(1, Math.min(5, Math.round((avg + d) * 10) / 10));
+    u.ratingBreakdown = { cleanliness: near(-0.1), accuracy: near(0.1), location: near(-0.2), value: near(-0.3) };
   });
 
   /* bookings */
   const bookings: Booking[] = [];
   let code = 52000;
-  const guestNames = ['عبدالله', 'ريم', 'خالد', 'لمى', 'سعد', 'هند', 'يوسف', 'مها'];
+  const guestNames = ['عبدالله العتيبي', 'ريم الزهراني', 'أم عبدالعزيز', 'لمى الدوسري', 'أبو تركي', 'هند المطيري', 'م. خالد بن سعد آل مقرن القحطاني', 'مها القرني'];
   const make = (u: DbUnit, checkIn: string, nights: number, status: Booking['status'], guest: Booking['guest'], extra: Partial<Booking> = {}): Booking => {
     const checkOut = addDays(checkIn, nights);
     const ns = nightsOf(checkIn, checkOut).map((date) => ({ date, price: nightPrice(u, date, u.custom[date]), weekend: isWeekendNight(date) }));
@@ -342,7 +413,7 @@ export function seed(): Db {
     const host = hosts.find((h) => h.id === u.hostId)!;
     return {
       id: 'b' + code,
-      code: 'NZ-' + code++,
+      code: bookingCode(code++),
       unit: { id: u.id, slug: u.slug, title: u.title, category: u.category, cityName: destinations.find((x) => x.id === u.city)!.name, area: u.area, palette: u.palette, checkInTime: u.rules.checkIn, checkOutTime: u.rules.checkOut, policy: u.policy, hostName: host.name },
       guest,
       checkIn,
@@ -360,7 +431,11 @@ export function seed(): Db {
       ...extra,
     };
   };
-  const other = (): Booking['guest'] => ({ id: 'u-x' + Math.floor(r() * 1e6), name: pick(guestNames) + ' ' + pick(['العتيبي', 'الزهراني', 'المطيري', 'الدوسري', 'القرني']), phone: '+9665' + Math.floor(10000000 + r() * 89999999) });
+  const other = (): Booking['guest'] => ({ id: 'u-x' + Math.floor(r() * 1e6), name: pick(guestNames), phone: '+9665' + Math.floor(10000000 + r() * 89999999) });
+  const waiting: Booking['guest'][] = [
+    { id: 'u-x1', name: 'أم عبدالعزيز', phone: '' },
+    { id: 'u-x2', name: 'م. خالد بن سعد آل مقرن القحطاني', phone: '+966504417382' },
+  ];
   // other guests fill calendars: mostly weekends in the next 60 days, plus the past 6 months for host revenue
   for (const u of units) {
     const busy = new Set<string>(u.blocked);
@@ -408,7 +483,7 @@ export function seed(): Db {
   for (let offset = 4; offset < 40 && made < 2; offset++) {
     const from = addDays(t0, offset);
     if (!free(hostReq, from, 1)) continue;
-    bookings.push(make(hostReq, from, 1, 'pending', other(), { note: made === 0 ? 'هل يمكن الدخول الساعة 2 الظهر؟' : '', createdAt: new Date(now - (made === 0 ? 3 : 1) * 36e5).toISOString() }));
+    bookings.push(make(hostReq, from, 1, 'pending', waiting[made], { note: made === 0 ? 'هل يمكن الدخول الساعة 2 الظهر؟' : '', createdAt: new Date(now - (made === 0 ? 22 : 1) * 36e5).toISOString() }));
     made++;
     offset += 5;
   }

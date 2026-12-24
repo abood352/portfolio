@@ -542,8 +542,6 @@ const routes = {
         orders: recent.length,
         ordersToday: todays.length,
         avgOrderValue: recent.length ? round2(sales / recent.length) : 0,
-        // a demo figure, not measured
-        conversionUplift: 18 + (recent.length % 9),
         pendingSettlement: round2(pending.reduce((a, o) => a + o.net, 0)),
         nextSettlement: pending.map((o) => o.settleDate).sort()[0] ?? null,
         series: Array.from({ length: 30 }, (_, i) => {

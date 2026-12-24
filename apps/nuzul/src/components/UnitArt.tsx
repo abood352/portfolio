@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 import type { Category } from '../api/types';
 
 /**
@@ -14,17 +14,11 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-function Sky({ id, sun = true, seed }: { id: string; sun?: boolean; seed: number }) {
+function Sky({ sun = true, seed }: { sun?: boolean; seed: number }) {
   const sx = 70 + (seed % 260);
   return (
     <>
-      <defs>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--sky-1)" />
-          <stop offset="1" stopColor="var(--sky-2)" />
-        </linearGradient>
-      </defs>
-      <rect width="400" height="260" fill={`url(#${id}s)`} />
+      <rect width="400" height="260" fill="var(--sky-1)" />
       {sun && <circle cx={sx} cy={58} r={26} fill="#fff4d6" opacity="0.9" />}
     </>
   );
@@ -54,17 +48,11 @@ function Palm({ x, y, s = 1, flip = false }: { x: number; y: number; s?: number;
   );
 }
 
-function Pool({ x, y, w, h, id }: { x: number; y: number; w: number; h: number; id: string }) {
+function Pool({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   return (
     <g>
-      <defs>
-        <linearGradient id={`${id}p`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7fe0d6" />
-          <stop offset="1" stopColor="var(--pool)" />
-        </linearGradient>
-      </defs>
       <rect x={x - 6} y={y - 5} width={w + 12} height={h + 10} rx={h / 2 + 4} fill="#f4ede2" />
-      <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={`url(#${id}p)`} />
+      <rect x={x} y={y} width={w} height={h} rx={h / 2} fill="var(--pool)" />
       <g stroke="#ffffff" strokeOpacity="0.7" strokeWidth="2" fill="none" strokeLinecap="round" className="ripple">
         <path d={`M${x + w * 0.2} ${y + h * 0.45}q8 -4 16 0t16 0`} />
         <path d={`M${x + w * 0.55} ${y + h * 0.65}q8 -4 16 0t16 0`} />
@@ -73,12 +61,12 @@ function Pool({ x, y, w, h, id }: { x: number; y: number; w: number; h: number; 
   );
 }
 
-function Exterior({ category, a, b, id, seed }: { category: Category; a: string; b: string; id: string; seed: number }) {
+function Exterior({ category, a, b, seed }: { category: Category; a: string; b: string; seed: number }) {
   const night = seed % 5 === 0;
   if (category === 'camp')
     return (
       <>
-        <Sky id={id} seed={seed} sun={!night} />
+        <Sky seed={seed} sun={!night} />
         {night && [20, 70, 130, 210, 260, 330, 370].map((x, i) => <circle key={x} cx={x} cy={20 + ((i * 37) % 70)} r={1.6} fill="#fff" />)}
         {/* rocks */}
         <path d="M250 190c0-50 14-90 40-96 20-4 30 20 40 40 8 16 30 22 34 56z" fill="#b8734a" opacity="0.85" />
@@ -106,7 +94,7 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
     const sea = seed % 2 === 0;
     return (
       <>
-        <Sky id={id} seed={seed} />
+        <Sky seed={seed} />
         {sea ? (
           <rect y="168" width="400" height="92" fill="#4aa9c9" opacity="0.75" />
         ) : (
@@ -133,7 +121,7 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
   if (category === 'farm')
     return (
       <>
-        <Sky id={id} seed={seed} />
+        <Sky seed={seed} />
         <rect y="176" width="400" height="84" fill="#a9c47f" />
         {[30, 80, 330, 380].map((x, i) => (
           <Palm key={x} x={x} y={200 + (i % 2) * 8} s={0.9 + (i % 2) * 0.15} flip={i > 1} />
@@ -146,13 +134,13 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
         <path d="M188 186v-34a12 12 0 0 1 24 0v34z" fill={b} />
         <rect x="142" y="140" width="22" height="24" rx="2" fill={a} />
         <rect x="236" y="140" width="22" height="24" rx="2" fill={a} />
-        <Pool x={150} y={214} w={130} h={26} id={id} />
+        <Pool x={150} y={214} w={130} h={26} />
       </>
     );
   if (category === 'resthouse')
     return (
       <>
-        <Sky id={id} seed={seed} />
+        <Sky seed={seed} />
         <rect y="150" width="400" height="110" fill="#e9d9bf" />
         <rect x="20" y="114" width="360" height="56" fill="#efe2cc" />
         <path d="M20 114h360" stroke={a} strokeWidth="5" />
@@ -174,7 +162,7 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
   // chalet
   return (
     <>
-      <Sky id={id} seed={seed} />
+      <Sky seed={seed} />
       <rect y="170" width="400" height="90" fill="#efe4d3" />
       <rect x="70" y="86" width="190" height="100" rx="4" fill="#fbf7f0" />
       <rect x="250" y="116" width="90" height="70" rx="4" fill="#f1e8db" />
@@ -183,7 +171,7 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
       <path d="M123 108v56" stroke="#fbf7f0" strokeWidth="3" />
       <rect x="172" y="120" width="40" height="66" rx="4" fill={b} />
       <rect x="270" y="134" width="50" height="30" rx="3" fill="#9fc7d9" />
-      <Pool x={90} y={204} w={220} h={34} id={id} />
+      <Pool x={90} y={204} w={220} h={34} />
       <g transform="translate(340 210)">
         <path d="M0 0v-46" stroke="#6b4a33" strokeWidth="3" />
         <path d="M-30-44a30 14 0 0 1 60 0z" fill={b} />
@@ -193,13 +181,13 @@ function Exterior({ category, a, b, id, seed }: { category: Category; a: string;
   );
 }
 
-function Interior({ view, a, b, id }: { view: Exclude<ArtView, 'exterior'>; a: string; b: string; id: string }) {
+function Interior({ view, a, b }: { view: Exclude<ArtView, 'exterior'>; a: string; b: string }) {
   if (view === 'pool')
     return (
       <>
-        <Sky id={id} seed={120} />
+        <Sky seed={120} />
         <rect y="120" width="400" height="140" fill="#efe4d3" />
-        <Pool x={40} y={150} w={320} h={70} id={id} />
+        <Pool x={40} y={150} w={320} h={70} />
         {[70, 150].map((x) => (
           <g key={x} transform={`translate(${x} 248)`}>
             <path d="M0 0l60-14" stroke={b} strokeWidth="9" strokeLinecap="round" />
@@ -258,19 +246,11 @@ function Interior({ view, a, b, id }: { view: Exclude<ArtView, 'exterior'>; a: s
 }
 
 export function UnitArt({ category, palette, seed, view = 'exterior', className, style }: { category: Category; palette: [string, string]; seed: string; view?: ArtView; className?: string; style?: CSSProperties }) {
-  const id = useId().replace(/:/g, '');
   const h = hash(seed);
   return (
     <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" className={className} style={style} aria-hidden="true" focusable="false">
-      {view === 'exterior' ? <Exterior category={category} a={palette[0]} b={palette[1]} id={id} seed={h} /> : <Interior view={view} a={palette[0]} b={palette[1]} id={id} />}
+      {view === 'exterior' ? <Exterior category={category} a={palette[0]} b={palette[1]} seed={h} /> : <Interior view={view} a={palette[0]} b={palette[1]} />}
     </svg>
   );
 }
 
-export const CATEGORY_ICON: Record<Category, 'pool' | 'tent' | 'palm' | 'building' | 'home'> = {
-  chalet: 'pool',
-  resthouse: 'home',
-  camp: 'tent',
-  farm: 'palm',
-  apartment: 'building',
-};

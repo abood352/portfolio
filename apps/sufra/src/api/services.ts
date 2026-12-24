@@ -58,6 +58,8 @@ export const api = {
     setPaused: (paused: boolean) => http.patch<RestaurantSummary>('/partner/restaurant', { paused }),
     menu: () => http.get<MenuItem[]>('/partner/menu'),
     updateItem: (id: string, body: { available?: boolean; price?: number }) => http.patch<MenuItem>(`/partner/menu/${id}`, body),
+    importMenu: (body: { name: string; items: { name: string; price: number; category: string }[] }) => http.post<RestaurantSummary>('/partner/menu/import', body),
+    restoreMenu: () => http.post<RestaurantSummary>('/partner/menu/restore'),
     stats: () => http.get<PartnerStats>('/partner/stats'),
   },
 };

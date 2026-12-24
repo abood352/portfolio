@@ -19,8 +19,6 @@ export const trip = {
     return s.checkIn && s.checkOut && isDate(s.checkIn) && s.checkIn >= today() && s.checkOut > s.checkIn ? { checkIn: s.checkIn, checkOut: s.checkOut } : null;
   },
 };
-export const useTrip = store.use;
-
 /** The coming Thursday → Saturday, the default "this weekend" stay. */
 export function thisWeekend() {
   let d = today();

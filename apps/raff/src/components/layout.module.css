@@ -1,17 +1,10 @@
-/* ───────── header ───────── */
 .header {
   position: sticky;
   top: 0;
   z-index: 50;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid transparent;
   transition: border-color var(--dur-2), box-shadow var(--dur-2);
-}
-.headerScrolled {
-  border-bottom-color: var(--line);
-  box-shadow: 0 8px 30px -22px rgb(0 0 0 / 0.4);
 }
 .headerRow {
   display: flex;
@@ -33,17 +26,6 @@
   font-family: var(--font-display);
   font-size: 1.45rem;
   font-weight: 700;
-}
-.logo small {
-  font-size: 0.68rem;
-  color: var(--text-3);
-  letter-spacing: 0.01em;
-}
-.logo svg {
-  transition: transform var(--dur-3) var(--ease-spring);
-}
-.logo:hover svg {
-  transform: rotate(-8deg) scale(1.06);
 }
 .nav {
   display: flex;
@@ -72,12 +54,6 @@
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
-  animation: grow var(--dur-3) var(--ease-out);
-}
-@keyframes grow {
-  from {
-    transform: scaleX(0);
-  }
 }
 .adminLink {
   display: inline-flex;
@@ -134,13 +110,6 @@
   background: var(--bg-raised);
   box-shadow: var(--shadow-2);
   border: 1px solid var(--line);
-  animation: drop 220ms var(--ease-out);
-}
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
 }
 .suggest a {
   display: flex;
@@ -185,7 +154,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 50%;
+  border-radius: var(--r-md);
   color: var(--text-2);
   transition: background-color var(--dur-1), color var(--dur-1);
 }
@@ -202,7 +171,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 50%;
+  border-radius: var(--r-md);
   background: var(--green-soft);
   color: var(--green);
   font-weight: 700;
@@ -267,12 +236,7 @@
   .actions {
     margin-inline-start: auto;
   }
-  .logo small {
-    display: none;
-  }
 }
-
-/* ───────── mobile sheet ───────── */
 .sheet,
 .drawer {
   position: fixed;
@@ -285,14 +249,7 @@
   inset: 0;
   width: 100%;
   background: rgb(20 17 16 / 0.45);
-  backdrop-filter: blur(2px);
-  animation: fadeIn 240ms ease both;
   cursor: default;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
 }
 .sheetPanel {
   position: absolute;
@@ -304,12 +261,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: slideStart 380ms var(--ease-out) both;
-}
-@keyframes slideStart {
-  from {
-    transform: translateX(var(--from, -100%));
-  }
 }
 [dir='rtl'] .sheetPanel {
   --from: 100%;
@@ -332,7 +283,7 @@
   font-size: var(--text-lg);
 }
 .sheetNav a[aria-current] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .sheetToggles {
   display: grid;
@@ -348,8 +299,6 @@
   background: var(--bg-sunken);
   font-weight: 500;
 }
-
-/* ───────── cart drawer ───────── */
 .drawerPanel {
   position: absolute;
   inset-block: 0;
@@ -359,12 +308,6 @@
   flex-direction: column;
   background: var(--bg);
   box-shadow: var(--shadow-2);
-  animation: slideEnd 420ms var(--ease-out) both;
-}
-@keyframes slideEnd {
-  from {
-    transform: translateX(var(--from, 100%));
-  }
 }
 [dir='rtl'] .drawerPanel {
   --from: -100%;
@@ -435,20 +378,6 @@
   background: var(--line);
   overflow: hidden;
 }
-.freeTrack span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), var(--saffron-500));
-  transition: width var(--dur-3) var(--ease-out);
-}
-[dir='rtl'] .freeTrack span {
-  background: linear-gradient(-90deg, var(--accent), var(--saffron-500));
-  margin-inline-start: 0;
-}
-.freeBar[data-done] .freeTrack span {
-  background: var(--green);
-}
 .lines {
   list-style: none;
   margin: 0;
@@ -461,13 +390,6 @@
   align-items: start;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
-  animation: lineIn 360ms var(--ease-out) both;
-}
-@keyframes lineIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
 }
 .line[data-issue] .lineArt {
   outline: 2px solid var(--danger);
@@ -489,7 +411,7 @@
   line-height: 1.35;
 }
 .lineName:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .lineMeta {
   display: inline-flex;
@@ -575,8 +497,6 @@
   color: var(--text-3);
   text-align: end;
 }
-
-/* ───────── footer ───────── */
 .footer {
   margin-top: 96px;
   background: var(--bg-sunken);
@@ -602,7 +522,7 @@
   font-size: var(--text-sm);
 }
 .footerGrid a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .footerAbout p {
   margin-top: 12px;
@@ -626,8 +546,6 @@
     grid-column: 1 / -1;
   }
 }
-
-/* ───────── dev panel ───────── */
 .dev {
   position: fixed;
   z-index: 60;
@@ -652,7 +570,6 @@
   height: 8px;
   border-radius: 50%;
   background: #6ad08f;
-  box-shadow: 0 0 0 3px rgb(106 208 143 / 0.25);
 }
 .devPanel {
   position: absolute;
@@ -667,7 +584,6 @@
   display: grid;
   gap: 14px;
   font-size: var(--text-sm);
-  animation: drop 220ms var(--ease-out);
 }
 .devPanel h2 {
   font-family: var(--font-body);
@@ -713,5 +629,70 @@
   }
   .devToggle svg {
     display: none;
+  }
+}
+
+.header {
+  background: var(--bg);
+  border-block-end: 1px solid var(--line);
+}
+.freeTrack span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.freeBar[data-done] .freeTrack span {
+  background: var(--green);
+}
+.lineArt {
+  background: var(--stage);
+  border-block-end: 4px solid var(--shelf);
+  border-radius: 0;
+}
+.linePrice {
+  align-self: start;
+  padding: 2px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.bottomNav {
+  display: none;
+}
+@media (max-width: 899px) {
+  .bottomNav {
+    position: fixed;
+    z-index: 30;
+    inset-inline: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-block-start: 1px solid var(--line);
+  }
+  .bottomNav a,
+  .bottomNav button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 56px;
+    font-size: 0.75rem;
+    color: var(--text-3);
+  }
+  .bottomNav [aria-current] {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+  .bottomNav span {
+    display: inline-flex;
+    gap: 4px;
+  }
+  :global(body:has([data-bottomnav])) {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom));
+  }
+  :global(body:has([data-bottomnav])) .dev {
+    bottom: calc(68px + env(safe-area-inset-bottom));
   }
 }

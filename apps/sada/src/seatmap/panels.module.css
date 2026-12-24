@@ -2,10 +2,9 @@
   display: grid;
   gap: 12px;
   padding: clamp(14px, 3vw, 20px);
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
   min-width: 0;
 }
 .card h2 {
@@ -45,7 +44,7 @@
 .fieldBox select {
   height: 44px;
   padding-inline: 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   border: 1.5px solid var(--line-strong);
   background: var(--bg);
   min-width: 0;
@@ -75,7 +74,7 @@
   gap: 8px;
   margin-top: 8px;
   padding: 14px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   background: var(--gold-soft);
   border: 1.5px dashed var(--gold);
 }
@@ -94,7 +93,7 @@
   align-items: flex-start;
   margin: 8px 0 0;
   padding: 10px 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   font-size: var(--text-sm);
   background: var(--bg-sunken);
 }
@@ -162,7 +161,7 @@
   display: grid;
   place-items: center;
   min-height: 48px;
-  border-radius: 12px;
+  border-radius: 0;
   border: 1.5px solid var(--seat-free-line);
   background: var(--seat-free);
   font-weight: 700;
@@ -227,10 +226,9 @@
   display: grid;
   gap: 12px;
   padding: clamp(14px, 3vw, 20px);
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
 }
 .trayHead {
   display: flex;
@@ -253,7 +251,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   border: 1.5px dashed var(--line-strong);
   color: var(--text-2);
   font-size: var(--text-sm);
@@ -263,7 +261,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: var(--r-md);
+  border-radius: 0;
   background: var(--accent-soft);
 }
 .holdBar > div {
@@ -302,7 +300,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 3px solid var(--tc);
   font-family: var(--font-display);
   font-size: 0.8rem;
@@ -321,15 +319,8 @@
   align-items: center;
   gap: 2px;
   padding-inline-start: 10px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--bg-sunken);
-  animation: chipIn 300ms var(--ease-spring);
-}
-@keyframes chipIn {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
 }
 .seatChips span {
   display: grid;
@@ -345,7 +336,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 0;
   color: var(--text-2);
 }
 .seatChips button:hover {
@@ -400,7 +391,6 @@
     padding: 0 0 env(safe-area-inset-bottom);
     background: var(--surface);
     border-top: 1px solid var(--line-strong);
-    box-shadow: 0 -10px 30px rgb(0 0 0 / 0.14);
   }
   .trayBody:focus {
     outline: none;
@@ -411,7 +401,6 @@
     overflow-y: auto;
     border: 0;
     border-radius: 0;
-    box-shadow: none;
   }
   .trayOpen .trayBody {
     display: grid;
@@ -426,7 +415,7 @@
     flex: 1;
     min-height: 48px;
     padding-inline: 12px;
-    border-radius: var(--r-md);
+    border-radius: 0;
     background: var(--bg-sunken);
     min-width: 0;
   }
@@ -453,10 +442,9 @@
 @media (min-width: 960px) {
   .trayBar {
     padding: 14px;
-    border-radius: var(--r-card);
+    border-radius: 0;
     background: var(--surface);
     border: 1px solid var(--line);
-    box-shadow: var(--shadow-1);
   }
   .proceed {
     flex: 1;

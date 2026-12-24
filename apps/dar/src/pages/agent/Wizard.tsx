@@ -10,6 +10,7 @@ import { CityMap } from '../../components/CityMap';
 import { Icon } from '../../components/Icon';
 import { PropertyArt } from '../../components/PropertyArt';
 import { Button, Field, SelectField, Skeleton } from '../../components/ui';
+import { PlotSketch } from '../../components/PlotSketch';
 import a from './agent.module.css';
 
 const STEPS = ['basics', 'location', 'details', 'price'] as const;
@@ -176,7 +177,7 @@ export function Wizard({ agency }: { agency: Agency }) {
               <legend>
                 {d.location ? (
                   <span className={a.pinned}>
-                    <Icon name="check" size={16} /> {t('wz.pinned')} — {district ? l(district.name) : ''}
+                    <Icon name="check" size={16} /> {t('wz.pinned')}: {district ? l(district.name) : ''}
                   </span>
                 ) : (
                   t('wz.pin')
@@ -195,7 +196,7 @@ export function Wizard({ agency }: { agency: Agency }) {
                   label={t('wz.pin')}
                 />
               ) : (
-                <Skeleton h={360} r={14} />
+                <Skeleton h={360} r={4} />
               )}
               {errors.location && (
                 <p className={a.err} role="alert">
@@ -270,10 +271,10 @@ export function Wizard({ agency }: { agency: Agency }) {
 
           {step === 'price' && (
             <>
-              <Field label={`${d.purpose === 'sale' ? t('wz.priceSale') : t('wz.priceRent')} (${t('common.sar')})`} type="number" inputMode="numeric" value={d.price || ''} onChange={(e) => set('price', +e.target.value)} error={err('price')} hint={suggest ? t('wz.suggested', { range: `${amount(suggest[0], lang)} – ${amount(suggest[1], lang)}` }) : undefined} />
+              <Field label={`${d.purpose === 'sale' ? t('wz.priceSale') : t('wz.priceRent')} (${t('common.sar')})`} type="number" inputMode="numeric" value={d.price || ''} onChange={(e) => set('price', +e.target.value)} error={err('price')} hint={suggest ? t('wz.suggested', { range: `${amount(suggest[0], lang)} - ${amount(suggest[1], lang)}` }) : undefined} />
               {suggest && (
                 <button type="button" className={a.suggest} onClick={() => set('price', Math.round((suggest[0] + suggest[1]) / 2 / 1000) * 1000)}>
-                  <Icon name="sparkle" size={16} /> {sar(Math.round((suggest[0] + suggest[1]) / 2 / 1000) * 1000, lang)}
+                  <Icon name="trending" size={16} /> {sar(Math.round((suggest[0] + suggest[1]) / 2 / 1000) * 1000, lang)}
                 </button>
               )}
               {d.purpose === 'rent' && (
@@ -282,7 +283,7 @@ export function Wizard({ agency }: { agency: Agency }) {
                   <div className={a.chips}>
                     {([1, 2, 4] as const).map((n) => (
                       <button key={n} type="button" aria-pressed={!!d.rentPayments?.includes(n)} onClick={() => set('rentPayments', d.rentPayments?.includes(n) ? d.rentPayments.filter((x) => x !== n) : [...(d.rentPayments ?? []), n].sort())}>
-                        {n === 1 ? t('l.payments.1') : t('l.payments.n', { n })}
+                        {n <= 2 ? t(`l.payments.${n}`) : t('l.payments.n', { n })}
                       </button>
                     ))}
                   </div>
@@ -310,7 +311,7 @@ export function Wizard({ agency }: { agency: Agency }) {
           <div className={a.previewCard}>
             <PropertyArt type={d.type} palette={PALETTES[TYPES.indexOf(d.type) % PALETTES.length]} seed="preview" />
             <div>
-              <b className="num">{d.price ? sar(d.price, lang) : '—'}</b>
+              <b className="num">{d.price ? sar(d.price, lang) : '-'}</b>
               <p>
                 {t(`type.${d.type}`)} {t(`purpose.${d.purpose}`)}
                 {district ? ` · ${l(district.name)}` : ''}
@@ -319,6 +320,7 @@ export function Wizard({ agency }: { agency: Agency }) {
                 {isLand ? '' : `${d.bedrooms} ${t('l.bedrooms')} · `}
                 {amount(d.area || 0, lang)} {t('common.m2')}
               </small>
+              <PlotSketch facing={d.facing} streetWidth={d.streetWidth} />
             </div>
           </div>
         </aside>

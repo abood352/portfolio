@@ -1,6 +1,6 @@
 import { amount, date } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import a from './admin.module.css';
 
 /**
@@ -9,7 +9,6 @@ import a from './admin.module.css';
  */
 export function RevenueChart({ series }: { series: { date: string; revenue: number; orders: number }[] }) {
   const { t, lang, dir } = useI18n();
-  const id = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<SVGSVGElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -90,12 +89,6 @@ export function RevenueChart({ series }: { series: { date: string; revenue: numb
         }}
         onBlur={() => setHover(null)}
       >
-        <defs>
-          <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity=".28" />
-            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 5" />
@@ -111,7 +104,7 @@ export function RevenueChart({ series }: { series: { date: string; revenue: numb
             </text>
           ) : null,
         )}
-        <path d={area} fill={`url(#${id}f)`} className={a.area} />
+        <path d={area} fill="var(--accent)" fillOpacity=".12" />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" pathLength={1} className={a.line} />
         {h && hover !== null && (
           <g>

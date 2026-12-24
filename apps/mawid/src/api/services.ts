@@ -71,6 +71,7 @@ export const api = {
   clinic: {
     today: (date?: string) => http.get<ClinicDay>('/clinic/today', { date }),
     act: (id: string, action: ReceptionAction) => http.post<Appointment>(`/clinic/appointments/${id}/${action}`),
+    create: (body: { doctorId: string; name: string; phone: string; date: string; time: string; reason: string; checkIn: boolean }) => http.post<Appointment>('/clinic/appointments', body),
     stats: () => http.get<ClinicStats>('/clinic/stats'),
     blocks: () => http.get<Block[]>('/clinic/blocks'),
     addBlock: (body: { doctorId: string; date: string; from: string; to: string }) => http.post<Block & { conflicts: number }>('/clinic/blocks', body),

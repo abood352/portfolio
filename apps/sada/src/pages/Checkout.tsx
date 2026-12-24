@@ -361,7 +361,7 @@ export default function Checkout({ params }: { params: { holdId: string } }) {
                 }}
                 dir="ltr"
                 autoCapitalize="characters"
-                placeholder="SADA10"
+                placeholder={t('checkout.promo')}
                 error={promoErr || undefined}
                 hint={applied?.promo ? t('promo.applied', { code: applied.promo }) : undefined}
               />

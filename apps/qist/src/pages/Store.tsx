@@ -1,44 +1,33 @@
-import { amount } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link, setQuery, useLocation, usePageMeta } from '@pf/core/react/router';
 import { useState } from 'react';
 import { schedule } from '../api/plans';
 import { api } from '../api/services';
-import type { ProductListItem, StoreDetail } from '../api/types';
+import type { ProductListItem } from '../api/types';
 import { Icon } from '../components/Icon';
-import { inkOn, ProductArt, StoreLogo } from '../components/Qist';
+import { StoreLogo } from '../components/Qist';
 import { EmptyState, ErrorState, Pagination, Skeleton } from '../components/ui';
 import { useDebounced } from '../lib/hooks';
-import { hasPay4 } from '../lib/fmt';
+import { amount, hasPay4 } from '../lib/fmt';
 import p from './pages.module.css';
 
 const LIMIT = 6;
 
-/** a product's art follows the store's categories (stores with two categories alternate) */
-export const categoryOf = (store: Pick<StoreDetail, 'categories'>, productId: string) => store.categories[(Number(/-p(\d+)$/.exec(productId)?.[1] ?? 1) - 1) % store.categories.length];
-
-export function ProductCard({ product, store, i }: { product: ProductListItem; store: StoreDetail; i: number }) {
-  const { t, l, lang } = useI18n();
+export function ProductRow({ product }: { product: ProductListItem }) {
+  const { l, lang } = useI18n();
   // amounts only (dates are irrelevant here), so a fixed start date keeps this free of "today"
   const first = hasPay4(product.price) ? schedule('pay4', product.price, '2000-01-01')[0].amount : null;
   return (
-    <Link to={`/pay/${product.id}`} className={p.prod} style={{ ['--i' as string]: i }}>
-      <div className={p.prodArt}>
-        <ProductArt category={categoryOf(store, product.id)} palette={product.palette} />
-      </div>
-      <div className={p.prodBody}>
-        <h3>{l(product.title)}</h3>
-        <span className={p.prodPrice}>
-          <span className="num">{amount(product.price, lang)}</span> <small>{t('common.sar')}</small>
-        </span>
-        {first !== null && (
-          <span className={p.pay4}>
-            {t('store.pay4', { amount: amount(first, lang), sar: t('common.sar') })}
-          </span>
-        )}
-      </div>
-    </Link>
+    <tr>
+      <th scope="row">
+        <Link to={`/pay/${product.id}`} className="cell-link">
+          {l(product.title)}
+        </Link>
+      </th>
+      <td className="end">{amount(product.price, lang)}</td>
+      <td className="end">{first === null ? <span className="muted">-</span> : amount(first, lang)}</td>
+    </tr>
   );
 }
 
@@ -71,15 +60,13 @@ export default function Store({ params }: { params: { id: string } }) {
         <Icon name="chevron-start" size={18} /> {t('store.all')}
       </Link>
       {s ? (
-        <header className={p.storeHero} style={{ background: s.palette[0], color: inkOn(s.palette[0]) }}>
-          <StoreLogo store={s} size={64} />
-          <div>
-            <h1>{l(s.name)}</h1>
-            <p>{l(s.tagline)}</p>
-          </div>
+        <header className={p.row}>
+          <StoreLogo store={s} size={32} />
+          <h1>{l(s.name)}</h1>
+          <span className={p.muted}>{l(s.tagline)}</span>
         </header>
       ) : (
-        <Skeleton h={112} r={22} />
+        <Skeleton h={40} />
       )}
       <div className={p.toolbar}>
         <label className={p.search}>
@@ -107,25 +94,30 @@ export default function Store({ params }: { params: { id: string } }) {
       {products.status === 'error' ? (
         <ErrorState error={products.error} onRetry={products.refetch} />
       ) : products.status === 'loading' || !s ? (
-        <div className={p.prodGrid}>
-          {Array.from({ length: LIMIT }, (_, i) => (
-            <div key={i} className={p.prod} style={{ animation: 'none' }}>
-              <Skeleton h={150} r={0} />
-              <div className={p.prodBody}>
-                <Skeleton w="80%" h={16} />
-                <Skeleton w="40%" h={18} />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : products.data!.items.length === 0 ? (
+        <Skeleton h={260} />
+            ) : products.data!.items.length === 0 ? (
         <EmptyState art={<Icon name="search" size={64} />} title={t('store.empty.title')} body={t('store.empty.body')} />
       ) : (
         <>
-          <div className={p.prodGrid} aria-live="polite">
-            {products.data!.items.map((x, i) => (
-              <ProductCard key={x.id} product={x} store={s} i={i} />
-            ))}
+          <div className="sheet-wrap">
+            <table className="sheet" aria-live="polite">
+              <thead>
+                <tr>
+                  <th scope="col">{t('col.product')}</th>
+                  <th scope="col" className="end">
+                    {t('col.price')} ({t('common.sar')})
+                  </th>
+                  <th scope="col" className="end">
+                    {t('col.first')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.data!.items.map((x) => (
+                  <ProductRow key={x.id} product={x} />
+                ))}
+              </tbody>
+            </table>
           </div>
           <Pagination page={products.data!.page} pages={products.data!.pages} onPage={(n) => setQuery({ page: n })} />
         </>

@@ -5,9 +5,8 @@ import { today } from '../api/clinic';
 import { api } from '../api/services';
 import type { Appointment } from '../api/types';
 import { Icon } from '../components/Icon';
-import { Monogram } from '../components/Monogram';
 import { StatusBadge } from '../components/StatusBadge';
-import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { countdown, hijriShort, time12, dateMedium } from '../lib/fmt';
 import { useRequireUser } from '../state/guard';
 import p from './pages.module.css';
@@ -53,7 +52,7 @@ export default function Appointments() {
         ) : !q.data ? (
           <div className={p.apptList}>
             {Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} h={104} r={22} />
+              <Skeleton key={i} h={60} r={0} />
             ))}
           </div>
         ) : !list.length ? (
@@ -65,8 +64,8 @@ export default function Appointments() {
           />
         ) : (
           <ul className={p.apptList}>
-            {list.map((a, i) => (
-              <ApptRow key={a.id} a={a} index={i} />
+            {list.map((a) => (
+              <ApptRow key={a.id} a={a} />
             ))}
           </ul>
         )}
@@ -75,37 +74,33 @@ export default function Appointments() {
   );
 }
 
-function ApptRow({ a, index }: { a: Appointment; index: number }) {
+function ApptRow({ a }: { a: Appointment }) {
   const { t, l, lang } = useI18n();
   const live = a.date === today() && a.status !== 'cancelled' && a.status !== 'completed' && a.status !== 'no_show';
   const when = a.status === 'booked' || a.status === 'checked_in' ? countdown(a.date, t) : '';
   return (
-    <li className={p.apptRow} style={{ animationDelay: `${index * 50}ms` }} data-live={live || undefined}>
-      <Monogram name={l(a.doctor.name)} palette={a.clinic.palette} size={56} />
-      <div className={p.apptBody}>
-        <div className={p.apptTop}>
-          <StatusBadge status={a.status} />
-          <Badge tone={a.type === 'video' ? 'accent' : 'neutral'}>
-            <Icon name={a.type === 'video' ? 'video' : 'building'} size={13} /> {t(`visit.${a.type}`)}
-          </Badge>
-          <span className={p.patientChip}>
-            <Icon name="user" size={13} /> {a.patient.name}
-          </span>
-        </div>
+    <li className={p.apptRow} data-live={live || undefined}>
+      <div>
+        <b className="num">{time12(a.time, lang)}</b>
+        <span>{dateMedium(a.date, lang)}</span>
+        <small className="num">{hijriShort(a.date, lang)}</small>
+      </div>
+      <div>
         <h2>
           <Link to={`/appointments/${a.id}`}>{l(a.doctor.name)}</Link>
         </h2>
-        <p className={p.sub}>
+        <small>
           {t(`spec.${a.doctor.specialty}`)} · {l(a.clinic.name)}
-        </p>
-        <p className={p.apptWhen}>
-          <Icon name="calendar" size={15} /> {dateMedium(a.date, lang)} <small className="num">{hijriShort(a.date, lang)}</small> · <Icon name="clock" size={15} /> <b className="num">{time12(a.time, lang)}</b>
-        </p>
+        </small>
       </div>
-      <div className={p.apptSide}>
-        {when && <span className={p.countdown}>{when}</span>}
+      <div>
+        <span>{a.patient.name}</span>
+        <small>{t(`visit.${a.type}`)}</small>
+      </div>
+      <div>
+        <StatusBadge status={a.status} />
+        {when && <small>{when}</small>}
         {a.status === 'completed' && !a.review && <span className={p.reviewNudge}>{t('appts.rate')}</span>}
-        <Icon name="chevron-end" size={18} />
       </div>
     </li>
   );

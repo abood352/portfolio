@@ -6,14 +6,13 @@ import { useUser } from '../state/session';
 import { Icon, type IconName } from './Icon';
 import s from './shell.module.css';
 
-/** The mark: a reed-pen nib drawing a line of ink on an indigo tile. */
+/** The mark: a square black nib crossed by a proofreader's red stroke. */
 export function MidadMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <rect width="40" height="40" rx="12" fill="var(--accent)" />
-      <path d="M26.500 8.500 31.500 13.500 17 28l-6.500 1.500L12 23z" fill="var(--amber)" />
-      <path d="M26.500 8.500 31.500 13.500 29.500 15.500 24.500 10.500z" fill="var(--on-accent)" opacity="0.85" />
-      <path d="M9 32.500c4-2 7 1.500 11 0s6-1 11 0" fill="none" stroke="var(--on-accent)" strokeWidth="2" strokeLinecap="round" />
+      <path d="M9 4h22v18L20 36 9 22z" fill="var(--text)" />
+      <path d="M19 18h2v16h-2z" fill="var(--bg)" />
+      <path d="M2 27 38 11" stroke="var(--amber)" strokeWidth="3" fill="none" />
     </svg>
   );
 }
@@ -39,7 +38,7 @@ export const hidesFooter = (path: string) => inChat(path) || inEditor(path);
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('midad-theme', { light: '#f7f1e6', dark: '#0f1226' });
+  const { theme, toggle } = useTheme('midad-theme', { light: '#F6F1E6', dark: '#171512' });
   const user = useUser();
   const { path } = useLocation();
   const [scrolled, setScrolled] = useState(false);

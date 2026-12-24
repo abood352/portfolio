@@ -6,7 +6,7 @@ export const CATEGORIES: Category[] = ['concert', 'football', 'comedy', 'theatre
 export const CITIES = ['riyadh', 'jeddah', 'dammam', 'alula'] as const;
 
 export const CAT_ICON: Record<Category, IconName> = {
-  concert: 'sparkle',
+  concert: 'play',
   football: 'ball',
   comedy: 'chat',
   theatre: 'star',

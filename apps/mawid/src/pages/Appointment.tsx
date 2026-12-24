@@ -7,14 +7,13 @@ import { useEffect, useState } from 'react';
 import { CANCEL_HOURS, INSURERS, canCancel, icsFor, today } from '../api/clinic';
 import { api } from '../api/services';
 import type { Appointment, AppointmentStatus } from '../api/types';
-import { CodeGrid } from '../components/CodeGrid';
 import { Icon } from '../components/Icon';
 import { Monogram } from '../components/Monogram';
 import { RadioGroup } from '../components/Radio';
 import { DayStrip, SlotPicker } from '../components/Slots';
 import { StatusBadge } from '../components/StatusBadge';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Money, Skeleton } from '../components/ui';
-import { dateLong, downloadText, hijriLong, minutesUntil, time12 } from '../lib/fmt';
+import { dateLong, copyText, downloadText, hijriLong, minutesUntil, time12 } from '../lib/fmt';
 import { useNow } from '../lib/hooks';
 import { booking } from '../state/booking';
 import { useRequireUser } from '../state/guard';
@@ -33,7 +32,7 @@ export default function AppointmentPage({ params }: { params: { id: string } }) 
   const a = q.data;
   usePageMeta(a ? `${l(a.doctor.name)} · ${a.code}` : t('appts.title'), t('app.name'));
 
-  // the celebration plays once; the flag is removed so a reload doesn't replay it
+  // the confirmation shows once; the flag is removed so a reload doesn't replay it
   useEffect(() => {
     if (fresh) {
       const id = setTimeout(() => setQuery({ new: null }), 4500);
@@ -75,14 +74,9 @@ function Detail({ a, fresh, dialog, setDialog }: { a: Appointment; fresh: boolea
       </Link>
 
       {fresh && (
-        <div className={p.celebrate} role="status">
-          <Confetti />
-          <Icon name="check" size={28} />
-          <div>
-            <b>{t('appt.bookedTitle')}</b>
-            <p>{t('appt.bookedBody', { name: a.patient.name })}</p>
-          </div>
-        </div>
+        <p className={p.confirmLine} role="status">
+          <b>{t('appt.bookedTitle')}.</b> {t('appt.bookedBody', { name: a.patient.name })}
+        </p>
       )}
 
       <div className={p.apptHero}>
@@ -183,6 +177,16 @@ function Detail({ a, fresh, dialog, setDialog }: { a: Appointment; fresh: boolea
                 </Button>
               </>
             )}
+            <Button
+              variant="ghost"
+              onClick={() =>
+                copyText(
+                  [`${t('appt.details')} ${a.code}`, l(a.doctor.name), `${dateLong(a.date, lang)} ${time12(a.time, lang)}`, a.type === 'video' ? t('visit.video') : `${l(a.clinic.name)}، ${l(a.clinic.district)}`, a.patient.name].join('\n'),
+                ).then((ok) => toast(t(ok ? 'common.copied' : 'common.copyFail'), ok ? undefined : { tone: 'err' }))
+              }
+            >
+              {t('appt.copy')}
+            </Button>
             {active && (
               <Button variant="ghost" onClick={() => downloadText(`mawid-${a.code}.ics`, icsFor(a), 'text/calendar;charset=utf-8')}>
                 <Icon name="download" size={16} /> {t('appt.calendar')}
@@ -229,8 +233,7 @@ function Timeline({ a }: { a: Appointment }) {
       <ol className={p.timeline}>
         {FLOW.map((s, i) => (
           <li key={s} data-state={i < at ? 'done' : i === at ? 'now' : 'todo'} aria-current={i === at ? 'step' : undefined}>
-            <span aria-hidden="true">{i < at || (s === 'completed' && at === i) ? <Icon name="check" size={14} /> : <i />}</span>
-            <b>{t(`status.${s}`)}</b>
+            {t(`status.${s}`)}
           </li>
         ))}
       </ol>
@@ -238,49 +241,40 @@ function Timeline({ a }: { a: Appointment }) {
   );
 }
 
+/** Paper queue slip: visit details on the main part, the queue number on the tear-off stub. */
 function CheckinCard({ a, queue }: { a: Appointment; queue?: { position: number; waitMinutes: number; nowServing: number | null } }) {
-  const { t } = useI18n();
+  const { t, l, lang } = useI18n();
   const ahead = queue ? Math.max(0, queue.position - 1) : 0;
   return (
-    <section className={`${p.panel} ${p.checkin}`} aria-labelledby="h-ci">
-      <div className={p.checkinCode}>
-        <CodeGrid code={a.code} label={t('appt.qrLabel')} />
-        <small>{t('appt.qrNote')}</small>
-      </div>
-      <div className={p.checkinBody}>
-        <h2 id="h-ci">
-          <Icon name="qr" size={18} /> {a.status === 'booked' ? t('appt.checkin.title') : t('appt.queue.title')}
-        </h2>
-        <p className={`${p.checkinCodeText} num ltr`}>{a.code}</p>
+    <section className={p.slip} aria-labelledby="h-ci">
+      <div className={p.slipMain}>
+        <h2 id="h-ci">{a.status === 'booked' ? t('appt.checkin.title') : t('appt.queue.title')}</h2>
+        <p>
+          <b>{l(a.doctor.name)}</b> · <span className="num">{time12(a.time, lang)}</span>
+        </p>
+        <p className="big-code num ltr">{a.code}</p>
         {a.status === 'booked' && <p className={p.sub}>{t('appt.checkin.body')}</p>}
         {a.status === 'in_progress' && <p className={p.sub}>{t('appt.inProgress')}</p>}
-        {a.status === 'checked_in' && (
-          <div className={p.queue} aria-live="polite">
-            {a.queueNumber != null && (
-              <p className={p.queueNo}>
-                <small>{t('appt.queue.yourNumber')}</small>
-                <b className="num" key={a.queueNumber}>
-                  {a.queueNumber}
-                </b>
-              </p>
-            )}
-            {queue ? (
-              <ul>
-                <li key={ahead} className={p.tick}>
-                  <Icon name="users" size={16} /> {ahead === 0 ? t('appt.queue.next') : t('plural.ahead', { n: ahead })}
-                </li>
-                <li>
-                  <Icon name="clock" size={16} /> {t('appt.queue.wait', { n: queue.waitMinutes })}
-                </li>
-                <li>
-                  <Icon name="bell" size={16} /> {queue.nowServing != null ? t('appt.queue.serving', { n: queue.nowServing }) : t('appt.queue.noneServing')}
-                </li>
-              </ul>
-            ) : (
-              <Skeleton h={70} r={12} />
-            )}
-          </div>
+      </div>
+      <div className={p.slipStub} aria-live="polite">
+        {a.status !== 'booked' && a.queueNumber != null ? (
+          <p className={p.queueNo}>
+            <small>{t('appt.queue.yourNumber')}</small>
+            <b className="num">{a.queueNumber}</b>
+          </p>
+        ) : (
+          <p className={p.sub}>{t('appt.slip.pending')}</p>
         )}
+        {a.status === 'checked_in' &&
+          (queue ? (
+            <ul className={p.queue}>
+              <li>{ahead === 0 ? t('appt.queue.next') : t('plural.ahead', { n: ahead })}</li>
+              <li>{t('appt.queue.wait', { n: queue.waitMinutes })}</li>
+              <li>{queue.nowServing != null ? t('appt.queue.serving', { n: queue.nowServing }) : t('appt.queue.noneServing')}</li>
+            </ul>
+          ) : (
+            <Skeleton h={70} r={4} />
+          ))}
       </div>
     </section>
   );
@@ -296,10 +290,7 @@ function VideoCard({ mins }: { mins: number }) {
         <h2 id="h-vid">{t('appt.video.title')}</h2>
         <p className={p.sub}>{open ? t('appt.video.ready') : mins > 0 ? t('appt.video.opens', { n: 10 }) : t('appt.video.over')}</p>
       </div>
-      <Button disabled={!open} onClick={() => toast(t('appt.video.demo'), { tone: 'info' })}>
-        {t('appt.video.join')}
-      </Button>
-      {!open && <span className="sr-only">{t('appt.video.opens', { n: 10 })}</span>}
+      <p className={p.hint}>{t('appt.video.demo')}</p>
     </section>
   );
 }
@@ -547,16 +538,5 @@ function ReviewBox({ a }: { a: Appointment }) {
         {t('appt.reviewSend')}
       </Button>
     </section>
-  );
-}
-
-const COLORS = ['var(--accent)', 'var(--green)', 'var(--coral)', 'var(--gold)'];
-function Confetti() {
-  return (
-    <span className={p.confetti} aria-hidden="true">
-      {Array.from({ length: 16 }, (_, i) => (
-        <i key={i} style={{ ['--x' as string]: `${(i * 6.4 + 3) % 100}%`, ['--r' as string]: `${(i * 67) % 360}deg`, ['--d' as string]: `${(i % 6) * 90}ms`, background: COLORS[i % COLORS.length] }} />
-      ))}
-    </span>
   );
 }

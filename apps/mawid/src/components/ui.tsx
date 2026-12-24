@@ -49,16 +49,9 @@ export function Money({ value, compare, size = 'md', className = '' }: { value: 
   );
 }
 
-export function Stars({ value, size = 14 }: { value: number; size?: number }) {
-  const { lang } = useI18n();
-  return (
-    <span className={s.stars} style={{ ['--w' as string]: `${(value / 5) * 100}%`, fontSize: size }} role="img" aria-label={lang === 'ar' ? `${value} من 5` : `${value} out of 5`}>
-      <span aria-hidden="true">★★★★★</span>
-      <span aria-hidden="true" className={s.starsFill}>
-        ★★★★★
-      </span>
-    </span>
-  );
+export function Stars({ value }: { value: number }) {
+  const { t } = useI18n();
+  return <span className="num">{t('appt.starLabel', { n: value.toFixed(1).replace(/\.0$/, '') })}</span>;
 }
 
 export function Skeleton({ w = '100%', h = 14, r, className = '' }: { w?: number | string; h?: number | string; r?: number; className?: string }) {
@@ -90,7 +83,7 @@ export function ErrorState({ error, onRetry, compact }: { error?: ApiError; onRe
         <p>{t('error.body')}</p>
         {error && (
           <code className="ltr">
-            {error.status || '—'} · {error.code}
+            {error.status || 0} · {error.code}
           </code>
         )}
       </div>
@@ -239,21 +232,5 @@ export function Toaster() {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Decorative Sadu band: alternating triangles, the store's signature divider. */
-export function SaduBand({ className = '' }: { className?: string }) {
-  return (
-    <svg className={`${s.sadu} ${className}`} viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="sadu-p" width="24" height="16" patternUnits="userSpaceOnUse">
-          <rect width="24" height="16" fill="var(--accent)" />
-          <path d="M0 16 6 4l6 12zM12 0l6 12 6-12z" fill="var(--text)" />
-          <rect y="7" width="24" height="2" fill="var(--bg)" opacity=".6" />
-        </pattern>
-      </defs>
-      <rect width="240" height="16" fill="url(#sadu-p)" />
-    </svg>
   );
 }

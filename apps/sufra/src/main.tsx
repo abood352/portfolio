@@ -1,11 +1,11 @@
 import './boot';
-// Display: Baloo Bhaijaan 2 (700). Body: Tajawal 400/700. Arabic + Latin subsets only.
-import '@fontsource/baloo-bhaijaan-2/arabic-700.css';
-import '@fontsource/baloo-bhaijaan-2/latin-700.css';
-import '@fontsource/tajawal/arabic-400.css';
-import '@fontsource/tajawal/arabic-700.css';
-import '@fontsource/tajawal/latin-400.css';
-import '@fontsource/tajawal/latin-700.css';
+// Display: Noto Naskh Arabic 700. Body: IBM Plex Sans Arabic 400/600. Arabic + Latin subsets only.
+import '@fontsource/noto-naskh-arabic/arabic-700.css';
+import '@fontsource/noto-naskh-arabic/latin-700.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

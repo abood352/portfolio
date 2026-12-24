@@ -12,6 +12,7 @@ import { Skeleton } from '../../components/ui';
 const OrgEvents = lazy(() => import('./OrgEvents'));
 const OrgEvent = lazy(() => import('./OrgEvent'));
 const Scanner = lazy(() => import('./Scanner'));
+const Guests = lazy(() => import('./Guests'));
 
 /** The organizer dashboard shell: sections `events`, `event/:id` (stats + occupancy heat-map) and `scanner`. */
 export default function Organizer({ params }: { params: { section?: string; id?: string; path: string } }) {
@@ -43,15 +44,18 @@ export default function Organizer({ params }: { params: { section?: string; id?:
       </div>
     );
 
-  const view = params.id ? 'event' : params.section === 'scanner' ? 'scanner' : 'events';
+  const view = params.id ? 'event' : params.section === 'scanner' ? 'scanner' : params.section === 'guests' ? 'guests' : 'events';
   return (
     <div className={`container ${o.page}`}>
       <nav className={o.nav} aria-label={t('nav.organizer')}>
-        <Link to="/organizer" aria-current={view !== 'scanner' ? 'page' : undefined}>
+        <Link to="/organizer" aria-current={view === 'events' || view === 'event' ? 'page' : undefined}>
           <Icon name="board" size={18} /> {t('org.nav.events')}
         </Link>
         <Link to="/organizer/scanner" aria-current={view === 'scanner' ? 'page' : undefined}>
           <Icon name="qr" size={18} /> {t('nav.scanner')}
+        </Link>
+        <Link to="/organizer/guests" aria-current={view === 'guests' ? 'page' : undefined}>
+          <Icon name="users" size={18} /> {t('guests.nav')}
         </Link>
       </nav>
       <div className={o.body}>
@@ -59,6 +63,7 @@ export default function Organizer({ params }: { params: { section?: string; id?:
           {view === 'events' && <OrgEvents />}
           {view === 'event' && <OrgEvent id={params.id!} />}
           {view === 'scanner' && <Scanner />}
+          {view === 'guests' && <Guests />}
         </Suspense>
       </div>
     </div>

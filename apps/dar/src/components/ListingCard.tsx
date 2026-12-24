@@ -3,11 +3,12 @@ import { useI18n } from '@pf/core/react/i18n';
 import { invalidate } from '@pf/core/react/query';
 import { Link, navigate } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/services';
 import type { ListingSummary } from '../api/types';
 import { compare, useCompare } from '../state/compare';
 import { useUser } from '../state/session';
+import { bedsLabel } from './format';
 import { Icon } from './Icon';
 import { PropertyArt } from './PropertyArt';
 import { Skeleton } from './ui';
@@ -33,6 +34,8 @@ export function FavButton({ l, className = '' }: { l: ListingSummary; className?
   const { t } = useI18n();
   const user = useUser();
   const [on, setOn] = useState(l.favorite);
+  // the card can outlive its first data (home snapshot, then the signed-in answer)
+  useEffect(() => setOn(l.favorite), [l.favorite]);
   return (
     <button
       className={`${s.fav} ${className}`}
@@ -79,49 +82,39 @@ export function CompareButton({ id }: { id: string }) {
   );
 }
 
-export function ListingCard({ l, index = 0, active, onHover }: { l: ListingSummary; index?: number; active?: boolean; onHover?: (id: string | null) => void }) {
+export function ListingCard({ l, active, onHover }: { l: ListingSummary; active?: boolean; onHover?: (id: string | null) => void }) {
   const { t, l: tl, lang } = useI18n();
   const fresh = Date.now() - Date.parse(l.createdAt) < 7 * 864e5;
   return (
-    <article className={s.card} data-active={active || undefined} data-closed={l.status !== 'active' || undefined} style={{ '--i': index } as CSSProperties} onPointerEnter={() => onHover?.(l.id)} onPointerLeave={() => onHover?.(null)}>
+    <article className={s.card} data-active={active || undefined} data-closed={l.status !== 'active' || undefined} onPointerEnter={() => onHover?.(l.id)} onPointerLeave={() => onHover?.(null)}>
       <div className={s.media}>
         <PropertyArt type={l.type} palette={l.palette} seed={l.id} className={s.art} />
-        <div className={s.badges}>
-          {l.featured && <span className={s.featured}>{t('card.featured')}</span>}
-          {fresh && <span className={s.new}>{t('card.new')}</span>}
-          <span className={s.purpose} data-p={l.purpose}>
-            {t(`purpose.${l.purpose}`)}
-          </span>
-        </div>
-        <FavButton l={l} />
-        {l.status !== 'active' && <span className={s.closedTag}>{t(`status.${l.status}`)}</span>}
       </div>
       <div className={s.body}>
-        <Price l={l} />
         <h3>
           <Link to={`/l/${l.id}`}>{tl(l.title)}</Link>
         </h3>
         <p className={s.meta}>
-          <Icon name="pin" size={14} /> {tl(l.districtName)}
+          {[
+            tl(l.districtName),
+            `${amount(l.area, lang)} ${t('common.m2')}`,
+            l.type !== 'land' && bedsLabel(l.bedrooms, lang),
+            t(`purpose.${l.purpose}`),
+            l.status !== 'active' && t(`status.${l.status}`),
+            l.featured && t('card.featured'),
+            fresh && t('card.new'),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
-        <ul className={s.facts}>
-          {l.type !== 'land' && (
-            <>
-              <li>
-                <Icon name="bed" size={15} /> <span className="num">{l.bedrooms}</span>
-              </li>
-              <li>
-                <Icon name="bath" size={15} /> <span className="num">{l.bathrooms}</span>
-              </li>
-            </>
-          )}
-          <li>
-            <Icon name="ruler" size={15} /> <span className="num">{amount(l.area, lang)}</span> {t('common.m2')}
-          </li>
-        </ul>
-        <div className={s.foot}>
-          <MarketBadge delta={l.marketDelta} />
+        <MarketBadge delta={l.marketDelta} />
+      </div>
+      <div className={s.end}>
+        <Price l={l} />
+        <span className="num">{t('l.ppm', { n: amount(Math.round(l.price / l.area), lang) })}</span>
+        <div className={s.tools}>
           <CompareButton id={l.id} />
+          <FavButton l={l} />
         </div>
       </div>
     </article>
@@ -131,11 +124,10 @@ export function ListingCard({ l, index = 0, active, onHover }: { l: ListingSumma
 export function ListingCardSkeleton() {
   return (
     <div className={s.card} aria-hidden="true">
-      <Skeleton h={180} r={14} />
+      <Skeleton w="100%" h={56} r={4} />
       <div className={s.body}>
-        <Skeleton w="45%" h={20} />
-        <Skeleton w="85%" h={14} />
-        <Skeleton w="60%" h={12} />
+        <Skeleton w="70%" h={14} />
+        <Skeleton w="45%" h={12} />
       </div>
     </div>
   );

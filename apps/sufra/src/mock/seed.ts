@@ -1,6 +1,6 @@
 import { rng } from '@pf/core/db';
-import { deliveryTerms, route } from '../api/geo';
-import type { Address, FoodArt, Order, OrderStatus, Point, QuoteLine, User } from '../api/types';
+import { deliveryTerms, dist, districts, route } from '../api/geo';
+import type { Address, Courier, FoodArt, Order, OrderStatus, Point, QuoteLine, User } from '../api/types';
 import cuisinesJson from './data/cuisines.json';
 import restaurantsJson from './data/restaurants.json';
 
@@ -8,7 +8,7 @@ import restaurantsJson from './data/restaurants.json';
  * Seeds Sufra's mock database from ./data (12 restaurants, 8 cuisine menus) plus generated
  * history: past orders for the demo customer and today's orders for the partner restaurant.
  */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 4;
 /** demo clock: the delivery simulation runs this many times faster than real time */
 export const SPEED = 20;
 
@@ -53,6 +53,8 @@ export interface DbRestaurant {
   paused: boolean;
   /** seconds the restaurant tablet waits before auto-accepting (simulation) */
   autoAcceptSec: number;
+  /** menu categories of an imported menu: [id, ar, en] */
+  cats?: [string, string, string][];
 }
 
 export interface Db {
@@ -66,13 +68,23 @@ export interface Db {
   seq: number;
 }
 
-export const couriers = [
-  { name: 'عبدالرحمن', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'ر ط ب 4821', rating: 4.9, phone: '+966500001111' },
-  { name: 'Mohammed', vehicle: { ar: 'سيارة', en: 'Car' }, plate: 'ح د ن 7360', rating: 4.8, phone: '+966500002222' },
-  { name: 'يوسف', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'ص ع ك 1945', rating: 4.7, phone: '+966500003333' },
+export const couriers: Courier[] = [
+  { name: 'عبدالرحمن الشهري', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'ر ط ب 4821', rating: 4.91, phone: '+966500001111' },
+  { name: 'محمد الحربي', vehicle: { ar: 'سيارة', en: 'Car' }, plate: 'ح د ن 7360', rating: 4.62, phone: '+966500002222' },
+  { name: 'يوسف العتيبي', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'ص ع ك 1945', rating: 4.74, phone: '+966500003333' },
+  { name: 'فيصل الدوسري', vehicle: { ar: 'سيارة', en: 'Car' }, plate: 'ب ل ر 5208', rating: 4.87, phone: '+966500004444' },
+  { name: 'سلمان القحطاني', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'د و س 3617', rating: 4.55, phone: '+966500005555' },
+  { name: 'تركي المطيري', vehicle: { ar: 'سيارة', en: 'Car' }, plate: 'ق ن هـ 9072', rating: 4.96, phone: '+966500006666' },
+  { name: 'ماجد الغامدي', vehicle: { ar: 'دراجة نارية', en: 'Motorbike' }, plate: 'ك س ط 2489', rating: 4.68, phone: '+966500007777' },
+  { name: 'أنس الزهراني', vehicle: { ar: 'سيارة', en: 'Car' }, plate: 'ل م ي 6135', rating: null, phone: '+966500008888' },
 ];
 
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/** a few menu prices carry halalas */
+const ODD_PRICES: Record<string, number> = { 'kabsa-chicken': 32.75, jareesh: 18.5, sambosa: 12.5, classic: 28.75 };
+
+export const districtAtPoint = (p: { x: number; y: number }) => districts.reduce((a, b) => (dist(b.at, p) < dist(a.at, p) ? b : a)).name.ar;
 
 export function seed(): Db {
   const r = rng(77);
@@ -106,7 +118,7 @@ export function seed(): Db {
         restaurantId: rest.id,
         name: it.name,
         desc: it.desc,
-        price: Math.round(it.price * rest.factor),
+        price: ODD_PRICES[it.key] ?? Math.round(it.price * rest.factor),
         art: it.art as FoodArt,
         category: it.cat,
         popular: !!(it as { popular?: boolean }).popular,
@@ -126,6 +138,7 @@ export function seed(): Db {
 
   const orders: Order[] = [];
   let seq = 48210;
+  let ref = 48213;
   const mkOrder = (restId: string, userId: string, addr: Address, at: number, status: OrderStatus): Order => {
     const rest = restaurants.find((x) => x.id === restId)!;
     const menu = items.filter((i) => i.restaurantId === restId && i.available);
@@ -135,12 +148,23 @@ export function seed(): Db {
       const it = menu[Math.floor(r() * menu.length)];
       const qty = r() < 0.7 ? 1 : 2;
       const selections: Record<string, string[]> = {};
-      for (const g of it.groups) if (groups[g].min > 0) selections[g] = [groups[g].options[0].id];
-      lines.push({ key: `${it.id}#${k}`, itemId: it.id, qty, selections, name: it.name, art: it.art, unitPrice: it.price, lineTotal: it.price * qty, optionNames: Object.values(selections).flat().map(() => ({ ar: 'عادي', en: 'Regular' })), available: true });
+      const picked: Group['options'] = [];
+      for (const g of it.groups) {
+        if (!groups[g].min) continue;
+        const opts = groups[g].options;
+        const o = opts[r() < 0.45 ? 0 : Math.floor(r() * opts.length)];
+        selections[g] = [o.id];
+        picked.push(o);
+      }
+      const unit = it.price + picked.reduce((s, o) => s + o.price, 0);
+      lines.push({ key: `${it.id}#${k}`, itemId: it.id, qty, selections, name: it.name, art: it.art, unitPrice: unit, lineTotal: unit * qty, optionNames: picked.map((o) => o.name), available: true });
     }
     const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
     const terms = deliveryTerms(rest.location, addr.location, rest.prep, rest.tags.includes('free_delivery'));
-    const total = subtotal + terms.fee + 2;
+    const tip = [0, 0, 0, 5, 10][Math.floor(r() * 5)];
+    const discount = r() < 0.15 ? Math.min(25, Math.round(subtotal * 0.2)) : 0;
+    const taxable = subtotal - discount + terms.fee + 2;
+    const total = +(taxable + tip).toFixed(2);
     const prepMs = (rest.prep * 60000) / SPEED;
     const timeline: Order['timeline'] = { placed: iso(at) };
     if (status !== 'rejected' && status !== 'cancelled') {
@@ -150,14 +174,14 @@ export function seed(): Db {
       timeline.picked_up = iso(at + 40_000 + prepMs * SPEED + 4 * 60_000);
       timeline.delivered = iso(at + 40_000 + prepMs * SPEED + 4 * 60_000 + terms.travel * 60_000);
     } else timeline[status] = iso(at + 60_000);
-    return {
-      id: 'o' + seq,
-      number: 'SF-' + seq++,
+    const order: Order = {
+      id: 'o' + seq++,
+      number: 'SF-' + ref,
       userId,
       restaurant: { id: rest.id, slug: rest.slug, name: rest.name, colors: rest.colors, art: cuisines.find((c) => c.id === rest.cuisine)!.art as FoodArt, location: rest.location },
       address: addr,
       lines,
-      totals: { subtotal, deliveryFee: terms.fee, serviceFee: 2, discount: 0, tip: 0, total, vat: +((total - total / 1.15).toFixed(2)) },
+      totals: { subtotal, deliveryFee: terms.fee, serviceFee: 2, discount, tip, total, vat: +((taxable - taxable / 1.15).toFixed(2)) },
       payment: { method: r() < 0.6 ? 'card' : r() < 0.5 ? 'applepay' : 'cash', status: 'paid' },
       status,
       timeline,
@@ -165,23 +189,62 @@ export function seed(): Db {
       prepMinutes: rest.prep,
       courier: status === 'delivered' ? couriers[Math.floor(r() * couriers.length)] : null,
       route: route(rest.location, addr.location),
-      rating: status === 'delivered' && r() < 0.6 ? { restaurant: r() < 0.8 ? 5 : 4, courier: 5, comment: '' } : null,
+      rating: status === 'delivered' && r() < 0.6 ? { restaurant: [5, 5, 4, 4, 3][Math.floor(r() * 5)], courier: [5, 4, 5][Math.floor(r() * 3)], comment: ['', '', 'وصل حار', 'الدقوس ناقص', 'تأخر شوي'][Math.floor(r() * 5)] } : null,
       rejectReason: status === 'rejected' ? 'busy' : null,
       createdAt: iso(at),
       speed: 1,
     };
+    ref += 2 + Math.floor(r() * 6);
+    return order;
   };
 
   // Noura's history
-  [['r3', 2], ['r7', 5], ['r1', 9], ['r9', 16], ['r11', 30]].forEach(([rid, d]) => orders.push(mkOrder(rid as string, 'u-noura', home, now - (d as number) * 864e5 - 3 * 36e5, 'delivered')));
+  [['r3', 2], ['r7', 5], ['r1', 9], ['r9', 16], ['r11', 30]].forEach(([rid, d]) => orders.push(mkOrder(rid as string, 'u-noura', home, now - (d as number) * 864e5 - (((d as number) * 137) % 540) * 60_000, 'delivered')));
   // partner restaurant: orders earlier today and this week from other customers
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
+  const guests: [string, string?][] = [
+    ['سارة العنزي', '+966504182736'], ['خالد الشمري', '+966553920417'], ['ريم الدوسري', '+966567731204'], ['عبدالله القحطاني'],
+    ['منيرة السبيعي', '+966598046152'], ['فهد الحربي', '+966531287690'], ['لطيفة المطيري', '+966542609318'], ['بندر العتيبي', '+966509915473'],
+  ];
+  const notes = ['بدون مكسرات', 'الدقوس على جنب', 'رز زيادة', 'بدون بصل', 'حار زيادة'];
+  const streets = ['شارع العليا', 'طريق أنس بن مالك', 'شارع التخصصي', 'طريق الملك عبدالعزيز', 'شارع الأمير سعود'];
+  const guestOrder = (i: number, at: number, status: OrderStatus) => {
+    const location = { x: Math.round(120 + r() * 760), y: Math.round(80 + r() * 540) };
+    const details = i === 5 ? 'عمارة 27 خلف الصيدلية، المدخل الثاني من الشارع الجانبي، الدور 3، شقة 11. الجرس لا يعمل، اتصل عند الوصول' : `مبنى ${3 + ((i * 7) % 40)}`;
+    const o = mkOrder('r1', 'u-guest' + i, { id: 'ad-g' + i, label: 'البيت', district: districtAtPoint(location), street: streets[i % streets.length], details, location }, at, status);
+    const [name, phone] = guests[i % guests.length];
+    o.customer = { name, phone };
+    if (i % 4 === 1) o.lines[0].note = notes[i % notes.length];
+    return o;
+  };
+  // spread today's orders between midnight and half an hour ago; just after midnight, use last evening
+  const latest = now - 35 * 60_000;
+  const earliest = latest - midnight.getTime() > 3 * 36e5 ? Math.max(midnight.getTime(), latest - 11 * 36e5) : latest - 5 * 36e5;
   for (let i = 0; i < 26; i++) {
-    const at = i < 14 ? Math.min(now - 30 * 60_000, midnight.getTime() + (11 + r() * 11) * 36e5) : now - (1 + Math.floor(r() * 6)) * 864e5;
-    if (at > now - 30 * 60_000 || at < midnight.getTime() - 7 * 864e5) continue;
-    orders.push(mkOrder('r1', 'u-guest' + i, { ...home, id: 'ad-g' + i, location: { x: 120 + r() * 760, y: 80 + r() * 540 } }, at, r() < 0.06 ? 'rejected' : 'delivered'));
+    const at = i < 14 ? earliest + ((i + r()) / 14) * (latest - earliest) : now - (1 + Math.floor(r() * 6)) * 864e5 - r() * 36e5;
+    orders.push(guestOrder(i, at, i === 3 ? 'cancelled' : i === 17 ? 'rejected' : 'delivered'));
   }
+  // live orders on the board: the demo clock does not move them until the restaurant acts
+  const live: [OrderStatus, number, number][] = [
+    ['placed', 3, 20], ['placed', 1, 20], ['preparing', 9, 20], ['preparing', 31, 20], ['ready', 24, 18],
+  ];
+  live.forEach(([status, ago, prep], k) => {
+    const at = now - ago * 60_000;
+    const o = guestOrder(26 + k, at, status);
+    o.status = status;
+    o.prepMinutes = prep;
+    o.rating = null;
+    o.payment.status = o.payment.method === 'cash' ? 'pending' : 'paid';
+    o.timeline = { placed: iso(at) };
+    if (status !== 'placed') o.timeline.accepted = o.timeline.preparing = iso(at);
+    if (status === 'ready') {
+      o.timeline.ready = iso(now - 4 * 60_000);
+      o.courier = couriers[1];
+    }
+    o.etaAt = iso(now + 25 * 60_000);
+    orders.push(o);
+  });
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return {
@@ -192,6 +255,6 @@ export function seed(): Db {
     addresses: { 'u-noura': [home, work] },
     favorites: { 'u-noura': ['r3', 'r7'] },
     otps: [],
-    seq,
+    seq: ref,
   };
 }

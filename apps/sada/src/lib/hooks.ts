@@ -88,26 +88,3 @@ export function useNow(ms = 1000) {
   }, [ms]);
   return n;
 }
-
-/** Eases a number toward `target` (the queue position ticking down); with reduced motion it jumps. */
-export function useTween(target: number, ms = 900) {
-  const reduced = useReducedMotion();
-  const [v, setV] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    if (reduced) return setV(target);
-    const start = from.current;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / ms);
-      const val = Math.round(start + (target - start) * (1 - Math.pow(1 - p, 3)));
-      from.current = val;
-      setV(val);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, reduced, ms]);
-  return v;
-}

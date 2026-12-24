@@ -5,7 +5,7 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--bg-sunken);
   border: 1px solid var(--line);
   cursor: grab;
@@ -48,11 +48,10 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 0;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--line-strong);
-  box-shadow: var(--shadow-1);
   transition: background-color var(--dur-1), opacity var(--dur-1);
 }
 .zoomBtns button:hover:not(:disabled) {
@@ -75,7 +74,7 @@
   min-width: 150px;
   max-width: 240px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-sm);
@@ -100,7 +99,7 @@
   inset-inline-start: 10px;
   max-width: calc(100% - 80px);
   padding: 6px 12px;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-sm);
@@ -113,14 +112,13 @@
   position: absolute;
   z-index: 2;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.4;
   pointer-events: none;
-  animation: fadeIn 200ms ease;
 }
 .wheelHint {
   inset-block-start: 10px;
@@ -130,14 +128,14 @@
   inset-block-end: 10px;
   inset-inline-start: 10px;
   max-width: calc(100% - 80px);
-  border-radius: 14px;
+  border-radius: 0;
 }
 
 /* ───────── venue overview shapes ───────── */
 .mini {
   width: 100%;
   height: auto;
-  border-radius: var(--r-card);
+  border-radius: 0;
   background: var(--bg-sunken);
   border: 1px solid var(--line);
 }
@@ -268,25 +266,8 @@
   stroke-dasharray: none;
 }
 .pop {
-  animation: seatPop 380ms var(--ease-spring);
-}
-@keyframes seatPop {
-  0% {
-    transform: scale(0.6);
-  }
-  60% {
-    transform: scale(1.35);
-  }
 }
 .flash {
-  animation: seatFlash 1100ms ease-out;
-}
-@keyframes seatFlash {
-  0% {
-    transform: scale(1.7);
-    stroke: var(--gold);
-    stroke-width: 3;
-  }
 }
 .glyphs path {
   fill: none;
@@ -339,10 +320,5 @@
   }
   .seat {
     transition: none;
-  }
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
   }
 }

@@ -1,5 +1,5 @@
-import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
+import { amount, sar } from '../lib/fmt';
 import { dismiss, useToasts } from '@pf/core/react/toast';
 import type { ApiError } from '@pf/core/http';
 import { useEffect, useId, useRef, type ComponentPropsWithRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
@@ -90,7 +90,7 @@ export function ErrorState({ error, onRetry, compact }: { error?: ApiError; onRe
         <p>{t('error.body')}</p>
         {error && (
           <code className="ltr">
-            {error.status || '—'} · {error.code}
+            {error.status ? `${error.status} · ` : ''}{error.code}
           </code>
         )}
       </div>
@@ -239,21 +239,5 @@ export function Toaster() {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Decorative Sadu band: alternating triangles, the store's signature divider. */
-export function SaduBand({ className = '' }: { className?: string }) {
-  return (
-    <svg className={`${s.sadu} ${className}`} viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="sadu-p" width="24" height="16" patternUnits="userSpaceOnUse">
-          <rect width="24" height="16" fill="var(--accent)" />
-          <path d="M0 16 6 4l6 12zM12 0l6 12 6-12z" fill="var(--text)" />
-          <rect y="7" width="24" height="2" fill="var(--bg)" opacity=".6" />
-        </pattern>
-      </defs>
-      <rect width="240" height="16" fill="url(#sadu-p)" />
-    </svg>
   );
 }

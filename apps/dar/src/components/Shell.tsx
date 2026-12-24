@@ -1,21 +1,21 @@
+import { toast } from '@pf/core/react/toast';
 import { useI18n } from '@pf/core/react/i18n';
 import { Link, navigate, useLocation } from '@pf/core/react/router';
 import { useTheme } from '@pf/core/react/theme';
 import { useEffect, useState } from 'react';
 import { compare, useCompare } from '../state/compare';
 import { useUser } from '../state/session';
+import { propsLabel } from './format';
 import { Icon } from './Icon';
 import s from './shell.module.css';
 
 export function Brand() {
   const { t } = useI18n();
   return (
-    <Link to="/" className={s.brand} aria-label={`${t('app.name')} — ${t('nav.home')}`}>
-      <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
-        <rect width="40" height="40" rx="10" fill="var(--text)" />
-        <path d="M9 30V17l11-8 11 8v13" fill="none" stroke="var(--bg)" strokeWidth="2.6" strokeLinejoin="round" />
-        <path d="M16 30v-7a4 4 0 0 1 8 0v7" fill="none" stroke="var(--brass)" strokeWidth="2.6" />
-        <path d="M12 15.5l2-3 2 2 2-3 2 2 2-3 2 2 2-3 2 3" fill="none" stroke="var(--brass)" strokeWidth="1.6" strokeLinejoin="round" />
+    <Link to="/" className={s.brand} aria-label={`${t('app.name')}، ${t('nav.home')}`}>
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect x="4" y="4" width="24" height="24" fill="none" stroke="var(--text)" strokeWidth="1.5" />
+        <rect x="24" y="4" width="4" height="24" fill="var(--accent)" />
       </svg>
       <span>
         <b>{t('app.name')}</b>
@@ -27,7 +27,7 @@ export function Brand() {
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('dar-theme', { light: '#f5f2ec', dark: '#0f1b2e' });
+  const { theme, toggle } = useTheme('dar-theme', { light: '#f7f4ec', dark: '#171916' });
   const user = useUser();
   const { path, query } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -37,6 +37,25 @@ export function Header() {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
+  const agent = user?.role === 'agent';
+  // "/" jumps to search, "N" opens a new listing for agents; never while typing or in a dialog
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || document.querySelector('dialog[open]')) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        const target = Array.from(document.querySelectorAll<HTMLElement>('[data-hotkey-search], .filter-side input')).find((n) => n.offsetParent !== null);
+        if (target) target.focus();
+        else navigate('/search?purpose=sale');
+      } else if (agent && e.code === 'KeyN') {
+        e.preventDefault();
+        navigate('/agent/new');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [agent]);
   const purpose = path === '/search' ? query.get('purpose') : null;
   return (
     <header className={`${s.header} ${scrolled ? s.scrolled : ''}`}>
@@ -100,7 +119,7 @@ export function Header() {
 
 /** Floating tray for the comparison (up to three). */
 export function CompareTray() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { ids } = useCompare();
   const { path } = useLocation();
   if (!ids.length || path === '/compare' || path.startsWith('/agent')) return null;
@@ -111,11 +130,14 @@ export function CompareTray() {
           <i key={i} data-on={i < ids.length || undefined} />
         ))}
       </span>
-      <b>{t('cmp.tray', { n: ids.length })}</b>
+      <b>{`${t('card.compare')}: ${propsLabel(ids.length, lang)}`}</b>
       <button className={s.trayGo} onClick={() => navigate('/compare')} disabled={ids.length < 2}>
         <Icon name="columns" size={16} /> {t('cmp.open')}
       </button>
-      <button className={s.trayClear} onClick={compare.clear} aria-label={t('cmp.clear')}>
+      <button className={s.trayClear} onClick={() => {
+        const undo = compare.clear();
+        toast(t('cmp.cleared'), { tone: 'info', action: { label: t('common.undo'), run: undo } });
+      }} aria-label={t('cmp.clear')}>
         <Icon name="x" size={16} />
       </button>
     </div>

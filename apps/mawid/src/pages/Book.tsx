@@ -159,9 +159,6 @@ export default function Book() {
       </Link>
       <h1 className={p.pageTitle}>{t('book.title')}</h1>
 
-      <div className={p.progress} role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={step} aria-valuetext={t('book.stepOf', { n: step, total: 4 })} aria-label={t('book.title')}>
-        <i style={{ inlineSize: `${((step - 1) / 3) * 100}%` }} />
-      </div>
       <ol className={p.stepLabels}>
         {STEPS.map((s, i) => (
           <li key={s} aria-current={step === i + 1 ? 'step' : undefined} data-done={step > i + 1 || undefined}>
@@ -201,7 +198,7 @@ export default function Book() {
           </div>
         </aside>
 
-        <section key={step} className={`${p.stepCard} ${p.slideIn}`} aria-labelledby="h-step">
+        <section key={step} className={`${p.stepCard}`} aria-labelledby="h-step">
           <h2 id="h-step" ref={heading} tabIndex={-1}>
             {t(`book.step.${STEPS[step - 1]}.title`)}
           </h2>
@@ -303,7 +300,7 @@ export default function Book() {
               </div>
 
               {payment === 'insurance' && (
-                <div className={p.slideIn}>
+                <div>
                   <h3 className={p.miniTitle}>{t('book.insurer')}</h3>
                   <RadioGroup
                     label={t('book.insurer')}
@@ -339,9 +336,9 @@ export default function Book() {
                   }
                   onEdit={() => go(2)}
                 />
-                <Row label={t('book.type')} value={effType === 'video' ? t('visit.video') : `${t('visit.clinic')} — ${l(d.clinic.name)}، ${l(d.clinic.district)}`} onEdit={() => go(2)} />
+                <Row label={t('book.type')} value={effType === 'video' ? t('visit.video') : `${t('visit.clinic')}: ${l(d.clinic.name)}، ${l(d.clinic.district)}`} onEdit={() => go(2)} />
                 <Row label={t('book.reason')} value={reason.trim() || t('book.noReason')} onEdit={() => go(3)} />
-                <Row label={t('book.payment')} value={payment === 'insurance' && insurer ? `${t('pay.insurance')} — ${l(INSURERS.find((x) => x.id === insurer)!.name)}` : t(`pay.${payment}`)} onEdit={() => go(3)} />
+                <Row label={t('book.payment')} value={payment === 'insurance' && insurer ? `${t('pay.insurance')}: ${l(INSURERS.find((x) => x.id === insurer)!.name)}` : t(`pay.${payment}`)} onEdit={() => go(3)} />
               </dl>
               <QuoteBox quote={quote.data} loading={quote.status === 'loading'} error={quote.status === 'error'} />
               <p className={p.policy}>
@@ -380,7 +377,7 @@ function MemberCard({ m }: { m: FamilyMember }) {
       <span>
         <b>{m.name}</b>
         <small>
-          {t(`rel.${m.relation}`)} · <span className="num">{t('plural.age', { n: ageOf(m.birthYear) })}</span>
+          {t(`rel.${m.relation}`)} · {m.birthYear && <span className="num">{t('plural.age', { n: ageOf(m.birthYear) })}</span>}
         </small>
       </span>
     </>

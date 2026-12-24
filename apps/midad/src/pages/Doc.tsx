@@ -4,6 +4,8 @@ import { useQuery } from '@pf/core/react/query';
 import { Link, usePageMeta } from '@pf/core/react/router';
 import { toast } from '@pf/core/react/toast';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { toPlain } from '../api/blocks';
 import { api } from '../api/services';
 import { wordCount } from '../api/text';
 import { LIMITS, type ChatAction, type Doc as DocT, type DocAiResult, type DocVersion } from '../api/types';
@@ -477,6 +479,9 @@ export default function Doc({ params }: { params: { id: string } }) {
               <button onClick={() => void exportAs('txt')}>
                 <Icon name="file" size={18} /> {t('docs.export.txt')}
               </button>
+              <button onClick={() => (setMenu(false), window.print())}>
+                <Icon name="file" size={18} /> {t('docs.export.print')}
+              </button>
               <button onClick={() => void exportAs('md')}>
                 <Icon name="file" size={18} /> {t('docs.export.md')}
               </button>
@@ -531,7 +536,7 @@ export default function Doc({ params }: { params: { id: string } }) {
         <div className={s.actions} role="toolbar" aria-label={t('docs.actions')} onMouseDown={(e) => e.target instanceof HTMLElement && e.target.closest('button') && e.preventDefault()}>
           {ACTIONS.map((a, i) => (
             <button key={a} className={s.act} disabled={!!aiBusy} aria-disabled={!hasSel || undefined} aria-busy={aiBusy === a} onClick={() => void runAction(a)} title={`Ctrl+Shift+${i + 1}`}>
-              {aiBusy === a ? <span className={s.spin} aria-hidden="true" /> : <Icon name="sparkle" size={15} />}
+              {aiBusy === a ? <span className={s.spin} aria-hidden="true" /> : null}
               {t(`action.${a}`)}
             </button>
           ))}
@@ -549,6 +554,15 @@ export default function Doc({ params }: { params: { id: string } }) {
           )}
         </div>
       </div>
+
+      {createPortal(
+        <article className="print-sheet" dir="rtl" lang="ar">
+          <h1>{title}</h1>
+          <p>{new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { dateStyle: 'long' }).format(new Date())}</p>
+          <div>{toPlain(text)}</div>
+        </article>,
+        document.body,
+      )}
 
       <p className="sr-only" role="status" aria-live="polite">
         {announce || statusText}

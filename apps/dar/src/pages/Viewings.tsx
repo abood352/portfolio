@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { api } from '../api/services';
 import type { Viewing, ViewingStatus } from '../api/types';
 import { slotLabel } from '../components/BookViewing';
+import { groupByDate } from '../components/format';
 import { Icon } from '../components/Icon';
 import { PropertyArt } from '../components/PropertyArt';
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../components/ui';
@@ -30,8 +31,10 @@ export default function Viewings() {
   const q = useQuery(user ? 'viewings' : null, api.viewings.mine, { refetchMs: 8000 });
   if (!user) return null;
 
-  const upcoming = q.data?.filter((v) => OPEN.includes(v.status)) ?? [];
-  const past = (q.data?.filter((v) => !OPEN.includes(v.status)) ?? []).reverse();
+  const today = new Date().toISOString().slice(0, 10);
+  const isUpcoming = (v: Viewing) => OPEN.includes(v.status) && v.date >= today;
+  const upcoming = q.data?.filter(isUpcoming) ?? [];
+  const past = (q.data?.filter((v) => !isUpcoming(v)) ?? []).reverse();
 
   return (
     <div className={`container ${p.page}`}>
@@ -43,7 +46,7 @@ export default function Viewings() {
       ) : !q.data ? (
         <div className={p.vList}>
           {Array.from({ length: 2 }, (_, i) => (
-            <Skeleton key={i} h={120} r={16} />
+            <Skeleton key={i} h={120} r={4} />
           ))}
         </div>
       ) : !q.data.length ? (
@@ -55,11 +58,7 @@ export default function Viewings() {
               <h2 id="h-up" className={p.h3}>
                 {t('v.upcoming')}
               </h2>
-              <ul className={p.vList}>
-                {upcoming.map((v) => (
-                  <ViewingCard key={v.id} v={v} />
-                ))}
-              </ul>
+              <Days rows={upcoming} />
             </section>
           )}
           {past.length > 0 && (
@@ -67,17 +66,27 @@ export default function Viewings() {
               <h2 id="h-past" className={p.h3}>
                 {t('v.past')}
               </h2>
-              <ul className={p.vList}>
-                {past.map((v) => (
-                  <ViewingCard key={v.id} v={v} />
-                ))}
-              </ul>
+              <Days rows={past} />
             </section>
           )}
         </>
       )}
     </div>
   );
+}
+
+function Days({ rows }: { rows: Viewing[] }) {
+  const { lang } = useI18n();
+  return groupByDate(rows).map(([date, items]) => (
+    <div key={date}>
+      <h3 className={p.day}>{fmtDate(date + 'T12:00:00', lang, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+      <ul className={p.vList}>
+        {items.map((v) => (
+          <ViewingCard key={v.id} v={v} />
+        ))}
+      </ul>
+    </div>
+  ));
 }
 
 function ViewingCard({ v }: { v: Viewing }) {
@@ -96,7 +105,7 @@ function ViewingCard({ v }: { v: Viewing }) {
     }
   };
   const when = v.date + 'T12:00:00';
-  const closed = !OPEN.includes(v.status);
+  const closed = !OPEN.includes(v.status) || v.date < new Date().toISOString().slice(0, 10);
   return (
     <li className={p.vCard} data-closed={closed || undefined}>
       <PropertyArt type={v.listing.type} palette={v.listing.palette} seed={v.listing.id} className={p.vArt} />

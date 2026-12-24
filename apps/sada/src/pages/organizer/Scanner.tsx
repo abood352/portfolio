@@ -125,7 +125,7 @@ export default function Scanner() {
               <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
                 {list.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {l(e.title)} — {eventTime(e.startsAt, lang)}
+                    {l(e.title)} · {eventTime(e.startsAt, lang)}
                   </option>
                 ))}
               </select>
@@ -224,7 +224,7 @@ export default function Scanner() {
                         <li key={s.id} className={o['log_' + r.tone]}>
                           <Icon name={r.icon} size={18} />
                           <b>{t(`scan.result.${s.result}`)}</b>
-                          <span>{s.holderName ?? <span className="ltr">{s.code ?? '—'}</span>}</span>
+                          <span>{s.holderName ?? <span className="ltr">{s.code ?? '-'}</span>}</span>
                           <small className="num">
                             {t('scan.gate')} <span className="ltr">{s.gate}</span> · {eventTime(s.at, lang)}
                           </small>

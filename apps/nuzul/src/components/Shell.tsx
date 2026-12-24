@@ -11,7 +11,7 @@ export function Brand() {
   return (
     <Link to="/" className={s.brand}>
       <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-        <rect width="40" height="40" rx="12" fill="var(--accent)" />
+        <rect width="40" height="40" rx="3" fill="var(--accent)" />
         <path d="M11 31V19a9 9 0 0 1 18 0v12" fill="none" stroke="var(--on-accent)" strokeWidth="2.8" strokeLinecap="round" />
         <path d="M8 31c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2 2.5-2 4.5-2" fill="none" stroke="var(--sky-1)" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="20" cy="17" r="3" fill="var(--sky-1)" />
@@ -26,7 +26,7 @@ export function Brand() {
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('nuzul-theme', { light: '#f8f1e7', dark: '#0f1d1c' });
+  const { theme, toggle } = useTheme('nuzul-theme', { light: '#f7f3e8', dark: '#1d1e17' });
   const user = useUser();
   const { path } = useLocation();
   const [scrolled, setScrolled] = useState(false);

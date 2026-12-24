@@ -1,4 +1,3 @@
-import { sar } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, useQuery } from '@pf/core/react/query';
@@ -12,31 +11,37 @@ import { WrongRole } from '../components/Gate';
 import { Icon } from '../components/Icon';
 import { MethodSelect, resolveMethod, StatusChip, StoreLogo } from '../components/Qist';
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, ui } from '../components/ui';
-import { dateShort, dayNumber, errText, relDays, weekdayShort, weekStart } from '../lib/fmt';
+import { sar, dateShort, errText, weekdayShort, weekStart } from '../lib/fmt';
 import { useAutopaySync } from '../lib/hooks';
 import { useRequireUser } from '../state/guard';
 import p from './pages.module.css';
 
-function Item({ it, overdue }: { it: UpcomingItem; overdue?: boolean }) {
+function Item({ it }: { it: UpcomingItem }) {
   const { t, l, lang } = useI18n();
   return (
-    <Link to={`/plans/${it.planId}?pay=${it.n}`} className={`${p.payItem} ${overdue ? p.overdue : ''}`}>
-      <StoreLogo store={it.store} size={36} />
-      <div>
-        <b>{l(it.store.name)}</b>
-        <small>
+    <tr>
+      <th scope="row">
+        <Link to={`/plans/${it.planId}?pay=${it.n}`} className="cell-link">
+          <StoreLogo store={it.store} />
+          {l(it.store.name)}
+        </Link>
+        <br />
+        <small className={p.muted}>
           <span className="ltr">{it.code}</span> · {t('plan.instalment', { n: it.n, of: it.of })}
           {it.autopay && ` · ${t('upcoming.auto')}`}
         </small>
-        {overdue && <small>{relDays(it.dueDate, t)}</small>}
-      </div>
-      <div style={{ textAlign: 'end', display: 'grid', justifyItems: 'end', gap: 4 }}>
-        <b className="num" style={{ fontFamily: 'var(--font-display)' }}>
-          {sar(it.amount, lang)}
-        </b>
-        {it.status !== 'upcoming' && <StatusChip status={it.status} />}
-      </div>
-    </Link>
+      </th>
+      <td>
+        {weekdayShort(it.dueDate, lang)} {dateShort(it.dueDate, lang)}
+        {it.status !== 'upcoming' && (
+          <>
+            {' '}
+            <StatusChip status={it.status} />
+          </>
+        )}
+      </td>
+      <td className="end">{sar(it.amount, lang)}</td>
+    </tr>
   );
 }
 
@@ -131,7 +136,6 @@ export default function Upcoming() {
     <div className={p.mid}>
       <div className={p.head}>
         <h1>{t('upcoming.title')}</h1>
-        <p>{t('upcoming.sub')}</p>
       </div>
 
       {res.status === 'error' && !data ? (
@@ -155,55 +159,56 @@ export default function Upcoming() {
         />
       ) : (
         <>
-          <div className={p.stats}>
-            <div>
-              <small>{t('upcoming.total')}</small>
-              <b className="num">{sar(data.total, lang)}</b>
-            </div>
-          </div>
-
           {data.overdue.length > 0 && (
-            <section className={p.week} aria-labelledby="up-overdue">
-              <div className={p.weekHead}>
-                <b id="up-overdue" className={p.lateText}>
-                  {t('upcoming.overdue')}
-                </b>
-                <span className="num">{sar(overdueTotal, lang)}</span>
-              </div>
-              <div className={p.dayItems}>
-                {data.overdue.map((it) => (
-                  <Item key={`${it.planId}-${it.n}`} it={it} overdue />
-                ))}
-              </div>
-              <div>
-                <Button onClick={() => setPaying(true)}>
-                  <Icon name="bolt" size={16} /> {t('upcoming.payAll', { n: data.overdue.length })}
-                </Button>
-              </div>
-            </section>
+            <div>
+              <Button onClick={() => setPaying(true)}>{t('upcoming.payAll', { n: data.overdue.length })}</Button>
+            </div>
           )}
-
-          {[...weeks.entries()].map(([start, w]) => (
-            <section key={start} className={p.week} aria-label={t('upcoming.week', { from: dateShort(start, lang), to: dateShort(addDays(start, 6), lang) })}>
-              <div className={p.weekHead}>
-                <b>{start === thisWeek ? t('upcoming.thisWeek') : t('upcoming.week', { from: dateShort(start, lang), to: dateShort(addDays(start, 6), lang) })}</b>
-                <span className="num">{sar(w.total, lang)}</span>
-              </div>
-              {w.days.map((g) => (
-                <div key={g.date} className={p.dayRow}>
-                  <div className={p.dayBadge}>
-                    <small>{weekdayShort(g.date, lang)}</small>
-                    <b className="num">{dayNumber(g.date, lang)}</b>
-                  </div>
-                  <div className={p.dayItems}>
-                    {g.items.map((it) => (
-                      <Item key={`${it.planId}-${it.n}`} it={it} />
-                    ))}
-                  </div>
-                </div>
+          <div className="sheet-wrap">
+            <table className="sheet">
+              <thead>
+                <tr>
+                  <th scope="col">{t('col.order')}</th>
+                  <th scope="col">{t('col.date')}</th>
+                  <th scope="col" className="end">
+                    {t('col.amount')}
+                  </th>
+                </tr>
+              </thead>
+              {data.overdue.length > 0 && (
+                <tbody>
+                  <tr className="group">
+                    <th colSpan={2} className={p.lateText}>
+                      {t('upcoming.overdue')}
+                    </th>
+                    <td className="end">{sar(overdueTotal, lang)}</td>
+                  </tr>
+                  {data.overdue.map((it) => (
+                    <Item key={`${it.planId}-${it.n}`} it={it} />
+                  ))}
+                </tbody>
+              )}
+              {[...weeks.entries()].map(([start, w]) => (
+                <tbody key={start}>
+                  <tr className="group">
+                    <th colSpan={2}>{start === thisWeek ? t('upcoming.thisWeek') : t('upcoming.week', { from: dateShort(start, lang), to: dateShort(addDays(start, 6), lang) })}</th>
+                    <td className="end">{sar(w.total, lang)}</td>
+                  </tr>
+                  {w.days.flatMap((g) => g.items).map((it) => (
+                    <Item key={`${it.planId}-${it.n}`} it={it} />
+                  ))}
+                </tbody>
               ))}
-            </section>
-          ))}
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={2}>
+                    {t('upcoming.total')}
+                  </th>
+                  <td className="end">{sar(data.total, lang)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </>
       )}
       {paying && data && <PayAll items={data.overdue} total={overdueTotal} uid={user!.id} onClose={() => setPaying(false)} />}

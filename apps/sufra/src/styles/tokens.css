@@ -1,129 +1,106 @@
 /*
- * سفرة — design tokens.
- * Identity: appetite and speed. A saffron-gold primary with dark tamarind text (high contrast,
- * unlike the red of the big incumbents), chili red for offers, mint green for "on its way",
- * a warm cream canvas. Rounded display type (Baloo Bhaijaan 2) over a crisp Tajawal body.
- * Everything is pill-shaped and thumb-sized: this is a phone-first product.
+ * Sufra design tokens. Editorial direction: a newspaper restaurant listing and a printed menu.
+ * Neutral paper, one petrol accent, status colors for status only, square shapes, 1px rules.
  */
 :root {
-  --font-display: 'Baloo Bhaijaan 2', 'Tajawal', system-ui, sans-serif;
-  --font-body: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Noto Naskh Arabic', serif;
+  --font-body: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --saffron-500: #ffb800;
-  --saffron-600: #e5a200;
-  --saffron-100: #fff1c7;
-  --tamarind-900: #2b1d14;
-  --tamarind-700: #5a4335;
-  --tamarind-500: #8a7263;
-  --chili-500: #e8442e;
-  --mint-600: #0f7a57;
-  --cream-50: #fffcf6;
-  --cream-100: #fff8ee;
-  --cream-200: #f7ecdc;
-  --night-950: #120d0a;
-  --night-900: #17110d;
-  --night-800: #221a14;
-  --night-700: #2e241c;
-
-  --text-xs: 0.78rem;
-  --text-sm: 0.9rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
   --text-md: 1rem;
-  --text-lg: 1.15rem;
-  --text-xl: 1.4rem;
-  --text-2xl: clamp(1.55rem, 3.6vw, 2.1rem);
-  --text-3xl: clamp(1.9rem, 5vw, 2.9rem);
-  --text-hero: clamp(2.1rem, 6vw, 3.6rem);
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
 
-  --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 26px;
-  --r-pill: 999px;
+  --r-sm: 2px;
+  --r-md: 2px;
+  --r-lg: 3px;
+  --r-pill: 3px;
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-1: 150ms;
-  --dur-2: 260ms;
-  --dur-3: 480ms;
+  --ease-out: ease-out;
+  --ease-spring: ease-out;
+  --ease-in-out: ease-in-out;
+  --dur-1: 120ms;
+  --dur-2: 120ms;
+  --dur-3: 120ms;
 
-  --container: 1200px;
-  --gutter: clamp(16px, 4vw, 36px);
-  --header-h: 68px;
-  --tabbar-h: 64px;
+  --container: 1120px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --header-h: 60px;
+  --tabbar-h: 56px;
 }
 
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: var(--cream-100);
-  --bg-raised: var(--cream-50);
-  --bg-sunken: var(--cream-200);
-  --surface: #ffffff;
-  --line: rgb(43 29 20 / 0.1);
-  --line-strong: rgb(43 29 20 / 0.24);
-  --text: var(--tamarind-900);
-  --text-2: var(--tamarind-700);
-  --text-3: var(--tamarind-500);
-  --accent: var(--saffron-500);
-  --accent-strong: var(--saffron-600);
-  --accent-soft: var(--saffron-100);
-  --on-accent: var(--tamarind-900);
-  --hot: var(--chili-500);
-  /* solid fills behind white text (≥ 4.5:1 in both themes) */
-  --hot-bg: #c2321f;
-  --green-bg: #0f7a57;
-  --on-green: #ffffff;
-  --green: var(--mint-600);
-  --green-soft: rgb(15 122 87 / 0.12);
-  --danger: #c2321f;
-  --danger-soft: rgb(194 50 31 / 0.1);
-  --warn: #9a6400;
-  --warn-soft: rgb(255 184 0 / 0.18);
-  --stage: #fff1dd;
-  --shelf: #f0dcc0;
-  --map-land: #f6ead6;
+  --bg: #eef1f2;
+  --bg-raised: #f8fafa;
+  --surface: #f8fafa;
+  --bg-sunken: #e2e7e9;
+  --stage: #e2e7e9;
+  --skeleton: #e2e7e9;
+  --skeleton-hi: #e2e7e9;
+  --shelf: #cbd3d6;
+  --map-land: #e2e7e9;
   --map-road: #ffffff;
-  --map-park: #dcebcf;
-  --shadow-1: 0 1px 2px rgb(43 29 20 / 0.06), 0 6px 18px rgb(43 29 20 / 0.06);
-  --shadow-2: 0 4px 10px rgb(43 29 20 / 0.08), 0 22px 50px rgb(43 29 20 / 0.14);
-  --skeleton: #f2e6d4;
-  --skeleton-hi: #fbf4e9;
-  --focus: 0 0 0 3px var(--bg), 0 0 0 5.5px var(--tamarind-900);
+  --map-park: #d5e0d6;
+  --line: #cbd3d6;
+  --line-strong: #7b888e;
+  --text: #161b1d;
+  --text-2: #3c474c;
+  --text-3: #536066;
+  --accent: #14566a;
+  --accent-strong: #0e4152;
+  --accent-soft: #d6e4e8;
+  --on-accent: #ffffff;
+  --green: #1f6745;
+  --green-bg: #1f6745;
+  --on-green: #ffffff;
+  --green-soft: #dce9e1;
+  --warn: #765000;
+  --warn-soft: #f0e6cc;
+  --danger: #a3271e;
+  --hot: #a3271e;
+  --hot-bg: #a3271e;
+  --danger-soft: #f3dedb;
+  --shadow-1: none;
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: var(--night-900);
-  --bg-raised: var(--night-800);
-  --bg-sunken: var(--night-950);
-  --surface: var(--night-800);
-  --line: rgb(251 239 227 / 0.09);
-  --line-strong: rgb(251 239 227 / 0.24);
-  --text: #fbefe3;
-  --text-2: #d9c7b8;
-  --text-3: #a89282;
-  --accent: var(--saffron-500);
-  --accent-strong: #ffc933;
-  --accent-soft: rgb(255 184 0 / 0.14);
-  --on-accent: var(--tamarind-900);
-  --hot: #ff6a52;
-  --hot-bg: #c2321f;
-  --green-bg: #0f7a57;
-  --on-green: #0d1f17;
-  --green: #3ccf98;
-  --green-soft: rgb(60 207 152 / 0.14);
-  --danger: #ff7a66;
-  --danger-soft: rgb(255 122 102 / 0.12);
-  --warn: #ffcf5a;
-  --warn-soft: rgb(255 207 90 / 0.14);
-  --stage: #2a2018;
-  --shelf: #3a2d22;
-  --map-land: #1e1712;
-  --map-road: #33281f;
-  --map-park: #1f2a1c;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px rgb(0 0 0 / 0.3);
-  --shadow-2: 0 4px 10px rgb(0 0 0 / 0.35), 0 22px 50px rgb(0 0 0 / 0.5);
-  --skeleton: #261d16;
-  --skeleton-hi: #31261d;
-  --focus: 0 0 0 3px var(--bg), 0 0 0 5.5px var(--saffron-500);
+  --bg: #14191b;
+  --bg-raised: #1b2225;
+  --surface: #1b2225;
+  --bg-sunken: #0f1315;
+  --stage: #0f1315;
+  --skeleton: #252e32;
+  --skeleton-hi: #252e32;
+  --shelf: #323c40;
+  --map-land: #0f1315;
+  --map-road: #252e32;
+  --map-park: #1b2b22;
+  --line: #323c40;
+  --line-strong: #718087;
+  --text: #e8eced;
+  --text-2: #c0c9cc;
+  --text-3: #98a5aa;
+  --accent: #7db9cb;
+  --accent-strong: #9ccbd9;
+  --accent-soft: #1f3a43;
+  --on-accent: #0f1315;
+  --green: #7cc29a;
+  --green-bg: #7cc29a;
+  --on-green: #0f1315;
+  --green-soft: #1c3227;
+  --warn: #d9b25f;
+  --warn-soft: #352c17;
+  --danger: #ee9489;
+  --hot: #ee9489;
+  --hot-bg: #ee9489;
+  --danger-soft: #3a2220;
+  --shadow-1: none;
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.08);
 }

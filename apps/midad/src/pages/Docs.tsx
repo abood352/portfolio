@@ -23,11 +23,13 @@ export default function Docs(_props: { params: Record<string, string> }) {
   const [sort, setSort] = useState<Sort>('updated');
   const [creating, setCreating] = useState(false);
   const [del, setDel] = useState<Doc | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  /** ids hidden while their delete can still be undone */
+  const [gone, setGone] = useState<string[]>([]);
 
   const list = useMemo(() => {
     const tokens = normalize(search).split(' ').filter(Boolean);
     const items = (q.data ?? []).filter((d) => {
+      if (gone.includes(d.id)) return false;
       const hay = normalize(d.title + ' ' + d.content);
       return tokens.every((x) => hay.includes(x));
     });
@@ -38,7 +40,7 @@ export default function Docs(_props: { params: Record<string, string> }) {
       words: (a, b) => b.words - a.words,
     };
     return [...items].sort(cmp[sort]);
-  }, [q.data, search, sort, lang]);
+  }, [q.data, search, sort, lang, gone]);
 
   async function create() {
     setCreating(true);
@@ -51,23 +53,33 @@ export default function Docs(_props: { params: Record<string, string> }) {
     }
   }
 
-  async function remove() {
+  function remove() {
     if (!del) return;
-    setDeleting(true);
-    try {
-      await api.docs.remove(del.id);
-      toast(t('docs.deleted'));
-      setDel(null);
-      q.refetch();
-    } catch (e) {
-      toast(errText(t, e, lang), { tone: 'err' });
-    } finally {
-      setDeleting(false);
-    }
+    const { id } = del;
+    setGone((x) => [...x, id]);
+    setDel(null);
+    const timer = setTimeout(() => {
+      api.docs.remove(id).then(
+        () => q.refetch(),
+        (e) => {
+          setGone((x) => x.filter((y) => y !== id));
+          toast(errText(t, e, lang), { tone: 'err' });
+        },
+      );
+    }, 6000);
+    toast(t('docs.deleted'), {
+      action: {
+        label: t('docs.undoDelete'),
+        run: () => {
+          clearTimeout(timer);
+          setGone((x) => x.filter((y) => y !== id));
+        },
+      },
+    });
   }
 
   if (!user) return null;
-  const empty = q.status === 'success' && !q.data?.length;
+  const empty = q.status === 'success' && !q.data?.some((d) => !gone.includes(d.id));
 
   return (
     <div className="container">
@@ -96,9 +108,9 @@ export default function Docs(_props: { params: Record<string, string> }) {
       )}
 
       {q.status === 'loading' && (
-        <div className={s.grid} aria-hidden="true">
+        <div aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} h={150} r={18} />
+            <Skeleton key={i} h={48} r={0} />
           ))}
         </div>
       )}
@@ -122,34 +134,60 @@ export default function Docs(_props: { params: Record<string, string> }) {
           <p className="sr-only" role="status">
             {t('docs.count', { n: list.length })}
           </p>
-          <ul className={s.grid}>
-            {list.map((d) => (
-              <li key={d.id} className={s.card}>
-                <Link to={`/docs/${d.id}`} className={s.open}>
-                  <h2 dir="auto">{d.title || t('docs.untitled')}</h2>
-                  <p dir="auto">{d.content.replace(/\s+/g, ' ').slice(0, 140) || t('docs.blank')}</p>
-                  <small>
-                    {relTime(d.updatedAt, lang)} · {t('common.words', { n: d.words })} · {t('docs.versions', { n: d.versions })}
-                  </small>
-                </Link>
-                <button className={s.del} onClick={() => setDel(d)} aria-label={`${t('common.delete')}: ${d.title || t('docs.untitled')}`}>
-                  <Icon name="trash" size={18} />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className={s.wrap}>
+            <table className={s.table}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('docs.sort.title')}</th>
+                  <th scope="col">{t('docs.sort.words')}</th>
+                  <th scope="col">{t('docs.history')}</th>
+                  <th scope="col">{t('docs.sort.updated')}</th>
+                  <th scope="col">
+                    <span className="sr-only">{t('common.delete')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((d) => (
+                  <tr key={d.id}>
+                    <td className={s.name}>
+                      <Link to={`/docs/${d.id}`}>
+                        <b dir="auto">{d.title || t('docs.untitled')}</b>
+                        <span dir="auto">{d.content.replace(/\s+/g, ' ').slice(0, 120) || t('docs.blank')}</span>
+                      </Link>
+                    </td>
+                    <td className="num">{d.words}</td>
+                    <td className="num">{d.versions}</td>
+                    <td>{relTime(d.updatedAt, lang)}</td>
+                    <td>
+                      <button className={s.del} onClick={() => setDel(d)} aria-label={`${t('common.delete')}: ${d.title || t('docs.untitled')}`}>
+                        <Icon name="trash" size={18} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{t('docs.count', { n: list.length })}</th>
+                  <td className="num">{list.reduce((a, x) => a + x.words, 0)}</td>
+                  <td colSpan={3} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </>
       )}
 
-      <Dialog open={!!del} onClose={() => !deleting && setDel(null)} title={t('common.delete')}>
+      <Dialog open={!!del} onClose={() => setDel(null)} title={t('common.delete')}>
         <div className={s.confirm}>
           <p>{t('docs.deleteAsk')}</p>
           <b dir="auto">{del?.title}</b>
           <div className={s.confirmRow}>
-            <Button variant="ghost" onClick={() => setDel(null)} disabled={deleting}>
+            <Button variant="ghost" onClick={() => setDel(null)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="danger" onClick={remove} loading={deleting}>
+            <Button variant="danger" onClick={remove}>
               <Icon name="trash" size={18} /> {t('common.delete')}
             </Button>
           </div>

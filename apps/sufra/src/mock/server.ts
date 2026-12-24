@@ -131,6 +131,12 @@ function quote(req: QuoteRequest, userId: string | null, at: Point): Quote {
   const terms = deliveryTerms(rest.location, at, rest.prep, rest.tags.includes('free_delivery'));
   let deliveryFee = terms.fee;
   let discount = 0;
+  // restaurant offers apply by themselves, on top of a code
+  if (rest.id === 'r2') discount = +(lines.filter((l) => l.itemId === 'r2-mandi').reduce((s, l) => s + l.lineTotal, 0) * 0.15).toFixed(2);
+  if (rest.id === 'r5' && subtotal > 50) {
+    const wraps = lines.filter((l) => l.art === 'wrap').map((l) => l.unitPrice);
+    if (wraps.length) discount = Math.min(...wraps);
+  }
   let coupon: Quote['coupon'] = null;
   let couponError: string | null = null;
   const code = req.coupon?.trim().toUpperCase();
@@ -138,7 +144,7 @@ function quote(req: QuoteRequest, userId: string | null, at: Point): Quote {
     if (code === 'SUFRA20') {
       if (subtotal < 40) couponError = 'COUPON_MIN_SUBTOTAL';
       else {
-        discount = Math.min(25, Math.round(subtotal * 0.2));
+        discount += Math.min(25, +(subtotal * 0.2).toFixed(2));
         coupon = { code, label: { ar: 'خصم 20% حتى 25 ر.س', en: '20% off, up to SAR 25' } };
       }
     } else if (code === 'FREEDEL') {
@@ -291,7 +297,7 @@ const routes = {
     const result: Restaurant = {
       ...summary(r, locationFrom(query, user), user?.sub),
       hours: r.hours,
-      categories: c.cats.map(([id, ar, en]) => ({ id, name: { ar, en } })),
+      categories: (r.cats ?? c.cats).map(([id, ar, en]) => ({ id, name: { ar, en } })),
       menu: db.data.items.filter((i) => i.restaurantId === r.id).map(toItem),
     };
     return result;
@@ -349,6 +355,7 @@ const routes = {
         id: 'o' + db.data.seq,
         number: 'SF-' + db.data.seq,
         userId: user!.sub,
+        customer: { name: db.data.users.find((u) => u.id === user!.sub)!.name, phone: db.data.users.find((u) => u.id === user!.sub)!.phone },
         restaurant: { id: rest.id, slug: rest.slug, name: rest.name, colors: rest.colors, art: cuisineOf(rest.cuisine).art as FoodArt, location: rest.location },
         address: addr,
         lines: q.lines,
@@ -439,6 +446,7 @@ const routes = {
         o.timeline.accepted = o.timeline.preparing = at(Date.now());
         o.prepMinutes = prep;
         o.status = 'preparing';
+        o.speed = SPEED; // a seeded order starts moving once accepted
         simulate(o);
       });
       return o;
@@ -470,6 +478,7 @@ const routes = {
       if (o.status !== 'preparing') fail(409, 'INVALID_TRANSITION', 'Only orders being prepared can be marked ready');
       db.commit(() => {
         o.timeline.ready = at(Date.now());
+        o.speed = SPEED;
         simulate(o);
       });
       return o;
@@ -499,6 +508,39 @@ const routes = {
     },
     PARTNER,
   ],
+  'POST /partner/menu/import': [
+    ({ user, body }: MockRequest<{ name: string; items: { name: string; price: number; category: string }[] }>) => {
+      const rest = partnerRestaurant(user!.sub);
+      const rows = (body?.items ?? []).filter((x) => x.name?.trim() && x.price > 0 && x.price < 1000);
+      if (!rows.length) fail(422, 'VALIDATION', 'No items', { items: 'REQUIRED' });
+      const cats = [...new Set(rows.map((x) => x.category.trim()))];
+      db.commit((d) => {
+        const name = body.name?.trim();
+        if (name) rest.name = { ar: name, en: name };
+        rest.cats = cats.map((c, i) => [`c${i}`, c, c]);
+        d.items = d.items.filter((i) => i.restaurantId !== rest.id).concat(
+          rows.map((x, n) => ({ id: `${rest.id}-own-${n}`, restaurantId: rest.id, name: { ar: x.name.trim(), en: x.name.trim() }, desc: { ar: '', en: '' }, price: Math.round(x.price * 100) / 100, art: 'bowl' as FoodArt, category: `c${cats.indexOf(x.category.trim())}`, popular: false, available: true, groups: [] })),
+        );
+        d.orders = d.orders.filter((o) => o.restaurant.id !== rest.id);
+      });
+      return summary(rest, DEFAULT_LOC);
+    },
+    PARTNER,
+  ],
+  'POST /partner/menu/restore': [
+    ({ user }: MockRequest) => {
+      const { id } = partnerRestaurant(user!.sub);
+      const fresh = seed();
+      db.commit((d) => {
+        d.restaurants = d.restaurants.map((r) => (r.id === id ? fresh.restaurants.find((x) => x.id === id)! : r));
+        d.items = d.items.filter((i) => i.restaurantId !== id).concat(fresh.items.filter((i) => i.restaurantId === id));
+        d.orders = d.orders.filter((o) => o.restaurant.id !== id).concat(fresh.orders.filter((o) => o.restaurant.id === id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        d.seq = Math.max(d.seq, fresh.seq);
+      });
+      return summary(partnerRestaurant(user!.sub), DEFAULT_LOC);
+    },
+    PARTNER,
+  ],
   'GET /partner/stats': [
     ({ user }: MockRequest) => {
       const rest = partnerRestaurant(user!.sub);
@@ -512,7 +554,7 @@ const routes = {
       const rated = db.data.orders.filter((o) => o.restaurant.id === rest.id && o.rating);
       const stats: PartnerStats = {
         today: {
-          revenue: Math.round(today.reduce((s, o) => s + o.totals.subtotal - o.totals.discount, 0)),
+          revenue: +today.reduce((s, o) => s + o.totals.subtotal - o.totals.discount, 0).toFixed(2),
           orders: today.length,
           avgPrep: preps.length ? Math.round(preps.reduce((a, b) => a + b, 0) / preps.length) : rest.prep,
           rating: rated.length ? Math.round((rated.reduce((s, o) => s + o.rating!.restaurant, 0) / rated.length) * 10) / 10 : rest.rating,

@@ -1,6 +1,7 @@
 import { amount, sar } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { useState } from 'react';
+import { isPeak } from '../api/stay';
 import type { Quote } from '../api/types';
 import { Icon } from './Icon';
 import s from './price.module.css';
@@ -12,10 +13,11 @@ import s from './price.module.css';
 export function PriceBreakdown({ q, compact = false }: { q: Quote; compact?: boolean }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
-  const groups = new Map<string, { price: number; weekend: boolean; n: number }>();
+  const groups = new Map<string, { price: number; weekend: boolean; peak: boolean; n: number }>();
   for (const n of q.nights) {
-    const k = `${n.price}|${n.weekend}`;
-    const g = groups.get(k) ?? { price: n.price, weekend: n.weekend, n: 0 };
+    const peak = isPeak(n.date);
+    const k = `${n.price}|${n.weekend}|${peak}`;
+    const g = groups.get(k) ?? { price: n.price, weekend: n.weekend, peak, n: 0 };
     g.n++;
     groups.set(k, g);
   }
@@ -23,12 +25,12 @@ export function PriceBreakdown({ q, compact = false }: { q: Quote; compact?: boo
     <div className={s.box} data-compact={compact || undefined}>
       <dl>
         {[...groups.values()].map((g) => (
-          <div key={`${g.price}${g.weekend}`}>
+          <div key={`${g.price}${g.weekend}${g.peak}`}>
             <dt>
               <span className="num">
                 {amount(g.price, lang)} × {t('trip.nights', { n: g.n })}
               </span>
-              {g.weekend && <em>{t('price.weekend')}</em>}
+              {(g.peak || g.weekend) && <em>{t(g.peak ? 'price.peak' : 'price.weekend')}</em>}
             </dt>
             <dd className="num">{amount(g.price * g.n, lang)}</dd>
           </div>

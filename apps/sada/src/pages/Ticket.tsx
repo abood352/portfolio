@@ -8,6 +8,7 @@ import { qrFor, qrMatrix, qrSecondsLeft } from '../api/qr';
 import { Icon } from '../components/Icon';
 import { Ring } from '../components/Timers';
 import { Button, Dialog, EmptyState, ErrorState, Field, Skeleton } from '../components/ui';
+import { copyText, downloadIcs } from '../lib/files';
 import { dayLabel, errText, eventLong, eventTime } from '../lib/fmt';
 import { useNow } from '../lib/hooks';
 import { useRequireUser } from '../state/guard';
@@ -51,7 +52,7 @@ export default function Ticket({ params }: { params: { id: string } }) {
   if (!tk)
     return (
       <div className={p.mid} aria-busy="true">
-        <Skeleton h={520} r={28} />
+        <Skeleton h={520} r={0} />
       </div>
     );
 
@@ -92,7 +93,7 @@ export default function Ticket({ params }: { params: { id: string } }) {
   };
 
   return (
-    <div className={k.wallet} style={{ ['--p0' as string]: tk.event.palette[0], ['--p1' as string]: tk.event.palette[1] }}>
+    <div className={k.wallet}>
       <div className={p.row} style={{ width: 'min(100%, 400px)', justifyContent: 'space-between' }}>
         <Link to="/tickets" className={p.back}>
           <Icon name="chevron-start" size={18} /> {t('nav.tickets')}
@@ -137,11 +138,11 @@ export default function Ticket({ params }: { params: { id: string } }) {
           </div>
           <div>
             <dt>{t('ticket.row')}</dt>
-            <dd>{tk.seat?.row ?? '—'}</dd>
+            <dd>{tk.seat?.row ?? '-'}</dd>
           </div>
           <div>
             <dt>{t('ticket.seat')}</dt>
-            <dd className="num">{tk.seat?.n ?? '—'}</dd>
+            <dd className={`num ${k.seatNum}`}>{tk.seat?.n ?? '-'}</dd>
           </div>
           <div className={k.wide}>
             <dt>{t('ticket.section')}</dt>
@@ -157,6 +158,9 @@ export default function Ticket({ params }: { params: { id: string } }) {
           </div>
         </dl>
         <div className={k.tear} aria-hidden="true" />
+        {tk.status === 'used' ? (
+          <p className={k.usedStub}>{t('ticket.status.used')}</p>
+        ) : (
         <div className={k.qrBox}>
           {ready && (
             <span className={k.ready}>
@@ -169,7 +173,7 @@ export default function Ticket({ params }: { params: { id: string } }) {
             </div>
             {!live && (
               <span className={k.qrBadge}>
-                <Icon name={tk.status === 'used' ? 'check' : 'x'} size={36} />
+                <Icon name="x" size={36} />
                 {t(`ticket.status.${tk.status}`)}
               </span>
             )}
@@ -186,6 +190,7 @@ export default function Ticket({ params }: { params: { id: string } }) {
             <span className="ltr num">{tk.code}</span>
           </p>
         </div>
+        )}
       </article>
 
       {live && <p className={k.why}>{t('ticket.why')}</p>}
@@ -197,11 +202,30 @@ export default function Ticket({ params }: { params: { id: string } }) {
 
       {live && (
         <div className={k.wallets}>
-          <button className={k.wbtn} onClick={() => toast(t('ticket.wallet.demo'), { tone: 'info' })}>
-            <Icon name="phone" size={18} /> {t('ticket.wallet.apple')}
+          <button
+            className={k.wbtn}
+            onClick={() =>
+              downloadIcs(`sada-${tk.event.id}.ics`, {
+                title: l(tk.event.title),
+                start: tk.event.startsAt,
+                minutes: tk.event.durationMin,
+                location: `${l(tk.event.venue.name)}، ${t(`city.${tk.event.city}`)}`,
+                note: `${t('event.doors')}: ${eventTime(tk.event.doorsAt, lang)}`,
+              })
+            }
+          >
+            <Icon name="calendar" size={18} /> {t('ticket.calendar')}
           </button>
-          <button className={k.wbtn} onClick={() => toast(t('ticket.wallet.demo'), { tone: 'info' })}>
-            <Icon name="card" size={18} /> {t('ticket.wallet.google')}
+          <button
+            className={k.wbtn}
+            onClick={async () => {
+              // no QR or ticket code: the text is safe to send to whoever is coming along
+              const lines = [l(tk.event.title), `${eventLong(tk.event.startsAt, lang)} · ${eventTime(tk.event.startsAt, lang)}`, `${t('ticket.gate')}: ${tk.gate}`, tk.seat ? t('seat.rowSeat', { row: tk.seat.row, n: tk.seat.n }) : t('ticket.standing')];
+              if (await copyText(lines.join('\n'))) toast(t('common.copied'));
+              else toast(t('common.copyFailed'), { tone: 'err' });
+            }}
+          >
+            <Icon name="chat" size={18} /> {t('ticket.copy')}
           </button>
         </div>
       )}

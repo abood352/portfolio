@@ -2,9 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color var(--dur-2);
 }
@@ -143,9 +141,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--surface);
     border-top: 1px solid var(--line);
   }
   .tabbar a {
@@ -161,14 +157,8 @@
     color: var(--accent);
   }
   .tabbar a[aria-current] svg {
-    animation: bob 420ms var(--ease-spring);
   }
-  @keyframes bob {
-    40% {
-      transform: translateY(-4px);
-    }
   }
-}
 .footer {
   margin-top: 72px;
   padding-block: 28px;

@@ -48,6 +48,9 @@ export const session = {
       await new Promise((r) => setTimeout(r, 1200));
     }
   },
+  async update(body: { name: string; phone: string }) {
+    setUser(await api.auth.updateMe(body));
+  },
   async logout() {
     await api.auth.logout().catch(() => null);
     tokenStore.set(null);

@@ -90,7 +90,7 @@ export function ErrorState({ error, onRetry, compact }: { error?: ApiError; onRe
         <p>{t('error.body')}</p>
         {error && (
           <code className="ltr">
-            {error.status || '—'} · {error.code}
+            {error.status || '-'} · {error.code}
           </code>
         )}
       </div>
@@ -224,7 +224,7 @@ export function Toaster() {
     <div className={s.toaster} role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`${s.toast} ${s['toast_' + t.tone]}`}>
-          <Icon name={t.tone === 'err' ? 'alert' : t.tone === 'info' ? 'heart' : 'check'} size={18} />
+          <Icon name={t.tone === 'err' ? 'alert' : t.tone === 'info' ? 'info' : 'check'} size={18} />
           <span>{t.text}</span>
           {t.action && (
             <button

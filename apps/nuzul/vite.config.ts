@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
   const mock = env.VITE_USE_MOCK !== 'false';
   return {
     base: '/projects/nuzul/',
-    plugins: [react(), preloadFirstScreen([/rubik-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/tajawal-arabic-400-normal/, /noto-kufi-arabic-arabic-600-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
     esbuild: { legalComments: 'none' },
     server: { port: 5187, strictPort: true },

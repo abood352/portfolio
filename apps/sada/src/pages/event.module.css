@@ -7,7 +7,7 @@
 .hero {
   position: relative;
   box-shadow: var(--shadow-2);
-  border-radius: var(--r-lg);
+  border-radius: 0;
 }
 .heroTag {
   position: absolute;
@@ -18,7 +18,7 @@
   gap: 6px;
   min-height: 32px;
   padding-inline: 14px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--gold);
   color: var(--gold-ink);
   font-weight: 700;
@@ -95,7 +95,7 @@
 }
 .table tbody th small {
   padding: 1px 8px;
-  border-radius: var(--r-pill);
+  border-radius: 0;
   background: var(--gold-soft);
   color: var(--gold-text);
   font-size: var(--text-xs);
@@ -106,7 +106,7 @@
   flex: none;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 3px solid var(--tc);
   background: var(--surface);
   font-family: var(--font-display);
@@ -124,7 +124,7 @@
 .avail i {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: 0;
   background: currentColor;
 }
 .a_ok {
@@ -134,13 +134,13 @@
   color: var(--amber-text);
 }
 .a_few i {
-  border-radius: 2px;
+  border-radius: 0;
 }
 .a_last {
   color: var(--coral-text);
 }
 .a_last i {
-  border-radius: 2px;
+  border-radius: 0;
   transform: rotate(45deg);
 }
 .a_out {
@@ -191,7 +191,7 @@
 }
 .note {
   padding: 10px 12px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
   background: var(--gold-soft);
   color: var(--text);
   font-size: var(--text-sm);
@@ -214,7 +214,6 @@
   gap: 12px;
   padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--surface) 95%, transparent);
-  backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
 }
 .barInfo {
@@ -240,4 +239,42 @@
   .bar {
     display: none;
   }
+}
+
+/* printed-bill layout: ruled sections instead of cards */
+.block {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-block: 16px;
+  border-top: 2px solid var(--line-strong);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  margin: 0;
+}
+.buy {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+}
+.tierChip {
+  border-radius: 0;
 }

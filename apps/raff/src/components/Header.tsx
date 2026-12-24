@@ -3,7 +3,7 @@ import { useI18n } from '@pf/core/react/i18n';
 import { useQuery } from '@pf/core/react/query';
 import { Link, navigate, useLocation } from '@pf/core/react/router';
 import { useTheme } from '@pf/core/react/theme';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api } from '../api/services';
 import { cart, cartCount, useCart } from '../state/cart';
 import { useUser } from '../state/session';
@@ -15,15 +15,14 @@ import s from './layout.module.css';
 export function Logo() {
   const { t } = useI18n();
   return (
-    <Link to="/" className={s.logo} aria-label={t('app.name') + ' — ' + t('nav.home')}>
+    <Link to="/" className={s.logo} aria-label={t('app.name') + '، ' + t('nav.home')}>
       <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
-        <rect width="40" height="40" rx="11" fill="var(--accent)" />
-        <path d="M9 25h22M12 25V15a8 8 0 0 1 16 0v10" fill="none" stroke="var(--on-accent)" strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M9 31h22" stroke="var(--on-accent)" strokeWidth="3.2" strokeLinecap="round" />
+        <rect width="40" height="40" rx="8" fill="var(--accent)" />
+        <path fill="var(--on-accent)" d="M16 9h8v3c3 1.5 5 4.5 5 8 0 2.5-1 4.5-2.5 6h-13C12 24.5 11 22.5 11 20c0-3.5 2-6.5 5-8zM6 27h28v3.5H6z" />
+        <path fill="#fbf5e9" d="M22 32h9v4h-9z" />
       </svg>
       <span>
         <b>{t('app.name')}</b>
-        <small>{t('app.tagline')}</small>
       </span>
     </Link>
   );
@@ -114,27 +113,15 @@ function Search({ onDone }: { onDone?: () => void }) {
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('raff-theme', { light: '#f3ede2', dark: '#1a1613' });
+  const { theme, toggle } = useTheme('raff-theme', { light: '#fbf5e9', dark: '#1b1814' });
   const c = useCart();
   const user = useUser();
   const liked = useWishlist();
   const count = cartCount(c);
   const [menu, setMenu] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const { path } = useLocation();
-  const countRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
   useEffect(() => setMenu(false), [path]);
-  useEffect(() => {
-    if (!c.bump) return;
-    countRef.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 420, delay: 600, easing: 'cubic-bezier(.34,1.45,.64,1)' });
-  }, [c.bump]);
 
   const nav = [
     { to: '/', label: t('nav.home'), match: path === '/' },
@@ -143,7 +130,7 @@ export function Header() {
   ];
 
   return (
-    <header className={`${s.header} ${scrolled ? s.headerScrolled : ''}`}>
+    <header className={s.header}>
       <div className={`container ${s.headerRow}`}>
         <button className={`${s.iconBtn} ${s.menuBtn}`} onClick={() => setMenu(true)} aria-label={t('nav.menu')} aria-expanded={menu}>
           <Icon name="menu" />
@@ -182,7 +169,7 @@ export function Header() {
           </Link>
           <button id="cart-button" className={`${s.iconBtn} ${s.cartBtn}`} onClick={() => cart.open()} aria-label={`${t('nav.cart')} (${count})`}>
             <Icon name="bag" />
-            <span ref={countRef} className={`${s.count} num`} data-empty={count === 0 || undefined} aria-hidden="true">
+            <span className={`${s.count} num`} data-empty={count === 0 || undefined} aria-hidden="true">
               {count}
             </span>
           </button>

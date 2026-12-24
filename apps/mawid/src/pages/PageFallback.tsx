@@ -7,7 +7,7 @@ export function PageFallback() {
   return (
     <div className="container" aria-busy="true" style={{ paddingTop: 24, display: 'grid', gap: 20 }}>
       <Skeleton w={260} h={34} />
-      <div className={p.grid}>
+      <div className={p.rows}>
         {Array.from({ length: 3 }, (_, i) => (
           <DoctorCardSkeleton key={i} />
         ))}

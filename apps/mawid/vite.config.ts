@@ -5,8 +5,8 @@ import react from '@vitejs/plugin-react';
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 /**
- * Preloads what the first screen needs but Vite can't see statically: the two font files it
- * paints with (Arabic display + body), the lazily imported chunks it always requests, and those
+ * Preloads what the first screen needs but Vite can't see statically: the Arabic heading font
+ * (the body font is preloaded by index.html), the lazily imported chunks it always requests, and those
  * chunks' stylesheets — the prerendered HTML must not paint before its CSS (that was a layout shift).
  */
 function preloadFirstScreen(patterns: RegExp[], chunks: RegExp[]): Plugin {
@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
   const mock = env.VITE_USE_MOCK !== 'false';
   return {
     base: '/projects/mawid/',
-    plugins: [react(), preloadFirstScreen([/cairo-arabic-400-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
+    plugins: [react(), preloadFirstScreen([/noto-kufi-arabic-arabic-600-normal/], [/src\/mock\/server\.ts$/, /src\/pages\/Home\.tsx$/])],
     resolve: { alias: { '@backend': here(mock ? './src/mock/server.ts' : './src/mock/none.ts') } },
     esbuild: { legalComments: 'none' },
     server: { port: 5188, strictPort: true },

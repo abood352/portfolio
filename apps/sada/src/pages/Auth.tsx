@@ -94,9 +94,6 @@ export default function Auth() {
   return (
     <div className={p.narrow}>
       <div className={p.authCard}>
-        <span className={p.authIcon}>
-          <Icon name={step === 'phone' ? 'phone' : 'lock'} size={28} />
-        </span>
         {step === 'phone' ? (
           <form
             className={p.authForm}

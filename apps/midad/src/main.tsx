@@ -1,11 +1,11 @@
 import './boot';
-// Reem Kufi 700 for display headings, Tajawal 400/700 for text. Arabic + Latin subsets only (first-screen font budget).
-import '@fontsource/reem-kufi/arabic-700.css';
-import '@fontsource/reem-kufi/latin-700.css';
-import '@fontsource/tajawal/arabic-400.css';
-import '@fontsource/tajawal/arabic-700.css';
-import '@fontsource/tajawal/latin-400.css';
-import '@fontsource/tajawal/latin-700.css';
+// Noto Kufi Arabic 800 for headings, IBM Plex Sans Arabic 400/700 for text. Arabic + Latin subsets only.
+import '@fontsource/noto-kufi-arabic/arabic-800.css';
+import '@fontsource/noto-kufi-arabic/latin-800.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

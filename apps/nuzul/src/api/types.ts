@@ -137,6 +137,10 @@ export interface Booking {
   refund: number | null;
   review: { rating: number; text: string; at: string } | null;
   createdAt: string;
+  /** taken outside the app (phone / WhatsApp) and entered by the host */
+  external?: boolean;
+  /** deposit (عربون) already received for an external booking */
+  paid?: number;
 }
 
 export interface Review {

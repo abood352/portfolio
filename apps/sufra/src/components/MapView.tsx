@@ -116,7 +116,7 @@ export function MapView({ pins = [], route, courier, onPick, focus, className = 
         {pins.map((p, i) => (
           <g key={i} transform={`translate(${p.at.x} ${p.at.y})`}>
             {/* CSS animates the inner group so it never overrides the positioning transform */}
-            <g className={s.pin} data-kind={p.kind}>
+            <g data-kind={p.kind}>
             {p.kind === 'restaurant' ? (
               <>
                 <circle r="22" fill={p.color ?? 'var(--accent)'} stroke="var(--surface)" strokeWidth="5" />
@@ -134,7 +134,6 @@ export function MapView({ pins = [], route, courier, onPick, focus, className = 
         ))}
         {pos && (
           <g transform={`translate(${pos.p.x} ${pos.p.y})`}>
-            {courier?.moving && <circle r="30" className={s.pulse} />}
             <circle r="19" fill="var(--green)" stroke="var(--surface)" strokeWidth="5" />
             <g transform="scale(.85) translate(-12 -12)">
               <path d="M5.5 19a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18.5 19a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5.5 15.5 9 8h5l4.5 7.5M12 15.5 9 8M14 5h3" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />

@@ -9,7 +9,7 @@ export default function NotFound() {
   return (
     <div className="container" style={{ paddingBlock: 56 }}>
       <EmptyState
-        art={<PropertyArt type="land" palette={['#c9b48a', '#8a6a3a']} seed="404" style={{ width: 220, borderRadius: 16 }} />}
+        art={<PropertyArt type="land" palette={['#c9b48a', '#8a6a3a']} seed="404" style={{ width: 220, borderRadius: 4 }} />}
         title={t('error.404.title')}
         body={t('error.404.body')}
         action={<Button onClick={() => navigate('/search?purpose=sale')}>{t('error.404.cta')}</Button>}

@@ -9,6 +9,7 @@ import type { ArtKind, Product, ProductInput } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { ProductArt } from '../../components/ProductArt';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Money, Pagination, SelectField, Skeleton, ui } from '../../components/ui';
+import { cart } from '../../state/cart';
 import colors from '../../mock/data/colors.json';
 import a from './admin.module.css';
 
@@ -58,7 +59,7 @@ function ProductForm({ initial, id, onDone }: { initial: ProductInput; id?: stri
     <form className={a.productForm} onSubmit={submit} noValidate>
       <div className={a.preview}>
         <span>{t('admin.products.form.preview')}</span>
-        <ProductArt kind={f.art} color={hex} arch />
+        <ProductArt kind={f.art} color={hex} />
       </div>
       <div className={a.formGrid}>
         <Field label={t('admin.products.form.nameAr')} value={f.name.ar} onChange={(e) => setF({ ...f, name: { ...f.name, ar: e.target.value } })} error={errors['name.ar']} dir="rtl" />
@@ -134,6 +135,77 @@ function ProductForm({ initial, id, onDone }: { initial: ProductInput; id?: stri
   );
 }
 
+const latinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g, '.');
+
+/** one product per line: name, price, stock (tab or comma separated) */
+function parseRows(text: string) {
+  return text
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      const parts = line.split(/\t|,|،/).map((x) => x.trim());
+      const [name = '', price = '', stock = ''] = parts;
+      const p = Number(latinDigits(price));
+      const s = stock ? Number(latinDigits(stock)) : NaN;
+      return { line, name, price: p, stock: s, ok: parts.length === 3 && !!name && p > 0 && Number.isInteger(s) && s >= 0 };
+    });
+}
+
+function PasteImport({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState('');
+  const [category, setCategory] = useState('pottery');
+  const [busy, setBusy] = useState(false);
+  const rows = parseRows(text);
+  const good = rows.filter((r) => r.ok);
+
+  const create = async () => {
+    setBusy(true);
+    const failed: string[] = [];
+    for (const r of good) {
+      try {
+        await api.admin.createProduct({ ...blank(), category, name: { ar: r.name, en: r.name }, price: r.price, variants: [{ color: 'clay', stock: r.stock }] });
+      } catch {
+        failed.push(r.line);
+      }
+    }
+    invalidate('admin:');
+    setBusy(false);
+    if (good.length > failed.length) toast(t('admin.paste.done', { n: good.length - failed.length }));
+    if (failed.length) {
+      // keep only what was not saved so a retry cannot duplicate
+      setText(failed.join('\n'));
+      toast(t('admin.paste.failed', { n: failed.length }), { tone: 'err' });
+    } else onDone();
+  };
+
+  return (
+    <div className="paste-import">
+      <label>
+        {t('admin.paste.label')}
+        <textarea className={ui.textarea} rows={6} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
+      </label>
+      <SelectField label={t('admin.products.form.category')} value={category} onChange={(e) => setCategory(e.target.value)}>
+        {CATS.map((c) => (
+          <option key={c} value={c}>
+            {t(`cat.${c}`)}
+          </option>
+        ))}
+      </SelectField>
+      <ul className="paste-preview">
+        {rows.map((r, i) => (
+          <li key={i} data-bad={!r.ok || undefined}>
+            {r.ok ? `${r.name} · ${r.price} ${t('common.sar')} · ${r.stock}` : `${t('admin.paste.bad')}: ${r.line}`}
+          </li>
+        ))}
+      </ul>
+      <Button onClick={create} loading={busy} disabled={!good.length}>
+        {t('admin.paste.create', { n: good.length })}
+      </Button>
+    </div>
+  );
+}
+
 export default function Products() {
   const { t, l } = useI18n();
   const { query } = useLocation();
@@ -142,6 +214,7 @@ export default function Products() {
   const stock = query.get('stock') === 'low' ? 'low' : '';
   const [search, setSearch] = useState(q);
   const [editing, setEditing] = useState<{ id?: string; input: ProductInput } | null>(null);
+  const [pasting, setPasting] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const res = useQuery(`admin:products:${q}:${stock}:${page}`, () => api.admin.products({ q, stock, page }));
 
@@ -182,12 +255,30 @@ export default function Products() {
     }
   };
 
+  const wipe = async () => {
+    if (!confirm(t('admin.wipe.confirm'))) return;
+    try {
+      await api.admin.clearSampleData();
+      cart.clear();
+      invalidate('');
+      toast(t('admin.wipe.done'), { tone: 'info' });
+    } catch {
+      toast(t('error.generic'), { tone: 'err' });
+    }
+  };
+
   const items = res.data?.items.filter((p) => !hidden.has(p.id)) ?? [];
 
   return (
     <>
       <header className={a.head}>
         <h1>{t('admin.products')}</h1>
+        <button type="button" className="text-link" onClick={() => setPasting(true)}>
+          {t('admin.paste')}
+        </button>
+        <button type="button" className="text-link" onClick={wipe}>
+          {t('admin.wipe')}
+        </button>
         <Button size="sm" onClick={() => setEditing({ input: blank() })}>
           <Icon name="plus" size={16} /> {t('admin.products.new')}
         </Button>
@@ -291,6 +382,9 @@ export default function Products() {
         </>
       )}
 
+      <Dialog open={pasting} onClose={() => setPasting(false)} title={t('admin.paste')}>
+        <PasteImport onDone={() => setPasting(false)} />
+      </Dialog>
       <Dialog open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? t('common.edit') : t('admin.products.new')} wide>
         {editing && <ProductForm initial={editing.input} id={editing.id} onDone={() => setEditing(null)} />}
       </Dialog>

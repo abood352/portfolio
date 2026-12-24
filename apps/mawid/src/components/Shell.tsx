@@ -1,7 +1,6 @@
 import { useI18n } from '@pf/core/react/i18n';
 import { Link, useLocation } from '@pf/core/react/router';
 import { useTheme } from '@pf/core/react/theme';
-import { useEffect, useState } from 'react';
 import { useUser } from '../state/session';
 import { Icon, type IconName } from './Icon';
 import s from './shell.module.css';
@@ -11,10 +10,8 @@ export function Brand() {
   return (
     <Link to="/" className={s.brand}>
       <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-        <rect width="40" height="40" rx="12" fill="var(--accent)" />
-        <rect x="9" y="11" width="22" height="20" rx="5" fill="none" stroke="var(--on-accent)" strokeWidth="2.6" />
-        <path d="M9 17h22M14 8v5M26 8v5" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M15.5 24.5l3.2 3.2 6-6.4" fill="none" stroke="#7ce6c1" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+        <rect width="40" height="40" rx="4" fill="var(--accent)" />
+        <path d="M11 11h18v18H11zM11 17h18M17 17v12" fill="none" stroke="var(--on-accent)" strokeWidth="2.4" />
       </svg>
       <span>
         <b>{t('app.name')}</b>
@@ -26,19 +23,12 @@ export function Brand() {
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('mawid-theme', { light: '#f6f5fb', dark: '#121027' });
+  const { theme, toggle } = useTheme('mawid-theme', { light: '#ffffff', dark: '#15181b' });
   const user = useUser();
   const { path } = useLocation();
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 4);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
   const reception = user?.role === 'reception';
   return (
-    <header className={`${s.header} ${scrolled ? s.scrolled : ''}`}>
+    <header className={s.header}>
       <div className={s.row}>
         <Brand />
         <nav className={s.nav} aria-label={t('nav.main')}>
@@ -56,7 +46,7 @@ export function Header() {
             </Link>
           )}
           {reception && (
-            <Link to="/clinic" className={s.recLink} aria-current={path.startsWith('/clinic') ? 'page' : undefined}>
+            <Link to="/clinic" aria-current={path.startsWith('/clinic') ? 'page' : undefined}>
               <Icon name="columns" size={16} /> {t('nav.reception')}
             </Link>
           )}

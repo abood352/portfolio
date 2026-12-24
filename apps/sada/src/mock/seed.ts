@@ -17,11 +17,11 @@ import { locateSeat, sectionOf, type Section, type Venue } from '../api/venues';
  * seed is a few tens of KB. Dates are relative to today; the server re-seeds the demo when the day changes
  * (see refreshDemo in server.ts), keeping visitor-created accounts and orders.
  */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export const demoAccounts = {
-  fan: { phone: '0551234567', name: 'ريان الشهراني' },
-  organizer: { phone: '0500004444', name: 'شركة موجة للفعاليات' },
+  fan: { phone: '0553817246', name: 'ريان الشهراني' },
+  organizer: { phone: '0504726183', name: 'شركة موجة للفعاليات' },
 } as const;
 
 export const ORGANIZERS: { id: string; name: L }[] = [
@@ -166,47 +166,47 @@ const SPECS: Spec[] = [
     id: 'e1', slug: 'laylat-al-tarab', title: p('ليلة الطرب الأصيل', 'An Evening of Authentic Tarab'), category: 'concert', venueId: 'v2', org: 'org1',
     d: 'tonight', at: [21, 30], durationMin: 150, performers: [p('سلمى الدوسري', 'Salma Al-Dosari'), p('فرقة نغم الحجاز', 'Naghm Al-Hijaz Ensemble')],
     description: p('أمسية غنائية بالعود والقانون والإيقاع، مع أجمل ما غنّته سلمى الدوسري من الأغاني الحجازية والخليجية الأصيلة.', 'An evening of oud, qanun and percussion with Salma Al-Dosari singing the finest Hijazi and Gulf classics.'),
-    ageRule: 'all', languages: ['ar'], palette: ['#7a1236', '#e8a13a'], status: 'on_sale', prices: [420, 320, 240, 160], fill: 0.72, doorsMin: 90,
+    ageRule: 'all', languages: ['ar'], palette: ['#7a1236', '#e8a13a'], status: 'on_sale', prices: [415, 315, 235, 155], fill: 0.72, doorsMin: 90,
   },
   {
-    id: 'e2', slug: 'nabd-al-ufuq-2026', title: p('نبض الأفق — جولة 2026', 'Nabd Al-Ufuq — 2026 Tour'), category: 'concert', venueId: 'v1', org: 'org2',
+    id: 'e2', slug: 'nabd-al-ufuq-2026', title: p('نبض الأفق | جولة الشتاء', 'Nabd Al-Ufuq | Winter Tour'), category: 'concert', venueId: 'v1', org: 'org2',
     d: 30, at: [21, 0], durationMin: 180, performers: [p('ماجد السبيعي', 'Majed Al-Subaie'), p('ليان الحجازي', 'Layan Al-Hijazi')],
-    description: p('أكبر حفل في الموسم على أرضية ستاد الأفق: عروض ضوئية ومؤثرات حيّة وفرقة من 40 عازفًا. الحجز عبر الطابور الافتراضي.', 'The biggest show of the season at Al-Ufuq Stadium: lights, live effects and a 40-piece band. Booking runs through the virtual queue.'),
+    description: p('حفل على أرضية ستاد الأفق: عروض ضوئية ومؤثرات حيّة وفرقة من 43 عازفًا. الحجز عبر الطابور الافتراضي.', 'A show at Al-Ufuq Stadium: lights, live effects and a 43-piece band. Booking runs through the virtual queue.'),
     ageRule: 'all', languages: ['ar'], palette: ['#1b1040', '#ff4d7d'], status: 'on_sale', hot: true, prices: [690, 450, 290, 180], fill: 0.62, doorsMin: 120,
   },
   {
     id: 'e3', slug: 'layali-al-sharqiya', title: p('ليالي الشرقية مع ريم العنزي', 'Eastern Nights with Reem Al-Enezi'), category: 'concert', venueId: 'v3', org: 'org2',
     d: 4, at: [21, 0], durationMin: 140, performers: [p('ريم العنزي', 'Reem Al-Enezi'), p('فرقة الخليج', 'Al-Khaleej Band')],
     description: p('سهرة خليجية مع ريم العنزي وفرقتها على أرضية قاعة الرمال.', 'A Gulf night with Reem Al-Enezi and her band on the floor of Al-Rimal Arena.'),
-    ageRule: 'all', languages: ['ar'], palette: ['#0f3d4a', '#f2b544'], status: 'on_sale', prices: [520, 380, 260, 170], fill: 0.5, doorsMin: 90,
+    ageRule: 'all', languages: ['ar'], palette: ['#0f3d4a', '#f2b544'], status: 'on_sale', prices: [517, 379, 264, 172], fill: 0.5, doorsMin: 90,
   },
   {
-    id: 'e4', slug: 'ufuq-nakheel-r14', title: p('الأفق × النخيل — الجولة 14', 'Al-Ufuq vs Al-Nakheel — Round 14'), category: 'football', venueId: 'v1', org: 'org3',
+    id: 'e4', slug: 'ufuq-nakheel-r14', title: p('الأفق والنخيل، الجولة 14', 'Al-Ufuq vs Al-Nakheel, Round 14'), category: 'football', venueId: 'v1', org: 'org3',
     d: 7, at: [20, 0], durationMin: 120, performers: [p('نادي الأفق', 'Al-Ufuq FC'), p('نادي النخيل', 'Al-Nakheel FC')],
     description: p('موقعة الجولة 14 من دوري الأفق بين الأفق والنخيل. المدرج الغربي مخصّص للعائلات.', 'Round 14 of the Al-Ufuq League: Al-Ufuq host Al-Nakheel. The west stand is reserved for families.'),
     ageRule: 'all', languages: ['ar'], palette: ['#0b3d2e', '#d9a21b'], status: 'on_sale', prices: [260, 170, 110, 60], fill: 0.78, doorsMin: 120,
   },
   {
-    id: 'e5', slug: 'suqour-waha-r16', title: p('الصقور × الواحة — الجولة 16', 'Al-Suqour vs Al-Waha — Round 16'), category: 'football', venueId: 'v1', org: 'org3',
+    id: 'e5', slug: 'suqour-waha-r16', title: p('الصقور والواحة، الجولة 16', 'Al-Suqour vs Al-Waha, Round 16'), category: 'football', venueId: 'v1', org: 'org3',
     d: 16, at: [19, 30], durationMin: 120, performers: [p('نادي الصقور', 'Al-Suqour FC'), p('نادي الواحة', 'Al-Waha FC')],
     description: p('مواجهة مرتقبة في الجولة 16 على ستاد الأفق.', 'A much-awaited Round 16 clash at Al-Ufuq Stadium.'),
     ageRule: 'all', languages: ['ar'], palette: ['#1d2b64', '#f8cdda'], status: 'on_sale', prices: [260, 170, 110, 60], fill: 0.45, doorsMin: 120,
   },
   {
-    id: 'e6', slug: 'derby-al-ufuq', title: p('ديربي الأفق — الأفق × الصقور', 'The Al-Ufuq Derby — Al-Ufuq vs Al-Suqour'), category: 'football', venueId: 'v1', org: 'org3',
+    id: 'e6', slug: 'derby-al-ufuq', title: p('ديربي الأفق والصقور', 'Al-Ufuq vs Al-Suqour Derby'), category: 'football', venueId: 'v1', org: 'org3',
     d: 25, at: [20, 15], durationMin: 120, performers: [p('نادي الأفق', 'Al-Ufuq FC'), p('نادي الصقور', 'Al-Suqour FC')],
-    description: p('الديربي الأكبر في الدوري. نفدت التذاكر.', 'The biggest derby of the league. Sold out.'),
+    description: p('الديربي الأكبر في الدوري.', 'The biggest derby of the league.'),
     ageRule: 'all', languages: ['ar'], palette: ['#7a0c1e', '#111111'], status: 'sold_out', prices: [320, 210, 130, 80], fill: 1, doorsMin: 120,
   },
   {
     id: 'e7', slug: 'layla-dhahk-nawaf', title: p('ليلة ضحك مع نواف العمري', 'A Night of Laughs with Nawaf Al-Omari'), category: 'comedy', venueId: 'v2', org: 'org1',
     d: 1, at: [21, 0], durationMin: 100, performers: [p('نواف العمري', 'Nawaf Al-Omari')],
     description: p('عرض ستاند أب جديد بالكامل عن الحياة اليومية في المدينة.', 'A brand-new stand-up hour on everyday city life.'),
-    ageRule: '12+', languages: ['ar'], palette: ['#4a1a6b', '#ffb84d'], status: 'on_sale', prices: [220, 170, 130, 90], fill: 0.58, doorsMin: 60,
+    ageRule: '12+', languages: ['ar'], palette: ['#4a1a6b', '#ffb84d'], status: 'on_sale', prices: [218, 172, 126, 92], fill: 0.58, doorsMin: 60,
   },
   {
     id: 'e8', slug: 'standup-bila-hudud', title: p('ستاند أب بلا حدود', 'Stand-up Unlimited'), category: 'comedy', venueId: 'v3', org: 'org2',
-    d: 12, at: [21, 30], durationMin: 110, performers: [p('ريم الغامدي', 'Reem Al-Ghamdi'), p('بدر السبيعي', 'Badr Al-Subaie')],
+    d: 12, at: [21, 30], durationMin: 110, performers: [p('ريم الغامدي', 'Reem Al-Ghamdi'), p('بدر الزهراني', 'Badr Al-Zahrani')],
     description: p('أُلغي العرض لظروف خارجة عن إرادة المنظّمين. يُردّ المبلغ كاملًا.', 'Cancelled for reasons beyond the organizers\' control. Tickets are refunded in full.'),
     ageRule: '18+', languages: ['ar'], palette: ['#2b2b3a', '#8a8aa8'], status: 'cancelled', prices: [240, 190, 140, 100], fill: 0, doorsMin: 60,
   },
@@ -223,7 +223,7 @@ const SPECS: Spec[] = [
     ageRule: 'all', languages: ['ar'], palette: ['#7c4a1d', '#f1e3c4'], status: 'coming_soon', prices: [320, 250, 180, 120], fill: 0, doorsMin: 60,
   },
   {
-    id: 'e11', slug: 'alam-al-mughamarat', title: p('عالم المغامرات — عرض عائلي', 'World of Adventures — Family Show'), category: 'family', venueId: 'v3', org: 'org2',
+    id: 'e11', slug: 'alam-al-mughamarat', title: p('عالم المغامرات', 'World of Adventures'), category: 'family', venueId: 'v3', org: 'org2',
     d: 3, at: [17, 30], durationMin: 90, performers: [p('فرقة نجوم الصغار', 'Little Stars Troupe')],
     description: p('عرض غنائي استعراضي للأطفال والعائلة مع شخصيات محبّبة وألعاب تفاعلية.', 'A song-and-dance show for kids and families with beloved characters and interactive games.'),
     ageRule: 'all', languages: ['ar', 'en'], palette: ['#0077b6', '#ffd166'], status: 'on_sale', prices: [260, 180, 120, 80], fill: 0.5, doorsMin: 60,
@@ -248,8 +248,8 @@ const SPECS: Spec[] = [
   },
   {
     id: 'e15', slug: 'standup-akhir-al-usbu', title: p('ستاند أب آخر الأسبوع', 'Weekend Stand-up'), category: 'comedy', venueId: 'v2', org: 'org2',
-    d: -9, at: [21, 0], durationMin: 100, performers: [p('بدر السبيعي', 'Badr Al-Subaie')],
-    description: p('عرض انتهى.', 'A past show.'),
+    d: -9, at: [21, 0], durationMin: 100, performers: [p('بدر الزهراني', 'Badr Al-Zahrani')],
+    description: p('ساعة ستاند أب، مع فقرة مفتوحة للمواهب الجديدة.', 'A stand-up hour with an open spot for new talent.'),
     ageRule: '12+', languages: ['ar'], palette: ['#3a0ca3', '#f72585'], status: 'on_sale', saleDays: 40, prices: [200, 150, 110, 80], fill: 0.7, doorsMin: 60,
   },
 ];
@@ -295,7 +295,7 @@ function genBits(sec: Section, f: number, rand: () => number): boolean[] {
 
 /** seats the demo orders buy (see buildDemo); the pre-sale must leave them free */
 const DEMO_SEATS: Record<string, string[]> = {
-  e1: ['orc.F-14', 'orc.F-15', 'mez.L-20'],
+  e1: ['orc.F-14', 'orc.F-15', 'mez.L-20', 'orc.G-3', 'orc.G-4'],
   e4: ['wm.D-12', 'wm.D-13', 'wm.D-14'],
   e15: ['orc.H-18', 'orc.H-19'],
   e3: ['n2.C-10', 'n2.C-11'],
@@ -484,37 +484,51 @@ function buildDemo(db: Db) {
   const demo = demoAccounts.fan;
   let n = 0;
   const ids = (prefix: string) => (kind: 'order' | 'ticket') => `${kind === 'order' ? 'o' : 'tk'}-${prefix}-${++n}`;
-  const sale = (over: Partial<SaleInput> & Pick<SaleInput, 'userId' | 'eventId' | 'seats' | 'holders'>, prefix: string) =>
-    recordSale(db, { ga: null, group: 'adults', payment: 'mada', promo: null, contactPhone: '+966551234567', createdAt: ms(60 * 24 * 3), newId: ids(prefix), newCode: () => makeCode(rand), ...over });
+  // order numbers skip ahead between demo sales, as other buyers would take the ones in between
+  db.seq = 18186;
+  const sale = (over: Partial<SaleInput> & Pick<SaleInput, 'userId' | 'eventId' | 'seats' | 'holders'>, prefix: string) => (
+    (db.seq += 3 + Math.floor(rand() * 40)),
+    recordSale(db, { ga: null, group: 'adults', payment: 'mada', promo: null, contactPhone: '+966553817246', createdAt: ms(60 * 24 * 3), newId: ids(prefix), newCode: () => makeCode(rand), ...over })
+  );
 
   db.users.push(
-    { id: DEMO_FAN, name: demo.name, phone: '+966551234567', role: 'fan', organizerId: null, idLast4: '4821', createdAt: ms(60 * 24 * 40) },
-    { id: DEMO_ORG, name: demoAccounts.organizer.name, phone: '+966500004444', role: 'organizer', organizerId: 'org1', createdAt: ms(60 * 24 * 90) },
-    { id: 'u-seed-1', name: 'سلطان العتيبي', phone: '+966555550001', role: 'fan', organizerId: null, idLast4: '1034', createdAt: ms(60 * 24 * 70) },
-    { id: 'u-seed-2', name: 'نورة القحطاني', phone: '+966555550002', role: 'fan', organizerId: null, idLast4: '7762', createdAt: ms(60 * 24 * 55) },
+    { id: DEMO_FAN, name: demo.name, phone: '+966553817246', role: 'fan', organizerId: null, idLast4: '4821', createdAt: ms(60 * 24 * 40) },
+    { id: DEMO_ORG, name: demoAccounts.organizer.name, phone: '+966504726183', role: 'organizer', organizerId: 'org1', createdAt: ms(60 * 24 * 90) },
+    { id: 'u-seed-1', name: 'سلطان العتيبي', phone: '+966556203974', role: 'fan', organizerId: null, idLast4: '1034', createdAt: ms(60 * 24 * 70) },
+    { id: 'u-seed-2', name: 'نورة القحطاني', phone: '+966539148260', role: 'fan', organizerId: null, idLast4: '7762', createdAt: ms(60 * 24 * 55) },
   );
 
   // 1. tonight's concert: two adjacent seats, plus a ticket a friend transferred in
-  sale({ userId: DEMO_FAN, eventId: 'e1', seats: ['orc.F-14', 'orc.F-15'], holders: [{ name: demo.name, idLast4: '4821' }, { name: 'فهد الشهراني', idLast4: '3390' }], createdAt: ms(60 * 24 * 6) }, 'a');
-  const friend = sale({ userId: 'u-seed-1', eventId: 'e1', seats: ['mez.L-20'], holders: [{ name: 'سلطان العتيبي', idLast4: '1034' }], createdAt: ms(60 * 24 * 8) }, 'b');
+  sale({ userId: DEMO_FAN, eventId: 'e1', seats: ['orc.F-14', 'orc.F-15'], holders: [{ name: demo.name, idLast4: '4821' }, { name: 'فهد الشهراني', idLast4: '3390' }], createdAt: ms(60 * 24 * 6 + 137) }, 'a');
+  const friend = sale({ userId: 'u-seed-1', eventId: 'e1', seats: ['mez.L-20'], holders: [{ name: 'سلطان العتيبي', idLast4: '1034' }], createdAt: ms(60 * 24 * 8 + 411) }, 'b');
   const given = db.tickets.find((t) => t.id === friend.ticketIds[0])!;
   given.ownerId = DEMO_FAN;
   given.holderName = demo.name;
   given.idLast4 = '4821';
   given.code = makeCode(rand); // a transfer issues a new code: the sender's QR no longer verifies
   given.transferredFrom = 'سلطان العتيبي';
-  db.transfers.push({ id: 'tr-seed-1', ticketId: given.id, fromUserId: 'u-seed-1', toPhone: '+966551234567', toName: demo.name, status: 'accepted', createdAt: ms(60 * 24 * 2) });
+  db.transfers.push({ id: 'tr-seed-1', ticketId: given.id, fromUserId: 'u-seed-1', toPhone: '+966553817246', toName: demo.name, status: 'accepted', createdAt: ms(60 * 24 * 2) });
 
   // 2. football next week: three seats in the family stand, refundable
-  sale({ userId: DEMO_FAN, eventId: 'e4', seats: ['wm.D-12', 'wm.D-13', 'wm.D-14'], group: 'families', promo: 'FAN25', holders: [{ name: demo.name, idLast4: '4821' }, { name: 'هديل الشهراني', idLast4: '5512' }, { name: 'ياسر الشهراني', idLast4: '6603' }], createdAt: ms(60 * 24 * 3) }, 'c');
+  sale({ userId: DEMO_FAN, eventId: 'e4', seats: ['wm.D-12', 'wm.D-13', 'wm.D-14'], group: 'families', promo: 'FAN25', holders: [{ name: demo.name, idLast4: '4821' }, { name: 'هديل الشهراني', idLast4: '5512' }, { name: 'ياسر الشهراني', idLast4: '6603' }], createdAt: ms(60 * 24 * 3 + 52) }, 'c');
 
   // 3. a past show: no refund, ticket in the past list
-  const past = sale({ userId: DEMO_FAN, eventId: 'e15', seats: ['orc.H-18', 'orc.H-19'], holders: [{ name: demo.name, idLast4: '4821' }, { name: 'منيرة الشهراني', idLast4: '2208' }], createdAt: ms(60 * 24 * 20) }, 'd');
+  const past = sale({ userId: DEMO_FAN, eventId: 'e15', seats: ['orc.H-18', 'orc.H-19'], holders: [{ name: demo.name, idLast4: '4821' }, { name: 'منيرة الشهراني', idLast4: '2208' }], createdAt: ms(60 * 24 * 20 + 298) }, 'd');
   past.ticketIds.forEach((id) => (db.tickets.find((t) => t.id === id)!.status = 'used'));
 
   // 4. a friend is sending the demo fan one of two tickets to the concert in four days
-  const e = sale({ userId: 'u-seed-2', eventId: 'e3', seats: ['n2.C-10', 'n2.C-11'], holders: [{ name: 'نورة القحطاني', idLast4: '7762' }, { name: 'ريان الشهراني', idLast4: '4821' }], contactPhone: '+966555550002', createdAt: ms(60 * 24 * 4) }, 'e');
-  db.transfers.push({ id: 'tr-seed-2', ticketId: e.ticketIds[1], fromUserId: 'u-seed-2', toPhone: '+966551234567', toName: demo.name, status: 'pending', createdAt: ms(95) });
+  const e = sale({ userId: 'u-seed-2', eventId: 'e3', seats: ['n2.C-10', 'n2.C-11'], holders: [{ name: 'نورة القحطاني', idLast4: '7762' }, { name: 'ريان الشهراني', idLast4: '4821' }], contactPhone: '+966539148260', createdAt: ms(60 * 24 * 4 + 203) }, 'e');
+  db.transfers.push({ id: 'tr-seed-2', ticketId: e.ticketIds[1], fromUserId: 'u-seed-2', toPhone: '+966553817246', toName: demo.name, status: 'pending', createdAt: ms(95) });
+
+  // two more tonight: one already inside and one refunded, so every scanner case has a real ticket
+  const inside = sale({ userId: 'u-seed-2', eventId: 'e1', seats: ['orc.G-3'], holders: [{ name: 'عبدالرحمن بن محمد آل الشيخ مبارك', idLast4: '' }], contactPhone: '+966539148260', createdAt: ms(60 * 24 * 5 + 76) }, 'f');
+  db.tickets.find((t) => t.id === inside.ticketIds[0])!.status = 'used';
+  const back = sale({ userId: 'u-seed-1', eventId: 'e1', seats: ['orc.G-4'], holders: [{ name: 'سلطان العتيبي', idLast4: '1034' }], contactPhone: '+966556203974', createdAt: ms(60 * 24 * 7 + 319) }, 'g');
+  db.tickets.find((t) => t.id === back.ticketIds[0])!.status = 'refunded';
+  back.status = 'refunded';
+  back.refund = { amount: back.subtotal, at: ms(60 * 24 + 44) };
+  const loc = locateSeat(venueOf(db.events.find((x) => x.id === 'e1')!), 'orc.G-4')!;
+  db.inv.e1.sold[loc.section.id] = bitSet(db.inv.e1.sold[loc.section.id], loc.idx, false);
 
   // organizer: some scans have happened for tonight's concert (e1)
   const names = ['عبدالعزيز الدوسري', 'ريما الزهراني', 'محمد الغامدي', 'لجين السلمي', 'تركي الشمري', 'جود المالكي', 'بندر العنزي', 'أمل الحربي', 'سعود القرني', 'دانة الشهري'];
@@ -525,7 +539,7 @@ function buildDemo(db: Db) {
       id: `sc-seed-${i + 1}`,
       eventId: 'e1',
       gate: gates[i % gates.length],
-      at: ms((results.length - i) * 1.7),
+      at: ms((results.length - i) * 1.7 + (rand() - 0.5) * 1.3),
       result,
       code: makeCode(rand),
       holderName: result === 'invalid' || result === 'expired_qr' ? undefined : names[i % names.length],

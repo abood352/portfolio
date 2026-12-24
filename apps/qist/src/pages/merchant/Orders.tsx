@@ -1,4 +1,4 @@
-import { amount, date as fmtDate, sar } from '@pf/core/format';
+import { date as fmtDate } from '@pf/core/format';
 import type { ApiError } from '@pf/core/http';
 import { useI18n } from '@pf/core/react/i18n';
 import { invalidate, setCached, useQuery } from '@pf/core/react/query';
@@ -12,9 +12,9 @@ import { cents, round2 } from '../../api/util';
 import { Icon } from '../../components/Icon';
 import { StatusChip } from '../../components/Qist';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Pagination, Skeleton } from '../../components/ui';
-import { dateFull, dateShort, errText } from '../../lib/fmt';
+import { amount, sar, dateFull, dateShort, errText } from '../../lib/fmt';
 import { useDebounced } from '../../lib/hooks';
-import { orderState } from './shared';
+import { exportOrdersCsv, orderState } from './shared';
 import m from './merchant.module.css';
 import p from '../pages.module.css';
 
@@ -254,6 +254,22 @@ export default function Orders({ uid }: { uid: string }) {
   const open = query.get('order');
   const res = useQuery(`morders:${uid}:${status}:${q}:${page}`, () => api.merchant.orders({ status: status || undefined, q, page }), { refetchMs: 15_000 });
 
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      await exportOrdersCsv({ status: status || undefined, q: text }, t, lang);
+    } catch (e) {
+      toast(errText(e, t), { tone: 'err' });
+    } finally {
+      setExporting(false);
+    }
+  };
+  const clear = () => {
+    setText('');
+    setQuery({ q: null, status: null, page: null });
+  };
+
   return (
     <>
       <div className={p.toolbar}>
@@ -270,6 +286,9 @@ export default function Orders({ uid }: { uid: string }) {
             }}
           />
         </label>
+        <Button size="sm" variant="outline" className="csv-btn" loading={exporting} onClick={exportCsv}>
+          {t('merchant.csv')}
+        </Button>
       </div>
       <div className={p.chips} role="group" aria-label={t('merchant.orders.filter')}>
         {FILTERS.map((f) => (
@@ -288,7 +307,7 @@ export default function Orders({ uid }: { uid: string }) {
           ))}
         </div>
       ) : res.data.items.length === 0 ? (
-        <EmptyState art={<Icon name="receipt" size={64} />} title={t('merchant.orders.empty')} body={t('merchant.orders.empty.body')} />
+        <EmptyState art={<Icon name="receipt" size={64} />} title={t('merchant.orders.empty')} body={t('merchant.orders.empty.body')} action={text || status ? <Button variant="outline" onClick={clear}>{t('merchant.orders.clear')}</Button> : undefined} />
       ) : (
         <>
           <div className={m.tableWrap}>

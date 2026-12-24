@@ -60,7 +60,7 @@
   justify-items: center;
   min-width: 46px;
   padding: 6px 4px 5px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--bg-sunken);
   line-height: 1.1;
 }

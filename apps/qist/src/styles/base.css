@@ -15,10 +15,10 @@ body {
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.65;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color var(--dur-2) ease, color var(--dur-2) ease;
+ 
 }
 :lang(en) body {
   line-height: 1.55;
@@ -29,7 +29,7 @@ h3,
 h4 {
   font-family: var(--font-display);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.4;
   margin: 0;
   text-wrap: balance;
 }
@@ -88,46 +88,6 @@ button {
   unicode-bidi: isolate;
 }
 
-/* ───────── page transitions (View Transitions API) ───────── */
-::view-transition-old(root) {
-  animation: vt-out 200ms var(--ease-in-out) both;
-}
-::view-transition-new(root) {
-  animation: vt-in 380ms var(--ease-out) both;
-}
-@keyframes vt-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-@keyframes vt-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-/* product image morphs from card to page */
-::view-transition-group(product-art) {
-  animation-duration: 460ms;
-  animation-timing-function: var(--ease-out);
-}
-
-/* ───────── scroll-driven reveal (progressive enhancement) ───────── */
-@supports (animation-timeline: view()) {
-  .reveal {
-    animation: reveal linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 40%;
-  }
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(28px) scale(0.98);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -137,9 +97,7 @@ button {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
-  .reveal {
-    animation: none !important;
-  }
+ 
 }
 
 /* direction-aware icons mirror in RTL */
@@ -154,7 +112,44 @@ button {
   top: 8px;
   inset-inline-start: 8px;
   padding: 8px 14px;
-  border-radius: var(--r-pill);
+  border-radius: 2px;
   background: var(--text);
   color: var(--bg);
+}
+
+.demo-data summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.sched-tools { display: flex; flex-wrap: wrap; gap: 16px; }
+.text-btn { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.csv-row { display: flex; justify-content: flex-end; }
+.csv-btn { min-height: 44px; }
+.quote-plans { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.quote-plans ol { list-style: none; margin: 4px 0 0; padding: 0; }
+
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 15px; }
+input[type='radio'], input[type='checkbox'] { accent-color: var(--accent-strong); }
+
+/* ───────── sheet: square cells ruled on every side ───────── */
+.sheet-wrap { overflow-x: auto; max-width: 100%; min-width: 0; }
+.sheet { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; background: var(--surface); font-variant-numeric: tabular-nums; }
+.sheet caption { text-align: start; padding-block-end: 8px; font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 6px 10px; height: 36px; text-align: start; vertical-align: middle; }
+.sheet thead th { background: var(--bg-sunken); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sheet tbody th, .sheet tfoot th { font-weight: 600; background: var(--surface); }
+.sheet td:focus-within { box-shadow: inset 0 0 0 2px var(--select); }
+.sheet .end { text-align: end; white-space: nowrap; }
+.sheet tfoot th, .sheet tfoot td, .sheet .total { font-size: 16px; font-weight: 600; }
+.sheet .group th { background: var(--bg-raised); }
+.sheet .muted { color: var(--text-3); }
+.sheet a.cell-link { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; text-decoration: underline; text-underline-offset: 3px; }
+.sheet input.cell-input { width: 100%; min-width: 96px; border: 0; background: transparent; padding: 0; text-align: end; font-weight: 600; font-size: 16px; }
+.summary-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-block: 8px; border-block: 1px solid var(--line); }
+.summary-line b { font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .sheet th, .sheet td { height: 44px; }
+  .sheet a.cell-link { min-height: 32px; }
+  .sheet tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
+  .sheet tbody tr > td:first-child { background: var(--surface); }
+  .sheet tr > [colspan]:first-child { position: static; }
 }

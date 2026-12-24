@@ -1,11 +1,9 @@
 import { amount } from '@pf/core/format';
 import { useI18n } from '@pf/core/react/i18n';
 import { toast } from '@pf/core/react/toast';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MenuItem, Restaurant } from '../api/types';
 import { cart } from '../state/cart';
-import { FoodArt } from './FoodArt';
-import { flyToCart } from './fly';
 import { Icon } from './Icon';
 import { Button, Dialog, Qty } from './ui';
 import s from './item.module.css';
@@ -14,17 +12,15 @@ import s from './item.module.css';
 export function useAddToCart(r: Restaurant) {
   const { t, l } = useI18n();
   const [pending, setPending] = useState<null | (() => void)>(null);
-  const add = (line: Parameters<typeof cart.add>[1], from?: Element | null) => {
+  const add = (line: Parameters<typeof cart.add>[1]) => {
     const ok = cart.add({ id: r.id, slug: r.slug, name: r.name }, line);
     if (!ok) {
       setPending(() => () => {
         cart.add({ id: r.id, slug: r.slug, name: r.name }, line, true);
-        flyToCart(from ?? null, r.colors[0]);
         toast(t('item.added'));
       });
       return false;
     }
-    flyToCart(from ?? null, r.colors[0]);
     toast(t('item.added'));
     return true;
   };
@@ -49,13 +45,12 @@ export function useAddToCart(r: Restaurant) {
   return { add, confirm };
 }
 
-export function ItemSheet({ item, restaurant, onClose, onAdd }: { item: MenuItem | null; restaurant: Restaurant; onClose: () => void; onAdd: (line: Parameters<typeof cart.add>[1], from: Element | null) => boolean }) {
+export function ItemSheet({ item, onClose, onAdd }: { item: MenuItem | null; onClose: () => void; onAdd: (line: Parameters<typeof cart.add>[1]) => boolean }) {
   const { t, l, lang } = useI18n();
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
-  const addRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!item) return;
@@ -82,9 +77,6 @@ export function ItemSheet({ item, restaurant, onClose, onAdd }: { item: MenuItem
     <Dialog open={!!item} onClose={onClose} title={item ? l(item.name) : ''}>
       {item && (
         <div className={s.sheet}>
-          <div className={s.hero} style={{ background: `radial-gradient(120% 100% at 50% 0%, ${restaurant.colors[1]}, ${restaurant.colors[0]})` }}>
-            <FoodArt kind={item.art} tint={restaurant.colors[0]} className={s.heroArt} />
-          </div>
           <p className={s.desc}>{l(item.desc)}</p>
           {item.groups.map((g) => {
             const bad = tried && (sel[g.id]?.length ?? 0) < g.min;
@@ -117,7 +109,6 @@ export function ItemSheet({ item, restaurant, onClose, onAdd }: { item: MenuItem
           <div className={s.foot}>
             <Qty value={qty} onChange={(n) => setQty(Math.max(1, Math.min(20, n)))} max={20} />
             <Button
-              ref={addRef}
               size="lg"
               className={s.add}
               disabled={!item.available}
@@ -127,7 +118,7 @@ export function ItemSheet({ item, restaurant, onClose, onAdd }: { item: MenuItem
                   toast(t('item.missing', { group: l(missing.name) }), { tone: 'err' });
                   return;
                 }
-                const ok = onAdd({ itemId: item.id, qty, selections: sel, note: note.trim() || undefined }, addRef.current);
+                const ok = onAdd({ itemId: item.id, qty, selections: sel, note: note.trim() || undefined });
                 if (ok) onClose();
                 else onClose();
               }}

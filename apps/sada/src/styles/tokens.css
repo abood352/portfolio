@@ -1,53 +1,38 @@
 /*
- * صدى — design tokens.
- * Identity: "night at the venue". Warm paper canvas, aubergine-black ink, a ruby accent for every
- * action and a gold highlight for fills and badges (always with dark ink on it). Night mode is a
- * deep aubergine with a rose accent, like house lights going down.
- * Display: Reem Kufi 700 (headings, big numerals). Body: Tajawal 400/700.
- * Seat colours are never the only signal: free = outline, held = diagonal hatch, sold = filled dot
- * cross, mine = filled with a check, accessible = wheelchair glyph. Tier colours are paired with a
- * tier number on screen. Text colours meet WCAG AA (4.5:1) on their usual backgrounds.
+ * Sada design tokens: printed ticket stock and box-office boards. Black rules on white, one brick red,
+ * square corners, one hard offset shadow for the primary button, dialogs and the ticket.
+ * Seat colours are never the only signal; tier shades always appear with a tier number.
  */
 :root {
-  --font-display: 'Reem Kufi', 'Tajawal', system-ui, sans-serif;
-  --font-body: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --paper-50: #fffdfb;
-  --paper-100: #faf6f1;
-  --paper-200: #efe7de;
-  --night-950: #0b0610;
-  --night-900: #120a18;
-  --night-800: #1d1226;
-  --ink-900: #1a1022;
-  --ink-600: #4d4057;
-  --ink-400: #6b5d75;
-  --ruby-600: #c8123e;
-  --ruby-700: #a50e32;
-  --gold-400: #d9a21b;
+  --ruby-600: #a8321f;
+  --ruby-700: #86240f;
 
   --text-xs: 0.78rem;
   --text-sm: 0.9rem;
-  --text-md: 1.02rem;
-  --text-lg: 1.16rem;
-  --text-xl: 1.45rem;
-  --text-2xl: clamp(1.7rem, 3.6vw, 2.3rem);
-  --text-3xl: clamp(2.1rem, 5vw, 3.2rem);
-  --text-hero: clamp(2.5rem, 6.6vw, 4.4rem);
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 1.75rem;
+  --text-hero: 1.75rem;
   /* countdowns, prices, gate counters */
-  --text-num: clamp(2.2rem, 7vw, 3.4rem);
+  --text-num: 2.5rem;
 
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-card: 18px;
-  --r-lg: 20px;
-  --r-pill: 999px;
+  --r-sm: 0;
+  --r-md: 0;
+  --r-card: 0;
+  --r-lg: 0;
+  --r-pill: 0;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-spring: ease;
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-1: 150ms;
-  --dur-2: 260ms;
-  --dur-3: 480ms;
+  --dur-1: 80ms;
+  --dur-2: 120ms;
+  --dur-3: 150ms;
 
   --container: 1200px;
   --gutter: clamp(16px, 3.6vw, 36px);
@@ -63,117 +48,110 @@
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #faf6f1;
-  --bg-raised: var(--paper-50);
-  --bg-sunken: var(--paper-200);
+  --bg: #ffffff;
+  --bg-raised: #ffffff;
+  --bg-sunken: #f2f2f0;
   --surface: #ffffff;
-  --line: rgb(26 16 34 / 0.1);
-  --line-strong: rgb(26 16 34 / 0.4);
-  --text: var(--ink-900);
-  --text-2: var(--ink-600);
-  --text-3: var(--ink-400);
-  --accent: var(--ruby-600);
-  --accent-strong: var(--ruby-700);
-  --accent-soft: rgb(200 18 62 / 0.08);
+  --line: #c9c9c5;
+  --line-strong: #111111;
+  --text: #111111;
+  --text-2: #3d3d3d;
+  --text-3: #5c5c5c;
+  --accent: #a8321f;
+  --accent-strong: #86240f;
+  --accent-soft: #f8e9e5;
   --on-accent: #ffffff;
-  /* gold: fills and badges only; text on it is always --gold-ink. --lime* are aliases (shared UI css) */
-  --gold: var(--gold-400);
-  --gold-ink: #1a1022;
-  --gold-soft: rgb(217 162 27 / 0.2);
-  --gold-text: #7a5600;
+  --gold: #111111;
+  --gold-soft: #f2f2f0;
+  --gold-text: #111111;
+  --green: #17653a;
+  --green-text: #17653a;
+  --green-fill: #17653a;
+  --green-soft: #e6f1ea;
+  --amber: #7a4d00;
+  --amber-text: #7a4d00;
+  --amber-soft: #fbf0d9;
+  --coral: #b00020;
+  --coral-text: #b00020;
+  --coral-soft: #fbe9ec;
+  --danger: #b00020;
+  --danger-soft: #fbe9ec;
+  --warn: #7a4d00;
+  --warn-soft: #fbf0d9;
+  --seat-free: #ffffff;
+  --seat-free-line: #111111;
+  --seat-held: #d0d0cc;
+  --seat-sold: #737373;
+  --seat-sold-mark: #ffffff;
+  --seat-mine: #a8321f;
+  --seat-acc: #1f5673;
+  --seat-focus: #111111;
+  --tier-1: #111111;
+  --tier-2: #4f4f4f;
+  --tier-3: #737373;
+  --tier-4: #8c8c8c;
+  --skeleton: #e6e6e3;
+  --skeleton-hi: #e6e6e3;
+  --shadow-2: 4px 4px 0 #111111;
+  --gold-ink: #ffffff;
   --lime: var(--gold);
   --lime-ink: var(--gold-ink);
   --lime-soft: var(--gold-soft);
-  --green: #1c8a52;
-  --green-text: #11683e;
-  --green-fill: #11683e;
-  --green-soft: rgb(28 138 82 / 0.11);
-  --amber: #b7791f;
-  --amber-text: #8a5a0e;
-  --amber-soft: rgb(183 121 31 / 0.12);
-  --coral: #c4412c;
-  --coral-text: #b0321f;
-  --coral-soft: rgb(196 65 44 / 0.1);
-  --danger: #b0321f;
-  --danger-soft: rgb(196 65 44 / 0.1);
-  --warn: #8a5a0e;
-  --warn-soft: rgb(183 121 31 / 0.12);
-
-  /* seat map: pair each with its non-colour cue (see header comment) */
-  --seat-free: #ffffff;
-  --seat-free-line: #5b4d66;
-  --seat-held: #e6b94a;
-  --seat-sold: #857690; /* 3.4:1 on the sunken map background */
-  --seat-sold-mark: #ffffff;
-  --seat-mine: var(--ruby-600);
-  --seat-acc: #1d6fb8;
-  --seat-focus: #1a1022;
-  /* ticket tiers, 1 = best */
-  --tier-1: #c8123e;
-  --tier-2: #d9801b;
-  --tier-3: #2a8a83;
-  --tier-4: #5a6bb0;
-
-  --shadow-1: 0 1px 2px rgb(26 16 34 / 0.05), 0 4px 16px rgb(26 16 34 / 0.06);
-  --shadow-2: 0 6px 14px rgb(26 16 34 / 0.08), 0 24px 56px rgb(26 16 34 / 0.16);
-  --skeleton: #ece3d9;
-  --skeleton-hi: #f7f1ea;
-  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--ruby-600);
+  --shadow-1: none;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--line-strong);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: var(--night-900);
-  --bg-raised: var(--night-800);
-  --bg-sunken: var(--night-950);
-  --surface: #1d1226;
-  --line: rgb(245 232 250 / 0.11);
-  --line-strong: rgb(245 232 250 / 0.42);
-  --text: #f6eefa;
-  --text-2: #cdbfd6;
-  --text-3: #a698b1;
-  --accent: #ff6b8a;
-  --accent-strong: #ff9bb0;
-  --accent-soft: rgb(255 107 138 / 0.15);
-  --on-accent: #1a0610;
-  --gold: #f0c14b;
-  --gold-ink: #1a1022;
-  --gold-soft: rgb(240 193 75 / 0.16);
-  --gold-text: #f0c14b;
+  --bg: #141414;
+  --bg-raised: #1c1c1c;
+  --bg-sunken: #0c0c0c;
+  --surface: #1c1c1c;
+  --line: #3a3a3a;
+  --line-strong: #f2f2f0;
+  --text: #f2f2f0;
+  --text-2: #cfcfcb;
+  --text-3: #a3a39f;
+  --accent: #f08a73;
+  --accent-strong: #f6a896;
+  --accent-soft: #35201b;
+  --on-accent: #141414;
+  --gold: #f2f2f0;
+  --gold-soft: #262626;
+  --gold-text: #f2f2f0;
+  --green: #6fd39b;
+  --green-text: #6fd39b;
+  --green-fill: #17653a;
+  --green-soft: #16291f;
+  --amber: #f0bd62;
+  --amber-text: #f0bd62;
+  --amber-soft: #2e2514;
+  --coral: #ff8b96;
+  --coral-text: #ff8b96;
+  --coral-soft: #35191d;
+  --danger: #ff8b96;
+  --danger-soft: #35191d;
+  --warn: #f0bd62;
+  --warn-soft: #2e2514;
+  --seat-free: #1c1c1c;
+  --seat-free-line: #f2f2f0;
+  --seat-held: #4a4a47;
+  --seat-sold: #7d7d7a;
+  --seat-sold-mark: #141414;
+  --seat-mine: #f08a73;
+  --seat-acc: #7cc0e0;
+  --seat-focus: #f2f2f0;
+  --tier-1: #f2f2f0;
+  --tier-2: #c4c4c0;
+  --tier-3: #a3a39f;
+  --tier-4: #8c8c8c;
+  --skeleton: #2a2a2a;
+  --skeleton-hi: #2a2a2a;
+  --shadow-2: 4px 4px 0 #f2f2f0;
+  --gold-ink: #141414;
   --lime: var(--gold);
   --lime-ink: var(--gold-ink);
   --lime-soft: var(--gold-soft);
-  --green: #4fd8a0;
-  --green-text: #5fe0a8;
-  --green-fill: #11683e;
-  --green-soft: rgb(79 216 160 / 0.13);
-  --amber: #f0b45a;
-  --amber-text: #f0b45a;
-  --amber-soft: rgb(240 180 90 / 0.13);
-  --coral: #ff9a86;
-  --coral-text: #ff9a86;
-  --coral-soft: rgb(255 154 134 / 0.14);
-  --danger: #ff9a86;
-  --danger-soft: rgb(255 154 134 / 0.14);
-  --warn: #f0b45a;
-  --warn-soft: rgb(240 180 90 / 0.13);
-
-  --seat-free: #2a1d36;
-  --seat-free-line: #b5a6c1;
-  --seat-held: #f0c14b;
-  --seat-sold: #6e5d7c; /* 3.4:1 on the sunken map background */
-  --seat-sold-mark: #f1e8f6;
-  --seat-mine: #ff6b8a;
-  --seat-acc: #6cb4f0;
-  --seat-focus: #f6eefa;
-  --tier-1: #ff6b8a;
-  --tier-2: #f0a14b;
-  --tier-3: #5fd4cb;
-  --tier-4: #9fb0f0;
-
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
-  --shadow-2: 0 6px 14px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.55);
-  --skeleton: #2a1d36;
-  --skeleton-hi: #36264a;
-  --focus: 0 0 0 3px var(--bg), 0 0 0 5px #ff6b8a;
+  --shadow-1: none;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--line-strong);
 }

@@ -6,7 +6,6 @@ import { toast } from '@pf/core/react/toast';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api/services';
 import type { Product as P } from '../api/types';
-import { flyToCart } from '../components/fly';
 import { Icon } from '../components/Icon';
 import { ProductArt } from '../components/ProductArt';
 import { ProductCard } from '../components/ProductCard';
@@ -21,7 +20,7 @@ function Gallery({ product, hex }: { product: P; hex: string }) {
   const { l } = useI18n();
   const [view, setView] = useState(0);
   const views = [
-    <ProductArt key="a" kind={product.art} color={hex} arch title={l(product.name)} />,
+    <ProductArt key="a" kind={product.art} color={hex} title={l(product.name)} />,
     <ProductArt key="b" kind={product.art} color={hex} style={{ transform: 'scale(1.9) translateY(4%)' }} />,
     <svg key="c" viewBox="0 0 200 200" aria-hidden="true">
       <g transform="translate(-34 22) scale(.62)">
@@ -145,7 +144,7 @@ function Reviews({ product }: { product: P }) {
                       </span>
                     </header>
                     <Stars value={r.rating} size={13} />
-                    <p>{r.body}</p>
+                    {r.body && <p>{r.body}</p>}
                   </li>
                 ))}
               </ul>
@@ -171,7 +170,6 @@ export default function Product({ params }: { params: { slug: string } }) {
   const variant = product?.variants.find((v) => v.id === query.get('v')) ?? product?.variants.find((v) => v.stock > 0) ?? product?.variants[0];
   const [qty, setQty] = useState(1);
   const liked = useWishlist().has(product?.id ?? '');
-  const addRef = useRef<HTMLButtonElement>(null);
   const [sticky, setSticky] = useState(false);
   const buyRef = useRef<HTMLDivElement>(null);
 
@@ -202,14 +200,13 @@ export default function Product({ params }: { params: { slug: string } }) {
           <Skeleton w="80%" h={38} />
           <Skeleton w="30%" h={28} />
           <Skeleton h={120} r={16} />
-          <Skeleton h={54} r={999} />
+          <Skeleton h={48} r={10} />
         </div>
       </div>
     );
 
   const add = (thenCheckout = false) => {
     cart.add(product.id, variant.id, qty);
-    flyToCart(addRef.current, variant.hex);
     if (thenCheckout) navigate('/checkout');
     else toast(t('product.added'), { action: { label: t('nav.cart'), run: () => cart.open() } });
   };
@@ -241,11 +238,11 @@ export default function Product({ params }: { params: { slug: string } }) {
         <Gallery product={product} hex={variant.hex} />
 
         <div className={p.buyBox}>
-          <p className={p.eyebrow}>
+          <h1 className={p.productTitle}>{l(product.name)}</h1>
+          <p className={p.muted}>
             {t('product.made', { name: l(product.artisan.name), city: l(product.artisan.city) })}
           </p>
-          <h1 className={p.productTitle}>{l(product.name)}</h1>
-          <a href="#reviews" className={p.ratingLink} onClick={(e) => (e.preventDefault(), document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }))}>
+          <a href="#reviews" hidden={!product.reviewCount} className={p.ratingLink} onClick={(e) => (e.preventDefault(), document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }))}>
             <Stars value={product.rating} /> <span className="num">{product.rating.toFixed(1)}</span> · {t('product.reviews.count', { n: product.reviewCount })}
           </a>
           <p className={p.blurb}>{l(product.blurb)}</p>
@@ -266,7 +263,7 @@ export default function Product({ params }: { params: { slug: string } }) {
                   key={v.id}
                   role="radio"
                   aria-checked={v.id === variant.id}
-                  aria-label={`${l(v.name)}${v.stock === 0 ? ` — ${t('stock.out')}` : ''}`}
+                  aria-label={`${l(v.name)}${v.stock === 0 ? `، ${t('stock.out')}` : ''}`}
                   data-out={v.stock === 0 || undefined}
                   onClick={() => setQuery({ v: v.id })}
                   style={{ '--c': v.hex } as CSSProperties}
@@ -284,7 +281,7 @@ export default function Product({ params }: { params: { slug: string } }) {
 
           <div className={p.buyRow} ref={buyRef}>
             <Qty value={qty} onChange={setQty} max={Math.max(1, Math.min(10, variant.stock))} />
-            <Button ref={addRef} size="lg" className={p.grow} disabled={variant.stock === 0} onClick={() => add()}>
+            <Button size="lg" className={p.grow} disabled={variant.stock === 0} onClick={() => add()}>
               <Icon name="bag" size={18} /> {t('product.add')}
             </Button>
             <button
@@ -331,8 +328,8 @@ export default function Product({ params }: { params: { slug: string } }) {
               <h2>{t('product.related')}</h2>
             </header>
             <div className={p.productGrid}>
-              {related.data.map((r, i) => (
-                <ProductCard key={r.id} product={r} index={i} />
+              {related.data.map((r) => (
+                <ProductCard key={r.id} product={r} />
               ))}
             </div>
           </section>

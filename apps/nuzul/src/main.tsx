@@ -1,10 +1,10 @@
 import './boot';
-// One family, Rubik 400/700: rounded and friendly for a holiday product, and light (17 KB Arabic subset).
-// Lalezar (52 KB) and Almarai (31 KB) were tried and pushed mobile LCP to 2.8–3.1 s. Arabic + Latin only.
-import '@fontsource/rubik/arabic-400.css';
-import '@fontsource/rubik/arabic-700.css';
-import '@fontsource/rubik/latin-400.css';
-import '@fontsource/rubik/latin-700.css';
+// Tajawal for text and prices, Noto Kufi Arabic 600 for page headings only.
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/noto-kufi-arabic/arabic-600.css';
+import '@fontsource/noto-kufi-arabic/latin-600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

@@ -8,7 +8,9 @@ import { toast } from '@pf/core/react/toast';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../../api/services';
 import type { MenuItem, Order, OrderStatus, Page } from '../../api/types';
-import { FoodArt, Logo } from '../../components/FoodArt';
+import { exportCsv, printTicket, ticketText } from './tools';
+import { ImportMenu } from './ImportMenu';
+import { Logo } from '../../components/Logo';
 import { Icon, type IconName } from '../../components/Icon';
 import { Badge, Button, EmptyState, ErrorState, Money, Pagination, Skeleton } from '../../components/ui';
 import { session, useUser } from '../../state/session';
@@ -87,6 +89,16 @@ function OrderCard({ o, now, onChange }: { o: Order; now: number; onChange: (nex
         <span className={`${s.muted} num`}>{t('p.elapsed', { n: elapsed })}</span>
         <Badge tone={o.payment.method === 'cash' ? 'warn' : 'green'}>{o.payment.method === 'cash' ? t('p.cash') : t('p.paid')}</Badge>
       </header>
+      {o.customer && (
+        <p className="order-customer">
+          {o.customer.name}
+          {o.customer.phone && (
+            <a href={`tel:${o.customer.phone}`} dir="ltr">
+              {o.customer.phone.replace('+966', '0')}
+            </a>
+          )}
+        </p>
+      )}
       <ul className={s.lines}>
         {o.lines.map((x) => (
           <li key={x.key}>
@@ -96,6 +108,8 @@ function OrderCard({ o, now, onChange }: { o: Order; now: number; onChange: (nex
               {x.optionNames.length > 0 && <small>{x.optionNames.map(l).join('، ')}</small>}
               {x.note && <small className={s.note}>“{x.note}”</small>}
             </span>
+            <span className="leader" aria-hidden="true" />
+            <span className="num">{amount(x.lineTotal, lang)}</span>
           </li>
         ))}
       </ul>
@@ -105,6 +119,22 @@ function OrderCard({ o, now, onChange }: { o: Order; now: number; onChange: (nex
           {o.address.district} · {time(o.createdAt, lang)}
         </small>
       </footer>
+      <div className="order-links">
+        <button type="button" onClick={() => printTicket(o)}>
+          {t('p.print')}
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard.writeText(ticketText(o)).then(
+              () => toast(t('p.copied')),
+              () => toast(t('p.copyFailed'), { tone: 'err' }),
+            )
+          }
+        >
+          {t('p.copy')}
+        </button>
+      </div>
       {o.status === 'placed' && (
         <div className={s.actions}>
           <label className={s.prep}>
@@ -128,11 +158,11 @@ function OrderCard({ o, now, onChange }: { o: Order; now: number; onChange: (nex
                 </option>
               ))}
             </select>
-            <Button size="sm" variant="danger" loading={busy === 'reject'} disabled={!!busy} onClick={() => act('reject', () => api.partner.reject(o.id, reason), 'rejected')}>
+            <Button size="sm" variant="danger" loading={busy === 'reject'} disabled={!!busy} onClick={() => confirm(t('p.rejectConfirm', { number: o.number })) && act('reject', () => api.partner.reject(o.id, reason), 'rejected')}>
               {t('p.reject')}
             </Button>
           </div>
-          <small className={`${s.auto} num`}>{t('p.autoAccept', { n: autoIn })}</small>
+          {o.speed > 1 && <small className={`${s.auto} num`}>{t('p.autoAccept', { n: autoIn })}</small>}
         </div>
       )}
       {(o.status === 'preparing' || o.status === 'accepted') && (
@@ -201,7 +231,7 @@ function Board() {
       {!items ? (
         <div className={s.board}>
           {COLS.map((c) => (
-            <Skeleton key={c.id} h={260} r={20} />
+            <Skeleton key={c.id} h={260} />
           ))}
         </div>
       ) : (
@@ -210,7 +240,7 @@ function Board() {
             <p className={s.hint}>
               <Icon name="chef" size={18} /> {t('p.emptyAll')}{' '}
               <a href="#/r/bayt-alkabsa" target="_blank" rel="noopener">
-                {t('p.toApp')} ↗
+                {t('p.toApp')}
               </a>
             </p>
           )}
@@ -253,39 +283,64 @@ function Menu() {
     }
   };
   if (res.status === 'error' && !res.data) return <ErrorState error={res.error} onRetry={res.refetch} />;
-  if (!res.data) return <Skeleton h={400} r={20} />;
+  if (!res.data) return <Skeleton h={400} />;
   return (
-    <ul className={s.menu}>
-      {res.data.map((m) => (
-        <li key={m.id} data-off={!m.available || undefined}>
-          <span className={s.menuArt}>
-            <FoodArt kind={m.art} />
-          </span>
-          <span className={s.menuName}>
-            <b>{l(m.name)}</b>
-            <small>{l(m.desc)}</small>
-          </span>
-          <label className={s.price}>
-            <span className="sr-only">{t('p.menu.price')}</span>
-            <input
-              type="number"
-              min={1}
-              defaultValue={m.price}
-              onBlur={(e) => {
-                const v = Number(e.target.value);
-                if (v > 0 && v !== m.price) update(m, { price: v });
-              }}
-            />
-            <small>{t('common.sar')}</small>
-          </label>
-          <label className={s.switch}>
-            <input type="checkbox" checked={m.available} onChange={(e) => update(m, { available: e.target.checked })} />
-            <span aria-hidden="true" />
-            {m.available ? t('p.menu.available') : t('p.menu.soldOut')}
-          </label>
-        </li>
-      ))}
-    </ul>
+    <>
+    <ImportMenu />
+    {res.data.length === 0 && <EmptyState title={t('p.menu.empty')} />}
+    <div className={s.tableWrap}>
+      <table className={s.table}>
+        <thead>
+          <tr>
+            <th scope="col">{t('p.th.item')}</th>
+            <th scope="col">{t('p.menu.price')}</th>
+            <th scope="col">{t('p.th.status')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {res.data.map((m) => (
+            <tr key={m.id} data-off={!m.available || undefined}>
+              <td className={s.wide}>
+                <span className={s.menuName}>
+                  <b>{l(m.name)}</b>
+                  <small>{l(m.desc)}</small>
+                </span>
+              </td>
+              <td>
+                <label className={s.price}>
+                  <span className="sr-only">
+                    {t('p.menu.price')} {l(m.name)}
+                  </span>
+                  <input
+                    key={m.price}
+                    type="number"
+                    min={1}
+                    step="0.25"
+                    defaultValue={m.price}
+                    onBlur={(e) => {
+                      const v = Number(e.target.value);
+                      if (!(v > 0 && v < 1000)) {
+                        e.target.value = String(m.price);
+                        toast(t('p.menu.badPrice'), { tone: 'err' });
+                      } else if (v !== m.price) update(m, { price: v });
+                    }}
+                  />
+                  <small>{t('common.sar')}</small>
+                </label>
+              </td>
+              <td className={s.nowrap}>
+                <label className={s.switch}>
+                  <input type="checkbox" checked={m.available} onChange={(e) => update(m, { available: e.target.checked })} />
+                  <span aria-hidden="true" />
+                  {m.available ? t('p.menu.available') : t('p.menu.soldOut')}
+                </label>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    </>
   );
 }
 
@@ -293,30 +348,17 @@ function Stats() {
   const { t, l, lang } = useI18n();
   const res = useQuery('partner:stats', api.partner.stats, { refetchMs: 10_000 });
   if (res.status === 'error' && !res.data) return <ErrorState error={res.error} onRetry={res.refetch} />;
-  if (!res.data) return <Skeleton h={400} r={20} />;
+  if (!res.data) return <Skeleton h={400} />;
   const d = res.data;
   const max = Math.max(1, ...d.hourly.map((h) => h.orders));
-  const kpis: [string, string][] = [
-    [t('p.stats.revenue'), `${amount(d.today.revenue, lang)} ${t('common.sar')}`],
-    [t('p.stats.orders'), number(d.today.orders, lang)],
-    [t('p.stats.prep'), t('common.min', { n: d.today.avgPrep })],
-    [t('p.stats.rating'), `★ ${d.today.rating.toFixed(1)}`],
-  ];
   return (
     <div className={s.stats}>
-      <div className={s.kpis}>
-        {kpis.map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <b className="num">{v}</b>
-          </div>
-        ))}
-      </div>
+      <p className={`${s.summary} num`}>{t('p.stats.summary', { orders: number(d.today.orders, lang), revenue: `${amount(d.today.revenue, lang)} ${t('common.sar')}`, prep: t('common.min', { n: d.today.avgPrep }), rating: d.today.rating.toFixed(1) })}</p>
       <section className={s.panel}>
         <h2>{t('p.stats.hourly')}</h2>
         <div className={s.bars} role="img" aria-label={t('p.stats.hourly')}>
-          {d.hourly.slice(8).map((h) => (
-            <span key={h.hour} style={{ '--h': h.orders / max } as CSSProperties} title={`${h.hour}:00 — ${h.orders}`}>
+          {[...d.hourly.slice(8), ...d.hourly.slice(0, 8)].map((h) => (
+            <span key={h.hour} style={{ '--h': h.orders / max } as CSSProperties} title={`${h.hour}:00 · ${h.orders}`}>
               <i />
               <small className="num">{h.hour % 3 === 0 ? h.hour : ''}</small>
             </span>
@@ -325,18 +367,56 @@ function Stats() {
       </section>
       <section className={s.panel}>
         <h2>{t('p.stats.top')}</h2>
-        <ol className={s.top}>
-          {d.top.map((x) => (
-            <li key={x.itemId}>
-              <span className={s.menuArt}>
-                <FoodArt kind={x.art} />
-              </span>
-              <b>{l(x.name)}</b>
-              <span className="num">×{x.qty}</span>
-            </li>
-          ))}
-        </ol>
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th scope="col">{t('p.th.item')}</th>
+              <th scope="col" className={s.end}>
+                {t('common.qty')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.top.map((x) => (
+              <tr key={x.itemId}>
+                <td>{l(x.name)}</td>
+                <td className={`${s.end} num`}>{x.qty}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
+    </div>
+  );
+}
+
+function Export() {
+  const { t, lang } = useI18n();
+  const today = new Date().toLocaleDateString('en-CA');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const all = useQuery('partner:history:all', async () => {
+    const first = await api.partner.orders('history', 1);
+    const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => api.partner.orders('history', i + 2)));
+    return [first, ...rest].flatMap((x) => x.items);
+  });
+  const rows = (all.data ?? []).filter((o) => {
+    const day = new Date(o.createdAt).toLocaleDateString('en-CA');
+    return day >= from && day <= to;
+  });
+  const sum = (cash: boolean) => `${amount(rows.filter((o) => o.status === 'delivered' && (o.payment.method === 'cash') === cash).reduce((n, o) => n + o.totals.subtotal - o.totals.discount, 0), lang)} ${t('common.sar')}`;
+  return (
+    <div className="history-export">
+      <label>
+        {t('p.from')} <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+      </label>
+      <label>
+        {t('p.to')} <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+      </label>
+      <Button size="sm" variant="outline" disabled={!rows.length} onClick={() => exportCsv(rows, from, to)}>
+        {t('p.csv')}
+      </Button>
+      <p className="num">{all.status === 'error' ? t('error.generic') : !all.data ? t('common.loading') : rows.length ? t('p.dayTotals', { cash: sum(true), card: sum(false) }) : t('p.noRange')}</p>
     </div>
   );
 }
@@ -346,23 +426,45 @@ function History() {
   const [page, setPage] = useState(1);
   const res = useQuery(`partner:history:${page}`, () => api.partner.orders('history', page));
   if (res.status === 'error' && !res.data) return <ErrorState error={res.error} onRetry={res.refetch} />;
-  if (!res.data) return <Skeleton h={400} r={20} />;
+  if (!res.data) return <Skeleton h={400} />;
   if (!res.data.items.length) return <EmptyState title={t('p.empty')} />;
   return (
     <>
-      <ul className={s.history}>
-        {res.data.items.map((o) => (
-          <li key={o.id}>
-            <b className="num ltr">{o.number}</b>
-            <span>{o.lines.map((x) => `${x.qty}× ${l(x.name)}`).join('، ')}</span>
-            <small className="num">
-              {date(o.createdAt, lang, { day: 'numeric', month: 'short' })} {time(o.createdAt, lang)}
-            </small>
-            <Badge tone={o.status === 'delivered' ? 'green' : 'danger'}>{t(`track.s.${o.status}`)}</Badge>
-            <Money value={o.totals.subtotal - o.totals.discount} size="sm" />
-          </li>
-        ))}
-      </ul>
+      <Export />
+      <div className={s.tableWrap}>
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th scope="col">{t('p.th.order')}</th>
+              <th scope="col">{t('p.th.item')}</th>
+              <th scope="col">{t('p.th.time')}</th>
+              <th scope="col">{t('p.th.status')}</th>
+              <th scope="col" className={s.end}>
+                {t('cart.subtotal')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {res.data.items.map((o) => (
+              <tr key={o.id}>
+                <td className={s.nowrap}>
+                  <b className="num ltr">{o.number}</b>
+                </td>
+                <td className={s.wide}>{o.lines.map((x) => `${x.qty}× ${l(x.name)}`).join('، ')}</td>
+                <td className={`${s.nowrap} num`}>
+                  {date(o.createdAt, lang, { day: 'numeric', month: 'short' })} {time(o.createdAt, lang)}
+                </td>
+                <td className={s.nowrap}>
+                  <Badge tone={o.status === 'delivered' ? 'green' : 'danger'}>{t(`p.st.${o.status}`)}</Badge>
+                </td>
+                <td className={s.end}>
+                  <Money value={o.totals.subtotal - o.totals.discount} size="sm" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Pagination page={res.data.page} pages={res.data.pages} onPage={setPage} />
     </>
   );
@@ -371,7 +473,7 @@ function History() {
 export default function Partner({ params }: { params: { section?: string } }) {
   const { t, l, lang, setLang } = useI18n();
   const user = useUser();
-  const { theme, toggle } = useTheme('sufra-theme', { light: '#fff8ee', dark: '#17110d' });
+  const { theme, toggle } = useTheme('sufra-theme', { light: '#eef1f2', dark: '#14191b' });
   const section = SECTIONS.some(([x]) => x === params.section) ? params.section! : 'board';
   const rest = useQuery(user?.role === 'partner' ? 'partner:restaurant' : null, api.partner.restaurant);
   usePageMeta(`${t(`p.${section}`)} · ${t('p.title')}`, t('app.name'));
@@ -388,7 +490,7 @@ export default function Partner({ params }: { params: { section?: string } }) {
     <div className={s.shell}>
       <aside className={s.side}>
         <div className={s.brand}>
-          {r ? <Logo name={l(r.name)} colors={r.colors} size={42} /> : <Skeleton w={42} h={42} r={13} />}
+          {r ? <Logo name={l(r.name)} size={42} /> : <Skeleton w={42} h={42} />}
           <span>
             <b>{r ? l(r.name) : '…'}</b>
             <small>{t('p.title')}</small>
@@ -401,7 +503,7 @@ export default function Partner({ params }: { params: { section?: string } }) {
             onClick={async () => {
               const next = r.open;
               setCached('partner:restaurant', () => ({ ...r, open: !next }));
-              await api.partner.setPaused(next).catch(() => null);
+              await api.partner.setPaused(next).catch(() => toast(t('p.pauseFailed'), { tone: 'err' }));
               invalidate('partner:restaurant');
               invalidate('restaurant');
             }}

@@ -53,14 +53,14 @@ export default function Saved() {
         ) : favs.data && !favs.data.length ? (
           <EmptyState art={<Icon name="heart" size={44} />} title={t('saved.listings')} body={t('saved.noListings')} action={<Button onClick={() => navigate('/search?purpose=sale')}>{t('error.404.cta')}</Button>} />
         ) : (
-          <div className={p.grid}>{favs.data ? favs.data.map((x, i) => <ListingCard key={x.id} l={x} index={i} />) : Array.from({ length: 3 }, (_, i) => <ListingCardSkeleton key={i} />)}</div>
+          <div className={p.grid}>{favs.data ? favs.data.map((x) => <ListingCard key={x.id} l={x} />) : Array.from({ length: 3 }, (_, i) => <ListingCardSkeleton key={i} />)}</div>
         )
       ) : searches.status === 'error' ? (
         <ErrorState error={searches.error} onRetry={searches.refetch} />
       ) : searches.data && !searches.data.length ? (
         <EmptyState art={<Icon name="bell" size={44} />} title={t('saved.searches')} body={t('saved.noSearches')} action={<Button onClick={() => navigate('/search?purpose=sale')}>{t('error.404.cta')}</Button>} />
       ) : (
-        <ul className={p.searchList}>{searches.data ? searches.data.map((s) => <SearchRow key={s.id} s={s} />) : Array.from({ length: 2 }, (_, i) => <Skeleton key={i} h={76} r={14} />)}</ul>
+        <ul className={p.searchList}>{searches.data ? searches.data.map((s) => <SearchRow key={s.id} s={s} />) : Array.from({ length: 2 }, (_, i) => <Skeleton key={i} h={76} r={4} />)}</ul>
       )}
     </div>
   );
@@ -76,7 +76,7 @@ function SearchRow({ s }: { s: SavedSearch }) {
         <Icon name="bell" size={18} />
       </span>
       <div>
-        <Link to={`/search?${toSearch(q)}`}>
+        <Link to={`/search?${toSearch(q)}`} onClick={() => void api.me.seenSearch(s.id).then(() => invalidate('searches'))}>
           <b>{s.name}</b>
         </Link>
         <small>
@@ -97,6 +97,7 @@ function SearchRow({ s }: { s: SavedSearch }) {
           setCached<SavedSearch[]>('searches', (old) => (old ?? []).filter((x) => x.id !== s.id));
           try {
             await api.me.deleteSearch(s.id);
+            toast(t('saved.deleted'), { tone: 'info', action: { label: t('common.undo'), run: () => void api.me.restoreSearch(s).then(() => invalidate('searches')) } });
           } catch {
             toast(t('error.generic'), { tone: 'err' });
           }

@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Monogram } from '../../components/Monogram';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Button, Dialog, EmptyState, ErrorState, Field, Money, SelectField, Skeleton } from '../../components/ui';
-import { ageOf, dateLong, dateMedium, hijriLong, time12, weekdayShort } from '../../lib/fmt';
+import { ageOf, copyText, dateLong, dateMedium, downloadText, hijriLong, time12, weekdayShort } from '../../lib/fmt';
 import { useMedia, useNow } from '../../lib/hooks';
 import { useRequireUser } from '../../state/guard';
 import { session } from '../../state/session';
@@ -28,7 +28,7 @@ export default function Clinic({ params }: { params: { section?: string } }) {
   const { t } = useI18n();
   const user = useRequireUser('/clinic');
   const section = (NAV.some(([s]) => s === params.section) ? params.section : 'today') as Section;
-  usePageMeta(`${t(`clinic.${section}`)} — ${t('clinic.title')}`, t('app.name'));
+  usePageMeta(`${t(`clinic.${section}`)} · ${t('clinic.title')}`, t('app.name'));
 
   if (!user) return null;
   if (user.role !== 'reception')
@@ -86,10 +86,16 @@ function TodayView() {
   const { t, lang } = useI18n();
   const [date, setDate] = useState(today());
   const [selId, setSelId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const wide = useMedia('(min-width: 1000px)');
   const day = useQuery(`clinic:day:${date}`, () => api.clinic.today(date), { refetchMs: 10_000, staleMs: 5_000 });
   const live = useMemo(() => (day.data?.appointments ?? []).filter((a) => a.status !== 'cancelled'), [day.data]);
   const sel = live.find((a) => a.id === selId) ?? null;
+  const sheetHead = [t('appt.time'), t('book.who'), t('clinic.phone'), t('book.doctor'), t('book.payment'), t('quote.total'), t('clinic.status')];
+  const sheetRows = () => [...live].sort((x, y) => x.time.localeCompare(y.time)).map((a) => [a.time, a.patient.name, a.contactPhone, a.doctor.name[lang], t(`pay.${a.payment.method}`), a.payment.total.toFixed(2), t(`status.${a.status}`)]);
+  // quote every cell and defuse spreadsheet formulas typed into a name
+  const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+  const exportCsv = () => downloadText(`mawid-${date}.csv`, '\uFEFF' + [sheetHead, ...sheetRows()].map((row) => row.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   const counts = STATUS_ORDER.map((s) => [s, live.filter((a) => a.status === s).length] as const);
 
   return (
@@ -101,6 +107,17 @@ function TodayView() {
             {dateLong(date, lang)} · <span className="num">{hijriLong(date, lang)}</span>
             {day.data && <> · {day.data.clinic.name[lang]}</>}
           </p>
+        </div>
+        <div className="desk-tools">
+          <Button size="sm" onClick={() => setAdding(true)} disabled={!day.data || date < today()}>
+            {t('clinic.walkin')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => exportCsv()} disabled={!live.length}>
+            {t('clinic.csv')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => window.print()} disabled={!live.length}>
+            {t('clinic.print')}
+          </Button>
         </div>
         <div className={c.dateNav} role="group" aria-label={t('clinic.date')}>
           <button onClick={() => setDate(addDays(date, -1))} aria-label={t('clinic.prevDay')}>
@@ -127,7 +144,7 @@ function TodayView() {
       {day.status === 'error' ? (
         <ErrorState error={day.error} onRetry={day.refetch} />
       ) : !day.data ? (
-        <Skeleton h={420} r={20} />
+        <Skeleton h={420} r={6} />
       ) : (
         <div className={wide ? c.split : undefined}>
           {wide ? (
@@ -145,6 +162,32 @@ function TodayView() {
           </div>
         </div>
       )}
+
+      <Dialog open={adding} onClose={() => setAdding(false)} title={t('clinic.walkin')}>
+        {adding && day.data && <WalkinForm doctors={day.data.doctors} date={date} onClose={() => setAdding(false)} />}
+      </Dialog>
+
+      <table className={c.printSheet}>
+        <caption>
+          {day.data?.clinic.name[lang]} · {dateLong(date, lang)}
+        </caption>
+        <thead>
+          <tr>
+            {sheetHead.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sheetRows().map((row, i) => (
+            <tr key={i}>
+              {row.map((v, k) => (
+                <td key={k}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       {!wide && (
         <Dialog open={!!sel} onClose={() => setSelId(null)} title={t('clinic.appointment')}>
@@ -189,6 +232,9 @@ function Timeline({ day, appts, selId, onSelect }: { day: ClinicDay; appts: Appo
               ))}
             </div>
             <div className={c.cols}>
+              {hours.map((m) => (
+                <i key={m} className={c.hourLine} style={{ insetBlockStart: px(m) }} aria-hidden="true" />
+              ))}
               {day.doctors.map((doc) => (
                 <DoctorColumn key={doc.id} doc={doc} date={day.date} appts={appts.filter((a) => a.doctor.id === doc.id)} blocks={day.blocks.filter((b) => b.doctorId === doc.id)} selId={selId} onSelect={onSelect} />
               ))}
@@ -242,7 +288,7 @@ function DoctorColumn({ doc, date, appts, blocks, selId, onSelect }: { doc: Doct
           aria-pressed={selId === a.id}
           style={{ insetBlockStart: px(toMin(a.time)), blockSize: SLOT_MINUTES * PPM - 2 }}
           onClick={() => onSelect(a.id)}
-          aria-label={`${time12(a.time, lang)} ${a.patient.name} — ${t(`status.${a.status}`)}`}
+          aria-label={`${time12(a.time, lang)} ${a.patient.name}، ${t(`status.${a.status}`)}`}
         >
           <b className="num">{time12(a.time, lang)}</b>
           <span>{a.patient.name}</span>
@@ -330,6 +376,7 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
   const [busy, setBusy] = useState<ReceptionAction | null>(null);
   const isToday = a.date === today();
   const actions = ACTIONS[a.status];
+  const reminder = t('clinic.reminder', { name: a.patient.name, doctor: l(a.doctor.name), day: dateLong(a.date, lang), time: time12(a.time, lang), code: a.code });
 
   const act = async (action: ReceptionAction) => {
     setBusy(action);
@@ -353,7 +400,7 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
         <div>
           <h2>{a.patient.name}</h2>
           <p className={c.sub}>
-            {t(`rel.${a.patient.relation}`)} · <span className="num">{t('plural.age', { n: ageOf(a.patient.birthYear) })}</span> · {t(`gender.${a.patient.gender}`)}
+            {[t(`rel.${a.patient.relation}`), a.patient.birthYear && t('plural.age', { n: ageOf(a.patient.birthYear) }), a.patient.gender && t(`gender.${a.patient.gender}`)].filter(Boolean).join(' · ')}
           </p>
         </div>
         <StatusBadge status={a.status} />
@@ -381,7 +428,7 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
           <dt>{t('book.payment')}</dt>
           <dd>
             {t(`pay.${a.payment.method}`)}
-            {a.payment.insurer ? ` — ${l(INSURERS.find((x) => x.id === a.payment.insurer)!.name)}` : ''}
+            {a.payment.insurer ? `، ${l(INSURERS.find((x) => x.id === a.payment.insurer)!.name)}` : ''}
             {a.payment.approval && (
               <small className="num ltr">
                 {t('appt.approval')}: {a.payment.approval}
@@ -392,7 +439,15 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
         </div>
         <div>
           <dt>{t('clinic.phone')}</dt>
-          <dd className="num ltr">{a.contactPhone}</dd>
+          <dd className="num ltr">
+            {a.contactPhone ? (
+              <a className="tel-link" href={`tel:${a.contactPhone}`}>
+                {a.contactPhone}
+              </a>
+            ) : (
+              t('clinic.noPhone')
+            )}
+          </dd>
         </div>
         {a.queueNumber != null && (
           <div>
@@ -401,6 +456,16 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
           </div>
         )}
       </dl>
+      <div className="share-row">
+        {a.contactPhone && a.status === 'booked' && (
+          <a className="wa-link" href={`https://wa.me/966${a.contactPhone.slice(1)}?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">
+            {t('clinic.whatsapp')}
+          </a>
+        )}
+        <Button variant="ghost" size="sm" onClick={() => copyText(reminder).then((ok) => toast(t(ok ? 'common.copied' : 'common.copyFail'), ok ? undefined : { tone: 'err' }))}>
+          {t('common.copy')}
+        </Button>
+      </div>
       {actions.length ? (
         <div className={c.actions}>
           {actions.map((x) => (
@@ -417,12 +482,90 @@ function ApptPanel({ a, onClose, bare }: { a: Appointment; onClose: () => void; 
   );
   if (bare) return <div className={c.panelBare}>{body}</div>;
   return (
-    <section className={`${c.panel} ${c.slide}`} aria-label={t('clinic.appointment')}>
+    <section className={c.panel} aria-label={t('clinic.appointment')}>
       <button className={c.close} onClick={onClose} aria-label={t('common.close')}>
         <Icon name="x" size={18} />
       </button>
       {body}
     </section>
+  );
+}
+
+/** Desk dialog for a phone booking or a walk-in. */
+function WalkinForm({ doctors, date, onClose }: { doctors: DoctorSummary[]; date: string; onClose: () => void }) {
+  const { t, l, lang } = useI18n();
+  const [doctorId, setDoctorId] = useState(doctors[0]?.id ?? '');
+  const [time, setTime] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [reason, setReason] = useState('');
+  const [checkIn, setCheckIn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const slots = useQuery(`slots:${doctorId}:${date}:desk`, () => api.directory.slots(doctorId, date), { staleMs: 0 });
+  const free = slots.data?.slots.filter((s) => s.available) ?? [];
+  const slot = free.some((s) => s.time === time) ? time : (free[0]?.time ?? '');
+
+  const submit = async () => {
+    const mobile = phone.replace(/[\s-]/g, '');
+    if (name.trim().length < 2) return setError(t('clinic.walkin.errName'));
+    if (mobile && !/^05\d{8}$/.test(mobile)) return setError(t('clinic.walkin.errPhone'));
+    setBusy(true);
+    setError('');
+    try {
+      await api.clinic.create({ doctorId, date, time: slot, name, phone: mobile, reason, checkIn: checkIn && date === today() });
+      invalidate('clinic:');
+      invalidate('slots:');
+      toast(t('clinic.walkin.done', { name: name.trim() }));
+      onClose();
+    } catch (e) {
+      invalidate('slots:');
+      setError((e as ApiError).code === 'SLOT_TAKEN' ? t('book.err.slotTaken') : t('error.generic'));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className={`${c.form} walkin-form`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      noValidate
+    >
+      <Field label={t('family.name')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+      <Field label={t('clinic.phone')} type="tel" inputMode="tel" placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <SelectField label={t('clinic.block.doctor')} value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
+        {doctors.map((d) => (
+          <option key={d.id} value={d.id}>
+            {l(d.name)}، {t(`spec.${d.specialty}`)}
+          </option>
+        ))}
+      </SelectField>
+      <SelectField label={t('appt.time')} value={slot} onChange={(e) => setTime(e.target.value)} disabled={!free.length}>
+        {free.map((s) => (
+          <option key={s.time} value={s.time}>
+            {time12(s.time, lang)}
+          </option>
+        ))}
+      </SelectField>
+      {slots.data && !free.length && <p className={c.hint}>{t('slots.none')}</p>}
+      <Field label={t('book.reason')} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+      {date === today() && (
+        <label className="walkin-check">
+          <input type="checkbox" checked={checkIn} onChange={(e) => setCheckIn(e.target.checked)} /> {t('clinic.walkin.checkIn')}
+        </label>
+      )}
+      {error && (
+        <p className={c.err} role="alert">
+          {error}
+        </p>
+      )}
+      <Button type="submit" loading={busy} disabled={!slot}>
+        {t('clinic.walkin.save')}
+      </Button>
+    </form>
   );
 }
 
@@ -478,7 +621,6 @@ function ScheduleView() {
       <header className={c.head}>
         <div>
           <h1>{t('clinic.schedule')}</h1>
-          <p className={c.sub}>{t('clinic.schedule.sub')}</p>
         </div>
       </header>
       <div className={c.cols2}>
@@ -497,7 +639,7 @@ function ScheduleView() {
             <SelectField label={t('clinic.block.doctor')} value={docId} onChange={(e) => setDoctorId(e.target.value)}>
               {doctors.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {l(d.name)} — {t(`spec.${d.specialty}`)}
+                  {l(d.name)}، {t(`spec.${d.specialty}`)}
                 </option>
               ))}
             </SelectField>
@@ -527,7 +669,7 @@ function ScheduleView() {
           {blocks.status === 'error' ? (
             <ErrorState compact error={blocks.error} onRetry={blocks.refetch} />
           ) : !blocks.data ? (
-            <Skeleton h={120} r={14} />
+            <Skeleton h={120} r={6} />
           ) : !blocks.data.length ? (
             <p className={c.sub}>{t('clinic.block.none')}</p>
           ) : (
@@ -560,87 +702,64 @@ function StatsView() {
   const q = useQuery('clinic:stats', api.clinic.stats, { refetchMs: 15_000 });
   if (q.status === 'error') return <ErrorState error={q.error} onRetry={q.refetch} />;
   const s = q.data;
-  const max = s ? Math.max(1, ...s.week.map((w) => w.booked)) : 1;
-  const kpis: [IconName, string, string, string?][] = s
-    ? [
-        ['calendar', t('clinic.kpi.total'), String(s.today.total)],
-        ['clock-check', t('clinic.kpi.completed'), String(s.today.completed ?? 0)],
-        ['users', t('clinic.kpi.waiting'), String((s.today.checked_in ?? 0) + (s.today.in_progress ?? 0))],
-        ['alert', t('clinic.kpi.noShow'), `${Math.round(s.noShowRate * 100)}%`, t('clinic.kpi.noShowNote')],
-        ['clock', t('clinic.kpi.wait'), t('plural.min', { n: s.avgWaitMinutes }), t('clinic.kpi.waitNote')],
-      ]
-    : [];
+  const booked = s?.week.reduce((n, w) => n + w.booked, 0) ?? 0;
+  const missed = s?.week.reduce((n, w) => n + w.noShow, 0) ?? 0;
 
   return (
     <>
       <header className={c.head}>
         <div>
           <h1>{t('clinic.stats')}</h1>
-          <p className={c.sub}>{t('clinic.stats.sub')}</p>
         </div>
       </header>
-      <div className={c.kpis}>
-        {s
-          ? kpis.map(([icon, label, value, note], i) => (
-              <div key={label} className={c.kpi} style={{ animationDelay: `${i * 60}ms` }}>
-                <Icon name={icon} size={20} />
-                <span>{label}</span>
-                <b className="num">{value}</b>
-                {note && <small>{note}</small>}
-              </div>
-            ))
-          : Array.from({ length: 5 }, (_, i) => <Skeleton key={i} h={110} r={18} />)}
-      </div>
+      {s ? (
+        <p className="num">
+          {t('clinic.stats.summary', {
+            total: s.today.total,
+            done: s.today.completed ?? 0,
+            waiting: (s.today.checked_in ?? 0) + (s.today.in_progress ?? 0),
+            rate: Math.round(s.noShowRate * 100),
+            wait: t('plural.min', { n: s.avgWaitMinutes }),
+          })}
+        </p>
+      ) : (
+        <Skeleton h={24} />
+      )}
 
       <section className={c.panel} aria-labelledby="h-week">
         <h2 id="h-week">{t('clinic.week')}</h2>
         {s ? (
-          <figure className={c.chart}>
-            <div className={c.bars} aria-hidden="true">
-              {s.week.map((w, i) => (
-                <div key={w.date} style={{ animationDelay: `${i * 60}ms` }}>
-                  <span className={`${c.barVals} num`}>
-                    {w.booked}
-                    {w.noShow ? <em>/{w.noShow}</em> : null}
-                  </span>
-                  <div className={c.barPair}>
-                    <i className={c.barBooked} style={{ blockSize: `${(w.booked / max) * 100}%` }} />
-                    <i className={c.barNo} style={{ blockSize: `${(w.noShow / max) * 100}%` }} />
-                  </div>
-                  <small>{weekdayShort(w.date, lang)}</small>
-                </div>
-              ))}
-            </div>
-            <figcaption className={c.chartLegend}>
-              <span>
-                <i className={c.barBooked} /> {t('clinic.week.booked')}
-              </span>
-              <span>
-                <i className={c.barNo} /> {t('clinic.week.noShow')}
-              </span>
-            </figcaption>
-            <table className="sr-only">
-              <caption>{t('clinic.week')}</caption>
+          <div className={c.tableWrap}>
+            <table className={c.weekTable}>
               <thead>
                 <tr>
-                  <th>{t('clinic.date')}</th>
-                  <th>{t('clinic.week.booked')}</th>
-                  <th>{t('clinic.week.noShow')}</th>
+                  <th scope="col">{t('clinic.date')}</th>
+                  <th scope="col">{t('clinic.week.booked')}</th>
+                  <th scope="col">{t('clinic.week.noShow')}</th>
                 </tr>
               </thead>
               <tbody>
                 {s.week.map((w) => (
                   <tr key={w.date}>
-                    <td>{dateMedium(w.date, lang)}</td>
-                    <td>{w.booked}</td>
-                    <td>{w.noShow}</td>
+                    <td>
+                      {weekdayShort(w.date, lang)} {dateMedium(w.date, lang)}
+                    </td>
+                    <td className="num">{w.booked}</td>
+                    <td className="num">{w.noShow}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{t('quote.total')}</th>
+                  <td className="num">{booked}</td>
+                  <td className="num">{missed}</td>
+                </tr>
+              </tfoot>
             </table>
-          </figure>
+          </div>
         ) : (
-          <Skeleton h={200} r={12} />
+          <Skeleton h={200} r={0} />
         )}
       </section>
       <p className={c.hint}>{t('clinic.statsNote')}</p>

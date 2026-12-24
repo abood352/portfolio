@@ -41,7 +41,7 @@ interface Props {
  * Every seat of one section as a <rect> in a single SVG. One click / key handler on the group reads the seat index
  * from `data-i` (event delegation), so 600 seats cost 600 elements and no per-seat listeners. The grid has a roving
  * tabindex: arrow keys move between seats, Space / Enter select, Esc goes back to the overview.
- * State is never colour alone: free = outline, held = hatched, sold = filled with a cross, mine = ruby with a check,
+ * State is never colour alone: free = outline, held = hatched, sold = filled with a cross, mine = brick red with a check,
  * wheelchair space = glyph, companion seat = corner mark.
  */
 function SectionViewImpl({ venue, sec, states, selected = EMPTY, suggested = EMPTY, warn = EMPTY, taken = EMPTY, flash = EMPTY, price, readOnly, onToggle, onEscape, focusOnMount, className = '' }: Props) {

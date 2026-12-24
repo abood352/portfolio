@@ -10,7 +10,7 @@ import s from './shell.module.css';
 export function SadaMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className={s.mark}>
-      <rect width="40" height="40" rx="12" fill="var(--accent)" />
+      <rect width="40" height="40" fill="var(--accent)" />
       <path d="M9 14a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v3.200a2.800 2.800 0 0 0 0 5.600V26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2v-3.200a2.800 2.800 0 0 0 0-5.600z" fill="var(--on-accent)" opacity="0.16" />
       <g fill="none" stroke="var(--on-accent)" strokeWidth="2.400" strokeLinecap="round">
         <path d="M17 15.500a6.500 6.500 0 0 1 0 9" />
@@ -42,7 +42,7 @@ export const hidesFooter = (path: string) => /^\/events\/[^/]+\/(seats|queue)$/.
 
 export function Header() {
   const { t, lang, setLang } = useI18n();
-  const { theme, toggle } = useTheme('sada-theme', { light: '#faf6f1', dark: '#120a18' });
+  const { theme, toggle } = useTheme('sada-theme', { light: '#ffffff', dark: '#141414' });
   const user = useUser();
   const { path } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -76,7 +76,7 @@ export function Header() {
           )}
         </nav>
         <div className={s.actions}>
-          <button className={s.iconBtn} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={`${lang === 'ar' ? 'EN' : 'ع'} — ${t('nav.langLabel')}`} title={t('nav.langLabel')}>
+          <button className={s.iconBtn} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={`${lang === 'ar' ? 'EN' : 'ع'}: ${t('nav.langLabel')}`} title={t('nav.langLabel')}>
             <b className={s.lang}>{lang === 'ar' ? 'EN' : 'ع'}</b>
           </button>
           <button className={s.iconBtn} onClick={toggle} aria-label={theme === 'dark' ? t('nav.theme.light') : t('nav.theme.dark')}>
@@ -135,6 +135,7 @@ export function Footer() {
       <div className={`container ${s.footerRow}`}>
         <Brand />
         <p>{t('footer.about')}</p>
+        <Link to="/login?as=organizer">{t('org.call.cta')}</Link>
         <a href="/">{t('footer.portfolio')} ↗</a>
       </div>
     </footer>

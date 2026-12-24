@@ -3,8 +3,9 @@ import { createDb, newId, type MockDb } from '@pf/core/db';
 import { createMockServer, fail, paginate, q1, qAll, type MockRequest } from '@pf/core/mock';
 import { invalidate } from '@pf/core/react/query';
 import { addDays, diffDays, isDate, isWeekendNight, nightPrice, nightsOf, priceStay, refundFor, today, VAT } from '../api/stay';
+import type { ExternalBooking } from '../api/services';
 import type { Amenity, Booking, CalendarDay, Category, Destination, HostStats, HostUnit, Payment, Quote, Unit, UnitSummary, User } from '../api/types';
-import { demoAccounts, destinations, seed, SEED_VERSION, type Db, type DbUnit } from './seed';
+import { bookingCode, demoAccounts, destinations, seed, SEED_VERSION, type Db, type DbUnit } from './seed';
 
 /**
  * Nuzul's simulated backend — same routes, rules and error codes as docs/api-contract.md.
@@ -224,7 +225,7 @@ const routes = {
     const sort = q1(query.sort) ?? 'recommended';
     const nightly = (u: UnitSummary) => (u.stayTotal ?? u.fromPrice);
     items.sort((a, b) =>
-      sort === 'price_asc' ? nightly(a) - nightly(b) : sort === 'price_desc' ? nightly(b) - nightly(a) : sort === 'rating' ? b.rating - a.rating : b.rating * Math.log(b.reviews + 3) - a.rating * Math.log(a.reviews + 3),
+      sort === 'price_asc' ? nightly(a) - nightly(b) : sort === 'price_desc' ? nightly(b) - nightly(a) : sort === 'rating' ? (b.rating * b.reviews + 13.5) / (b.reviews + 3) - (a.rating * a.reviews + 13.5) / (a.reviews + 3) : b.rating * Math.log(b.reviews + 3) - a.rating * Math.log(a.reviews + 3),
     );
     return paginate(items, query, 12);
   },
@@ -272,7 +273,7 @@ const routes = {
       const code = db.data.seq;
       const b: Booking = {
         id: 'b' + code,
-        code: 'NZ-' + code,
+        code: bookingCode(code),
         unit: { id: u.id, slug: u.slug, title: u.title, category: u.category, cityName: cityName(u.city), area: u.area, palette: u.palette, checkInTime: u.rules.checkIn, checkOutTime: u.rules.checkOut, policy: u.policy, hostName: hostOf(u).name },
         guest: { id: me.id, name: me.name, phone: me.phone },
         checkIn: stay.checkIn,
@@ -376,7 +377,7 @@ const routes = {
         occupancy: units.length ? nightsBooked / (units.length * 30) : 0,
         nightsBooked,
         pending: mine.filter((b) => b.status === 'pending').length,
-        rating: units.length ? Math.round((units.reduce((s, u) => s + u.rating, 0) / units.length) * 100) / 100 : 0,
+        rating: Math.round((units.reduce((s, u) => s + u.rating * u.reviews, 0) / Math.max(1, units.reduce((s, u) => s + u.reviews, 0))) * 100) / 100,
         upcoming: mine.filter((b) => b.status === 'confirmed' && b.checkIn >= t).sort((a, b) => a.checkIn.localeCompare(b.checkIn)).slice(0, 6),
         monthly: months.map((m) => ({ month: m, revenue: revenueOf(m) })),
       };
@@ -446,9 +447,75 @@ const routes = {
       const ids = new Set(hostUnits(user!.sub).map((u) => u.id));
       const st = q1(query.status);
       const t = today();
-      const list = db.data.bookings.filter((b) => ids.has(b.unit.id) && (st === 'upcoming' ? b.status === 'confirmed' && b.checkOut >= t : st ? b.status === st : true));
-      list.sort((a, b) => (st === 'completed' || !st ? b.checkIn.localeCompare(a.checkIn) : a.checkIn.localeCompare(b.checkIn)));
+      const list = db.data.bookings.filter((b) => ids.has(b.unit.id) && (st === 'upcoming' ? b.status === 'confirmed' && b.checkOut >= t : st === 'cancelled' ? b.status === 'cancelled' || b.status === 'declined' : st ? b.status === st : true));
+      list.sort((a, b) => (st === 'completed' || st === 'cancelled' || !st ? b.checkIn.localeCompare(a.checkIn) : a.checkIn.localeCompare(b.checkIn)));
       return paginate(list, query, 10);
+    },
+    HOST,
+  ],
+  /* bookings taken by phone or WhatsApp: entered by the host, total includes VAT */
+  'POST /host/external': [
+    ({ user, body }: MockRequest<ExternalBooking>) => {
+      const u = hostUnit(user!.sub, body?.unitId);
+      const stay = readStay({ ...body }, true)!;
+      const name = String(body.name ?? '').trim().slice(0, 80);
+      const total = Math.round(Number(body.total));
+      const paid = Math.round(Number(body.paid) || 0);
+      const d: Record<string, string> = {};
+      if (!name) d.name = 'REQUIRED';
+      if (body.phone && !/^05\d{8}$/.test(body.phone)) d.phone = 'phone';
+      if (!(total > 0 && total <= 500_000)) d.total = 'RANGE';
+      if (!(paid >= 0 && paid <= total)) d.paid = 'RANGE';
+      if (Object.keys(d).length) fail(422, 'VALIDATION', 'Check the booking', d);
+      if (!isFree(u, stay.checkIn, stay.checkOut)) fail(409, 'DATES_TAKEN', 'Some of these nights are no longer available');
+      const seq = db.data.seq;
+      const vat = Math.round(total - total / (1 + VAT));
+      const nights = stayNights(u, stay.checkIn, stay.checkOut);
+      const b: Booking = {
+        id: 'b' + seq,
+        code: bookingCode(seq),
+        unit: { id: u.id, slug: u.slug, title: u.title, category: u.category, cityName: cityName(u.city), area: u.area, palette: u.palette, checkInTime: u.rules.checkIn, checkOutTime: u.rules.checkOut, policy: u.policy, hostName: hostOf(u).name },
+        guest: { id: 'ext-' + seq, name, phone: body.phone ? '+966' + body.phone.slice(1) : '' },
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        guests: 0,
+        quote: { unitId: u.id, checkIn: stay.checkIn, checkOut: stay.checkOut, guests: 0, nights, subtotal: total - vat, discount: 0, coupon: null, cleaning: 0, vat, total, deposit: u.deposit, instalment: Math.ceil(total / 4) },
+        payment: 'mada',
+        note: '',
+        status: 'confirmed',
+        accessCode: null,
+        accessFrom: `${stay.checkIn}T12:00:00`,
+        refund: null,
+        review: null,
+        createdAt: new Date().toISOString(),
+        external: true,
+        paid,
+      };
+      db.commit((data) => {
+        data.bookings.push(b);
+        data.seq++;
+      });
+      return b;
+    },
+    HOST,
+  ],
+  'DELETE /host/external/:id': [
+    ({ user, params }: MockRequest) => {
+      const ids = new Set(hostUnits(user!.sub).map((u) => u.id));
+      const b = db.data.bookings.find((x) => x.id === params.id && x.external && ids.has(x.unit.id)) ?? fail(404, 'BOOKING_NOT_FOUND', 'Not found');
+      db.commit((d) => void (d.bookings = d.bookings.filter((x) => x.id !== b.id)));
+      return b;
+    },
+    HOST,
+  ],
+  /* undo of a delete */
+  'PUT /host/external/:id': [
+    ({ user, body }: MockRequest<Booking>) => {
+      const u = hostUnit(user!.sub, body?.unit.id);
+      if (db.data.bookings.some((x) => x.id === body.id)) return body;
+      if (!isFree(u, body.checkIn, body.checkOut)) fail(409, 'DATES_TAKEN', 'Some of these nights are no longer available');
+      db.commit((d) => void d.bookings.push(body));
+      return body;
     },
     HOST,
   ],

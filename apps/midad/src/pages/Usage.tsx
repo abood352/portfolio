@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/services';
 import { LIMITS, type Usage as UsageT } from '../api/types';
 import { errText, nextMidnight } from '../components/docs/lib';
-import { Icon } from '../components/Icon';
 import { Badge, Button, ErrorState, Skeleton } from '../components/ui';
 import { useRequireUser, } from '../state/guard';
 import { session } from '../state/session';
@@ -29,7 +28,6 @@ export default function Usage(_props: { params: Record<string, string> }) {
   const user = useRequireUser('/usage');
   const q = useQuery<UsageT>(user ? 'usage' : null, () => api.usage.get(), { staleMs: 0 });
   const [busy, setBusy] = useState(false);
-  const [table, setTable] = useState(false);
   const cd = useCountdown(q.data?.resetAt);
 
   if (!user) return null;
@@ -53,8 +51,7 @@ export default function Usage(_props: { params: Record<string, string> }) {
   const pct = d ? Math.min(100, Math.round((d.used / Math.max(1, d.limit)) * 100)) : 0;
   const level = pct >= 100 ? 'full' : pct >= 80 ? 'warn' : 'ok';
   const fmt = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
-  const day = (date: string, long = false) => new Intl.DateTimeFormat(lang, long ? { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' } : { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
-  const max = d ? Math.max(1, ...d.days.map((x) => x.count)) : 1;
+  const day = (date: string) => new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
   const total = d ? d.days.reduce((a, x) => a + x.count, 0) : 0;
 
   return (
@@ -67,107 +64,64 @@ export default function Usage(_props: { params: Record<string, string> }) {
       {q.status === 'error' && !d && <ErrorState error={q.error} onRetry={q.refetch} />}
       {q.status === 'loading' && !d && (
         <div className={s.grid} aria-hidden="true">
-          <Skeleton h={200} r={20} />
-          <Skeleton h={260} r={20} />
-          <Skeleton h={260} r={20} />
+          <Skeleton h={200} r={0} />
+          <Skeleton h={260} r={0} />
+          <Skeleton h={260} r={0} />
         </div>
       )}
 
       {d && (
         <div className={s.grid}>
-          <section className={`${s.card} ${s.meterCard}`} aria-labelledby="u-today">
+          <section aria-labelledby="u-today">
             <h2 id="u-today">{t('usage.today')}</h2>
-            <p className={s.big}>
-              <b className="num">{d.used}</b> <span>{t('usage.ofLimit', { limit: d.limit })}</span>
+            <p>
+              <b className="num">{d.used}</b> {t('usage.ofLimit', { limit: d.limit })}. {t('usage.resetAt', { time: fmt.format(cd.target) })} ({t('usage.resetIn', { h: cd.h, m: cd.m })})
             </p>
             <div className={`${s.meter} ${s['lv_' + level]}`} role="meter" aria-valuemin={0} aria-valuemax={d.limit} aria-valuenow={Math.min(d.used, d.limit)} aria-valuetext={t('usage.of', { used: d.used, limit: d.limit })} aria-labelledby="u-today">
               <span style={{ inlineSize: `${pct}%` }} />
             </div>
             <p className={s.sub}>{t('usage.remaining', { n: d.remaining })}</p>
-            <p className={s.reset}>
-              <Icon name="clock" size={16} />
-              <span>
-                {t('usage.resetAt', { time: fmt.format(cd.target) })} · {t('usage.resetIn', { h: cd.h, m: cd.m })}
-              </span>
-            </p>
             {level === 'full' && <p className={s.alert} role="status">{t('usage.full')}</p>}
           </section>
 
-          <section className={s.card} aria-labelledby="u-chart">
-            <div className={s.cardHead}>
-              <h2 id="u-chart">{t('usage.week')}</h2>
-              <button className={s.link} onClick={() => setTable((v) => !v)} aria-pressed={table}>
-                {t(table ? 'usage.showChart' : 'usage.showTable')}
-              </button>
-            </div>
-            {table ? (
-              <table className={s.table}>
-                <caption className="sr-only">{t('usage.week')}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('usage.date')}</th>
-                    <th scope="col">{t('usage.messages')}</th>
+          <section aria-labelledby="u-week">
+            <h2 id="u-week">{t('usage.week')}</h2>
+            <table className={s.table}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('usage.date')}</th>
+                  <th scope="col">{t('usage.messages')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.days.map((x) => (
+                  <tr key={x.date}>
+                    <th scope="row">{day(x.date)}</th>
+                    <td className="num">{x.count}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {d.days.map((x) => (
-                    <tr key={x.date}>
-                      <th scope="row">{day(x.date, true)}</th>
-                      <td className="num">{x.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <>
-                <ul className={s.bars} aria-hidden="true">
-                  {d.days.map((x, i) => (
-                    <li key={x.date} className={i === d.days.length - 1 ? s.cur : ''}>
-                      <span className={`${s.n} num`}>{x.count}</span>
-                      <span className={s.bar} style={{ blockSize: `${(x.count / max) * 100}%`, minBlockSize: x.count ? 4 : 2 }} />
-                      <span className={s.lbl}>{day(x.date)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <table className="sr-only">
-                  <caption>{t('usage.week')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('usage.date')}</th>
-                      <th scope="col">{t('usage.messages')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.days.map((x) => (
-                      <tr key={x.date}>
-                        <th scope="row">{day(x.date, true)}</th>
-                        <td>{x.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-            <p className={s.sub}>{t('usage.weekTotal', { n: total })}</p>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{t('usage.totals')}</th>
+                  <td className="num">{total}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <p className={s.sub}>
+              {(
+                [
+                  ['usage.tokens', d.tokens],
+                  ['usage.conversations', d.conversations],
+                  ['usage.documents', d.documents],
+                ] as const
+              )
+                .map(([k, v]) => `${t(k)}: ${new Intl.NumberFormat(lang).format(v)}`)
+                .join(' · ')}
+            </p>
           </section>
 
-          <section className={`${s.card} ${s.stats}`} aria-label={t('usage.totals')}>
-            {(
-              [
-                ['usage.tokens', d.tokens, 'bolt'],
-                ['usage.conversations', d.conversations, 'chat'],
-                ['usage.documents', d.documents, 'file'],
-              ] as const
-            ).map(([k, v, icon]) => (
-              <div key={k}>
-                <Icon name={icon} size={20} />
-                <b className="num">{new Intl.NumberFormat(lang).format(v)}</b>
-                <span>{t(k)}</span>
-              </div>
-            ))}
-          </section>
-
-          <section className={`${s.card} ${s.plans}`} aria-labelledby="u-plans">
+          <section aria-labelledby="u-plans">
             <h2 id="u-plans">{t('usage.plan')}</h2>
             <div className={s.cols}>
               {(['free', 'pro'] as const).map((p) => (
@@ -176,21 +130,15 @@ export default function Usage(_props: { params: Record<string, string> }) {
                     {t(`usage.plan.${p}`)} {d.plan === p && <Badge tone="green">{t('usage.current')}</Badge>}
                   </h3>
                   <ul>
-                    <li>
-                      <Icon name="check" size={16} /> {t('usage.perDay', { n: p === 'pro' ? LIMITS.pro : LIMITS.free })}
-                    </li>
-                    <li>
-                      <Icon name="check" size={16} /> {t(p === 'pro' ? 'usage.feat.proDocs' : 'usage.feat.freeDocs')}
-                    </li>
-                    <li>
-                      <Icon name="check" size={16} /> {t(p === 'pro' ? 'usage.feat.proTemplates' : 'usage.feat.freeTemplates')}
-                    </li>
+                    <li>{t('usage.perDay', { n: p === 'pro' ? LIMITS.pro : LIMITS.free })}</li>
+                    <li>{t(p === 'pro' ? 'usage.feat.proDocs' : 'usage.feat.freeDocs')}</li>
+                    <li>{t(p === 'pro' ? 'usage.feat.proTemplates' : 'usage.feat.freeTemplates')}</li>
                   </ul>
                 </article>
               ))}
             </div>
             <Button variant={pro ? 'ghost' : 'primary'} loading={busy} onClick={() => void toggle(pro ? 'free' : 'pro')}>
-              <Icon name={pro ? 'arrow-start' : 'star'} size={18} /> {t(pro ? 'usage.downgrade' : 'usage.upgrade')}
+              {t(pro ? 'usage.downgrade' : 'usage.upgrade')}
             </Button>
             <small className={s.sub}>{t('usage.demoNote')}</small>
           </section>

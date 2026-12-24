@@ -1,0 +1,9 @@
+.guests-add { display: grid; gap: 8px; justify-items: start; }
+.guests textarea, .guests input { width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; font-size: 16px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 0; }
+.guests-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.guests-tools input { flex: 1 1 200px; width: auto; }
+.guests-list { list-style: none; margin: 0; padding: 0; }
+.guest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 8px; border-block-end: 1px solid rgb(128 128 128 / 0.3); }
+.guest-name { flex: 1 1 180px; display: grid; min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.guest button, .guests-tools button, .guests-undo button { min-height: 44px; }
+.guest.is-in b { color: var(--green-text); }
