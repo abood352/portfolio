@@ -17,9 +17,12 @@ const FIXED_TOPICS = ['arabic', 'frontend', 'portfolio', 'react', 'rtl', 'typesc
 const REQUIRED_FILES = ['package.json', 'README.md', 'docs/cover.webp', 'src/main.tsx'];
 const NOT_PUBLISHED = new Set(['.git', 'node_modules', 'dist', '.ssr']);
 const DONE = new Set(['created', 'updated', 'unchanged']);
-const RATE_LIMIT = /secondary rate limit|abuse|retry later|retry your request again later|submitted too quickly|returned error: 429|HTTP 429/i;
-const RATE_LIMIT_WAIT_MS = 5 * 60_000;
-const RATE_LIMIT_RETRIES = 5;
+const RATE_LIMIT = /secondary rate limit|abuse|retry later|retry your request again later|submitted too quickly|too many repositories|too quickly|try again later|returned error: 429|HTTP 429/i;
+// GitHub also caps how fast an account may create repositories and publishes no figure for it.
+// In December 2026 it allowed about ten new repositories in any one hour, so a refusal is
+// answered with a long pause and a full run of new repositories takes hours.
+const RATE_LIMIT_WAIT_MS = 20 * 60_000;
+const RATE_LIMIT_RETRIES = 9;
 const NETWORK =
   /could not resolve host|connection (was )?(reset|refused|closed|timed out)|timed out|failed to connect|unable to access|rpc failed|early eof|unexpected disconnect|remote end hung up|error connecting to|unexpected eof|tls handshake|i\/o timeout|connectex|wsarecv|wsasend|forcibly closed|deadline exceeded|client\.timeout|\beof\b|no such host|dial tcp|operation too slow|HTTP 5\d\d|returned error: 5\d\d/i;
 // 408 is a request timeout: a network failure, not a permanent client error.
@@ -117,7 +120,7 @@ async function remote(command, commandArgs, { cwd, network = false, recovered, b
     if (r.ok) return r.stdout;
     if (RATE_LIMIT.test(r.message) && limited < RATE_LIMIT_RETRIES) {
       limited++;
-      console.log(`  rate limited, waiting 5 minutes (retry ${limited}/${RATE_LIMIT_RETRIES})`);
+      console.log(`  rate limited, waiting ${RATE_LIMIT_WAIT_MS / 60_000} minutes (retry ${limited}/${RATE_LIMIT_RETRIES})`);
       await sleep(RATE_LIMIT_WAIT_MS);
     } else if (network && isNetworkFailure(r.message) && dropped < NETWORK_RETRIES) {
       dropped++;
@@ -148,7 +151,7 @@ async function get(endpoint, allowed) {
     if (allowed.includes(status)) return { status };
     if (RATE_LIMIT.test(r.message) && limited < RATE_LIMIT_RETRIES) {
       limited++;
-      console.log(`  rate limited, waiting 5 minutes (retry ${limited}/${RATE_LIMIT_RETRIES})`);
+      console.log(`  rate limited, waiting ${RATE_LIMIT_WAIT_MS / 60_000} minutes (retry ${limited}/${RATE_LIMIT_RETRIES})`);
       await sleep(RATE_LIMIT_WAIT_MS);
     } else if ((status >= 500 || (!status && isNetworkFailure(r.message))) && dropped < NETWORK_RETRIES) {
       dropped++;
